@@ -36,6 +36,9 @@ namespace NOWT.UI
         private static BombSight bombSight;
         private static RectTransform bottomDock, topDock;
         private static float bottomInset, topInset;
+
+        /// <summary>How far the bottom dock (minimap, weapons, ...) is currently raised to clear another mod's HUD.</summary>
+        public static float BottomInset => bottomInset;
         private static bool failed;
 
         /// <summary>Called every frame after the cameras have moved (Runner.LateUpdate).</summary>
