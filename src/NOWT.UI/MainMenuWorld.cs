@@ -22,10 +22,11 @@ namespace NOWT.UI
     internal static class MainMenuWorld
     {
         private enum Phase { Idle, Starting, InWorld, Leaving }
-        internal enum Dest { None, Missions, Multiplayer, Encyclopedia, Editor, Settings, Workshop, Classic, ControlChanges, Roadmap, MissionStart, MissionCustomize }
+        internal enum Dest { None, Missions, Multiplayer, Encyclopedia, Editor, Settings, Workshop, Classic, ControlChanges, Roadmap, MissionStart, MissionCustomize, ModButton }
 
         private static Phase phase;
         private static Dest pending;
+        private static string pendingModButton; // Dest.ModButton: the game-menu button another mod added
         private static bool classicThisVisit; // stay on the game's menu until the main menu scene is left
         private static bool failed;
         private static float menuSince = -1f, startedAt;
@@ -88,6 +89,7 @@ namespace NOWT.UI
                 case Dest.Classic: return "CLASSIC MENU";
                 case Dest.ControlChanges: return "CONTROL CHANGES";
                 case Dest.Roadmap: return "DEVELOPMENT ROADMAP";
+                case Dest.ModButton: return "MAIN MENU";
                 default: return "MAIN MENU";
             }
         }
@@ -189,6 +191,7 @@ namespace NOWT.UI
                 Fallback();
                 return;
             }
+            ModMenuButtons.Collect(); // while the game's menu is still here
             Plugin.Log.LogInfo($"Main menu world: starting '{name}' on {mission.MapKey}");
             NowtCore.MenuWorld = true;
             loadingDest = Dest.None;
@@ -225,6 +228,13 @@ namespace NOWT.UI
 
         /// <summary>Leave the world for one of the game's menus (MainMenuScreen's entries).</summary>
         internal static void Go(Dest dest) => Leave(dest);
+
+        /// <summary>Back to the game's menu and click a button another mod added there (ModMenuButtons).</summary>
+        internal static void GoModButton(string name)
+        {
+            pendingModButton = name;
+            Leave(Dest.ModButton);
+        }
 
         /// <summary>The built-in mission the menu runs behind it, always this one.</summary>
         private const string BackgroundMission = "Carrier Duel";
@@ -264,6 +274,11 @@ namespace NOWT.UI
                 case Dest.Classic: classicThisVisit = true; break;
                 case Dest.ControlChanges: classicThisVisit = true; ShowPanel(menu, "controlChangesPanel"); break;
                 case Dest.Roadmap: classicThisVisit = true; ShowPanel(menu, "roadmapPanel"); break;
+                case Dest.ModButton:
+                    classicThisVisit = true; // the mod's screen opens over the game's menu; stay there
+                    ModMenuButtons.Click(pendingModButton);
+                    pendingModButton = null;
+                    break;
             }
         }
 
@@ -410,6 +425,11 @@ namespace NOWT.UI
             if (GUI.Button(new Rect(x, y, w, h), "Encyclopedia", button)) Leave(Dest.Encyclopedia); y += h + gap;
             if (GUI.Button(new Rect(x, y, w, h), "Workshop", button)) Leave(Dest.Workshop); y += h + gap;
             if (GUI.Button(new Rect(x, y, w, h), "Settings", button)) OpenSettings(); y += h + gap;
+            foreach (ModMenuButtons.Entry e in ModMenuButtons.Found) // buttons other mods put on the game's menu
+            {
+                if (GUI.Button(new Rect(x, y, w, h), e.Label, button)) GoModButton(e.Name);
+                y += h + gap;
+            }
             if (GUI.Button(new Rect(x, y, w, h), "Classic Menu", button)) Leave(Dest.Classic); y += h + gap;
             if (GUI.Button(new Rect(x, y, w, h), "Quit", button)) Application.Quit();
             GUI.matrix = m;
@@ -424,5 +444,7 @@ namespace NOWT.UI
         {
             if (GameManager.disconnectInfo?.ShowReason ?? false) MainMenuWorld.KeepClassic();
         }
+
+        private static void Postfix(MainMenu __instance) => ModMenuButtons.SnapshotGameButtons(__instance); // before mods add theirs in Start
     }
 }
