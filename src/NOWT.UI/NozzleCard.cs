@@ -37,7 +37,7 @@ namespace NOWT.UI
         {
             card = Ui.Slant(parent, "Nozzle", Ui.CCard, Ui.CEdge, 0f);
             card.Slant = 0f; // square card (user asked for no tilt on gear / nozzle / brake)
-            Ui.Place(card.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(216, -894), new Vector2(W, H));
+            Ui.PlaceDesign(card.rectTransform, new Vector2(0, 0), new Vector2(0, 1), 216, 894, W, H); // just above the weapons panel: pinned bottom-left like it
             RectTransform rt = card.rectTransform;
 
             // Quarter-circle scale: back (left of the pivot) round to straight down.

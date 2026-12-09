@@ -1,0 +1,11 @@
+<Project>
+  <!-- The tests build without the game: this file stops the repository's Directory.Build.props (game references,
+       net48, deploy step) from applying here. Tests compile the game-free source files they need by link. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>

@@ -46,7 +46,8 @@ namespace NOWT.UI
         public KillFeed(Transform parent)
         {
             // Right of the crosshair, rows pinned left (design: text left edge at 1087, first row 496 down).
-            root = Ui.Place(Ui.Rect("KillFeed", parent), new Vector2(0, 1), new Vector2(0, 1), new Vector2(1087, -496), new Vector2(900, 200));
+            // Pinned to the centre so it stays beside the crosshair on any screen shape.
+            root = Ui.PlaceDesign(Ui.Rect("KillFeed", parent), new Vector2(0.5f, 0.5f), new Vector2(0, 1), 1087, 496, 900, 200);
         }
 
         // ---------- events ----------

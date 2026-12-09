@@ -105,6 +105,17 @@ namespace NOWT
             return rt;
         }
 
+        /// <summary>
+        /// Fixed-size box given by its top-left corner on the 1920x1080 design board (x, y in reference pixels,
+        /// y down), pinned to anchor so that on wider or taller screens it keeps its designed distance from that
+        /// anchor (for example (1, 1) for a top-right panel). Same spot as the design on a 16:9 screen.
+        /// </summary>
+        public static RectTransform PlaceDesign(RectTransform rt, Vector2 anchor, Vector2 pivot, float x, float y, float w, float h)
+        {
+            (float px, float py) = HudLayoutMath.DesignToAnchored(anchor.x, anchor.y, pivot.x, pivot.y, x, y, w, h);
+            return Place(rt, anchor, pivot, new Vector2(px, py), new Vector2(w, h));
+        }
+
         /// <summary>Fill the parent, inset by l/t/r/b.</summary>
         public static RectTransform Fill(RectTransform rt, float l = 0, float t = 0, float r = 0, float b = 0)
         {

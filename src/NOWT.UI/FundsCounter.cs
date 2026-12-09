@@ -34,7 +34,8 @@ namespace NOWT.UI
         public FundsCounter(Transform parent)
         {
             Vector2 tl = new Vector2(0, 1);
-            root = Ui.Place(Ui.Rect("Funds", parent), tl, tl, new Vector2(X, -Y), new Vector2(W, H + TagTop + TagH));
+            // Right of the top-centre target camera: pinned to the top centre so it stays beside it on any screen width.
+            root = Ui.PlaceDesign(Ui.Rect("Funds", parent), new Vector2(0.5f, 1), new Vector2(0, 1), X, Y, W, H + TagTop + TagH);
 
             // Tag first, so it slides up under the counter.
             tag = Ui.Label(root, "Change", 22, Ui.Green, TextAlignmentOptions.MidlineLeft, bold: true);
