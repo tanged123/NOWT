@@ -72,6 +72,22 @@ namespace NOWT
             return (pivotPointX - anchorPointX, anchorPointY - pivotPointY);
         }
 
+        /// <summary>
+        /// Right inset for a panel pinned to the top-right corner that shares the right edge with a panel pinned
+        /// to the bottom-right corner (the missile radar above the minimap). When the canvas is tall enough for
+        /// both plus the gap, the top panel keeps its designed inset. When it is too short, as at a large HUD
+        /// scale, the top panel moves left so it clears the bottom panel by the gap instead of covering it.
+        /// All values are in canvas units.
+        /// </summary>
+        public static float TopRightInsetClearOf(
+            float canvasHeight, float topInset, float topHeight, float topRightInset,
+            float bottomInset, float bottomHeight, float bottomRightInset, float bottomWidth, float gap)
+        {
+            bool stacks = topInset + topHeight + gap + bottomHeight + bottomInset <= canvasHeight;
+            if (stacks) return topRightInset;
+            return Math.Max(topRightInset, bottomRightInset + bottomWidth + gap);
+        }
+
         private static float Clamp(float v, float min, float max)
         {
             if (float.IsNaN(v)) return 1f;

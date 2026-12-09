@@ -130,5 +130,22 @@ namespace NOWT.Tests
             Assert.Equal(x, left, 2);
             Assert.Equal(y, top, 2);
         }
-    }
+    
+        [Theory]
+        [InlineData(1080f, 73f)]   // HUD scale 1: radar (16..276 from top) sits well above the minimap
+        [InlineData(720f, 73f)]    // HUD scale 1.5: still room for both and the gap
+        [InlineData(540f, 348f)]   // HUD scale 2: too short, radar moves left of the minimap (32 + 300 + 16)
+        public void TopRightInsetClearOf_MovesTheRadarBesideTheMinimapOnlyWhenTheyWouldOverlap(float canvasH, float expected)
+        {
+            float inset = HudLayoutMath.TopRightInsetClearOf(canvasH, 16f, 260f, 73f, 32f, 340f, 32f, 300f, 16f);
+            Assert.Equal(expected, inset, 2);
+        }
+
+        [Fact]
+        public void TopRightInsetClearOf_KeepsTheDesignedInsetWhenItIsAlreadyClear()
+        {
+            // A top panel already further left than the bottom panel never moves back toward the edge.
+            Assert.Equal(500f, HudLayoutMath.TopRightInsetClearOf(300f, 16f, 260f, 500f, 32f, 340f, 32f, 300f, 16f), 2);
+        }
+}
 }
