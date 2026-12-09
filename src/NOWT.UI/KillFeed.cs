@@ -131,7 +131,7 @@ namespace NOWT.UI
             }
             bg = edge = Color.clear;
             fg = Color.white;
-            sub = new Color(1f, 1f, 1f, 0.8f);
+            sub = Color.white;
         }
 
         private Row MakeRow(int i)
@@ -144,14 +144,14 @@ namespace NOWT.UI
             r.text = Ui.Label(r.card.rectTransform, "Text", 15, Ui.CText, TextAlignmentOptions.MidlineLeft, bold: true);
             r.text.overflowMode = TextOverflowModes.Overflow;
             Ui.Fill(r.text.rectTransform, 0, 2, 0, 0);
-            Ui.Outline(r.text);
+            Ui.OutlineOutside(r.text, 0.2f);
             Ui.Smooth(r.text);
             Ui.DropShadow(r.text);
             r.cashCard = Ui.Trap(r.rt, "Cash", Color.clear, Color.clear, 0f);
-            r.cashText = Ui.Label(r.cashCard.rectTransform, "Text", 11, new Color(1f, 1f, 1f, 0.8f), TextAlignmentOptions.Midline, bold: true);
+            r.cashText = Ui.Label(r.cashCard.rectTransform, "Text", 13, Color.white, TextAlignmentOptions.Midline, bold: true);
             r.cashText.overflowMode = TextOverflowModes.Overflow;
             Ui.Fill(r.cashText.rectTransform, 0, 2, 0, 0);
-            Ui.Outline(r.cashText);
+            Ui.OutlineOutside(r.cashText, 0.2f);
             Ui.Smooth(r.cashText);
             Ui.DropShadow(r.cashText);
             return r;
@@ -192,7 +192,7 @@ namespace NOWT.UI
                 r.text.fontSize = size;
                 string text = string.IsNullOrEmpty(e.target)
                     ? e.title
-                    : $"{e.title}  <size={Mathf.Max(11f, size * 0.58f):0.#}><color={Ui.Hex(sub)}>{e.target}</color></size>";
+                    : $"{e.title}  <size={Mathf.Max(13f, size * 0.68f):0.#}><color={Ui.Hex(sub)}>{e.target}</color></size>";
                 r.text.text = text;
                 float tw = r.text.GetPreferredValues(text).x + 12f;
 

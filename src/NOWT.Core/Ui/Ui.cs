@@ -235,6 +235,25 @@ namespace NOWT
             catch { }
         }
 
+        /// <summary>
+        /// Dark outline drawn outside the letters: TMP centres an outline on the glyph edge, so on
+        /// small text it eats half the face and the colour goes muddy. Dilating the face by the same
+        /// width pushes the edge out so the whole outline sits outside, like a CSS stroke under the fill.
+        /// </summary>
+        public static void OutlineOutside(TextMeshProUGUI t, float width = 0.2f)
+        {
+            try
+            {
+                t.extraPadding = true; // the fatter glyphs need the room, or their edges clip
+                t.outlineColor = new Color32(8, 10, 12, 230);
+                t.outlineWidth = width;
+                Material m = t.fontMaterial; // the label's own instance
+                if (m.HasProperty(ShaderUtilities.ID_FaceDilate)) m.SetFloat(ShaderUtilities.ID_FaceDilate, width);
+                t.UpdateMeshPadding();
+            }
+            catch { }
+        }
+
         public static void SetText(TextMeshProUGUI t, string s)
         {
             if (t.text != s) t.text = s;
