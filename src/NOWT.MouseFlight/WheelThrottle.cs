@@ -46,6 +46,7 @@ namespace NOWT.MouseFlight
         {
             var cfg = Plugin.Cfg;
             if (!cfg.WheelThrottle.Value || !Plugin.AllowedHere() || ac == null) return false;
+            if (GroundControlCompat.CommanderActive) return false; // its RTS camera owns the wheel
             if (!GameManager.IsLocalAircraft(ac)) return false;
             // Helicopters: the game's collective is the same throttle input (0..1, already
             // un-inverted by the game), and they have no afterburner, so the wheel just steps it.

@@ -5,7 +5,7 @@ namespace NOWT
     /// <summary>Settings shared by every module (BepInEx/config/nowt.core.cfg).</summary>
     internal class CoreSettings
     {
-        public ConfigEntry<bool> AllowInMultiplayer, DeferToUiPlus, FixBindConflicts, LimitHudWidth;
+        public ConfigEntry<bool> AllowInMultiplayer, DeferToUiPlus, FixBindConflicts, LimitHudWidth, GroundControlIntegration;
         public ConfigEntry<float> HudScale, MaxHudAspect;
 
         public CoreSettings(ConfigFile cfg)
@@ -31,6 +31,11 @@ namespace NOWT
             MaxHudAspect = cfg.Bind(l, "Max HUD Aspect", 2.3889f,
                 new ConfigDescription("Widest shape the HUD area takes when Limit HUD Width is on, as width / height: 1.7778 = 16:9, 2.3889 = 21:9 (3440x1440), 3.5556 = 32:9. Never narrower than 16:9.",
                     new AcceptableValueRange<float>(HudLayoutMath.RefAspect, 4f)));
+
+            const string m = "3. Mod Compatibility";
+            GroundControlIntegration = cfg.Bind(m, "Ground Control Integration", true,
+                "With Ground Control (RTS) installed: NOWT stands down in its Commander view (no mouse aim, HUD, Esc, map or camera handling) " +
+                "and leaves Ground Control's Toggle Commander key to it when a NOWT key is the same (F8 by default for both).");
         }
     }
 }
