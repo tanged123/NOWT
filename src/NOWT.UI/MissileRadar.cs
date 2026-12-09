@@ -76,8 +76,10 @@ namespace NOWT.UI
 
         public MissileRadar(Transform parent)
         {
-            const float right = 73f, bottom = 804f; // design: top-right corner (16px from the top)
-            root = Ui.Place(Ui.Rect("MissileRadar", parent), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-right, bottom), new Vector2(W, H));
+            // Design: top-right corner, 73px from the right and 16px from the top. Pinned to that corner so it
+            // stays at the top on taller screens (16:10, 4:3) too.
+            const float right = 73f, top = 16f;
+            root = Ui.Place(Ui.Rect("MissileRadar", parent), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-right, -top), new Vector2(W, H));
 
             // Header: no frame, one centred line of text with a shadow (design 2026-12-04):
             // "MSL 3  2.1 KM  IMPACT 3 S". The card stays as an invisible holder.
