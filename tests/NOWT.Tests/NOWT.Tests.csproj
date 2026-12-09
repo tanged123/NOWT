@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Unit tests for NOWT's game-free logic. Only source files that use no Unity, BepInEx or game types are linked
+    in here; keep such logic in its own file (for example src/NOWT.Core/Ui/HudLayoutMath.cs) so it can be tested.
+    Run: dotnet test tests/NOWT.Tests
+  -->
+  <ItemGroup>
+    <Compile Include="../../src/NOWT.Core/Ui/HudLayoutMath.cs" Link="Linked/HudLayoutMath.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

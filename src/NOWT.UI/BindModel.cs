@@ -66,7 +66,7 @@ namespace NOWT.UI
     /// <summary>Finds other NOWT modules' settings. Null when that module isn't installed.</summary>
     internal static class NowtCfg
     {
-        public const string MouseFlight = "nowt.mouseflight", Tweaks = "nowt.tweaks";
+        public const string MouseFlight = "nowt.mouseflight", Tweaks = "nowt.tweaks", Core = NowtCore.Guid;
 
         public static ConfigEntryBase Find(string guid, string section, string key)
         {

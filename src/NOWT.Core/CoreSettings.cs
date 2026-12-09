@@ -5,7 +5,8 @@ namespace NOWT
     /// <summary>Settings shared by every module (BepInEx/config/nowt.core.cfg).</summary>
     internal class CoreSettings
     {
-        public ConfigEntry<bool> AllowInMultiplayer, DeferToUiPlus, FixBindConflicts;
+        public ConfigEntry<bool> AllowInMultiplayer, DeferToUiPlus, FixBindConflicts, LimitHudWidth;
+        public ConfigEntry<float> HudScale, MaxHudAspect;
 
         public CoreSettings(ConfigFile cfg)
         {
@@ -18,6 +19,18 @@ namespace NOWT
             FixBindConflicts = cfg.Bind(g, "Fix Bind Conflicts", true,
                 "While flying, unbind game actions that use the same keys as the NOWT modules (free look, afterburner, zoom, mouse wheel, multi-lock, HUD keys). " +
                 "Only in memory: your game binds come back when you open the game's controls menu. The log lists what was unbound.");
+
+            const string l = "2. HUD Layout";
+            HudScale = cfg.Bind(l, "HUD Scale", 1f,
+                new ConfigDescription("Size of the NOWT HUD. 1 = as designed, sized so the 1920x1080 layout fits any screen shape. " +
+                    "Below 1 makes it smaller and moves the panels further apart.",
+                    new AcceptableValueRange<float>(HudLayoutMath.MinHudScale, HudLayoutMath.MaxHudScale)));
+            LimitHudWidth = cfg.Bind(l, "Limit HUD Width", false,
+                "On screens wider than Max HUD Aspect (ultrawide), keep the HUD in a centred area of that shape so the corner panels stay near the centre of view. " +
+                "Off: the HUD spreads to the screen edges.");
+            MaxHudAspect = cfg.Bind(l, "Max HUD Aspect", 2.3889f,
+                new ConfigDescription("Widest shape the HUD area takes when Limit HUD Width is on, as width / height: 1.7778 = 16:9, 2.3889 = 21:9 (3440x1440), 3.5556 = 32:9. Never narrower than 16:9.",
+                    new AcceptableValueRange<float>(HudLayoutMath.RefAspect, 4f)));
         }
     }
 }

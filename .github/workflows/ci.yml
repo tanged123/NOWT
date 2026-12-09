@@ -1,0 +1,20 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tests:
+    # The mod itself needs the game's DLLs to compile, which can't be shipped here, so CI runs the unit tests
+    # for NOWT's game-free logic (tests/NOWT.Tests). Build the mod locally with: dotnet build -p:GameDir=...
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Test
+        run: dotnet test tests/NOWT.Tests --configuration Release --logger "console;verbosity=normal"

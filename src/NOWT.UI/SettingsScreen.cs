@@ -148,6 +148,10 @@ namespace NOWT.UI
                 GB("VirtualJoystickInvertPitch", false, "Invert pitch", "Mouse up pitches down."),
                 GF("VirtualJoystickSensitivity", 0.25f, "sensitivitySlider", 0f, 1f, 0.05f, 2, "", "Sensitivity", "How far the stick moves per mouse movement."),
                 GF("VirtualJoystickCentering", 0f, "centeringSlider", 0f, 1f, 0.05f, 1, "", "Centering force", "How fast the stick returns to centre on its own."));
+            Add("HUD Layout", "Size and width of the NOWT HUD on any screen shape",
+                CF(NowtCfg.Core, "2. HUD Layout", "HUD Scale", HudLayoutMath.MinHudScale, HudLayoutMath.MaxHudScale, 0.05f, 2, "x", "HUD scale", "Size of the NOWT HUD. 1 = as designed."),
+                CB(NowtCfg.Core, "2. HUD Layout", "Limit HUD Width", "Limit HUD width", "Ultrawide: keep the HUD in a centred area instead of spreading to the screen edges."),
+                CF(NowtCfg.Core, "2. HUD Layout", "Max HUD Aspect", HudLayoutMath.RefAspect, 4f, 0.05f, 2, ":1", "Max HUD width", "Widest HUD shape when the width is limited: 1.78 = 16:9, 2.39 = 21:9, 3.56 = 32:9."));
             Add("Menus & Input", "Menus, pads and button timing",
                 GB("ControllerMenuNavigation", true, "Controller menu navigation", "Move through menus with a pad or stick."),
                 GB("MenuWeaponSafety", true, "Weapon safety in menus", "Weapons can't fire while a menu is open."),

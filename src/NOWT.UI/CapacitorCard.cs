@@ -26,7 +26,7 @@ namespace NOWT.UI
             card = Ui.Slant(parent, "Capacitor", Ui.CCardStrong, Ui.CEdge, 0f);
             card.Slant = 0f; // straight card (design: no tilt)
             // Fixed spot from the design board, pinned by its top-left corner and drawn at 75%.
-            Ui.Place(card.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(1616.5f, -285f), new Vector2(W, H)); // design: top right, just above the damage diagram
+            Ui.PlaceDesign(card.rectTransform, new Vector2(1, 1), new Vector2(0, 1), 1616.5f, 285f, W, H); // design: top right, just above the damage diagram; follows the right edge
             card.rectTransform.localScale = new Vector3(Scale, Scale, 1f);
             RectTransform rt = card.rectTransform;
 

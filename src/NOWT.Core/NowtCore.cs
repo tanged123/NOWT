@@ -56,6 +56,7 @@ namespace NOWT
             var go = new GameObject("NOWT.Runner") { hideFlags = HideFlags.HideAndDontSave };
             DontDestroyOnLoad(go);
             go.AddComponent<Runner>();
+            Hooks.OnLateUpdate("HUD canvas", -100, HudCanvas.Refresh); // screen size and HUD layout settings, before any module lays out
             Hooks.OnLateUpdate("Label shadows", 180, ShadowSync.SyncAll); // after every module has placed its labels
 
             Log.LogInfo($"{Name} {Version} loaded.");
@@ -69,7 +70,7 @@ namespace NOWT
     /// </summary>
     internal static class Hooks
     {
-        // LateUpdate orders: 0 UI after-camera flush, 100 HUD, 110 spawn screen, 150 crosshair, 180 label shadows, 200 tweaks.
+        // LateUpdate orders: -100 HUD canvas, 0 UI after-camera flush, 100 HUD, 110 spawn screen, 150 crosshair, 180 label shadows, 200 tweaks.
         internal sealed class Entry
         {
             public int Order;

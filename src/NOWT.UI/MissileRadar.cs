@@ -25,6 +25,8 @@ namespace NOWT.UI
     internal class MissileRadar
     {
         private const float W = 220, H = 260, Disc = 200, RMax = 96, MaxShown = 6;
+        private const float Right = 73f, Top = 16f, Gap = 16f;
+        private const float MapInset = 32f; // both minimaps sit 32 from the bottom-right corner
         private static readonly Vector2 Center = new Vector2(W / 2f, -(54 + Disc / 2f)); // from the card's top-left
 
         private readonly RectTransform root;
@@ -76,8 +78,9 @@ namespace NOWT.UI
 
         public MissileRadar(Transform parent)
         {
-            const float right = 73f, bottom = 804f; // design: top-right corner (16px from the top)
-            root = Ui.Place(Ui.Rect("MissileRadar", parent), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-right, bottom), new Vector2(W, H));
+            // Design: top-right corner, 73px from the right and 16px from the top. Pinned to that corner so it
+            // stays at the top on taller screens (16:10, 4:3) too.
+            root = Ui.Place(Ui.Rect("MissileRadar", parent), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-Right, -Top), new Vector2(W, H));
 
             // Header: no frame, one centred line of text with a shadow (design 2026-12-04):
             // "MSL 3  2.1 KM  IMPACT 3 S". The card stays as an invisible holder.
@@ -175,8 +178,23 @@ namespace NOWT.UI
             bool show = Plugin.Cfg.HudMissileRadar.Value;
             if (root.gameObject.activeSelf != show) root.gameObject.SetActive(show);
             if (!show) return;
+            KeepClearOfMinimap();
             DrawPings(ac);
             Draw();
+        }
+
+        // At a large HUD scale the canvas gets short enough that the radar would cover the minimap below it;
+        // move it beside the minimap then, and back to its corner when there is room again.
+        private void KeepClearOfMinimap()
+        {
+            var parent = root.parent as RectTransform;
+            if (parent == null) return;
+            bool v2 = Plugin.Cfg.HudMinimapV2.Value;
+            float mapW = v2 ? MinimapV2.W : MinimapFrame.W, mapH = v2 ? MinimapV2.H : MinimapFrame.H;
+            float right = HudLayoutMath.TopRightInsetClearOf(
+                parent.rect.height, Top, H, Right, MapInset, mapH, MapInset, mapW, Gap);
+            if (!Mathf.Approximately(root.anchoredPosition.x, -right))
+                root.anchoredPosition = new Vector2(-right, -Top);
         }
 
         private void Collect(Aircraft ac)

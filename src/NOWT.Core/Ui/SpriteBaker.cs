@@ -16,7 +16,7 @@ namespace NOWT
         public static float ScreenPxPerRef(float scale)
         {
             float canvas = HudCanvas.Rect != null ? HudCanvas.Rect.localScale.x : 0f;
-            if (canvas <= 0f) canvas = Mathf.Sqrt(Screen.width / 1920f * (Screen.height / 1080f)); // before the first layout
+            if (canvas <= 0f) canvas = HudLayoutMath.ScaleFactor(Screen.width, Screen.height, NowtCore.Cfg.HudScale.Value); // before the first layout
             return Mathf.Max(canvas * scale, 0.05f);
         }
 
