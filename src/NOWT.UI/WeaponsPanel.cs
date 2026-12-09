@@ -41,7 +41,7 @@ namespace NOWT.UI
         private class Card
         {
             public SlantCard bg;
-            public Image icon;
+            public Image icon, reload;
             public TextMeshProUGUI name, ammo;
         }
 
@@ -50,7 +50,7 @@ namespace NOWT.UI
             public bool used;
             public SlantCard bg;
             public CanvasGroup group;
-            public Image icon;
+            public Image icon, reload;
             public TextMeshProUGUI name, ammo;
         }
 
@@ -58,7 +58,7 @@ namespace NOWT.UI
         {
             public RectTransform rt;
             public Image[] border;
-            public Image icon;
+            public Image icon, reload;
             public TextMeshProUGUI count, name;
         }
 
@@ -82,6 +82,7 @@ namespace NOWT.UI
             c.name = Ui.Label(rt, "Name", 15, Ui.CText, TextAlignmentOptions.BottomLeft, bold: true);
             c.ammo = Ui.Label(rt, "Ammo", 22, Ui.CText, TextAlignmentOptions.MidlineLeft, bold: true);
             c.ammo.overflowMode = TextOverflowModes.Overflow;
+            c.reload = ReloadBar(rt);
             return c;
         }
 
@@ -105,6 +106,7 @@ namespace NOWT.UI
             m.ammo = Ui.Label(rt, "Ammo", 17, Ui.CText, TextAlignmentOptions.MidlineRight, bold: true);
             m.ammo.overflowMode = TextOverflowModes.Overflow;
             Ui.Place(m.ammo.rectTransform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-9, -1), new Vector2(40, 24));
+            m.reload = ReloadBar(rt);
             return m;
         }
 
@@ -143,7 +145,39 @@ namespace NOWT.UI
             Ui.Place(t.count.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -7), new Vector2(TileW, 24));
             t.name = Ui.Label(t.rt, "Name", 11, Ui.CDim, TextAlignmentOptions.Bottom, bold: true);
             Ui.Fill(t.name.rectTransform, 2, 0, 2, 5);
+            t.reload = ReloadBar(t.rt);
             return t;
+        }
+
+        /// <summary>
+        /// A thin amber bar along the bottom of a card that fills as an in-flight reload (Ace Combat Reloads)
+        /// comes in. Hidden when nothing is reloading.
+        /// </summary>
+        private static Image ReloadBar(RectTransform card)
+        {
+            Image bar = Ui.Image(card, "Reload", Ui.Amber);
+            RectTransform rt = bar.rectTransform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = new Vector2(0f, 0f);
+            rt.pivot = Vector2.zero;
+            rt.offsetMin = new Vector2(2f, 2f);
+            rt.offsetMax = new Vector2(2f, 5f);
+            bar.gameObject.SetActive(false);
+            return bar;
+        }
+
+        private static void ShowReload(Image bar, float progress)
+        {
+            bool on = progress >= 0f;
+            if (bar.gameObject.activeSelf != on) bar.gameObject.SetActive(on);
+            if (on) bar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(progress), 0f);
+        }
+
+        /// <summary>Ammo text with the reload reserve when Ace Combat Reloads tracks one, and the reload progress.</summary>
+        private static string AmmoFor(Aircraft ac, WeaponStation st, out float progress)
+        {
+            bool tracked = AceCombatReloadsCompat.Station(ac, st, out int reserve, out progress);
+            return AmmoText.Format(st.Ammo, tracked, reserve);
         }
 
         public void Update(Aircraft ac)
@@ -159,7 +193,7 @@ namespace NOWT.UI
 
             bool any = shown != null;
             if (big.bg.gameObject.activeSelf != any) big.bg.gameObject.SetActive(any);
-            if (any) DrawBig(shown, baseY);
+            if (any) DrawBig(ac, shown, baseY);
 
             // Small tiles follow the cycling order: the station after the selected one first, wrapping
             // round, so the top-left tile is always what "next weapon" picks. Each tile belongs to one
@@ -202,8 +236,10 @@ namespace NOWT.UI
                 m.icon.sprite = Ui.LineIcon(info.weaponIcon);
                 m.icon.enabled = info.weaponIcon != null;
                 Ui.SetText(m.name, WeaponName(info));
-                Ui.SetText(m.ammo, st.Ammo.ToString());
-                float ammoW = Mathf.Min(40f, m.ammo.preferredWidth);
+                Ui.SetText(m.ammo, AmmoFor(ac, st, out float reloading));
+                ShowReload(m.reload, reloading);
+                float ammoW = Mathf.Min(70f, m.ammo.preferredWidth); // room for a "+reserve" suffix
+                m.ammo.rectTransform.sizeDelta = new Vector2(Mathf.Max(40f, ammoW), 24f);
                 Ui.Place(m.name.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(51, -1), new Vector2(MiniW - 51 - 9 - ammoW - 5, 20));
                 m.group.alpha = st.Ammo <= 0 ? 0.45f : 1f;
                 m.bg.Edge = mi == 0 ? new Color(1f, 0.71f, 0.28f, 0.6f) : Ui.CEdge; // next weapon: faint amber edge
@@ -231,7 +267,9 @@ namespace NOWT.UI
                     tile.icon.sprite = Ui.LineIcon(CmReflect.Icon(station));
                     tile.icon.enabled = tile.icon.sprite != null;
                     tile.icon.color = col;
-                    Ui.SetText(tile.count, ammo.ToString());
+                    bool tracked = AceCombatReloadsCompat.Countermeasure(ac, CmReflect.RawName(station), out int reserve, out float reloading);
+                    Ui.SetText(tile.count, AmmoText.Format(ammo, tracked, reserve));
+                    ShowReload(tile.reload, reloading);
                     tile.count.color = ammo <= 0 ? new Color(1, 1, 1, 0.4f) : col;
                     Ui.SetText(tile.name, ShortCm(CmReflect.Name(station)));
                     t++;
@@ -244,7 +282,7 @@ namespace NOWT.UI
             TilesRight = 32f + (t > 0 ? t * (TileW + Gap) - Gap : 0f);
         }
 
-        private void DrawBig(WeaponStation st, float baseY)
+        private void DrawBig(Aircraft ac, WeaponStation st, float baseY)
         {
             Card c = big;
             RectTransform rt = c.bg.rectTransform;
@@ -261,7 +299,8 @@ namespace NOWT.UI
             Ui.SetText(c.name, WeaponName(info));
             c.name.color = fg;
             Ui.Place(c.name.rectTransform, Vector2.zero, Vector2.zero, new Vector2(14, 6), new Vector2(BigW - 26, 22));
-            Ui.SetText(c.ammo, st.Ammo.ToString());
+            Ui.SetText(c.ammo, AmmoFor(ac, st, out float reloading));
+            ShowReload(c.reload, reloading);
             c.ammo.fontSize = 30;
             c.ammo.color = st.Ammo <= 0 ? fg : Ui.Amber;
             // ammo sits right of the icon, centred on it
@@ -327,7 +366,8 @@ namespace NOWT.UI
                 return list;
             }
 
-            public static string Name(object s) => (nameField.GetValue(s) as string ?? "").ToUpperInvariant();
+            public static string Name(object s) => RawName(s).ToUpperInvariant();
+            public static string RawName(object s) => nameField.GetValue(s) as string ?? "";
             public static Sprite Icon(object s) => iconField?.GetValue(s) as Sprite;
             public static int Ammo(object s) => Convert.ToInt32(ammoField.GetValue(s));
         }
