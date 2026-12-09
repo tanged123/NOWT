@@ -6,6 +6,7 @@
   -->
   <ItemGroup>
     <Compile Include="../../src/NOWT.Core/Ui/HudLayoutMath.cs" Link="Linked/HudLayoutMath.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/AmmoText.cs" Link="Linked/AmmoText.cs" />
   </ItemGroup>
 
   <ItemGroup>
