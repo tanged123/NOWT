@@ -42,6 +42,7 @@ namespace NOWT.MouseFlight
             if (GameManager.gameState != GameState.SinglePlayer && GameManager.gameState != GameState.Multiplayer)
                 return $"game state is {GameManager.gameState}";
             if (GameManager.gameState == GameState.Multiplayer && !NowtCore.Cfg.AllowInMultiplayer.Value) return "multiplayer not allowed in settings";
+            if (GroundControlCompat.CommanderActive) return "Ground Control's Commander view is up";
             if (cam == null || cam.followingRB == null) return "camera has no rigidbody to follow";
             if (!(cam.followingUnit is Aircraft a)) return "camera is not following an aircraft";
             if (!GameManager.IsLocalAircraft(a)) return "camera is following someone else's aircraft";

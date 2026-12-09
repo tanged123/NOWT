@@ -69,7 +69,7 @@ namespace NOWT.UI
             var cfg = Cfg;
             if (cfg.HudDumpKey.Value != KeyCode.None && Input.GetKeyDown(cfg.HudDumpKey.Value) && !SettingsScreen.IsOpen) CornerDump.Run();
             if (cfg.ObjectiveMarkersKey.Value != KeyCode.None && Input.GetKeyDown(cfg.ObjectiveMarkersKey.Value)
-                && !Cursor.visible && (GameManager.gameState == GameState.SinglePlayer || GameManager.gameState == GameState.Multiplayer))
+                && !Cursor.visible && !GroundControlCompat.CommanderActive && (GameManager.gameState == GameState.SinglePlayer || GameManager.gameState == GameState.Multiplayer))
             {
                 cfg.ShowObjectiveMarkers.Value = !cfg.ShowObjectiveMarkers.Value;
                 string msg = cfg.ShowObjectiveMarkers.Value ? "Objective markers on" : "Objective markers off";

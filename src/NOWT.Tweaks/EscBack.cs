@@ -53,6 +53,7 @@ namespace NOWT.Tweaks
             if (state == GameState.Editor || state == GameState.ServerWaiting || state == GameState.Uninitialized) return;
             if (GameManager.controlMapper != null && GameManager.controlMapper.isOpen) return;
             if (NowtCore.EscOwned) return; // a NOWT screen (Controls) handles its own Esc
+            if (GroundControlCompat.CommanderActive) return; // Ground Control's Commander view handles its own Esc
 
             var settings = Object.FindObjectOfType<SettingsMenu>();
             bool inMission = state == GameState.SinglePlayer || state == GameState.Multiplayer;

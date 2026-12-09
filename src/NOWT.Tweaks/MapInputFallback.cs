@@ -29,6 +29,7 @@ namespace NOWT.Tweaks
             {
                 if (!Plugin.Cfg.MapMouseFallback.Value || !DynamicMap.mapMaximized || GameManager.playerInput == null) return;
                 if (GameManager.gameState == GameState.Editor) return;
+                if (GroundControlCompat.CommanderActive) return; // its tactical map has its own mouse controls
                 var player = GameManager.playerInput;
 
                 float scroll = Input.mouseScrollDelta.y;
