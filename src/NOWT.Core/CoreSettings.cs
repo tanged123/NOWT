@@ -6,7 +6,7 @@ namespace NOWT
     internal class CoreSettings
     {
         public ConfigEntry<bool> AllowInMultiplayer, DeferToUiPlus, FixBindConflicts, LimitHudWidth, GroundControlIntegration,
-            AceCombatReloadsIntegration, AcesHighIntegration;
+            AceCombatReloadsIntegration, AcesHighIntegration, ShareHudWithUiPlus;
         public ConfigEntry<float> HudScale, MaxHudAspect;
 
         public CoreSettings(ConfigFile cfg)
@@ -40,6 +40,9 @@ namespace NOWT
             AceCombatReloadsIntegration = cfg.Bind(m, "Ace Combat Reloads Integration", true,
                 "With Ace Combat Reloads installed: NOWT's weapons panel shows each weapon's and countermeasure's reload reserve (\"12+24\") " +
                 "and a reload progress bar, which the mod otherwise draws only on the game's own HUD that NOWT replaces.");
+            ShareHudWithUiPlus = cfg.Bind(m, "Share HUD With UI Plus", false,
+                "With UI Plus installed and Defer To UI Plus on: instead of turning NOWT's HUD and screens off entirely, UI Plus styles the game's HUD and NOWT keeps " +
+                "only the parts ticked under '4. With UI Plus' in nowt.ui.cfg (by default its spawn and hangar screens). Hide whatever you keep from NOWT in UI Plus's layout editor so it isn't drawn twice.");
             AcesHighIntegration = cfg.Bind(m, "NO Aces High Integration", true,
                 "With NO Aces High installed: while its squadron health bars show along the bottom, NOWT's bottom panels (weapons, minimap, action log...) rise above them, " +
                 "and while its threat gauge shows at the top centre, NOWT's target camera moves below it. NO Aces High's own settings are not changed.");

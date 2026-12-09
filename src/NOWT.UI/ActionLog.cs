@@ -45,7 +45,7 @@ namespace NOWT.UI
             root = Ui.Place(Ui.Rect("ActionLog", parent), bc, bc, new Vector2(0, Bottom), new Vector2(900, 200));
         }
 
-        internal static bool Enabled => Plugin.Cfg.HudActionLog.Value && Plugin.Cfg.NewHud.Value && !UiPlusCompat.OwnsHud;
+        internal static bool Enabled => Plugin.Cfg.HudActionLog.Value && Plugin.Cfg.NewHud.Value && HudShare.Runs(Plugin.Cfg.KeepFeeds);
 
         private static AircraftActionsReport box;
         private static CanvasGroup boxGroup;

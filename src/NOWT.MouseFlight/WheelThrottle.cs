@@ -152,7 +152,7 @@ namespace NOWT.MouseFlight
 
         public static void Draw()
         {
-            if (Event.current.type != EventType.Repaint || !IsLive || !Plugin.Cfg.ShowThrottleReadout.Value || Cursor.visible || UiPlusCompat.OwnsHud) return;
+            if (Event.current.type != EventType.Repaint || !IsLive || !Plugin.Cfg.ShowThrottleReadout.Value || Cursor.visible || UiPlusCompat.OwnsHud || UiPlusCompat.Shared) return;
             if (style == null)
                 style = new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
             string text = Hovering

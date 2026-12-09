@@ -120,7 +120,7 @@ namespace NOWT.UI
             map = null;
             hq = null;
             if (!Plugin.Cfg.SpawnScreen.Value || !Plugin.Cfg.NewHud.Value) return false;
-            if (UiPlusCompat.OwnsHud || !Plugin.AllowedHere()) return false;
+            if (!HudShare.Runs(Plugin.Cfg.KeepSpawnScreen) || !Plugin.AllowedHere()) return false;
             if (!DynamicMap.mapMaximized || GameplayUI.GameIsPaused) return false;
             if (GameManager.GetLocalAircraft(out Aircraft ac) && ac != null && !ac.disabled) return false;
             if (!GameManager.GetLocalHQ(out hq) || hq == null) return false;
