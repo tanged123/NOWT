@@ -5,7 +5,8 @@ namespace NOWT
     /// <summary>Settings shared by every module (BepInEx/config/nowt.core.cfg).</summary>
     internal class CoreSettings
     {
-        public ConfigEntry<bool> AllowInMultiplayer, DeferToUiPlus, FixBindConflicts, LimitHudWidth, GroundControlIntegration;
+        public ConfigEntry<bool> AllowInMultiplayer, DeferToUiPlus, FixBindConflicts, LimitHudWidth, GroundControlIntegration,
+            AceCombatReloadsIntegration;
         public ConfigEntry<float> HudScale, MaxHudAspect;
 
         public CoreSettings(ConfigFile cfg)
@@ -36,6 +37,9 @@ namespace NOWT
             GroundControlIntegration = cfg.Bind(m, "Ground Control Integration", true,
                 "With Ground Control (RTS) installed: NOWT stands down in its Commander view (no mouse aim, HUD, Esc, map or camera handling) " +
                 "and leaves Ground Control's Toggle Commander key to it when a NOWT key is the same (F8 by default for both).");
+            AceCombatReloadsIntegration = cfg.Bind(m, "Ace Combat Reloads Integration", true,
+                "With Ace Combat Reloads installed: NOWT's weapons panel shows each weapon's and countermeasure's reload reserve (\"12+24\") " +
+                "and a reload progress bar, which the mod otherwise draws only on the game's own HUD that NOWT replaces.");
         }
     }
 }
