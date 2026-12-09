@@ -26,7 +26,7 @@ namespace NOWT.UI
     {
         private const float W = 220, H = 260, Disc = 200, RMax = 96, MaxShown = 6;
         private const float Right = 73f, Top = 16f, Gap = 16f;
-        private const float MapInset = 32f; // both minimaps sit 32 from the bottom-right corner
+        private const float MapInset = 32f; // both minimaps sit 32 from the bottom-right corner of the bottom dock
         private static readonly Vector2 Center = new Vector2(W / 2f, -(54 + Disc / 2f)); // from the card's top-left
 
         private readonly RectTransform root;
@@ -192,7 +192,7 @@ namespace NOWT.UI
             bool v2 = Plugin.Cfg.HudMinimapV2.Value;
             float mapW = v2 ? MinimapV2.W : MinimapFrame.W, mapH = v2 ? MinimapV2.H : MinimapFrame.H;
             float right = HudLayoutMath.TopRightInsetClearOf(
-                parent.rect.height, Top, H, Right, MapInset, mapH, MapInset, mapW, Gap);
+                parent.rect.height, Top, H, Right, MapInset + HudRoot.BottomInset, mapH, MapInset, mapW, Gap);
             if (!Mathf.Approximately(root.anchoredPosition.x, -right))
                 root.anchoredPosition = new Vector2(-right, -Top);
         }

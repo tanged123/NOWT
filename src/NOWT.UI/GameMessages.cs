@@ -52,7 +52,7 @@ namespace NOWT.UI
         private int shownCount = -1;
         private Entry shownNewest;
 
-        /// <summary>Top of the stack in reference px above the screen bottom; 0 while nothing shows.</summary>
+        /// <summary>Top of the stack in reference px above the screen bottom (bottom dock lift included); 0 while nothing shows.</summary>
         public float Top { get; private set; }
 
         public GameMessages(Transform parent)
@@ -161,9 +161,9 @@ namespace NOWT.UI
             for (int i = entries.Count - 1; i >= 0 && shown.Count < Max; i--)
                 if (entries[i].start <= now) shown.Add(entries[i]); // shown[0] = newest
 
-            // Stand on the minimap that is showing.
+            // Stand on the minimap that is showing, wherever the bottom dock has raised it (NO Aces High).
             float mapH = Plugin.Cfg.HudMinimapV2.Value ? MinimapV2.H : MinimapFrame.H;
-            float baseY = MapBottom + mapH + AboveMap;
+            float baseY = HudRoot.BottomInset + MapBottom + mapH + AboveMap;
             if (root.anchoredPosition.y != baseY) root.anchoredPosition = new Vector2(root.anchoredPosition.x, baseY);
 
             Entry newest = shown.Count > 0 ? shown[0] : null;
