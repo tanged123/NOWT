@@ -58,7 +58,7 @@ namespace NOWT.MouseFlight
         private static void HotkeysTick()
         {
             var cfg = Cfg;
-            if (cfg.ToggleKey.Value.IsDown())
+            if (cfg.ToggleKey.Value.IsDown() && !GroundControlCompat.ClaimsKey(cfg.ToggleKey.Value, "mouse aim toggle"))
             {
                 cfg.Enabled.Value = !cfg.Enabled.Value;
                 Log.LogInfo($"Mouse aim {(cfg.Enabled.Value ? "enabled" : "disabled")}");
