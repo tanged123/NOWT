@@ -44,10 +44,36 @@ namespace NOWT.UI
         private static readonly List<CanvasGroup> threatGroups = new List<CanvasGroup>();
         private static CombatHUD forHud;
         private static UnityEngine.Object forApps;
+        private static Aircraft forAircraft;
         private static bool hidden;
+
+        /// <summary>Set when the game (or a mod) rebuilds the local player's HUD: collect everything again.</summary>
+        internal static bool Dirty;
+
+        private const float ScanEvery = 2f;
+        private static float nextScan;
+        private static int lastAppCount = -1;
 
         public static void Hide()
         {
+            // The game builds HUD parts per aircraft, and mods swap them (RAH-72 Pushout replaces HUD apps on
+            // spawn), so looking only when the HUD singletons change let a respawned or swapped HUD show through
+            // NOWT's. Collect again when the aircraft changes, the HUD is rebuilt, or the set of HUD apps changes.
+            GameManager.GetLocalAircraft(out Aircraft ac);
+            bool again = Dirty || ac != forAircraft || Stale(weaponGroups) || Stale(flightGroups);
+            if (!again && Time.unscaledTime >= nextScan)
+            {
+                nextScan = Time.unscaledTime + ScanEvery;
+                again = AppCountChanged();
+            }
+            if (again)
+            {
+                Dirty = false;
+                forAircraft = ac;
+                forHud = null;
+                forApps = null;
+            }
+
             var hud = SceneSingleton<CombatHUD>.i;
             if (hud != null && hud != forHud)
             {
@@ -61,6 +87,7 @@ namespace NOWT.UI
             {
                 forApps = apps;
                 CollectFlight();
+                lastAppCount = CountApps();
             }
 
             SetAlpha(weaponGroups, Plugin.Cfg.HudHideGameWeapons.Value ? 0f : 1f);
@@ -68,6 +95,28 @@ namespace NOWT.UI
             SetEnabled(backdrops, !Plugin.Cfg.HudHideBackdrops.Value);
             SetAlpha(threatGroups, Plugin.Cfg.HudHideGameThreats.Value && Plugin.Cfg.HudMissileRadar.Value ? 0f : 1f);
             hidden = true;
+        }
+
+        /// <summary>True if something collected has since been destroyed (its HUD was rebuilt).</summary>
+        private static bool Stale(List<CanvasGroup> groups)
+        {
+            foreach (CanvasGroup g in groups) if (g == null) return true;
+            return false;
+        }
+
+        private static int CountApps()
+        {
+            try { return UnityEngine.Object.FindObjectsOfType<HUDApp>(true).Length; }
+            catch { return -1; }
+        }
+
+        private static bool AppCountChanged()
+        {
+            int n = CountApps();
+            if (n == lastAppCount) return false;
+            if (lastAppCount >= 0) Plugin.Log.LogInfo($"HUD: the game's HUD apps changed ({lastAppCount} → {n}); hiding the replaced ones again.");
+            lastAppCount = n;
+            return true;
         }
 
         public static void Restore()
@@ -222,6 +271,17 @@ namespace NOWT.UI
 
 namespace NOWT.UI
 {
+    /// <summary>
+    /// The game (and mods such as RAH-72 Pushout, which swaps HUD apps here) set up the local player's HUD in
+    /// Aircraft.SetupLocalPlayerAndUI. Runs last, so NOWT hides whatever HUD the others left behind.
+    /// </summary>
+    [HarmonyLib.HarmonyPatch(typeof(Aircraft), "SetupLocalPlayerAndUI")]
+    internal static class HudRebuiltPatch
+    {
+        [HarmonyLib.HarmonyPriority(HarmonyLib.Priority.Last)]
+        private static void Postfix() => GameHudHider.Dirty = true;
+    }
+
     /// <summary>
     /// Gun sight: the game re-enables its grey boresight cross (where the gun points) every frame,
     /// right where the new HUD's nose cross sits. Switch that cross off afterwards, and the green line

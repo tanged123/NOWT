@@ -62,6 +62,9 @@ namespace NOWT.UI
         private static Hit quitHit, classicHit;
         private class LinkBtn { public Image bg; public TextMeshProUGUI label; public Hit hit; }
         private static readonly List<LinkBtn> linkBtns = new List<LinkBtn>();
+        private class ModBtn { public string Name; public Image bg; public TextMeshProUGUI label; public Hit hit; }
+        private static readonly List<ModBtn> modBtns = new List<ModBtn>(); // buttons other mods put on the game's menu
+        private static int modBtnsBuiltFor = -1;
         private static TextMeshProUGUI hideLabel;
         private static Image hideBg;
         private static Hit hideHit;
@@ -146,6 +149,8 @@ namespace NOWT.UI
         private static void Build()
         {
             root = MenuKit.Canvas("NOWT.MainMenu", 120);
+            modBtns.Clear();
+            modBtnsBuiltFor = -1;
             Transform t = root.transform;
 
             shade = Ui.Rect("Shade", t).gameObject.AddComponent<StopShade>();
@@ -298,6 +303,29 @@ namespace NOWT.UI
             return box;
         }
 
+        // ---------- other mods' menu buttons ----------
+
+        // One small row per button another mod added to the game's main menu (UI Plus, Ground Control, ...).
+        // Clicking it goes back to the game's menu and clicks that button there. Rebuilt when the list changes.
+        private static void SyncModButtons()
+        {
+            IReadOnlyList<ModMenuButtons.Entry> found = ModMenuButtons.Found;
+            if (found.Count == modBtnsBuiltFor) return;
+            foreach (ModBtn b in modBtns) UnityEngine.Object.Destroy(b.bg.gameObject);
+            modBtns.Clear();
+            foreach (ModMenuButtons.Entry e in found)
+            {
+                var b = new ModBtn { Name = e.Name };
+                b.bg = MenuKit.Box(menuGroup, "ModButton", 80, 0, 460, 24, Color.clear);
+                b.label = MenuKit.Label(b.bg.transform, "Label", 14, MenuKit.Body, 24, 0, 436, 24);
+                b.label.text = $"<cspace=0.08em>{e.Label.ToUpperInvariant()} ›</cspace>";
+                string name = e.Name;
+                b.hit = MenuKit.Hit(b.bg, () => MainMenuWorld.GoModButton(name));
+                modBtns.Add(b);
+            }
+            modBtnsBuiltFor = found.Count;
+        }
+
         // ---------- paint ----------
 
         private static void Paint()
@@ -331,6 +359,13 @@ namespace NOWT.UI
             quitBg.color = quitHit.hover ? MenuKit.A(MenuKit.Orange, 0.18f) : MenuKit.Card;
             quitLabel.color = quitHit.hover ? MenuKit.Orange : MenuKit.Body;
             y += 52 + 10;
+            SyncModButtons();
+            foreach (ModBtn b in modBtns)
+            {
+                MenuKit.Move(b.bg.rectTransform, 80, y, 460, 24);
+                b.label.color = b.hit.hover ? MenuKit.Text : MenuKit.Body;
+                y += 24 + 4;
+            }
             MenuKit.Move(classicBg.rectTransform, 80, y, 200, 24);
             classicLabel.color = classicHit.hover ? MenuKit.Text : MenuKit.Dim;
 
