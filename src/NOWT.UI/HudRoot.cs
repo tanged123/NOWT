@@ -34,6 +34,8 @@ namespace NOWT.UI
         private static HeliHud heli;
         private static LaserSight laserSight;
         private static BombSight bombSight;
+        private static RectTransform bottomDock, topDock;
+        private static float bottomInset, topInset;
         private static bool failed;
 
         /// <summary>Called every frame after the cameras have moved (Runner.LateUpdate).</summary>
@@ -53,6 +55,7 @@ namespace NOWT.UI
                 if (!root.activeSelf) root.SetActive(true);
                 Visible = true;
 
+                UpdateDocks();
                 heli.Update(ac);    // first: flight data (and NOWT-MouseFlight's crosshair, later) read HeliHud.Active
                 laserSight.Update();
                 bombSight.Update(ac);
@@ -79,7 +82,7 @@ namespace NOWT.UI
                     minimap.Update(ac);
                 }
                 missileRadar.Update(ac);
-                damage.Lift = Feeds.MessagesTop; // the diagram sits above the game message stack while it shows
+                damage.Lift = Feeds.MessagesTop - bottomInset; // the diagram sits above the game message stack while it shows (its slot is in the bottom dock)
                 damage.Update(ac);
                 killFeed.Update();
                 actionLog.Update();
@@ -152,21 +155,53 @@ namespace NOWT.UI
             throttle = new ThrottleBar(t);
             flightData = new FlightDataPanel(t);
             funds = new FundsCounter(t);
-            weapons = new WeaponsPanel(t);
             capacitor = new CapacitorCard(t);
-            gear = new GearCard(t);
-            nozzle = new NozzleCard(t);
             brake = new BrakeCard(t);
             objectives = new ObjectiveMarkers(t);
-            minimap = new MinimapFrame(t);
-            minimapV2 = new MinimapV2(t);
+            // Panels along the bottom edge live in a dock that rises when another mod draws along the bottom
+            // (NO Aces High's health bars), so they never sit under it.
+            bottomDock = Dock(t, "BottomDock");
+            weapons = new WeaponsPanel(bottomDock);
+            gear = new GearCard(bottomDock);
+            nozzle = new NozzleCard(bottomDock);
+            minimap = new MinimapFrame(bottomDock);
+            minimapV2 = new MinimapV2(bottomDock);
+            damage = new StatusDisplayMover(bottomDock);
+            actionLog = new ActionLog(bottomDock);
             missileRadar = new MissileRadar(t);
-            damage = new StatusDisplayMover(t);
             rangeBar = new RangeBar(t);
             killFeed = new KillFeed(t);
-            actionLog = new ActionLog(t);
-            targetCam = new TargetCamPanel(t);
+            // The target camera hangs from the top centre; its dock drops when another mod draws there
+            // (NO Aces High's threat gauge).
+            topDock = Dock(t, "TopDock");
+            targetCam = new TargetCamPanel(topDock);
             Plugin.Log.LogInfo($"HUD built (font: {(Ui.Font != null ? Ui.Font.name : "none")}).");
+        }
+
+        /// <summary>A full-size container whose bottom or top edge moves in to clear another mod's HUD piece.</summary>
+        private static RectTransform Dock(Transform parent, string name)
+        {
+            RectTransform rt = Ui.Fill(Ui.Rect(name, parent));
+            return rt;
+        }
+
+        /// <summary>Ease the docks to clear what other mods draw along the bottom and top centre this frame.</summary>
+        private static void UpdateDocks()
+        {
+            float canvasH = HudCanvas.Rect != null ? HudCanvas.Rect.rect.height : HudLayoutMath.RefHeight;
+            float wantBottom = ForeignHudMath.BottomInset(AcesHighCompat.HealthTop, AcesHighCompat.BottomBand, canvasH);
+            float wantTop = ForeignHudMath.TopInset(AcesHighCompat.ThreatBottom, AcesHighCompat.TopBand, canvasH);
+            float ease = 1f - Mathf.Exp(-10f * Time.unscaledDeltaTime);
+            bottomInset = Ease(bottomInset, wantBottom, ease);
+            topInset = Ease(topInset, wantTop, ease);
+            bottomDock.offsetMin = new Vector2(0f, bottomInset);
+            topDock.offsetMax = new Vector2(0f, -topInset);
+        }
+
+        private static float Ease(float from, float to, float t)
+        {
+            float v = Mathf.Lerp(from, to, t);
+            return Mathf.Abs(v - to) < 0.5f ? to : v;
         }
 
         /// <summary>World point → position on the HUD canvas. False if behind the camera.</summary>
