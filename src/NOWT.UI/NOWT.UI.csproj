@@ -1,3 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Settings and references are in Directory.Build.props; this module also references NOWT.Core. -->
+  <ItemGroup>
+    <!-- Settings › Social: block lists (Steam IDs) and the text to speech test. -->
+    <Reference Include="com.rlabrecque.steamworks.net"><HintPath>$(ManagedDir)com.rlabrecque.steamworks.net.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UniTask"><HintPath>$(ManagedDir)UniTask.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
 </Project>

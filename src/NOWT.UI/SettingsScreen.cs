@@ -12,19 +12,20 @@ using UnityEngine.UI;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Style C Settings › Controls and Settings › Key Bindings (design canvas "NOWT Main Menu", artboards
-    /// Main and Bindings). Opens in place of the game's Controls tab wherever the game's settings menu is
-    /// (main menu, pause menu, the NOWT menu world); the other tabs hand back to the game's settings menu.
+    /// Style C Settings (design canvas "NOWT Main Menu": artboards Controls, Gameplay, Audio, Graphics, HUD,
+    /// Social, Accessibility and Bindings). Opens in place of the game's settings menu wherever it is (main menu,
+    /// pause menu, the NOWT menu world), on the tab the game asked for. Only options the game's own tabs show
+    /// (screens/base-game-settings.md), plus NOWT's on Controls; changes are staged until Apply. A tab this
+    /// screen doesn't know hands back to the game's settings menu.
     ///
-    /// Controls: the game's own control options (the PlayerPrefs its ControlsMenu writes, slider ranges read
-    /// from that menu's prefab) and NOWT's, staged until Apply. Key Bindings: the game's keyboard and mouse
-    /// binds (Rewired) and NOWT's keys, see BindModel. Joystick and Gamepad open the game's binding editor.
+    /// Key Bindings: the game's keyboard and mouse binds (Rewired) and NOWT's keys, see BindModel. Joystick
+    /// and Gamepad open the game's binding editor. The tabs' option lists are in SettingsTabs.cs.
     /// </summary>
-    internal static class SettingsScreen
+    internal static partial class SettingsScreen
     {
-        // ---------- options (Controls page) ----------
+        // ---------- options ----------
 
-        private enum Kind { Toggle, Slider, Key, Select }
+        private enum Kind { Toggle, Slider, Key, Select, Button, Color, Text, Entry, Note }
 
         private abstract class Opt
         {
@@ -32,8 +33,19 @@ namespace NOWT.UI
             public bool Nowt;
             public Kind Kind;
             public float Min, Max, Step; public int Dec; public string Unit = "";
+            public Func<float, string> Fmt;     // slider value text
             public string[] Options;
             public BindRow Row; // Key
+            public bool Now;                    // acts at once instead of waiting for Apply (theme picker)
+            public bool Indent;                 // sub-option of the row above
+            public Action After;                // run once on Apply when any option with it was changed
+            public Action<object> OnStage;      // stage linked options (VSync and the FPS limit)
+            public Action<object> Live;         // preview while staged (volumes); undone on discard
+            public Func<bool> Enabled;
+            public string BtnText; public Action Click; public bool Twice; // Button: Twice asks again first
+            public Action<string> Commit;       // Text
+            public Action Remove, Profile;      // Entry (block lists)
+            public bool On => Enabled == null || Enabled();
             public abstract object Read();
             public abstract object Default { get; }
             public abstract void Write(object v);
@@ -42,10 +54,12 @@ namespace NOWT.UI
         private sealed class PrefOpt : Opt
         {
             public string Key; public object Def;
+            public bool Int; // a slider stored as an int
             public override object Read()
             {
                 if (Kind == Kind.Toggle) return PlayerPrefs.GetInt(Key, (bool)Def ? 1 : 0) != 0;
                 if (Kind == Kind.Select) return PlayerPrefs.GetInt(Key, (int)Def);
+                if (Int) return (float)PlayerPrefs.GetInt(Key, Mathf.RoundToInt((float)Def));
                 return PlayerPrefs.GetFloat(Key, (float)Def);
             }
             public override object Default => Def;
@@ -53,8 +67,27 @@ namespace NOWT.UI
             {
                 if (Kind == Kind.Toggle) PlayerPrefs.SetInt(Key, (bool)v ? 1 : 0);
                 else if (Kind == Kind.Select) PlayerPrefs.SetInt(Key, (int)v);
+                else if (Int) PlayerPrefs.SetInt(Key, Mathf.RoundToInt((float)v));
                 else PlayerPrefs.SetFloat(Key, (float)v);
             }
+        }
+
+        /// <summary>An option read and written through the game's own code (graphics, volumes, themes).</summary>
+        private sealed class FuncOpt : Opt
+        {
+            public Func<object> Get; public Action<object> Set; public object Def;
+            public override object Read() => Get?.Invoke();
+            public override object Default => Def;
+            public override void Write(object v) => Set?.Invoke(v);
+        }
+
+        /// <summary>A row with no value: a button, a note, a block-list entry, a text field.</summary>
+        private sealed class ActOpt : Opt
+        {
+            public Func<string> Text; // Text kind: current text
+            public override object Read() => Text?.Invoke();
+            public override object Default => null;
+            public override void Write(object v) { }
         }
 
         private sealed class CfgOpt : Opt
@@ -78,15 +111,45 @@ namespace NOWT.UI
             public List<Opt> Opts = new List<Opt>();
         }
 
-        private static readonly List<Group> groups = new List<Group>();
+        private enum STab { Controls, Gameplay, Audio, Graphics, Hud, Social, Accessibility }
+        private static readonly string[] TabLabels = { "CONTROLS", "GAMEPLAY", "AUDIO", "GRAPHICS", "HUD", "SOCIAL", "ACCESSIBILITY" };
+
+        private static readonly Dictionary<STab, List<Group>> tabGroups = new Dictionary<STab, List<Group>>();
+        private static readonly Dictionary<STab, GameObject> tabPrefabs = new Dictionary<STab, GameObject>();
+        private static readonly int[] tabGroupIndex = new int[7];
+        private static STab tab;
+        private static List<Group> groups = new List<Group>();
+        private static int groupIndex { get => tabGroupIndex[(int)tab]; set => tabGroupIndex[(int)tab] = value; }
         private static readonly Dictionary<Opt, object> staged = new Dictionary<Opt, object>();
-        private static int groupIndex;
+        private static readonly Dictionary<Opt, object> liveOrig = new Dictionary<Opt, object>();
 
         private static object Value(Opt o) => staged.TryGetValue(o, out object v) ? v : o.Read();
 
+        /// <summary>Change an option: staged until Apply, or at once for Now options.</summary>
+        private static void Stage(Opt o, object v)
+        {
+            if (o == null || !o.On) return;
+            if (o.Now)
+            {
+                o.Write(v);
+                RebuildTab(tab);
+                Changed();
+                return;
+            }
+            staged[o] = v;
+            o.OnStage?.Invoke(v);
+            if (o.Live != null)
+            {
+                if (!liveOrig.ContainsKey(o)) liveOrig[o] = o.Read();
+                o.Live(v);
+            }
+            confirmDiscard = false;
+        }
+
         private static void BuildOptions(GameObject controlsPrefab)
         {
-            groups.Clear();
+            var groups = new List<Group>();
+            tabGroups[STab.Controls] = groups;
             ControlsMenu cm = controlsPrefab != null ? controlsPrefab.GetComponentInChildren<ControlsMenu>(true) : null;
             Opt GB(string key, bool def, string label, string desc) => new PrefOpt { Key = key, Def = def, Label = label, Desc = desc, Kind = Kind.Toggle };
             Opt GF(string key, float def, string slider, float min, float max, float step, int dec, string unit, string label, string desc)
@@ -148,10 +211,6 @@ namespace NOWT.UI
                 GB("VirtualJoystickInvertPitch", false, "Invert pitch", "Mouse up pitches down."),
                 GF("VirtualJoystickSensitivity", 0.25f, "sensitivitySlider", 0f, 1f, 0.05f, 2, "", "Sensitivity", "How far the stick moves per mouse movement."),
                 GF("VirtualJoystickCentering", 0f, "centeringSlider", 0f, 1f, 0.05f, 1, "", "Centering force", "How fast the stick returns to centre on its own."));
-            Add("HUD Layout", "Size and width of the NOWT HUD on any screen shape",
-                CF(NowtCfg.Core, "2. HUD Layout", "HUD Scale", HudLayoutMath.MinHudScale, HudLayoutMath.MaxHudScale, 0.05f, 2, "x", "HUD scale", "Size of the NOWT HUD. 1 = as designed."),
-                CB(NowtCfg.Core, "2. HUD Layout", "Limit HUD Width", "Limit HUD width", "Ultrawide: keep the HUD in a centred area instead of spreading to the screen edges."),
-                CF(NowtCfg.Core, "2. HUD Layout", "Max HUD Aspect", HudLayoutMath.RefAspect, 4f, 0.05f, 2, ":1", "Max HUD width", "Widest HUD shape when the width is limited: 1.78 = 16:9, 2.39 = 21:9, 3.56 = 32:9."));
             Add("Menus & Input", "Menus, pads and button timing",
                 GB("ControllerMenuNavigation", true, "Controller menu navigation", "Move through menus with a pad or stick."),
                 GB("MenuWeaponSafety", true, "Weapon safety in menus", "Weapons can't fire while a menu is open."),
@@ -159,13 +218,8 @@ namespace NOWT.UI
                 GF("ClickDelay", 0.1f, "clickDelaySlider", 0f, 0.5f, 0.01f, 2, "s", "Button click delay", "Longest press that still counts as a click."),
                 GF("PressDelay", 0.2f, "pressDelaySlider", 0f, 1f, 0.01f, 2, "s", "Button hold delay", "How long a press must last to count as a hold."));
 
-            string[] trackers = Enum.GetNames(typeof(HeadTrackerType));
-            TMP_Dropdown dd = cm != null ? Traverse.Create(cm).Field("selectedHeadTracker").GetValue<TMP_Dropdown>() : null;
-            if (dd != null && dd.options.Count > 0) trackers = dd.options.Select(o => o.text).ToArray();
             Add("Head Tracking", "TrackIR and OpenTrack",
-                GB("UseTrackIR", false, "Use head tracker", "Move the cockpit view with your head."),
-                new PrefOpt { Key = "HeadTrackerType", Def = 0, Label = "Tracker", Desc = "Which head tracker to read.", Kind = Kind.Select, Options = trackers });
-            if (groupIndex >= groups.Count) groupIndex = 0;
+                GB("UseTrackIR", false, "Use head tracker", "Move the cockpit view with your head.")); // the tracker type isn't on the game's menu
         }
 
         // ---------- state ----------
@@ -178,7 +232,7 @@ namespace NOWT.UI
         private static Page page;
         private static SettingsMenu host;
         private static bool hadHost;
-        private static readonly List<(SettingsMenuButton btn, string label, bool controls)> hostTabs = new List<(SettingsMenuButton, string, bool)>();
+        private static readonly List<(SettingsMenuButton btn, string label, STab? tab)> hostTabs = new List<(SettingsMenuButton, string, STab?)>();
         private static SettingsMenuButton pendingTab;
         private static SettingsMenu pendingTabHost;
         private static int pendingTabFrame;
@@ -194,31 +248,36 @@ namespace NOWT.UI
 
         public static bool Dirty => staged.Count > 0 || BindModel.Dirty;
 
-        /// <summary>Open in place of the game's Controls tab of this settings menu.</summary>
-        public static void Open(SettingsMenu settings)
+        /// <summary>Open in place of this settings menu, on the given tab.</summary>
+        public static void Open(SettingsMenu settings, GameObject tabPrefab)
         {
+            STab start = TabOf(tabPrefab) ?? STab.Controls;
+            if (IsOpen && host == settings) { SetTab(start); return; }
             try
             {
                 BindFixer.Restore(); // show and save the game's real binds, never the ones freed for flying
                 host = settings;
                 hadHost = settings != null;
                 hostTabs.Clear();
-                GameObject controlsPrefab = null;
+                tabPrefabs.Clear();
                 if (settings != null)
                 {
                     foreach (SettingsMenuButton b in settings.GetComponentsInChildren<SettingsMenuButton>(true))
                     {
                         if (b == null || b.MenuPrefab == null) continue;
-                        bool ctl = b.MenuPrefab.GetComponentInChildren<ControlsMenu>(true) != null;
-                        if (ctl) controlsPrefab = b.MenuPrefab;
-                        hostTabs.Add((b, TabName(b.MenuPrefab), ctl));
+                        STab? t = TabOf(b.MenuPrefab);
+                        if (t.HasValue && !tabPrefabs.ContainsKey(t.Value)) tabPrefabs[t.Value] = b.MenuPrefab;
+                        hostTabs.Add((b, t.HasValue ? TabLabels[(int)t.Value] : b.MenuPrefab.name.Replace("Menu", "").ToUpperInvariant(), t));
                     }
                     hostTabs.Sort((a, b) => a.btn.transform.GetSiblingIndex().CompareTo(b.btn.transform.GetSiblingIndex()));
                     settings.gameObject.SetActive(false);
                 }
                 BindModel.Build();
-                BuildOptions(controlsPrefab);
+                tabGroups.Clear();
                 staged.Clear();
+                liveOrig.Clear();
+                hsvCache.Clear();
+                BuildOptions(tabPrefabs.TryGetValue(STab.Controls, out GameObject cp) ? cp : null);
                 tabsStale = true; // tab buttons belong to this settings menu
                 confirmDiscard = false;
                 query = "";
@@ -228,26 +287,90 @@ namespace NOWT.UI
                 if (search != null) search.SetTextWithoutNotify("");
                 root.SetActive(true);
                 CursorManager.SetFlag(CursorFlags.GameMenu, value: true);
-                layoutDirty = true;
-                Plugin.Log.LogInfo($"Controls screen opened ({BindModel.Rows.Count} binds, {BindModel.ClashTotal} conflicts).");
+                SetTab(start);
+                Plugin.Log.LogInfo($"Settings screen opened on {start} ({BindModel.Rows.Count} binds, {BindModel.ClashTotal} conflicts).");
             }
             catch (Exception e)
             {
                 failed = true;
-                Plugin.Log.LogError($"Controls screen failed to open, using the game's: {e}");
+                Plugin.Log.LogError($"Settings screen failed to open, using the game's: {e}");
                 if (root != null) root.SetActive(false);
                 if (settings != null) settings.gameObject.SetActive(true);
             }
         }
 
-        private static string TabName(GameObject prefab)
+        /// <summary>Which of this screen's tabs a game settings tab is, by the menu component on its prefab.</summary>
+        private static STab? TabOf(GameObject prefab)
         {
-            if (prefab.GetComponentInChildren<GraphicsMenu>(true) != null) return "GRAPHICS";
-            if (prefab.GetComponentInChildren<AudioMenu>(true) != null) return "AUDIO";
-            if (prefab.GetComponentInChildren<GameplayMenu>(true) != null) return "GAMEPLAY";
-            if (prefab.GetComponentInChildren<ControlsMenu>(true) != null) return "CONTROLS";
-            if (prefab.GetComponentInChildren<AccessibilityMenu>(true) != null) return "ACCESSIBILITY";
-            return prefab.name.Replace("Menu", "").ToUpperInvariant();
+            if (prefab == null) return null;
+            if (prefab.GetComponentInChildren<ControlsMenu>(true) != null) return STab.Controls;
+            if (prefab.GetComponentInChildren<GameplayMenu>(true) != null) return STab.Gameplay;
+            if (prefab.GetComponentInChildren<AudioMenu>(true) != null) return STab.Audio;
+            if (prefab.GetComponentInChildren<GraphicsMenu>(true) != null) return STab.Graphics;
+            if (prefab.GetComponentInChildren<HUDSettings>(true) != null) return STab.Hud;
+            if (prefab.GetComponentInChildren<ChatSettings>(true) != null) return STab.Social;
+            if (prefab.GetComponentInChildren<AccessibilityMenu>(true) != null) return STab.Accessibility;
+            return null;
+        }
+
+        /// <summary>Whether this screen stands in for a game settings tab.</summary>
+        public static bool Handles(GameObject tabPrefab) => TabOf(tabPrefab).HasValue;
+
+        private static void SetTab(STab t)
+        {
+            KeyCapture.Cancel();
+            try { EnsureTab(t); }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError($"Settings tab {t} failed, using the game's: {e}");
+                var hb = hostTabs.FirstOrDefault(h => h.tab == t).btn;
+                if (hb != null) { failedTabs.Add(t); OpenHostTab(hb); return; }
+                t = STab.Controls;
+            }
+            tab = t;
+            groups = tabGroups.TryGetValue(t, out List<Group> g) ? g : new List<Group>();
+            if (groupIndex >= groups.Count) groupIndex = 0;
+            page = Page.Controls;
+            armed = null;
+            confirmDiscard = false;
+            layoutDirty = true;
+            ScrollTop();
+        }
+
+        private static readonly HashSet<STab> failedTabs = new HashSet<STab>();
+        public static bool TabFailed(GameObject tabPrefab) { STab? t = TabOf(tabPrefab); return t.HasValue && failedTabs.Contains(t.Value); }
+
+        private static void EnsureTab(STab t)
+        {
+            if (tabGroups.ContainsKey(t)) return;
+            tabPrefabs.TryGetValue(t, out GameObject p);
+            var list = new List<Group>();
+            switch (t)
+            {
+                case STab.Controls: BuildOptions(p); return;
+                case STab.Gameplay: BuildGameplay(list, p); break;
+                case STab.Audio: BuildAudio(list, p); break;
+                case STab.Graphics: BuildGraphics(list, p); break;
+                case STab.Hud: BuildHud(list, p); break;
+                case STab.Social: BuildSocial(list, p); break;
+                case STab.Accessibility: BuildAccessibility(list, p); break;
+            }
+            tabGroups[t] = list;
+        }
+
+        /// <summary>Rebuild a tab's options (a theme switched, a player unblocked); drops staged values of options that went away.</summary>
+        private static void RebuildTab(STab t)
+        {
+            tabGroups.Remove(t);
+            EnsureTab(t);
+            var all = new HashSet<Opt>(tabGroups.Values.SelectMany(l => l).SelectMany(g => g.Opts));
+            foreach (Opt o in staged.Keys.ToList()) if (!all.Contains(o)) staged.Remove(o);
+            if (tab == t)
+            {
+                groups = tabGroups[t];
+                if (groupIndex >= groups.Count) groupIndex = Mathf.Max(0, groups.Count - 1);
+            }
+            layoutDirty = true;
         }
 
         /// <summary>Hide the screen. closeHost: also close the game's settings menu it stood in for.</summary>
@@ -288,14 +411,17 @@ namespace NOWT.UI
                     layoutDirty = true;
                 }
                 if (!root.activeSelf) return;
-                if (hadHost && host == null) { BindModel.Discard(); staged.Clear(); Close(false); return; } // its scene went away
+                if (hadHost && host == null) { Discard(); Close(false); return; } // its scene went away
+                if (armed != null && Time.unscaledTime > armedUntil) armed = null;
 
                 NowtCore.EscOwnedFrame = Time.frameCount;
                 bool used = KeyCapture.Tick();
                 if (!KeyCapture.Active) { listeningOpt = null; listeningBind = (null, -1); }
                 if (!used && Input.GetKeyDown(KeyCode.Escape))
                 {
+                    OptRow fr = optRows.FirstOrDefault(x => x.field != null && x.field.isFocused);
                     if (search != null && search.isFocused) search.DeactivateInputField();
+                    else if (fr != null) fr.field.DeactivateInputField();
                     else Back();
                     NowtCore.EscOwnedFrame = Time.frameCount;
                 }
@@ -339,27 +465,46 @@ namespace NOWT.UI
         private static void Apply()
         {
             KeyCapture.Cancel();
-            bool prefs = false;
+            if (search != null && search.isFocused) search.DeactivateInputField();
+            bool prefs = false, theme = false;
+            var after = new List<Action>();
             foreach (var kv in staged)
             {
-                kv.Key.Write(kv.Value);
+                try { kv.Key.Write(kv.Value); }
+                catch (Exception e) { Plugin.Log.LogWarning($"Setting {kv.Key.Label}: {e.Message}"); }
                 if (kv.Key is PrefOpt) prefs = true;
+                if (kv.Key.Kind == Kind.Color) theme = true;
+                if (kv.Key.After != null && !after.Contains(kv.Key.After)) after.Add(kv.Key.After);
             }
-            staged.Clear();
             if (prefs)
             {
-                PlayerPrefs.Save();
                 PlayerSettings.LoadPrefs();
                 PlayerSettings.ApplyPrefs();
             }
+            foreach (Action a in after) // they read the staged values (theme colours), so before clearing them
+            {
+                try { a(); }
+                catch (Exception e) { Plugin.Log.LogWarning($"Applying settings: {e}"); }
+            }
+            PlayerPrefs.Save();
+            staged.Clear();
+            liveOrig.Clear();
+            hsvCache.Clear();
             BindModel.Apply();
+            if (theme && tabGroups.ContainsKey(STab.Accessibility)) RebuildTab(STab.Accessibility);
             Changed();
             Say("SAVED");
         }
 
         private static void Discard()
         {
+            foreach (var kv in liveOrig) // undo previews (volumes)
+            {
+                try { kv.Key.Live(kv.Value); } catch { /* ignore */ }
+            }
+            liveOrig.Clear();
             staged.Clear();
+            hsvCache.Clear();
             BindModel.Discard();
             Changed();
         }
@@ -400,10 +545,12 @@ namespace NOWT.UI
             foreach (Opt o in g.Opts)
             {
                 if (o is KeyOpt k) BindModel.ResetRow(k.Row);
-                else staged[o] = o.Default;
+                else if (o.Default != null && !o.Now && o.On) { hsvCache.Remove(o); Stage(o, o.Default); }
             }
             Changed();
         }
+
+        private static bool HasDefaults(Group g) => g.Opts.Any(o => o is KeyOpt || (o.Default != null && !o.Now));
 
         private static void ListenOpt(Opt o)
         {
@@ -442,7 +589,7 @@ namespace NOWT.UI
         private static Image backBox, applyBox, headBack;
         private static TMP_InputField search;
 
-        private class Tab { public Image bg, bar; public TextMeshProUGUI label; public Hit hit; public bool on; }
+        private class Tab { public Image bg, bar; public TextMeshProUGUI label; public Hit hit; public bool on; public STab? id; }
         private static readonly List<Tab> tabs = new List<Tab>(), devTabs = new List<Tab>();
 
         private static void Build()
@@ -562,12 +709,28 @@ namespace NOWT.UI
         private class OptRow
         {
             public RectTransform rt;
-            public TextMeshProUGUI label, desc, state, value, keyText, selText, chipText;
-            public Image chip, line, track, knob, sFill, sThumb, keyBg, selPrev, selNext, selMid;
-            public RectTransform toggle, slider, key, select, sTrack;
-            public Hit toggleHit, sliderHit, keyHit, prevHit, nextHit;
+            public TextMeshProUGUI label, desc, state, value, keyText, selText, chipText, btnText, btn2Text;
+            public Image chip, line, track, knob, sFill, sThumb, keyBg, selPrev, selNext, selMid, btn, btn2, swatch;
+            public RectTransform toggle, slider, key, select, sTrack, color;
+            public Hit toggleHit, sliderHit, keyHit, prevHit, nextHit, midHit, btnHit, btn2Hit;
             public GameObject keyFrame;
+            public TMP_InputField field;
+            public Mini[] hsv = new Mini[3];
             public Opt opt;
+        }
+        private class Mini { public RectTransform track; public Image fill, thumb; public TextMeshProUGUI value; public Hit hit; }
+        private static ScrollRect optScroll;
+        private static RectTransform optViewport;
+        private static Image optFade;
+        private static Opt armed;
+        private static float armedUntil;
+        private static readonly Dictionary<Opt, Vector3> hsvCache = new Dictionary<Opt, Vector3>();
+
+        private static void ScrollTop()
+        {
+            if (optScroll == null) return;
+            optScroll.StopMovement();
+            optRowsRoot.anchoredPosition = Vector2.zero;
         }
         private class KeyRef { public Image bg; public TextMeshProUGUI key, action; public Hit hit; public BindRow row; public GameObject frame; }
 
@@ -594,7 +757,18 @@ namespace NOWT.UI
             optTitle = MenuKit.Label(optPanel, "Title", 28, MenuKit.Text, 22, 0, 420, 64);
             optNote = MenuKit.Label(optPanel, "Note", 16, MenuKit.Sub, 440, 0, 438, 64, TextAlignmentOptions.MidlineRight, false);
             MenuKit.Box(optPanel, "Rule", 0, 62, 900, 2, MenuKit.Amber);
-            optRowsRoot = MenuKit.TL(optPanel, "Rows", 0, 64, 900, 600);
+            Image vp = MenuKit.Box(optPanel, "Viewport", 0, 64, 900, 600, Color.clear);
+            vp.raycastTarget = true;
+            vp.gameObject.AddComponent<RectMask2D>();
+            optViewport = vp.rectTransform;
+            optRowsRoot = MenuKit.TL(vp.transform, "Rows", 0, 0, 900, 600);
+            optScroll = vp.gameObject.AddComponent<ScrollRect>();
+            optScroll.content = optRowsRoot;
+            optScroll.viewport = optViewport;
+            optScroll.horizontal = false;
+            optScroll.movementType = ScrollRect.MovementType.Clamped;
+            optScroll.scrollSensitivity = 46f;
+            optFade = MenuKit.Box(optPanel, "More", 0, 0, 900, 3, MenuKit.A(MenuKit.Amber, 0.5f));
             for (int i = 0; i < 10; i++) optRows.Add(MakeOptRow(optRowsRoot));
 
             keyPanel = MenuKit.Box(t, "KeyPanel", 1328, 196, 512, 470, MenuKit.Panel).rectTransform;
@@ -644,7 +818,7 @@ namespace NOWT.UI
             // toggle
             r.toggle = MenuKit.TL(r.rt, "Toggle", 768, 11, 110, 44);
             Image th = Ui.Image(r.toggle, "Hit", Color.clear); Ui.Fill(th.rectTransform);
-            r.toggleHit = MenuKit.Hit(th, () => { if (r.opt != null) { staged[r.opt] = !(bool)Value(r.opt); Changed(); } });
+            r.toggleHit = MenuKit.Hit(th, () => { if (r.opt != null) { Stage(r.opt, !(bool)Value(r.opt)); Changed(); } });
             r.state = MenuKit.Label(r.toggle, "State", 13, MenuKit.Dim, 0, 0, 46, 44, TextAlignmentOptions.MidlineRight);
             r.track = MenuKit.Box(r.toggle, "Track", 58, 10, 52, 24, MenuKit.Line);
             r.knob = MenuKit.Box(r.track.transform, "Knob", 3, 3, 22, 18, MenuKit.Dim);
@@ -656,7 +830,8 @@ namespace NOWT.UI
             MenuKit.Box(r.slider, "Track", 0, 9, 226, 6, MenuKit.Line);
             r.sFill = MenuKit.Box(r.slider, "Fill", 0, 9, 0, 6, MenuKit.Blue);
             r.sThumb = MenuKit.Box(r.slider, "Thumb", 0, 2, 12, 20, MenuKit.Amber);
-            r.value = MenuKit.Label(r.slider, "Value", 18, MenuKit.Text, 240, 0, 60, 24, TextAlignmentOptions.MidlineRight);
+            r.value = MenuKit.Label(r.slider, "Value", 18, MenuKit.Text, 232, 0, 68, 24, TextAlignmentOptions.MidlineRight);
+            r.value.enableAutoSizing = true; r.value.fontSizeMin = 11; r.value.fontSizeMax = 18;
             r.sliderHit = MenuKit.Hit(sh, null);
             r.sliderHit.drag = e => SlideTo(r, e);
 
@@ -674,26 +849,63 @@ namespace NOWT.UI
             Chevron(r.selPrev.transform, 20, 22, true, MenuKit.Amber, 0.8f);
             r.selMid = MenuKit.Box(r.select, "Mid", 44, 0, 212, 44, MenuKit.CardStrong);
             r.selText = MenuKit.Label(r.selMid.transform, "Text", 20, MenuKit.Text, 0, 0, 212, 44, TextAlignmentOptions.Center);
+            r.selText.enableAutoSizing = true; r.selText.fontSizeMin = 12; r.selText.fontSizeMax = 20;
             r.selNext = MenuKit.Box(r.select, "Next", 260, 0, 40, 44, MenuKit.Card);
             Chevron(r.selNext.transform, 20, 22, false, MenuKit.Amber, 0.8f);
             r.prevHit = MenuKit.Hit(r.selPrev, () => Cycle(r, -1));
             r.nextHit = MenuKit.Hit(r.selNext, () => Cycle(r, 1));
-            MenuKit.Hit(r.selMid, () => Cycle(r, 1));
+            r.midHit = MenuKit.Hit(r.selMid, () => Cycle(r, 1));
+
+            // button (also the two block-list buttons: btn2 is PROFILE, btn is REMOVE)
+            r.btn = MenuKit.Box(r.rt, "Button", 578, 0, 300, 44, MenuKit.Card);
+            r.btnText = MenuKit.Label(r.btn.transform, "Text", 17, MenuKit.Text, 0, 0, 300, 44, TextAlignmentOptions.Center);
+            r.btnHit = MenuKit.Hit(r.btn, () => Press(r));
+            r.btn2 = MenuKit.Box(r.rt, "Button2", 578, 0, 140, 44, MenuKit.Card);
+            r.btn2Text = MenuKit.Label(r.btn2.transform, "Text", 15, MenuKit.Text, 0, 0, 140, 44, TextAlignmentOptions.Center);
+            r.btn2Text.text = Spaced("PROFILE", 0.08f);
+            r.btn2Hit = MenuKit.Hit(r.btn2, () => { if (r.opt?.Profile != null) r.opt.Profile(); });
+
+            // text field (theme name, colour hex)
+            r.field = MenuKit.Field(r.rt, 578, 0, 300, 44, "");
+            r.field.textViewport.offsetMin = new Vector2(14, 4);
+            r.field.onEndEdit.AddListener(s => FieldDone(r, s));
+
+            // colour: swatch, hex field (r.field) and hue / saturation / value sliders, 0-255 like the game's
+            r.color = MenuKit.TL(r.rt, "Color", 578, 0, 300, 130);
+            r.swatch = MenuKit.Box(r.color, "Swatch", 0, 0, 64, 36, Color.white);
+            MenuKit.Frame(r.swatch.transform, MenuKit.Line, 1f);
+            string[] hsvNames = { "H", "S", "V" };
+            for (int i = 0; i < 3; i++)
+            {
+                var m = new Mini();
+                float y = 48 + i * 28;
+                MenuKit.Label(r.color, "N", 12, MenuKit.Sub, 0, y, 16, 24, TextAlignmentOptions.MidlineLeft).text = hsvNames[i];
+                Image mh = MenuKit.Box(r.color, "Hit", 20, y, 214, 24, Color.clear);
+                m.track = mh.rectTransform;
+                MenuKit.Box(r.color, "Track", 20, y + 9, 214, 6, MenuKit.Line);
+                m.fill = MenuKit.Box(r.color, "Fill", 20, y + 9, 0, 6, MenuKit.Blue);
+                m.thumb = MenuKit.Box(r.color, "Thumb", 20, y + 2, 10, 20, MenuKit.Amber);
+                m.value = MenuKit.Label(r.color, "Value", 15, MenuKit.Text, 240, y, 60, 24, TextAlignmentOptions.MidlineRight);
+                m.hit = MenuKit.Hit(mh, null);
+                int c = i; Mini mm = m;
+                m.hit.drag = e => SlideHsv(r, mm, c, e);
+                r.hsv[i] = m;
+            }
             return r;
         }
 
         private static void SlideTo(OptRow r, PointerEventData e)
         {
             Opt o = r.opt;
-            if (o == null || !RectTransformUtility.ScreenPointToLocalPointInRectangle(r.sTrack, e.position, e.pressEventCamera, out Vector2 p)) return;
+            if (o == null || !o.On || !RectTransformUtility.ScreenPointToLocalPointInRectangle(r.sTrack, e.position, e.pressEventCamera, out Vector2 p)) return;
             Rect rect = r.sTrack.rect;
             float f = Mathf.Clamp01((p.x - rect.xMin) / rect.width);
             float v = Mathf.Lerp(o.Min, o.Max, f);
-            if (o.Step > 0) v = Mathf.Round(v / o.Step) * o.Step;
+            if (o.Step > 0) v = Mathf.Round((v - o.Min) / o.Step) * o.Step + o.Min;
             v = Mathf.Clamp(v, o.Min, o.Max);
             v = (float)Math.Round(v, 4);
-            staged[o] = v;
-            confirmDiscard = false;
+            if (staged.TryGetValue(o, out object old) && old is float of && Mathf.Approximately(of, v)) return;
+            Stage(o, v);
         }
 
         private static void Cycle(OptRow r, int d)
@@ -701,8 +913,66 @@ namespace NOWT.UI
             Opt o = r.opt;
             if (o == null || o.Options == null || o.Options.Length == 0) return;
             int v = ((int)Value(o) + d + o.Options.Length) % o.Options.Length;
-            staged[o] = v;
+            Stage(o, v);
             Changed();
+        }
+
+        private static void Press(OptRow r)
+        {
+            Opt o = r.opt;
+            if (o == null || !o.On) return;
+            if (o.Kind == Kind.Entry) { o.Remove?.Invoke(); return; }
+            if (o.Twice && armed != o) { armed = o; armedUntil = Time.unscaledTime + 4f; return; }
+            armed = null;
+            try { o.Click?.Invoke(); }
+            catch (Exception e) { Plugin.Log.LogWarning($"{o.Label}: {e}"); Say("THAT DIDN'T WORK · SEE THE LOG"); }
+            layoutDirty = true;
+        }
+
+        private static void FieldDone(OptRow r, string s)
+        {
+            Opt o = r.opt;
+            if (o == null || !o.On) return;
+            if (o.Kind == Kind.Text)
+            {
+                s = (s ?? "").Trim();
+                if (s.Length > 0 && s != (string)o.Read()) { try { o.Commit?.Invoke(s); } catch (Exception e) { Plugin.Log.LogWarning($"{o.Label}: {e}"); } }
+                layoutDirty = true;
+                return;
+            }
+            if (o.Kind == Kind.Color)
+            {
+                string hex = (s ?? "").Trim().TrimStart('#');
+                if (ColorUtility.TryParseHtmlString("#" + hex, out Color c) && (hex.Length == 6 || hex.Length == 8))
+                {
+                    if (hex.Length == 6) c.a = ((Color)Value(o)).a;
+                    hsvCache.Remove(o);
+                    Stage(o, c);
+                    Changed();
+                }
+            }
+        }
+
+        private static Vector3 Hsv(Opt o)
+        {
+            if (hsvCache.TryGetValue(o, out Vector3 v)) return v;
+            Color.RGBToHSV((Color)Value(o), out float h, out float s, out float b);
+            return new Vector3(h, s, b);
+        }
+
+        private static void SlideHsv(OptRow r, Mini m, int comp, PointerEventData e)
+        {
+            Opt o = r.opt;
+            if (o != null && !o.On) { Say("BUILT-IN THEME · PRESS NEW THEME TO EDIT A COPY"); return; }
+            if (o == null || !RectTransformUtility.ScreenPointToLocalPointInRectangle(m.track, e.position, e.pressEventCamera, out Vector2 p)) return;
+            Rect rect = m.track.rect;
+            float f = Mathf.Round(Mathf.Clamp01((p.x - rect.xMin) / rect.width) * 255f) / 255f;
+            Vector3 hsv = Hsv(o);
+            hsv[comp] = f;
+            hsvCache[o] = hsv;
+            Color c = Color.HSVToRGB(hsv.x, hsv.y, hsv.z);
+            c.a = ((Color)Value(o)).a;
+            Stage(o, c);
         }
 
         // ----- Bindings page -----
@@ -886,23 +1156,33 @@ namespace NOWT.UI
             foreach (Tab tb in tabs) UnityEngine.Object.Destroy(tb.bg.gameObject);
             tabs.Clear();
             float x = 0;
-            var list = hostTabs.Count > 0 ? hostTabs : new List<(SettingsMenuButton, string, bool)> { (null, "CONTROLS", true) };
+            var list = hostTabs.Count > 0 ? hostTabs
+                : Enumerable.Range(0, TabLabels.Length).Select(i => (btn: (SettingsMenuButton)null, label: TabLabels[i], tab: (STab?)(STab)i)).ToList();
             foreach (var ht in list)
             {
-                Tab tb = MakeTab(settingsTabs, ht.Item2, ref x);
-                tb.on = ht.Item3;
-                SettingsMenuButton b = ht.Item1;
-                bool isCtl = ht.Item3;
-                tb.hit.click = () => { if (!isCtl && b != null) OpenHostTab(b); };
+                Tab tb = MakeTab(settingsTabs, ht.label, ref x);
+                SettingsMenuButton b = ht.btn;
+                STab? st = ht.tab;
+                tb.id = st;
+                tb.hit.click = () =>
+                {
+                    if (st.HasValue && !failedTabs.Contains(st.Value)) { if (st.Value != tab) SetTab(st.Value); }
+                    else if (b != null) OpenHostTab(b);
+                };
                 tabs.Add(tb);
             }
         }
 
+        private const float OptViewMax = 684; // the panel ends above the footer (196 + 64 + 684 + 8 = 952)
+
         private static void LayoutControls()
         {
             LayoutSettingsTabs();
+            foreach (Tab tb in tabs) tb.on = tb.id.HasValue && tb.id.Value == tab;
+            bool ctlTab = tab == STab.Controls;
             // groups
             float y = 196;
+            while (optGroupBtns.Count < groups.Count) optGroupBtns.Add(MakeGroupBtn(controlsPage, optGroupBtns.Count, 52, 56));
             for (int i = 0; i < optGroupBtns.Count; i++)
             {
                 GroupBtn g = optGroupBtns[i];
@@ -910,52 +1190,43 @@ namespace NOWT.UI
                 g.bg.gameObject.SetActive(on);
                 if (!on) continue;
                 g.label.text = Spaced(groups[i].Label, 0.04f);
-                g.count.text = groups[i].Opts.Count.ToString();
+                g.count.text = groups[i].Opts.Count(o => o.Kind != Kind.Note && o.Kind != Kind.Button).ToString();
                 int idx = i;
-                g.hit.click = () => { KeyCapture.Cancel(); groupIndex = idx; layoutDirty = true; };
+                g.hit.click = () => { KeyCapture.Cancel(); armed = null; groupIndex = idx; layoutDirty = true; ScrollTop(); };
                 MenuKit.Move(g.bg.rectTransform, 80, y, 300, 52);
                 y += 56;
             }
+            editBinds.gameObject.SetActive(ctlTab);
+            editBindsDesc.gameObject.SetActive(ctlTab);
             MenuKit.Move(editBinds, 80, y + 16, 300, 52);
             MenuKit.Move(editBindsDesc.rectTransform, 100, y + 74, 276, 60);
 
             // options
             Group grp = groups.Count > 0 ? groups[Mathf.Clamp(groupIndex, 0, groups.Count - 1)] : null;
-            optTitle.text = Spaced(grp?.Label.ToUpperInvariant() ?? "CONTROLS", 0.08f);
+            optTitle.text = Spaced(grp?.Label.ToUpperInvariant() ?? TabLabels[(int)tab], 0.08f);
             optNote.text = grp?.Note ?? "";
+            int n = grp?.Opts.Count ?? 0;
+            while (optRows.Count < n) optRows.Add(MakeOptRow(optRowsRoot));
             float ry = 0;
             for (int i = 0; i < optRows.Count; i++)
             {
                 OptRow r = optRows[i];
-                Opt o = grp != null && i < grp.Opts.Count ? grp.Opts[i] : null;
+                Opt o = i < n ? grp.Opts[i] : null;
                 r.opt = o;
                 r.rt.gameObject.SetActive(o != null);
                 if (o == null) continue;
-                r.label.text = o.Label;
-                float lw = r.label.GetPreferredValues(o.Label).x;
-                r.label.rectTransform.sizeDelta = new Vector2(Mathf.Min(lw + 4, 470), 26);
-                r.chip.gameObject.SetActive(o.Nowt);
-                r.chip.rectTransform.anchoredPosition = new Vector2(22 + Mathf.Min(lw + 4, 470) + 8, -14);
-                r.desc.text = o.Desc;
-                float dh = MenuKit.Height(r.desc, o.Desc, 532);
-                float h = Mathf.Max(66, 9 + 26 + 2 + dh + 10);
-                r.desc.rectTransform.sizeDelta = new Vector2(532, dh + 4);
-                MenuKit.Move(r.rt, 0, ry, 900, h);
-                MenuKit.Move(r.line.rectTransform, 0, h - 1, 900, 1);
-                r.toggle.gameObject.SetActive(o.Kind == Kind.Toggle);
-                r.slider.gameObject.SetActive(o.Kind == Kind.Slider);
-                r.key.gameObject.SetActive(o.Kind == Kind.Key);
-                r.select.gameObject.SetActive(o.Kind == Kind.Select);
-                MenuKit.Move(r.toggle, 768, (h - 44) / 2, 110, 44);
-                MenuKit.Move(r.slider, 578, (h - 24) / 2, 300, 24);
-                MenuKit.Move(r.select, 578, (h - 44) / 2, 300, 44);
-                r.key.anchoredPosition = new Vector2(r.key.anchoredPosition.x, -(h - 40) / 2);
-                ry += h;
+                ry += LayoutRow(r, o, ry);
             }
             optRowsRoot.sizeDelta = new Vector2(900, ry);
-            optPanel.sizeDelta = new Vector2(900, 64 + ry + 8);
+            float vh = Mathf.Min(ry, OptViewMax);
+            optViewport.sizeDelta = new Vector2(900, vh);
+            optPanel.sizeDelta = new Vector2(900, 64 + vh + 8);
+            optFade.rectTransform.anchoredPosition = new Vector2(0, -(64 + vh + 5));
+            optFade.gameObject.SetActive(ry > OptViewMax + 1);
 
-            // in-flight keys
+            // in-flight keys (Controls only)
+            keyPanel.gameObject.SetActive(ctlTab);
+            if (!ctlTab) return;
             List<BindRow> nk = BindModel.Rows.Where(r => r.IsNowt).ToList();
             float ky = 52;
             for (int i = 0; i < keyRefs.Count; i++)
@@ -973,6 +1244,74 @@ namespace NOWT.UI
                 ky += 40;
             }
             keyPanel.sizeDelta = new Vector2(512, ky + 10);
+        }
+
+        /// <summary>Place one option row at y; returns its height.</summary>
+        private static float LayoutRow(OptRow r, Opt o, float y)
+        {
+            bool note = o.Kind == Kind.Note;
+            float lx = o.Indent ? 46 : 22;
+            bool hasLabel = !string.IsNullOrEmpty(o.Label);
+            r.label.gameObject.SetActive(hasLabel);
+            float lw = 0;
+            if (hasLabel)
+            {
+                r.label.text = o.Label;
+                lw = Mathf.Min(r.label.GetPreferredValues(o.Label).x + 4, 554 - lx - (o.Nowt ? 56 : 0));
+                MenuKit.Move(r.label.rectTransform, lx, 9, lw, 26);
+            }
+            r.chip.gameObject.SetActive(o.Nowt);
+            r.chip.rectTransform.anchoredPosition = new Vector2(lx + lw + 8, -14);
+            float dw = note ? 878 - lx : 554 - lx;
+            string desc = o.Desc ?? "";
+            r.desc.text = desc;
+            float dh = MenuKit.Height(r.desc, desc, dw);
+            float dy = hasLabel ? 37 : 16;
+            MenuKit.Move(r.desc.rectTransform, lx, dy, dw, dh + 4);
+            r.desc.color = note ? MenuKit.Body : MenuKit.Sub;
+            float h = note ? dy + dh + 16 : Mathf.Max(66, dy + dh + 12);
+            if (o.Kind == Kind.Color) h = Mathf.Max(h, 156);
+            MenuKit.Move(r.rt, 0, y, 900, h);
+            MenuKit.Move(r.line.rectTransform, 0, h - 1, 900, 1);
+
+            r.toggle.gameObject.SetActive(o.Kind == Kind.Toggle);
+            r.slider.gameObject.SetActive(o.Kind == Kind.Slider);
+            r.key.gameObject.SetActive(o.Kind == Kind.Key);
+            r.select.gameObject.SetActive(o.Kind == Kind.Select);
+            r.btn.gameObject.SetActive(o.Kind == Kind.Button || o.Kind == Kind.Entry);
+            r.btn2.gameObject.SetActive(o.Kind == Kind.Entry && o.Profile != null);
+            r.field.gameObject.SetActive(o.Kind == Kind.Text || o.Kind == Kind.Color);
+            r.color.gameObject.SetActive(o.Kind == Kind.Color);
+            float my = (h - 44) / 2;
+            MenuKit.Move(r.toggle, 768, my, 110, 44);
+            MenuKit.Move(r.slider, 578, (h - 24) / 2, 300, 24);
+            MenuKit.Move(r.select, 578, my, 300, 44);
+            r.key.anchoredPosition = new Vector2(r.key.anchoredPosition.x, -(h - 40) / 2);
+            if (o.Kind == Kind.Entry)
+            {
+                MenuKit.Move(r.btn2.rectTransform, 578, my, 146, 44);
+                MenuKit.Move(r.btn2Text.rectTransform, 0, 0, 146, 44);
+                MenuKit.Move(r.btn.rectTransform, 732, my, 146, 44);
+                MenuKit.Move(r.btnText.rectTransform, 0, 0, 146, 44);
+            }
+            else
+            {
+                MenuKit.Move(r.btn.rectTransform, 578, my, 300, 44);
+                MenuKit.Move(r.btnText.rectTransform, 0, 0, 300, 44);
+            }
+            if (o.Kind == Kind.Text)
+            {
+                MenuKit.Move((RectTransform)r.field.transform, 578, my, 300, 44);
+                if (!r.field.isFocused) r.field.SetTextWithoutNotify((string)o.Read() ?? "");
+                r.field.interactable = o.On;
+            }
+            if (o.Kind == Kind.Color)
+            {
+                MenuKit.Move(r.color, 578, 14, 300, 130);
+                MenuKit.Move((RectTransform)r.field.transform, 652, 14, 226, 36);
+                r.field.interactable = o.On;
+            }
+            return h;
         }
 
         private static bool MouseWheelThrottle()
@@ -1137,7 +1476,9 @@ namespace NOWT.UI
 
             headBack.color = headBackHit.hover ? MenuKit.CardStrong : MenuKit.Card;
             resetBtn.color = resetHit.hover ? MenuKit.CardStrong : MenuKit.Card;
-            string rl = ctl ? "RESET " + (groups.Count > 0 ? groups[Mathf.Clamp(groupIndex, 0, groups.Count - 1)].Label.ToUpperInvariant() : "") : "RESET ALL TO DEFAULTS";
+            Group cur = groups.Count > 0 ? groups[Mathf.Clamp(groupIndex, 0, groups.Count - 1)] : null;
+            resetBtn.gameObject.SetActive(!ctl || (cur != null && HasDefaults(cur)));
+            string rl = ctl ? "RESET " + (cur?.Label.ToUpperInvariant() ?? "") : "RESET ALL TO DEFAULTS";
             Ui.SetText(resetLabel, Spaced(rl, 0.08f));
             float rw = resetLabel.GetPreferredValues(resetLabel.text).x + 44;
             resetBtn.rectTransform.sizeDelta = new Vector2(rw, 60);
@@ -1175,8 +1516,50 @@ namespace NOWT.UI
             {
                 Opt o = r.opt;
                 if (o == null || !r.rt.gameObject.activeSelf) continue;
+                bool en = o.On;
+                r.label.color = en ? MenuKit.Text : MenuKit.Dim;
                 switch (o.Kind)
                 {
+                    case Kind.Button:
+                    {
+                        bool arm = armed == o;
+                        Ui.SetText(r.btnText, Spaced(arm ? "PRESS AGAIN" : o.BtnText ?? o.Label.ToUpperInvariant(), 0.08f));
+                        Color bc = o.Twice ? MenuKit.Orange : MenuKit.Text;
+                        r.btnText.color = !en ? MenuKit.Dim : arm ? MenuKit.Ink : bc;
+                        r.btn.color = !en ? MenuKit.A(MenuKit.Text, 0.03f) : arm ? MenuKit.Orange
+                            : r.btnHit.hover ? (o.Twice ? MenuKit.A(MenuKit.Orange, 0.2f) : MenuKit.CardStrong) : (o.Twice ? MenuKit.A(MenuKit.Orange, 0.1f) : MenuKit.KeyBg);
+                        break;
+                    }
+                    case Kind.Entry:
+                    {
+                        Ui.SetText(r.btnText, Spaced("REMOVE", 0.08f));
+                        r.btnText.color = r.btnHit.hover ? MenuKit.Ink : MenuKit.Orange;
+                        r.btn.color = r.btnHit.hover ? MenuKit.Orange : MenuKit.A(MenuKit.Orange, 0.1f);
+                        r.btn2.color = r.btn2Hit.hover ? MenuKit.CardStrong : MenuKit.KeyBg;
+                        break;
+                    }
+                    case Kind.Color:
+                    {
+                        Color c = (Color)Value(o);
+                        Color cs = c; cs.a = 1f;
+                        r.swatch.color = cs;
+                        if (!r.field.isFocused && r.field.text != "#" + ColorUtility.ToHtmlStringRGB(c)) r.field.SetTextWithoutNotify("#" + ColorUtility.ToHtmlStringRGB(c));
+                        Vector3 hsv = Hsv(o);
+                        for (int i = 0; i < 3; i++)
+                        {
+                            Mini m = r.hsv[i];
+                            float f = hsv[i];
+                            m.fill.rectTransform.sizeDelta = new Vector2(214 * f, 6);
+                            m.thumb.rectTransform.anchoredPosition = new Vector2(20 + 214 * f - 5, m.thumb.rectTransform.anchoredPosition.y);
+                            m.thumb.color = !en ? MenuKit.Dim : m.hit.hover ? new Color32(0xFF, 0xC4, 0x6E, 255) : MenuKit.Amber;
+                            m.fill.color = en ? MenuKit.Blue : MenuKit.Dim;
+                            Ui.SetText(m.value, Mathf.RoundToInt(f * 255f).ToString());
+                        }
+                        break;
+                    }
+                    case Kind.Text:
+                        r.field.textComponent.color = en ? MenuKit.Text : MenuKit.Dim;
+                        break;
                     case Kind.Toggle:
                     {
                         bool v = (bool)Value(o);
@@ -1193,8 +1576,8 @@ namespace NOWT.UI
                         float f = o.Max > o.Min ? Mathf.Clamp01((v - o.Min) / (o.Max - o.Min)) : 0f;
                         r.sFill.rectTransform.sizeDelta = new Vector2(226 * f, 6);
                         r.sThumb.rectTransform.anchoredPosition = new Vector2(226 * f - 6, -2);
-                        r.sThumb.color = r.sliderHit.hover ? new Color32(0xFF, 0xC4, 0x6E, 255) : MenuKit.Amber;
-                        Ui.SetText(r.value, v.ToString("F" + o.Dec) + o.Unit);
+                        r.sThumb.color = !en ? MenuKit.Dim : r.sliderHit.hover ? new Color32(0xFF, 0xC4, 0x6E, 255) : MenuKit.Amber;
+                        Ui.SetText(r.value, o.Fmt != null ? o.Fmt(v) : v.ToString("F" + o.Dec) + o.Unit);
                         break;
                     }
                     case Kind.Key:
@@ -1216,8 +1599,9 @@ namespace NOWT.UI
                     {
                         int v = (int)Value(o);
                         Ui.SetText(r.selText, o.Options != null && v >= 0 && v < o.Options.Length ? o.Options[v] : v.ToString());
-                        r.selPrev.color = r.prevHit.hover ? MenuKit.CardStrong : MenuKit.Card;
-                        r.selNext.color = r.nextHit.hover ? MenuKit.CardStrong : MenuKit.Card;
+                        r.selText.color = en ? MenuKit.Text : MenuKit.Dim;
+                        r.selPrev.color = r.prevHit.hover && en ? MenuKit.CardStrong : MenuKit.Card;
+                        r.selNext.color = r.nextHit.hover && en ? MenuKit.CardStrong : MenuKit.Card;
                         break;
                     }
                 }
@@ -1284,15 +1668,15 @@ namespace NOWT.UI
         }
     }
 
-    /// <summary>The game's Controls tab opens the NOWT controls screen instead.</summary>
+    /// <summary>The game's settings tabs open the NOWT settings screen instead (also the default tab the menu opens on).</summary>
     [HarmonyPatch(typeof(SettingsMenu), nameof(SettingsMenu.OpenMenu))]
     internal static class SettingsOpenMenuPatch
     {
         private static bool Prefix(SettingsMenu __instance, SettingsMenuButton button)
         {
             if (!SettingsScreen.Usable || button == null || button.MenuPrefab == null) return true;
-            if (button.MenuPrefab.GetComponentInChildren<ControlsMenu>(true) == null) return true;
-            SettingsScreen.Open(__instance);
+            if (!SettingsScreen.Handles(button.MenuPrefab) || SettingsScreen.TabFailed(button.MenuPrefab)) return true;
+            SettingsScreen.Open(__instance, button.MenuPrefab);
             return !SettingsScreen.IsOpen; // failed to open: let the game's own tab open
         }
     }
