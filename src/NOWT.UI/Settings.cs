@@ -77,7 +77,7 @@ namespace NOWT.UI
             HudRangeBar = cfg.Bind(h, "Missile Range Bar", true,
                 "Replace the game's green missile range ladder and its big X with the style C range bar next to the crosshair, and show an orange X on the crosshair while the missile can't be fired.");
             HudHeli = cfg.Bind(h, "Heli HUD", true,
-                "In a helicopter: a W at the nose that rolls with the heli (level bars either side), a square gun sight where the gun points (replaces the game's turret crosshairs), and an altimeter with climb rate left of the crosshair. Flight data shows speed, AoA and fuel only.");
+                "In a helicopter: a W at the nose that rolls with the heli (level bars either side), a square gun sight where the gun points (replaces the game's turret crosshairs; planes with a turret weapon get this sight too), and an altimeter with climb rate left of the crosshair. Flight data shows speed, AoA and fuel only.");
             HudLaserSight = cfg.Bind(h, "Laser Guided Sight", true,
                 "Laser-guided missiles (AGR ...): replace the game's big launch ring, range ring, centre cross and the big X it shows while you can't fire with a square of corner brackets over the launch arc; it turns amber when you can fire. The game's hint and MAX range text stay.");
             HudBombSight = cfg.Bind(h, "Bomb Sight", true,

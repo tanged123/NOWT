@@ -33,8 +33,9 @@ namespace NOWT.UI
         }
 
         private const int Max = 7;
-        private const float Life = 8f, Fade = 1f, H = 22f, Gap = 3f;
-        private static readonly Color Blue = new Color32(0x6F, 0xB7, 0xFF, 255), Red = new Color32(0xFF, 0x6B, 0x5E, 255);
+        private const float Life = 8f, Fade = 1f, H = 24f, Gap = 3f;
+        // brighter than the HUD's usual blue/red so names read over bright sky (design "Kill feed readability" 1+2+3)
+        private static readonly Color Blue = new Color32(0x8F, 0xCB, 0xFF, 255), Red = new Color32(0xFF, 0x5A, 0x4A, 255);
         private static readonly float[] StackFade = { 1f, 1f, 1f, 0.92f, 0.8f, 0.65f, 0.5f };
         private static readonly Regex ColorTag = new Regex(@"<color=#?([0-9A-Fa-f]{6,8})>(.*?)</color>");
 
@@ -62,7 +63,7 @@ namespace NOWT.UI
         {
             if (string.IsNullOrEmpty(message)) return;
             string friendly = FriendlyHex();
-            string verbHex = Ui.Hex(youKiller ? Ui.Amber : Ui.CDim);
+            string verbHex = Ui.Hex(youKiller ? Ui.Amber : Color.white);
 
             var sb = new StringBuilder();
             int last = 0;
@@ -88,7 +89,7 @@ namespace NOWT.UI
         {
             s = StripTags(s).Trim();
             if (s.Length == 0) { sb.Append(' '); return; }
-            sb.Append($"  <size=10.5><cspace=0.08em><color={hex}>{s.ToUpperInvariant()}</color></cspace></size>  ");
+            sb.Append($"  <size=12.5><cspace=0.04em><color={hex}>{s.ToUpperInvariant()}</color></cspace></size>  ");
         }
 
         private static string StripTags(string s) => Regex.Replace(s, "<[^>]*>", "");
@@ -125,10 +126,11 @@ namespace NOWT.UI
             r.card = Ui.Slant(r.rt, "Card", Ui.CCard, Ui.CEdge, 2f);
             r.card.Slant = 0f; // straight rows (design: no tilt)
             Ui.Fill(r.card.rectTransform);
-            r.text = Ui.Label(r.card.rectTransform, "Text", 14, Ui.CText, TextAlignmentOptions.Midline, bold: true);
+            r.text = Ui.Label(r.card.rectTransform, "Text", 16, Ui.CText, TextAlignmentOptions.Midline, bold: true);
             r.text.overflowMode = TextOverflowModes.Overflow;
             r.text.richText = true;
             Ui.Fill(r.text.rectTransform, 0, 2, 0, 0);
+            Ui.OutlineOutside(r.text, 0.2f);
             Ui.DropShadow(r.text);
             return r;
         }

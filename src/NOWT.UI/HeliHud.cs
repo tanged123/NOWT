@@ -22,6 +22,8 @@ namespace NOWT.UI
     ///   game's unit setting). The triangle and value turn orange sinking faster than 1000 ft/min.
     /// • Game parts faded out while it shows: turret crosshairs, the fixed-gun sight's lead line and
     ///   SHOOT / OUT OF RANGE hints, and the hover drift indicator (green line + tip at the nose).
+    /// • Other aircraft flying a turret weapon (the Cricket's gun pod, ...) get the gun sight only, in
+    ///   place of the game's turret crosshairs and SHOOT hint.
     /// Sizes are 1920x1080 reference pixels; shapes are baked with one-pixel soft edges (SpriteBaker).
     /// </summary>
     internal class HeliHud
@@ -145,8 +147,11 @@ namespace NOWT.UI
         {
             UpdateHover(ac);
             Active = Plugin.Cfg.HudHeli.Value && IsHeli(ac);
-            if (!Active) { Hide(); return; }
+            // Not a heli: still the gun sight while a turret weapon is selected.
+            bool sightOnly = !Active && Plugin.Cfg.HudHeli.Value && ac != null && CurrentState() is HUDTurretState;
+            if (!Active && !sightOnly) { Hide(); return; }
             if (!root.gameObject.activeSelf) root.gameObject.SetActive(true);
+            if (altRoot.gameObject.activeSelf != Active) altRoot.gameObject.SetActive(Active);
 
             float px = SpriteBaker.ScreenPxPerRef(1f);
             if (Mathf.Abs(px - bakedPx) > bakedPx * 0.05f) Bake(px); // resolution changed
@@ -155,9 +160,13 @@ namespace NOWT.UI
             bool look = cam != null && !Cursor.visible;
             stale.Clear();
             stale.AddRange(hiddenGame);
-            UpdateCentre(ac, cam, look);
+            if (Active)
+            {
+                UpdateCentre(ac, cam, look);
+                UpdateAltimeter(ac);
+            }
+            else if (nose.gameObject.activeSelf) nose.gameObject.SetActive(false);
             UpdateGun(ac, cam, look);
-            UpdateAltimeter(ac);
             foreach (CanvasGroup g in stale) // no longer there to hide (weapon switch): give it back
             {
                 if (g != null) g.alpha = 1f;
@@ -232,8 +241,7 @@ namespace NOWT.UI
         private void UpdateGun(Aircraft ac, Camera cam, bool look)
         {
             int n = 0;
-            CombatHUD hud = SceneSingleton<CombatHUD>.i;
-            HUDWeaponState state = hud != null ? WeaponStateRef(hud) : null;
+            HUDWeaponState state = CurrentState();
 
             if (state is HUDTurretState turret)
             {
@@ -252,7 +260,7 @@ namespace NOWT.UI
                         PlaceBox(n++, p, c);
                     }
             }
-            else if (state is HUDBoresightState bore)
+            else if (Active && state is HUDBoresightState bore) // jets keep their own gun sight
             {
                 FadeGame(BoreLineRef(bore)); // green line from the lead pip
                 FadeGame(BoreHintRef(bore)); // "SHOOT" / "OUT OF RANGE"
@@ -263,6 +271,12 @@ namespace NOWT.UI
 
             for (int i = n; i < boxes.Count; i++)
                 if (boxes[i].gameObject.activeSelf) boxes[i].gameObject.SetActive(false);
+        }
+
+        private static HUDWeaponState CurrentState()
+        {
+            CombatHUD hud = SceneSingleton<CombatHUD>.i;
+            return hud != null ? WeaponStateRef(hud) : null;
         }
 
         /// <summary>Fade a game HUD part out (a CanvasGroup, since the game toggles its own enabled); restored by Hide.</summary>
