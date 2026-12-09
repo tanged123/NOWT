@@ -240,6 +240,7 @@ namespace NOWT.UI
             scaler.referenceResolution = new Vector2(1920, 1080);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
+            root.AddComponent<MenuKit.AspectFit>(); // full 1080 height on ultrawide, full 1920 width on taller screens
             root.AddComponent<GraphicRaycaster>();
 
             Transform t = root.transform;
