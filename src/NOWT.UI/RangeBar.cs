@@ -223,7 +223,7 @@ namespace NOWT.UI
 
         private static void Postfix(HUDMissileState __instance)
         {
-            bool replace = HudRoot.Visible && Plugin.Cfg.HudRangeBar.Value;
+            bool replace = HudRoot.Visible && Plugin.Cfg.HudRangeBar.Value && HudShare.Runs(Plugin.Cfg.KeepWeapons);
             var group = __instance.GetComponent<CanvasGroup>();
             if (replace && group == null) group = __instance.gameObject.AddComponent<CanvasGroup>();
             if (group != null)

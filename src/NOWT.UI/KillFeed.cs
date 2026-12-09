@@ -52,7 +52,7 @@ namespace NOWT.UI
 
         // ---------- events ----------
 
-        internal static bool Enabled => Plugin.Cfg.HudKillFeed.Value && HudRoot.Visible;
+        internal static bool Enabled => Plugin.Cfg.HudKillFeed.Value && HudRoot.Visible && HudShare.Runs(Plugin.Cfg.KeepFeeds);
 
         public static void OnHit(Unit unit)
         {

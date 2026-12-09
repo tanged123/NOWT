@@ -201,7 +201,7 @@ namespace NOWT.UI
 
         private static void Postfix(ObjectiveOverlay __instance, MissionPosition.PositionResult result)
         {
-            bool ours = HudRoot.Visible && Plugin.Cfg.NewHud.Value;
+            bool ours = HudRoot.Visible && Plugin.Cfg.NewHud.Value && HudShare.Runs(Plugin.Cfg.KeepObjectives);
             if (!ours && Plugin.Cfg.ShowObjectiveMarkers.Value) return; // game draws its own
             try
             {
@@ -251,7 +251,7 @@ namespace NOWT.UI
         private static void Postfix(AirbaseOverlay __instance, bool __runOriginal)
         {
             if (!__runOriginal) return; // held back by Hud.AfterCamera; runs again after the camera
-            bool ours = HudRoot.Visible && Plugin.Cfg.NewHud.Value;
+            bool ours = HudRoot.Visible && Plugin.Cfg.NewHud.Value && HudShare.Runs(Plugin.Cfg.KeepObjectives);
             if (!ours && Plugin.Cfg.ShowObjectiveMarkers.Value) return; // game draws its own
             try
             {

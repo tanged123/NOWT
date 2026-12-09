@@ -301,7 +301,7 @@ namespace NOWT.UI
         private static void Postfix(HUDBoresightState __instance, bool __runOriginal)
         {
             if (!__runOriginal) return; // deferred: the real call comes after the camera
-            bool hide = HudRoot.Visible && Plugin.Cfg.HudHideGameCursors.Value;
+            bool hide = HudRoot.Visible && Plugin.Cfg.HudHideGameCursors.Value && HudShare.Runs(Plugin.Cfg.KeepWeapons);
             var hint = HintRef(__instance);
             if (hint != null && hint.enabled == hide) hint.enabled = !hide;
             if (!hide) return;
