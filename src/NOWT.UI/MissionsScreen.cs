@@ -119,6 +119,8 @@ namespace NOWT.UI
         private static void Scan()
         {
             needScan = false;
+            loadErrors.Clear(); // a mission fixed on disk or updated through the Workshop gets checked again
+            loadChecked = false;
             MissionGroup.Init();
             MapLoader ml = FindMapLoader();
             if (ml != null) MissionTag.SetupMapTags(ml); // the game's map tags join the filter list (it does this in MissionSelectPanel.Awake)
