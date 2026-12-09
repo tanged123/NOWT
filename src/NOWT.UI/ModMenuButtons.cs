@@ -28,7 +28,8 @@ namespace NOWT.UI
 
         private static readonly HashSet<int> gameButtons = new HashSet<int>();
         private static readonly List<Entry> found = new List<Entry>();
-        private static bool loggedFound;
+        private static bool loggedFound, loggedNoSnapshot;
+        private static int snapshotMenu; // instance id of the MainMenu whose buttons gameButtons holds; 0 = none
 
         /// <summary>The mod buttons last seen on the game's main menu.</summary>
         public static IReadOnlyList<Entry> Found => found;
@@ -37,8 +38,10 @@ namespace NOWT.UI
         internal static void SnapshotGameButtons(MainMenu menu)
         {
             gameButtons.Clear();
+            snapshotMenu = 0;
             Transform column = Column(menu);
             if (column == null) return;
+            snapshotMenu = menu.GetInstanceID();
             foreach (Button b in column.GetComponentsInChildren<Button>(includeInactive: true))
                 gameButtons.Add(b.GetInstanceID());
         }
@@ -50,6 +53,17 @@ namespace NOWT.UI
             var menu = UnityEngine.Object.FindObjectOfType<MainMenu>();
             Transform column = Column(menu);
             if (column == null) return;
+            // Without the game's own buttons noted at this menu's Awake (NOWT loaded after it), every button
+            // would look mod-added: offer none rather than duplicates of the game's own.
+            if (menu.GetInstanceID() != snapshotMenu)
+            {
+                if (!loggedNoSnapshot)
+                {
+                    loggedNoSnapshot = true;
+                    Plugin.Log.LogInfo("Main menu: the game's buttons weren't noted when its menu opened; other mods' buttons stay on Classic Menu this time.");
+                }
+                return;
+            }
             for (int i = 0; i < column.childCount; i++)
             {
                 Transform c = column.GetChild(i);
