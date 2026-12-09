@@ -11,7 +11,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// Main menu with a 3D world behind it (experimental). When the game's main menu scene is up, this starts
-    /// an offline single-player host on a built-in mission (Carrier Duel by default), the same way the game's
+    /// an offline single-player host on a built-in mission (Carrier Duel), the same way the game's
     /// single-player menu does, but nobody joins a side: the game's mission UI is hidden, every NOWT module sees
     /// NowtCore.MenuWorld and stays off, and the camera circles a carrier. A placeholder menu is drawn over it.
     ///
@@ -22,7 +22,7 @@ namespace NOWT.UI
     internal static class MainMenuWorld
     {
         private enum Phase { Idle, Starting, InWorld, Leaving }
-        private enum Dest { None, Missions, Multiplayer, Encyclopedia, Editor, Settings, Workshop, Classic }
+        internal enum Dest { None, Missions, Multiplayer, Encyclopedia, Editor, Settings, Workshop, Classic, ControlChanges, Roadmap, MissionStart, MissionCustomize }
 
         private static Phase phase;
         private static Dest pending;
@@ -55,6 +55,7 @@ namespace NOWT.UI
                         float t = Time.unscaledTime;
                         return t - inWorldSince < 4f && (cameraSince < 0f || t - cameraSince < 0.6f);
                     default:
+                        if (MissionsScreen.HandingOff) return true; // a mission picked on the NOWT screen is being started in the game's
                         if (SceneManager.GetActiveScene().path != MapLoader.MainMenu) return false;
                         if (pending != Dest.None) return true;
                         return !classicThisVisit && Plugin.Cfg.MainMenuWorld.Value;
@@ -77,12 +78,16 @@ namespace NOWT.UI
             switch (d)
             {
                 case Dest.Missions: return "MISSIONS";
+                case Dest.MissionStart: return "MISSION";
+                case Dest.MissionCustomize: return "CUSTOMIZE MISSION";
                 case Dest.Multiplayer: return "MULTIPLAYER";
                 case Dest.Encyclopedia: return "ENCYCLOPEDIA";
                 case Dest.Editor: return "MISSION EDITOR";
                 case Dest.Settings: return "SETTINGS";
                 case Dest.Workshop: return "WORKSHOP";
                 case Dest.Classic: return "CLASSIC MENU";
+                case Dest.ControlChanges: return "CONTROL CHANGES";
+                case Dest.Roadmap: return "DEVELOPMENT ROADMAP";
                 default: return "MAIN MENU";
             }
         }
@@ -114,6 +119,7 @@ namespace NOWT.UI
             {
                 case Phase.Idle:
                     NowtCore.MenuWorld = false;
+                    if (inMainMenu) WatchPopup();
                     if (!inMainMenu || !MenuReady()) return;
                     if (pending != Dest.None) { RunPending(); return; }
                     if (classicThisVisit || !Plugin.Cfg.MainMenuWorld.Value) return;
@@ -177,7 +183,7 @@ namespace NOWT.UI
 
         private static void Start()
         {
-            string name = Plugin.Cfg.MainMenuMission.Value;
+            string name = BackgroundMission;
             if (!FindMission(name, out Mission mission))
             {
                 Fallback();
@@ -211,6 +217,18 @@ namespace NOWT.UI
             return true;
         }
 
+        /// <summary>The menu screen is up: in the world, nothing over it.</summary>
+        internal static bool MenuVisible => WorldShown && settings == null && !MissionsScreen.IsOpen && !WorkshopScreen.IsOpen;
+
+        /// <summary>The world is up with nothing loading over it: menu screens can draw.</summary>
+        internal static bool WorldShown => phase == Phase.InWorld && !failed && !WantsCurtain;
+
+        /// <summary>Leave the world for one of the game's menus (MainMenuScreen's entries).</summary>
+        internal static void Go(Dest dest) => Leave(dest);
+
+        /// <summary>The built-in mission the menu runs behind it, always this one.</summary>
+        private const string BackgroundMission = "Carrier Duel";
+
         private static void Leave(Dest dest)
         {
             if (phase != Phase.InWorld) return;
@@ -232,13 +250,82 @@ namespace NOWT.UI
             switch (d)
             {
                 case Dest.Missions: menu.SelectMissions(); break;
+                case Dest.MissionStart:
+                case Dest.MissionCustomize: menu.SelectMissions(); break; // MissionsScreen picks the mission in the game's picker
                 case Dest.Multiplayer: classicThisVisit = true; menu.SelectMultiplayer(); break; // stays here if Steam is down
                 case Dest.Encyclopedia: menu.SelectEncyclopedia(); break;
-                case Dest.Editor: classicThisVisit = true; menu.SelectMissionEditor(); break;
-                case Dest.Settings: classicThisVisit = true; menu.SelectSettings(); break;
-                case Dest.Workshop: classicThisVisit = true; menu.SelectWorkshop(); break;
+                case Dest.Editor:
+                    classicThisVisit = true;
+                    menu.SelectMissionEditor();
+                    Watch(Traverse.Create(menu).Field("openMissionEditorMenu").GetValue<Component>()?.gameObject, backdrop: true);
+                    break;
+                case Dest.Settings: classicThisVisit = true; WatchNewOverlay(menu, menu.SelectSettings); break;
+                case Dest.Workshop: classicThisVisit = true; WatchNewOverlay(menu, menu.SelectWorkshop); break;
                 case Dest.Classic: classicThisVisit = true; break;
+                case Dest.ControlChanges: classicThisVisit = true; ShowPanel(menu, "controlChangesPanel"); break;
+                case Dest.Roadmap: classicThisVisit = true; ShowPanel(menu, "roadmapPanel"); break;
             }
+        }
+
+        // ---------- the game's popups on its own main menu: back to the world when they close ----------
+
+        private static GameObject watched, backdrop;
+        private static bool watching;
+
+        /// <summary>One of the game's main menu popups is up (it only exists in that scene): when it closes, the world comes back.</summary>
+        private static void Watch(GameObject popup, bool backdrop)
+        {
+            if (popup == null) { Plugin.Log.LogWarning("Main menu world: the game's popup was not found, staying on its menu"); return; }
+            watched = popup;
+            watching = true;
+            if (backdrop) AddBackdrop(popup);
+        }
+
+        /// <summary>Settings and Workshop are instantiated into the menu's overlay layer: watch the new child.</summary>
+        private static void WatchNewOverlay(MainMenu menu, Action open)
+        {
+            Transform layer = Traverse.Create(menu).Field("overlayMenuLayer").GetValue<Transform>();
+            int before = layer != null ? layer.childCount : 0;
+            open();
+            Watch(layer != null && layer.childCount > before ? layer.GetChild(layer.childCount - 1).gameObject : null, backdrop: false);
+        }
+
+        /// <summary>A dark backdrop just under the popup, inside its own canvas: the old menu doesn't show or take clicks around it.</summary>
+        private static void AddBackdrop(GameObject popup)
+        {
+            try
+            {
+                Transform parent = popup.transform.parent;
+                if (parent == null) return;
+                var img = Ui.Image(parent, "NOWT.PopupBackdrop", new Color(8 / 255f, 10 / 255f, 12 / 255f, 0.92f));
+                RectTransform rt = img.rectTransform;
+                rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+                rt.offsetMin = new Vector2(-4000, -4000); rt.offsetMax = new Vector2(4000, 4000);
+                img.raycastTarget = true;
+                img.transform.SetSiblingIndex(popup.transform.GetSiblingIndex());
+                backdrop = img.gameObject;
+            }
+            catch (Exception e) { Plugin.Log.LogWarning($"Main menu world: popup backdrop: {e.Message}"); }
+        }
+
+        private static void WatchPopup()
+        {
+            if (!watching) return;
+            if (watched != null && watched.activeInHierarchy) return;
+            watching = false;
+            watched = null;
+            if (backdrop != null) UnityEngine.Object.Destroy(backdrop);
+            backdrop = null;
+            if (NetworkActive()) return; // the popup started something (the editor): the game takes it from here
+            Plugin.Log.LogInfo("Main menu world: the game's popup closed, back to the NOWT menu");
+            classicThisVisit = false;
+        }
+
+        private static void ShowPanel(MainMenu menu, string field)
+        {
+            GameObject panel = Traverse.Create(menu).Field(field).GetValue<GameObject>();
+            if (panel != null) { panel.SetActive(true); Watch(panel, backdrop: true); }
+            else Plugin.Log.LogWarning($"Main menu world: no {field} on the game's menu");
         }
 
         // ---------- the world ----------
@@ -267,7 +354,8 @@ namespace NOWT.UI
             {
                 if (Time.frameCount - lastCarrierSearch < 30) return;
                 lastCarrierSearch = Time.frameCount;
-                carrier = UnitRegistry.allUnits.OfType<Ship>().FirstOrDefault(s => s != null && !s.disabled && s.GetAirbase() != null);
+                carrier = UnitRegistry.allUnits.OfType<Ship>().FirstOrDefault(s => s != null && !s.disabled && s.GetAirbase() != null)
+                          ?? UnitRegistry.allUnits.OfType<Ship>().FirstOrDefault(s => s != null && !s.disabled); // no carrier: any ship
                 if (carrier == null) return;
                 Plugin.Log.LogInfo($"Main menu world: camera on {carrier.definition?.unitName ?? carrier.name}");
                 cam.FocusPosition(carrier.transform.position, null, 200f); // free camera, unparented, no unit to follow
@@ -288,7 +376,7 @@ namespace NOWT.UI
         private static GameObject settingsCanvas, settings;
 
         /// <summary>The game's settings menu on our own canvas, the world still running behind it.</summary>
-        private static void OpenSettings()
+        internal static void OpenSettings()
         {
             if (settings != null || GameAssets.i == null || GameAssets.i.settingsMenu == null) { Leave(Dest.Settings); return; }
             if (settingsCanvas == null) settingsCanvas = MenuKit.Canvas("NOWT.MenuWorldSettings", 150);
@@ -302,7 +390,7 @@ namespace NOWT.UI
 
         public static void OnGUI()
         {
-            if (phase != Phase.InWorld || failed || settings != null || WantsCurtain) return;
+            if (!MainMenuScreen.Failed || !MenuVisible) return; // the plain list only if the real menu screen failed
             if (title == null)
             {
                 title = new GUIStyle(GUI.skin.label) { fontSize = 44, fontStyle = FontStyle.Bold };

@@ -23,6 +23,8 @@ namespace NOWT.UI
     internal static class HangarScreen
     {
         internal static AircraftSelectionMenu menu;
+        private static float nextFlyCheck;
+        private static readonly MethodInfo updateReadouts = AccessTools.Method(typeof(AircraftSelectionMenu), "UpdateReadouts");
         public static bool Visible { get; private set; }
 
         private static readonly Color Blue = new Color32(0x6C, 0xB8, 0xFF, 255);
@@ -350,6 +352,15 @@ namespace NOWT.UI
 
             // fly
             var fly = F<Button>(menu, "flyButton");
+            // The game only rechecks "can't afford this loadout" / "not enough warheads" when the aircraft or
+            // loadout changes, so Fly can stay locked after funds or warheads change. Recheck while it's locked.
+            if (fly != null && !fly.interactable && selected != null && player.OwnsAirframe(selected, includeReserved: true)
+                && Time.unscaledTime >= nextFlyCheck)
+            {
+                nextFlyCheck = Time.unscaledTime + 0.5f;
+                try { updateReadouts?.Invoke(menu, null); }
+                catch (Exception e) { Plugin.Log.LogWarning($"Hangar: rechecking Fly: {e.InnerException?.Message ?? e.Message}"); nextFlyCheck = float.MaxValue; }
+            }
             bool canFly = fly != null && fly.interactable;
             SetBtn(flyBtn, canFly);
             string reason = "";
@@ -746,6 +757,7 @@ namespace NOWT.UI
             shade.FromBottom = true;
             shade.SolidFrac = 0.35f;
             shade.raycastTarget = false;
+            shade.transform.SetSiblingIndex(rightCol.GetSiblingIndex()); // under the columns, or it dims Fly and the right-hand panels
 
             BuildTopLeft(t);
             BuildTitle(centerCol);

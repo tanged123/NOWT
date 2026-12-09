@@ -10,7 +10,7 @@
     <RootNamespace>$(MSBuildProjectName)</RootNamespace>
     <AssemblyName>$(MSBuildProjectName)</AssemblyName>
     <!-- Release version, stamped into every DLL (mod managers read it). Keep in step with NowtCore.Version. -->
-    <Version>0.25.0</Version>
+    <Version>0.26.0</Version>
     <!-- Every module's output lands in one folder: bin/<Configuration>/ -->
     <OutputPath>$(MSBuildThisFileDirectory)bin\$(Configuration)\</OutputPath>
     <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>

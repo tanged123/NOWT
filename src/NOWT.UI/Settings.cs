@@ -12,7 +12,6 @@ namespace NOWT.UI
         public ConfigEntry<float> MissileRadarRange, MinimapZoom;
         public ConfigEntry<KeyCode> MinimapZoomKey, ObjectiveMarkersKey, HudDumpKey;
         public ConfigEntry<bool> MainMenuWorld, ControlsScreen;
-        public ConfigEntry<string> MainMenuMission;
 
         public Settings(ConfigFile cfg)
         {
@@ -20,9 +19,7 @@ namespace NOWT.UI
             MainMenuWorld = cfg.Bind(m, "3D World Background", true,
                 "Experimental. The main menu runs a mission in the background (offline, nobody flies) and shows the menu over it, the camera circling a carrier. Off: the game's own main menu.");
             ControlsScreen = cfg.Bind(m, "Controls Screen", true,
-                "Style C Controls and Key Bindings screens in place of the game's Controls tab (main menu and pause menu). They set the game's own options and key bindings and NOWT's. Off: the game's Controls tab.");
-            MainMenuMission = cfg.Bind(m, "Background Mission", "Carrier Duel",
-                "Built-in mission loaded behind the main menu (its name as the mission list shows it).");
+                "Style C Settings screen in place of the game's settings menu (main menu and pause menu): every tab, plus Key Bindings. It sets the game's own options and key bindings and NOWT's. Off: the game's settings menu.");
 
             const string h = "1. HUD";
             ShowObjectiveMarkers = cfg.Bind(h, "Show Objective Markers", true,
