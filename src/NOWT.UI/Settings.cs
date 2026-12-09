@@ -12,6 +12,7 @@ namespace NOWT.UI
         public ConfigEntry<float> MissileRadarRange, MinimapZoom;
         public ConfigEntry<KeyCode> MinimapZoomKey, ObjectiveMarkersKey, HudDumpKey;
         public ConfigEntry<bool> MainMenuWorld, ControlsScreen;
+        public ConfigEntry<bool> KeepSpawnScreen, KeepHangarScreen, KeepFlightData, KeepWeapons, KeepMinimap, KeepTargetCam, KeepFeeds, KeepMissileRadar, KeepObjectives;
 
         public Settings(ConfigFile cfg)
         {
@@ -20,6 +21,18 @@ namespace NOWT.UI
                 "Experimental. The main menu runs a mission in the background (offline, nobody flies) and shows the menu over it, the camera circling a carrier. Off: the game's own main menu.");
             ControlsScreen = cfg.Bind(m, "Controls Screen", true,
                 "Style C Settings screen in place of the game's settings menu (main menu and pause menu): every tab, plus Key Bindings. It sets the game's own options and key bindings and NOWT's. Off: the game's settings menu.");
+
+            const string u = "4. With UI Plus";
+            const string un = " Only with UI Plus installed and 'Share HUD With UI Plus' on (nowt.core.cfg).";
+            KeepSpawnScreen = cfg.Bind(u, "Keep Spawn Screen", true, "Keep NOWT's spawn screen (airbase list) instead of the game's/UI Plus's." + un);
+            KeepHangarScreen = cfg.Bind(u, "Keep Hangar Screen", true, "Keep NOWT's hangar / loadout screen." + un);
+            KeepFlightData = cfg.Bind(u, "Keep Flight Data", false, "Keep NOWT's speed / altitude cards, throttle bar and gear, nozzle, brake and capacitor cards." + un);
+            KeepWeapons = cfg.Bind(u, "Keep Weapons Panel", false, "Keep NOWT's weapons and countermeasure panel, missile range bar and laser / bomb sights." + un);
+            KeepMinimap = cfg.Bind(u, "Keep Minimap", false, "Keep NOWT's minimap (bottom right)." + un);
+            KeepTargetCam = cfg.Bind(u, "Keep Target Camera", false, "Keep NOWT's target camera panel (top centre)." + un);
+            KeepFeeds = cfg.Bind(u, "Keep Kill Feed And Messages", false, "Keep NOWT's kill feed, action log, funds counter and message stack." + un);
+            KeepMissileRadar = cfg.Bind(u, "Keep Missile Radar", false, "Keep NOWT's missile radar (top right)." + un);
+            KeepObjectives = cfg.Bind(u, "Keep Objective Markers", false, "Keep NOWT's in-world objective markers." + un);
 
             const string h = "1. HUD";
             ShowObjectiveMarkers = cfg.Bind(h, "Show Objective Markers", true,

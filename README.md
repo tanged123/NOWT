@@ -46,6 +46,23 @@ In `nowt.core.cfg` (or the NOWT settings page, "HUD Layout"):
 | Limit HUD Width | On ultrawide screens, keep the HUD in a centred area so the corner panels stay near the centre of view. |
 | Max HUD Aspect | Widest shape of that area: 1.78 = 16:9, 2.39 = 21:9, 3.56 = 32:9. |
 
+## HUD styles and other mods
+
+| Style | How |
+|---|---|
+| NOWT | The default. |
+| Vanilla (the game's own HUD) | Turn off **New HUD** (`nowt.ui.cfg`, or NOWT settings → HUD Style). Mouse aim and its crosshair stay. |
+| UI Plus | Install UI Plus: it runs the HUD and NOWT's HUD and screens stand down (**Defer To UI Plus**). |
+| UI Plus, shared | Also turn on **Share HUD With UI Plus** (`nowt.core.cfg`): UI Plus styles the game's HUD (Arcade, Thunder, Native...) and NOWT keeps only the parts ticked under **4. With UI Plus** in `nowt.ui.cfg`, by default its spawn and hangar screens. Hide anything you keep from NOWT in UI Plus's layout editor so it isn't drawn twice. |
+
+Other mods NOWT works with (each can be switched off under **3. Mod Compatibility** in `nowt.core.cfg`):
+
+| Mod | What NOWT does |
+|---|---|
+| Ground Control (RTS) | Stands down in its Commander view (no mouse aim, HUD, Esc, map or camera handling) and leaves its Toggle Commander key (F8) to it. Give NOWT's mouse-aim toggle another key if you use both. |
+| Ace Combat Reloads | The weapons panel shows reserves ("12+24") and reload progress bars. |
+| NO Aces High | NOWT's bottom panels rise above its squadron health bars, and the target camera drops below its threat gauge, while they show. Its **ACES** button appears in NOWT's main menu. |
+
 ## Building
 
 The mod builds against the game's own DLLs, so it needs a Nuclear Option install with BepInEx 5:

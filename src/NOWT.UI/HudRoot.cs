@@ -35,6 +35,8 @@ namespace NOWT.UI
         private static LaserSight laserSight;
         private static BombSight bombSight;
         private static RectTransform bottomDock, topDock;
+        // Groups of panels that can be handed to UI Plus one by one (HudShare); a group may span both docks.
+        private static Group gFlight, gWeapons, gMap, gTargetCam, gFeeds, gRadar, gObjectives, gDamage;
         private static float bottomInset, topInset;
 
         /// <summary>How far the bottom dock (minimap, weapons, ...) is currently raised to clear another mod's HUD.</summary>
@@ -59,20 +61,35 @@ namespace NOWT.UI
                 Visible = true;
 
                 UpdateDocks();
-                heli.Update(ac);    // first: flight data (and NOWT-MouseFlight's crosshair, later) read HeliHud.Active
-                laserSight.Update();
-                bombSight.Update(ac);
-                rangeBar.Update(); // sets the can't-fire cue NOWT-MouseFlight's crosshair shows
-                throttle.Update(ac);
-                flightData.Update(ac);
-                funds.Update();
-                weapons.Update(ac);
-                capacitor.Update(ac, weapons.TilesRight, weapons.TilesTop);
-                gear.Update(ac);
-                nozzle.Update(ac);
-                brake.Update(ac);
-                objectives.Update(ac);
-                if (Plugin.Cfg.HudMinimapV2.Value)
+                var c = Plugin.Cfg;
+                bool sharing = HudShare.Sharing;
+                if (gFlight.Show(HudShare.Runs(c.KeepFlightData)))
+                {
+                    heli.Update(ac);    // first: flight data (and NOWT-MouseFlight's crosshair, later) read HeliHud.Active
+                    throttle.Update(ac);
+                    flightData.Update(ac);
+                    capacitor.Update(ac, weapons.TilesRight, weapons.TilesTop);
+                    gear.Update(ac);
+                    nozzle.Update(ac);
+                    brake.Update(ac);
+                }
+                else heli.HideAll();
+                if (gWeapons.Show(HudShare.Runs(c.KeepWeapons)))
+                {
+                    laserSight.Update();
+                    bombSight.Update(ac);
+                    rangeBar.Update(); // sets the can't-fire cue NOWT-MouseFlight's crosshair shows
+                    weapons.Update(ac);
+                }
+                else { laserSight.Hide(); bombSight.Hide(); }
+                if (gObjectives.Show(HudShare.Runs(c.KeepObjectives))) objectives.Update(ac);
+                else { objectives.HideAll(); ObjectiveMarkers.Live.Clear(); }
+                if (!gMap.Show(HudShare.Runs(c.KeepMinimap)))
+                {
+                    minimap.Restore();
+                    minimapV2.Hide();
+                }
+                else if (c.HudMinimapV2.Value)
                 {
                     minimap.SetVisible(false);
                     minimap.Restore();
@@ -84,13 +101,22 @@ namespace NOWT.UI
                     minimap.SetVisible(true);
                     minimap.Update(ac);
                 }
-                missileRadar.Update(ac);
-                damage.Lift = Feeds.MessagesTop - bottomInset; // the diagram sits above the game message stack while it shows (its slot is in the bottom dock)
-                damage.Update(ac);
-                killFeed.Update();
-                actionLog.Update();
-                targetCam.Update(ac, thirdPerson: !firstPerson);
-                GameHudHider.Hide();
+                if (gRadar.Show(HudShare.Runs(c.KeepMissileRadar))) missileRadar.Update(ac);
+                if (gDamage.Show(!sharing)) // UI Plus places the game's damage diagram itself
+                {
+                    damage.Lift = Feeds.MessagesTop - bottomInset; // the diagram sits above the game message stack while it shows (its slot is in the bottom dock)
+                    damage.Update(ac);
+                }
+                else damage.Restore();
+                if (gFeeds.Show(HudShare.Runs(c.KeepFeeds)))
+                {
+                    funds.Update();
+                    killFeed.Update();
+                    actionLog.Update();
+                }
+                if (gTargetCam.Show(HudShare.Runs(c.KeepTargetCam))) targetCam.Update(ac, thirdPerson: !firstPerson);
+                if (sharing) GameHudHider.Restore(); // UI Plus styles the game's HUD
+                else GameHudHider.Hide();
             }
             catch (System.Exception e)
             {
@@ -133,7 +159,7 @@ namespace NOWT.UI
             ac = null;
             firstPerson = false;
             if (!Plugin.Cfg.NewHud.Value) return "turned off in settings";
-            if (UiPlusCompat.OwnsHud) return "UI Plus runs the HUD";
+            if (!HudShare.AnyHud) return "UI Plus runs the HUD";
             if (!Plugin.AllowedHere()) return "multiplayer";
             if (GroundControlCompat.CommanderActive) return "Ground Control's Commander view";
             if (DynamicMap.mapMaximized) return "big map open";
@@ -152,33 +178,62 @@ namespace NOWT.UI
             root = HudCanvas.Layer("NOWT.UI", 0).gameObject; // under NOWT-MouseFlight's crosshair layer
 
             Transform t = root.transform;
-            heli = new HeliHud(t); // bottom of the canvas, under the cards
-            laserSight = new LaserSight(t);
-            bombSight = new BombSight(t);
-            throttle = new ThrottleBar(t);
-            flightData = new FlightDataPanel(t);
-            funds = new FundsCounter(t);
-            capacitor = new CapacitorCard(t);
-            brake = new BrakeCard(t);
-            objectives = new ObjectiveMarkers(t);
+            gFlight = new Group(); gWeapons = new Group(); gMap = new Group(); gTargetCam = new Group();
+            gFeeds = new Group(); gRadar = new Group(); gObjectives = new Group(); gDamage = new Group();
+            heli = new HeliHud(gFlight.In(t)); // bottom of the canvas, under the cards
+            laserSight = new LaserSight(gWeapons.In(t));
+            bombSight = new BombSight(gWeapons.In(t));
+            throttle = new ThrottleBar(gFlight.In(t));
+            flightData = new FlightDataPanel(gFlight.In(t));
+            funds = new FundsCounter(gFeeds.In(t));
+            capacitor = new CapacitorCard(gFlight.In(t));
+            brake = new BrakeCard(gFlight.In(t));
+            objectives = new ObjectiveMarkers(gObjectives.In(t));
             // Panels along the bottom edge live in a dock that rises when another mod draws along the bottom
             // (NO Aces High's health bars), so they never sit under it.
             bottomDock = Dock(t, "BottomDock");
-            weapons = new WeaponsPanel(bottomDock);
-            gear = new GearCard(bottomDock);
-            nozzle = new NozzleCard(bottomDock);
-            minimap = new MinimapFrame(bottomDock);
-            minimapV2 = new MinimapV2(bottomDock);
-            damage = new StatusDisplayMover(bottomDock);
-            actionLog = new ActionLog(bottomDock);
-            missileRadar = new MissileRadar(t);
-            rangeBar = new RangeBar(t);
-            killFeed = new KillFeed(t);
+            weapons = new WeaponsPanel(gWeapons.In(bottomDock));
+            gear = new GearCard(gFlight.In(bottomDock));
+            nozzle = new NozzleCard(gFlight.In(bottomDock));
+            minimap = new MinimapFrame(gMap.In(bottomDock));
+            minimapV2 = new MinimapV2(gMap.In(bottomDock));
+            damage = new StatusDisplayMover(gDamage.In(bottomDock));
+            actionLog = new ActionLog(gFeeds.In(bottomDock));
+            missileRadar = new MissileRadar(gRadar.In(t));
+            rangeBar = new RangeBar(gWeapons.In(t));
+            killFeed = new KillFeed(gFeeds.In(t));
             // The target camera hangs from the top centre; its dock drops when another mod draws there
             // (NO Aces High's threat gauge).
             topDock = Dock(t, "TopDock");
-            targetCam = new TargetCamPanel(topDock);
+            targetCam = new TargetCamPanel(gTargetCam.In(topDock));
             Plugin.Log.LogInfo($"HUD built (font: {(Ui.Font != null ? Ui.Font.name : "none")}).");
+        }
+
+        /// <summary>
+        /// Panels that are shown or handed to UI Plus together. Each parent (the canvas or a dock) gets its own
+        /// full-size holder for the group, made on first use, so the panels keep their place and draw order.
+        /// </summary>
+        private sealed class Group
+        {
+            private readonly System.Collections.Generic.List<RectTransform> holders = new System.Collections.Generic.List<RectTransform>();
+            private bool shown = true;
+
+            /// <summary>A holder for this group under parent (a new one, so build order stays draw order).</summary>
+            public Transform In(Transform parent)
+            {
+                RectTransform h = Ui.Fill(Ui.Rect("Group", parent));
+                holders.Add(h);
+                return h;
+            }
+
+            /// <summary>Shows or hides every holder of the group; returns show.</summary>
+            public bool Show(bool show)
+            {
+                if (show == shown) return show;
+                shown = show;
+                foreach (RectTransform h in holders) if (h != null) h.gameObject.SetActive(show);
+                return show;
+            }
         }
 
         /// <summary>A full-size container whose bottom or top edge moves in to clear another mod's HUD piece.</summary>

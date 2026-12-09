@@ -233,6 +233,19 @@ namespace NOWT.UI
                 NowtSlider(NowtCfg.Core, "2. HUD Layout", "HUD Scale", HudLayoutMath.MinHudScale, HudLayoutMath.MaxHudScale, 0.05f, 2, "x", "HUD scale", "Size of the NOWT HUD. 1 = as designed."),
                 NowtToggle(NowtCfg.Core, "2. HUD Layout", "Limit HUD Width", "Limit HUD width", "Ultrawide: keep the HUD in a centred area instead of spreading to the screen edges."),
                 NowtSlider(NowtCfg.Core, "2. HUD Layout", "Max HUD Aspect", HudLayoutMath.RefAspect, 4f, 0.05f, 2, ":1", "Max HUD width", "Widest HUD shape when the width is limited: 1.78 = 16:9, 2.39 = 21:9, 3.56 = 32:9."));
+            string ui = Plugin.Guid, w = "4. With UI Plus";
+            AddGroup(list, "NOWT HUD Style", "NOWT's HUD, the game's own (vanilla), or shared with UI Plus",
+                NowtToggle(ui, "1. HUD", "New HUD", "NOWT HUD", "Off: the game's own HUD (vanilla look). Mouse aim's crosshair stays either way."),
+                NowtToggle(NowtCfg.Core, "3. Mod Compatibility", "Share HUD With UI Plus", "Share HUD with UI Plus", "With UI Plus installed: UI Plus styles the HUD and NOWT keeps the parts ticked below."),
+                NowtToggle(ui, w, "Keep Spawn Screen", "Keep NOWT spawn screen", "While sharing with UI Plus."),
+                NowtToggle(ui, w, "Keep Hangar Screen", "Keep NOWT hangar screen", "While sharing with UI Plus."),
+                NowtToggle(ui, w, "Keep Flight Data", "Keep NOWT flight data", "Speed / altitude cards, throttle, gear, nozzle, brake, capacitor."),
+                NowtToggle(ui, w, "Keep Weapons Panel", "Keep NOWT weapons panel", "Weapons, countermeasures, range bar, laser and bomb sights."),
+                NowtToggle(ui, w, "Keep Minimap", "Keep NOWT minimap", "While sharing with UI Plus."),
+                NowtToggle(ui, w, "Keep Target Camera", "Keep NOWT target camera", "While sharing with UI Plus."),
+                NowtToggle(ui, w, "Keep Kill Feed And Messages", "Keep NOWT kill feed", "Kill feed, action log, funds, messages."),
+                NowtToggle(ui, w, "Keep Missile Radar", "Keep NOWT missile radar", "While sharing with UI Plus."),
+                NowtToggle(ui, w, "Keep Objective Markers", "Keep NOWT objective markers", "While sharing with UI Plus."));
 
             float hudT = R("HUDTextSizeSlider", 20, 60, out float hudT1);
             float hmdT = R("HMDTextSizeSlider", 20, 60, out float hmdT1);

@@ -178,7 +178,7 @@ namespace NOWT.UI
         private static bool ShouldShow()
         {
             if (!Plugin.Cfg.HangarScreen.Value || !Plugin.Cfg.NewHud.Value) return false;
-            if (UiPlusCompat.OwnsHud || !Plugin.AllowedHere()) return false;
+            if (!HudShare.Runs(Plugin.Cfg.KeepHangarScreen) || !Plugin.AllowedHere()) return false;
             if (menu == null || !menu.isActiveAndEnabled || GameplayUI.GameIsPaused) return false;
             return CameraStateManager.cameraMode == CameraMode.selection;
         }

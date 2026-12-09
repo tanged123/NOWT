@@ -37,7 +37,7 @@ namespace NOWT.UI
             Bridge.HudVisible = () => HudRoot.Visible;
             Bridge.HeliNoseShown = () => HudRoot.Visible && HeliHud.Active;
             Bridge.HeliNoseReach = HeliHud.ReachToward;
-            Bridge.CantFire = () => HudRoot.Visible && RangeBar.CantFire;
+            Bridge.CantFire = () => HudRoot.Visible && HudShare.Runs(Cfg.KeepWeapons) && RangeBar.CantFire;
             Bridge.SpawnScreenBlocksMapDrag = () => SpawnScreen.BlocksMapDrag;
 
             BindFixer.Register(Name, Config, Keys, null,
