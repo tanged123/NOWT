@@ -66,7 +66,8 @@ namespace NOWT.UI
                 bool flight = gFlight.Show(HudShare.Runs(c.KeepFlightData));
                 if (flight) heli.Update(ac); // first: flight data (and NOWT-MouseFlight's crosshair, later) read HeliHud.Active
                 else heli.HideAll();
-                if (gWeapons.Show(HudShare.Runs(c.KeepWeapons)))
+                bool weaponsShown = gWeapons.Show(HudShare.Runs(c.KeepWeapons));
+                if (weaponsShown)
                 {
                     laserSight.Update();
                     bombSight.Update(ac);
@@ -76,13 +77,15 @@ namespace NOWT.UI
                 else { laserSight.Hide(); bombSight.Hide(); }
                 if (flight)
                 {
+                    // With the weapons panel handed to UI Plus its last tile bounds are stale: the cards go home.
+                    float tilesRight = weaponsShown ? weapons.TilesRight : 0f, tilesTop = weaponsShown ? weapons.TilesTop : 0f;
                     throttle.Update(ac);
                     flightData.Update(ac);
-                    capacitor.Update(ac, weapons.TilesRight, weapons.TilesTop);
+                    capacitor.Update(ac, tilesRight, tilesTop);
                     // Countermeasure row, then the nozzle card, then the gear card, left to right: each moves right
                     // only when the one before it has grown into its spot (CNO-EVIL adds chaff and decoy tiles).
-                    nozzle.Update(ac, weapons.TilesRight);
-                    gear.Update(ac, Mathf.Max(weapons.TilesRight + NozzleCard.HudGap,
+                    nozzle.Update(ac, tilesRight);
+                    gear.Update(ac, Mathf.Max(tilesRight + NozzleCard.HudGap,
                         nozzle.Right >= 0f ? nozzle.Right + NozzleCard.GapToGear : 0f));
                     brake.Update(ac);
                 }
