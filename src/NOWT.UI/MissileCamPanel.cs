@@ -45,7 +45,7 @@ namespace NOWT.UI
 
         private Camera cam;
         private RenderTexture texture;
-        private bool cameraFailed;
+        private int failedAt = -1; // resolution the camera last failed to build at (-1: none); another size or aircraft tries again
 
         public MissileCamPanel(Transform parent)
         {
@@ -129,6 +129,7 @@ namespace NOWT.UI
                 mine.Clear();
                 nextScan = 0f;
                 DestroyCamera(); // the next aircraft may have another target camera to copy settings from
+                failedAt = -1;
             }
 
             float now = Time.unscaledTime;
@@ -274,14 +275,15 @@ namespace NOWT.UI
         /// <summary>Make the camera and its picture on first use. False (NO FEED) if that failed.</summary>
         private bool EnsureCamera(Aircraft ac)
         {
-            if (cam != null && texture != null && texture.height == Plugin.Cfg.MissileCamResolution.Value) return true;
-            if (cameraFailed) return false;
+            int res = Plugin.Cfg.MissileCamResolution.Value;
+            if (cam != null && texture != null && texture.height == res) return true;
+            if (failedAt == res) return false;
             DestroyCamera(); // gone with the last scene, or the resolution changed: free the old picture too
             try
             {
                 Rect r = view.rectTransform.rect;
                 float aspect = r.height > 1f ? r.width / r.height : 368f / 226f;
-                int h = Plugin.Cfg.MissileCamResolution.Value, w = Mathf.RoundToInt(h * aspect);
+                int h = res, w = Mathf.RoundToInt(h * aspect);
                 texture = new RenderTexture(w, h, 24) { name = "NOWT.MissileCam" };
                 texture.Create();
 
@@ -302,7 +304,7 @@ namespace NOWT.UI
             }
             catch (System.Exception e)
             {
-                cameraFailed = true;
+                failedAt = res;
                 Plugin.Log.LogWarning($"HUD: the missile camera could not be made; the panel will show NO FEED. {e}");
                 DestroyCamera();
                 return false;
