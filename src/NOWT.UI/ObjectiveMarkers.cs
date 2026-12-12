@@ -249,7 +249,8 @@ namespace NOWT.UI
     /// HUD Update Rate", 2/s by default). On the frames between, it moves the game's pointers itself and switches
     /// their images and text back on, without calling UpdateOverlay. So NOWT's copy went stale and its
     /// markers dropped out, and the game's markers came back, several times a second.
-    /// This postfix runs after the manager's Update whether or not a prefix skipped it. It refreshes each
+    /// This postfix runs after the manager's Update whether or not a prefix skipped it (but waits for the
+    /// after-camera replay when Fix Marker Wobble deferred the call, so it reads this frame's pointers). It refreshes each
     /// marker NOWT already knows from the pointer's current place and the cached result, and switches the game's
     /// parts off again.
     /// </summary>
@@ -264,7 +265,7 @@ namespace NOWT.UI
 
         private static void Postfix(ObjectiveOverlayManager __instance)
         {
-            if (failed) return;
+            if (failed || AfterCamera.Deferred(__instance)) return; // queued by Fix Marker Wobble: act on the replay
             bool ours = ObjectiveOverlayPatch.Ours;
             if (!ours && Plugin.Cfg.ShowObjectiveMarkers.Value) return; // game draws its own
             try
