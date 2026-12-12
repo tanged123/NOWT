@@ -201,7 +201,7 @@ namespace NOWT.UI
 
         private static void Postfix(ObjectiveOverlay __instance, MissionPosition.PositionResult result)
         {
-            bool ours = HudRoot.Visible && Plugin.Cfg.NewHud.Value && HudShare.Runs(Plugin.Cfg.KeepObjectives);
+            bool ours = Ours;
             if (!ours && Plugin.Cfg.ShowObjectiveMarkers.Value) return; // game draws its own
             try
             {
@@ -229,12 +229,74 @@ namespace NOWT.UI
             }
         }
 
-        private static void HideGame(ObjectiveOverlay o, Image pointer)
+        /// <summary>True while NOWT draws objective markers in place of the game's.</summary>
+        internal static bool Ours => HudRoot.Visible && Plugin.Cfg.NewHud.Value && HudShare.Runs(Plugin.Cfg.KeepObjectives);
+
+        internal static Image Pointer(ObjectiveOverlay o) => PointerRef(o);
+
+        internal static void HideGame(ObjectiveOverlay o, Image pointer)
         {
             pointer.enabled = false;
             Image dot = DotRef(o); if (dot != null) dot.enabled = false;
             Image size = SizeRef(o); if (size != null) size.enabled = false;
             TextMeshProUGUI info = InfoRef(o); if (info != null) info.enabled = false;
+        }
+    }
+
+    /// <summary>
+    /// Keeps the objective markers steady when another mod throttles the game's objective update.
+    /// Apul's NO Optimisation, for one, runs the real UpdateOverlays only a few times a second (its "Objective
+    /// HUD Update Rate", 2/s by default). On the frames between, it moves the game's pointers itself and switches
+    /// their images and text back on, without calling UpdateOverlay. So NOWT's copy went stale and its
+    /// markers dropped out, and the game's markers came back, several times a second.
+    /// This postfix runs after the manager's Update whether or not a prefix skipped it (but waits for the
+    /// after-camera replay when Fix Marker Wobble deferred the call, so it reads this frame's pointers). It refreshes each
+    /// marker NOWT already knows from the pointer's current place and the cached result, and switches the game's
+    /// parts off again.
+    /// </summary>
+    [HarmonyPatch(typeof(ObjectiveOverlayManager), "Update")]
+    internal static class ObjectiveOverlayManagerPatch
+    {
+        private static readonly AccessTools.FieldRef<ObjectiveOverlayManager, List<ObjectiveOverlay>> OverlaysRef =
+            AccessTools.FieldRefAccess<ObjectiveOverlayManager, List<ObjectiveOverlay>>("overlays");
+        private static readonly AccessTools.FieldRef<ObjectiveOverlayManager, List<MissionPosition.PositionResult>> ResultsRef =
+            AccessTools.FieldRefAccess<ObjectiveOverlayManager, List<MissionPosition.PositionResult>>("resultCache");
+        private static bool failed;
+
+        private static void Postfix(ObjectiveOverlayManager __instance)
+        {
+            if (failed || AfterCamera.Deferred(__instance)) return; // queued by Fix Marker Wobble: act on the replay
+            bool ours = ObjectiveOverlayPatch.Ours;
+            if (!ours && Plugin.Cfg.ShowObjectiveMarkers.Value) return; // game draws its own
+            try
+            {
+                List<ObjectiveOverlay> overlays = OverlaysRef(__instance);
+                List<MissionPosition.PositionResult> results = ResultsRef(__instance);
+                if (overlays == null || results == null) return;
+                int n = Mathf.Min(overlays.Count, results.Count), frame = Time.frameCount;
+                for (int i = 0; i < n; i++)
+                {
+                    ObjectiveOverlay o = overlays[i];
+                    if (o == null) continue;
+                    Image pointer = ObjectiveOverlayPatch.Pointer(o);
+                    if (pointer == null) continue;
+                    if (ours && ObjectiveMarkers.Live.TryGetValue(o, out ObjectiveMarkers.Data d) && d.Frame != frame)
+                    {
+                        MissionPosition.PositionResult r = results[i];
+                        d.Screen = pointer.transform.position;
+                        d.Global = r.Position.AsVector3();
+                        d.Dist = UnitConverter.DistanceReading(r.Distance);
+                        d.Frame = frame;
+                        ObjectiveMarkers.Live[o] = d;
+                    }
+                    ObjectiveOverlayPatch.HideGame(o, pointer);
+                }
+            }
+            catch (Exception e)
+            {
+                failed = true;
+                Plugin.Log.LogWarning($"HUD: objective marker refresh failed, turned off: {e.Message}");
+            }
         }
     }
 

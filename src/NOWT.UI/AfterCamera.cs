@@ -43,6 +43,18 @@ namespace NOWT.UI
             return true;
         }
 
+        /// <summary>
+        /// True while owner's call this frame is queued for after the camera and not yet replayed: a postfix on
+        /// the skipped call should do nothing and wait for the replay.
+        /// </summary>
+        internal static bool Deferred(MonoBehaviour owner)
+        {
+            if (replaying) return false;
+            for (int i = 0; i < queue.Count; i++)
+                if (queue[i].Owner == owner) return true;
+            return false;
+        }
+
         /// <summary>Called from Runner.LateUpdate, after the camera has moved this frame.</summary>
         public static void Flush()
         {
