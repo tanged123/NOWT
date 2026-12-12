@@ -93,5 +93,41 @@ namespace NOWT
             if (float.IsNaN(v)) return 1f;
             return v < min ? min : v > max ? max : v;
         }
+
+        /// <summary>
+        /// Font size that makes a text fit a width: maxSize if it fits there, else scaled down in proportion,
+        /// but never below minSize. preferredWidthAtMax is the text's width drawn at maxSize.
+        /// </summary>
+        public static float FitFontSize(float maxSize, float minSize, float preferredWidthAtMax, float width)
+        {
+            if (preferredWidthAtMax <= width || preferredWidthAtMax <= 0f) return maxSize;
+            float size = maxSize * Math.Max(0f, width) / preferredWidthAtMax;
+            return size < minSize ? minSize : size;
+        }
+
+        /// <summary>
+        /// Where a box's bottom edge has to go so it clears every block it overlaps, moving only up. Boxes and
+        /// blocks are { left, right, bottom, top } in one space. A block the box clears already is ignored;
+        /// moving above one block can land the box on another, so it repeats until nothing overlaps.
+        /// Returns the new bottom (the old one if nothing overlapped).
+        /// </summary>
+        public static float ClearAbove(float left, float right, float bottom, float top, float[][] blocks, float gap)
+        {
+            float h = top - bottom;
+            for (int pass = 0; pass <= (blocks?.Length ?? 0); pass++)
+            {
+                bool moved = false;
+                foreach (float[] b in blocks ?? Array.Empty<float[]>())
+                {
+                    if (b == null || b.Length < 4) continue;
+                    bool overlaps = left < b[1] && right > b[0] && bottom < b[3] + gap && bottom + h > b[2];
+                    if (!overlaps) continue;
+                    bottom = b[3] + gap;
+                    moved = true;
+                }
+                if (!moved) break;
+            }
+            return bottom;
+        }
     }
 }

@@ -49,6 +49,7 @@ namespace NOWT.UI
         private readonly Transform parent;
         private readonly List<Marker> pool = new List<Marker>();
         private readonly List<object> dead = new List<object>();
+        private readonly float[][] keepOut = new float[1][]; // HUD panels markers stay off (left, right, bottom, top)
 
         public ObjectiveMarkers(Transform parent)
         {
@@ -124,6 +125,9 @@ namespace NOWT.UI
             bool noseShown = cam != null && ac != null && ac.cockpit != null && aimShown
                 && HudRoot.WorldToCanvas(cam, ac.cockpit.transform.position + ac.cockpit.transform.forward * 2000f, out nose);
 
+            Rect w = HudRoot.WeaponsArea;
+            keepOut[0] = w.width > 0f && w.height > 0f ? new[] { w.xMin, w.xMax, w.yMin, w.yMax } : null;
+
             int i = 0;
             foreach (var kv in Live)
             {
@@ -150,6 +154,13 @@ namespace NOWT.UI
                 float half = Mathf.Max(lw, 160f) / 2f;
                 p.x = Mathf.Clamp(p.x, area.xMin + half + 4f, area.xMax - half - 4f);
                 p.y = Mathf.Clamp(p.y, area.yMin + 76f, area.yMax - 20f);
+                // Never on top of the weapons panel: a marker pinned to the bottom edge sits just above it.
+                if (keepOut[0] != null)
+                {
+                    float bottom = p.y - 76f;
+                    float cleared = HudLayoutMath.ClearAbove(p.x - half - 12f, p.x + half + 12f, bottom, p.y + 30f, keepOut, 8f);
+                    p.y = Mathf.Min(p.y + (cleared - bottom), area.yMax - 20f);
+                }
                 m.rt.anchoredPosition = p;
 
                 // Fade to 50% while the aim ring (screen centre) or the nose marker is over it.
