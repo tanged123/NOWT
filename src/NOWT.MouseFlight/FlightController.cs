@@ -1,3 +1,4 @@
+using System.Linq;
 using Rewired;
 using UnityEngine;
 
@@ -86,44 +87,47 @@ namespace NOWT.MouseFlight
         }
 
         /// <summary>
-        /// Oscillation guard. Aircraft with very strong controls (vectored thrust, reaction jets) can
-        /// rock side to side under the normal gains. Count fast reversals of the roll / yaw rate; while
-        /// they keep coming, turn that axis down for this aircraft type, then recover slowly.
+        /// Oscillation guard, per aircraft type: one detector per axis (see OscillationDetector). Rocking on an
+        /// axis turns that axis down for this type, then it recovers slowly. Pitch is guarded too: agile
+        /// aircraft bobbed their nose with nothing to calm it.
         /// </summary>
-        private class Osc { public float RollK = 1f, YawK = 1f, RollFlips, YawFlips, LastRoll, LastYaw, LogT; }
+        private class Osc
+        {
+            public readonly OscillationDetector Pitch = new OscillationDetector(10f), Roll = new OscillationDetector(12f), Yaw = new OscillationDetector(5f);
+            public float LogT;
+            public float PitchK => Pitch.Gain;
+            public float RollK => Roll.Gain;
+            public float YawK => Yaw.Gain;
+        }
         private static readonly System.Collections.Generic.Dictionary<string, Osc> oscByType =
             new System.Collections.Generic.Dictionary<string, Osc>();
 
-        private static Osc UpdateOsc(Aircraft ac, float rollRate, float yawRate, bool active)
+        private static Osc UpdateOsc(Aircraft ac, float noseUpRate, float rollRate, float yawRate, bool active)
         {
             string key = ac.definition != null ? ac.definition.name : ac.name;
             if (!oscByType.TryGetValue(key, out Osc o)) { o = new Osc(); oscByType[key] = o; }
             float dt = Mathf.Min(Time.deltaTime, 0.1f);
-            if (!Plugin.Cfg.OscillationGuard.Value || dt <= 0f) { o.RollK = o.YawK = 1f; return o; }
-
-            float decay = Mathf.Exp(-dt / 1.5f);
-            o.RollFlips *= decay; o.YawFlips *= decay;
-            if (active)
-            {
-                if (Mathf.Abs(rollRate) > 12f && Mathf.Sign(rollRate) != Mathf.Sign(o.LastRoll) && Mathf.Abs(o.LastRoll) > 12f) o.RollFlips += 1f;
-                if (Mathf.Abs(yawRate) > 5f && Mathf.Sign(yawRate) != Mathf.Sign(o.LastYaw) && Mathf.Abs(o.LastYaw) > 5f) o.YawFlips += 1f;
-            }
-            if (Mathf.Abs(rollRate) > 12f) o.LastRoll = rollRate;
-            if (Mathf.Abs(yawRate) > 5f) o.LastYaw = yawRate;
-
-            // More than ~3 reversals in 1.5 s = rocking (> ~1 Hz). Back off fast, recover over ~40 s.
-            float min = 0.25f;
-            o.RollK = o.RollFlips > 3f ? Mathf.Max(min, o.RollK * Mathf.Exp(-dt * 1.2f)) : Mathf.Min(1f, o.RollK + dt * 0.02f);
-            o.YawK = o.YawFlips > 3f ? Mathf.Max(min, o.YawK * Mathf.Exp(-dt * 1.2f)) : Mathf.Min(1f, o.YawK + dt * 0.02f);
+            bool on = Plugin.Cfg.OscillationGuard.Value;
+            o.Pitch.Update(dt, noseUpRate, active, on);
+            o.Roll.Update(dt, rollRate, active, on);
+            o.Yaw.Update(dt, yawRate, active, on);
 
             o.LogT -= dt;
-            if ((o.RollFlips > 3f || o.YawFlips > 3f) && o.LogT <= 0f)
+            if ((o.Pitch.Rocking || o.Roll.Rocking || o.Yaw.Rocking) && o.LogT <= 0f)
             {
                 o.LogT = 2f;
-                Plugin.Log.LogInfo($"Flight: {key} rocking ({(o.RollFlips > 3f ? "roll" : "")}{(o.RollFlips > 3f && o.YawFlips > 3f ? "+" : "")}{(o.YawFlips > 3f ? "yaw" : "")}); gains roll x{o.RollK:0.00}, yaw x{o.YawK:0.00}.");
+                string axes = string.Join("+", new[] { o.Pitch.Rocking ? "pitch" : null, o.Roll.Rocking ? "roll" : null, o.Yaw.Rocking ? "yaw" : null }
+                    .Where(x => x != null));
+                Plugin.Log.LogInfo($"Flight: {key} rocking ({axes}); gains pitch x{o.PitchK:0.00}, roll x{o.RollK:0.00}, yaw x{o.YawK:0.00}.");
             }
             return o;
         }
+
+        private static readonly StallGuard stallGuard = new StallGuard();
+        private static float lastStallLog = -100f;
+
+        /// <summary>True while mouse aim is recovering from (or handing back after) a stall.</summary>
+        public static bool StallRecovery => stallGuard.Weight > 0f;
 
         public static void Apply(Aircraft ac, ControlInputs inputs)
         {
@@ -147,7 +151,7 @@ namespace NOWT.MouseFlight
             float noseUpRate = -w.x;
             float rollRightRate = -w.z;
             float yawRightRate = w.y;
-            Osc osc = UpdateOsc(ac, rollRightRate, yawRightRate, !ManualControl);
+            Osc osc = UpdateOsc(ac, noseUpRate, rollRightRate, yawRightRate, !ManualControl && !StallRecovery);
 
             // VTOL with the thrust pointing down: the wings aren't flying it, so pointing the nose at
             // the aim just tips the lift-thrust over. Blend to hover control by how far down the
@@ -336,7 +340,7 @@ namespace NOWT.MouseFlight
                 float vFwdP = Mathf.Max(0f, Vector3.Dot(ac.rb.velocity, fwd));
                 pitchK = Mathf.Lerp(1f, Mathf.Clamp(vFwdP / vRef, 1f, Mathf.Max(cfg.PitchSpeedMaxGain.Value, 1f)), 1f - hover);
             }
-            float pitchP = g.PitchP.Value * pitchK;
+            float pitchP = g.PitchP.Value * pitchK * osc.PitchK;
             float pitchUp = (pitchP * pitchErr - g.PitchD.Value * pitchK * (noseUpRate - ff * markNoseUp)) * pitchScale;
             float rollRight = g.RollP.Value * osc.RollK * bankErr - g.RollD.Value * rollRightRate;
             float yawRight = (g.YawP.Value * osc.YawK * yawErr - g.YawD.Value * (yawRightRate - ff * osc.YawK * markYawRight)) * yawFade;
@@ -355,7 +359,7 @@ namespace NOWT.MouseFlight
             ManualControl = hp || hr || hy;
             if (ManualControl && cfg.OverrideModeSetting.Value == OverrideMode.AllAxes) hp = hr = hy = true;
 
-            if (ac != lastAc) { lastAc = ac; finePitchI = 0f; fineYawI = 0f; manualW[0] = manualW[1] = manualW[2] = 0f; }
+            if (ac != lastAc) { lastAc = ac; finePitchI = 0f; fineYawI = 0f; manualW[0] = manualW[1] = manualW[2] = 0f; stallGuard.Reset(); }
             if (!onGround && hover < 1f && !ManualControl)
             {
                 // Final approach to the aim point (helicopters and planes, not VTOL hover): the plain P term
@@ -384,15 +388,36 @@ namespace NOWT.MouseFlight
             }
             else { finePitchI = 0f; fineYawI = 0f; }
 
-            // Stall protection: stop pulling harder near the AoA limit.
-            // Only with real forward airspeed: a hovering or sinking VTOL reads as ~90 deg AoA and
-            // this used to shove the nose down, then up again (the VTOL rocking bug).
+            // Full-range AoA (valid at any attitude). The AoA protection used to run only with more than
+            // 20 m/s of forward speed, and in a deep stall (AoA past ~70 deg at stall speed) the forward part
+            // of the velocity drops below that: the protection switched itself off exactly when it mattered.
             Vector3 lv = t.InverseTransformDirection(ac.rb.velocity);
-            if (!heli && !onGround && hover < 0.5f && lv.z > 20f)
+            float aoa = StallGuard.AngleOfAttack(lv.z, lv.y);
+            bool jetFlight = !heli && !onGround && hover <= 0f && !gameHover;
+            bool instrMode = cfg.Controller.Value == FlightControllerMode.Instructor;
+            float aoaLimit = jetFlight && instrMode ? Instructor.AoaLimitFor(ac) : g.MaxAoA.Value;
+
+            // Classic stall protection: stop pulling harder near the AoA limit, push past it. A hovering or
+            // sinking VTOL reads as ~90 deg AoA, so with any hover blend it still needs real forward speed
+            // (it used to shove the nose down, then up again: the VTOL rocking bug).
+            if (!heli && !onGround && (hover <= 0f ? ac.speed > 15f : hover < 0.5f && lv.z > 20f))
             {
-                float aoa = Mathf.Atan2(-lv.y, lv.z) * Mathf.Rad2Deg;
                 float headroom = g.MaxAoA.Value - aoa;
                 if (headroom < 5f) pitchUp = Mathf.Min(pitchUp, headroom * 0.2f);
+            }
+
+            // Stall recovery: deep past the AoA limit, stop chasing the mark (which only held the nose up in
+            // the stall) and fly the recovery, or let go of the stick, until the wing is flying again.
+            StallRecoveryMode recMode = cfg.StallRecovery.Value;
+            bool wasStalled = stallGuard.Stalled;
+            stallGuard.Update(Time.fixedDeltaTime, aoa, ac.speed, aoaLimit, cfg.StallRecoveryMargin.Value,
+                jetFlight && !ManualControl && recMode != StallRecoveryMode.Off);
+            if (stallGuard.Stalled != wasStalled && Time.time - lastStallLog > 1f)
+            {
+                lastStallLog = Time.time;
+                Plugin.Log.LogInfo(stallGuard.Stalled
+                    ? $"Flight: {Learner.KeyOf(ac)} stalled (AoA {aoa:0} deg, limit {aoaLimit:0}, {ac.speed * 3.6f:0} km/h); stall recovery ({recMode})."
+                    : $"Flight: {Learner.KeyOf(ac)} recovered from the stall (AoA {aoa:0} deg, {ac.speed * 3.6f:0} km/h); mouse aim back.");
             }
 
             // The push limit grows with the same factor (the game's own G limiter still guards negative G).
@@ -426,13 +451,33 @@ namespace NOWT.MouseFlight
             bool useInstr = cfg.Controller.Value == FlightControllerMode.Instructor && !heli && !onGround && hover <= 0f;
             if (useInstr)
             {
-                Instructor.Compute(ac, t, aim, markNoseUp, markYawRight, hp, hr, hy, osc.RollK, osc.YawK,
+                Instructor.Compute(ac, t, aim, markNoseUp, markYawRight, hp, hr, hy, osc.PitchK, osc.RollK, osc.YawK,
                     out pitchUp, out rollRight, out yawRight);
                 finePitchI = 0f; fineYawI = 0f;
             }
 
             // Auto-hover: the game levels and holds position; mouse aim only turns (yaw).
             if (gameHover) { pitchUp = 0f; rollRight = 0f; }
+
+            // Stall recovery takes the stick (blended in fast, handed back over ~0.6 s). Auto: push toward
+            // the flight path until the AoA is down to half the limit, stop the roll and any spin. Release:
+            // neutral stick. Keys and stick still override below, as always.
+            float stallW = stallGuard.Weight;
+            if (stallW > 0f)
+            {
+                float rp = 0f, rr = 0f, ry = 0f;
+                if (recMode == StallRecoveryMode.Auto)
+                {
+                    rp = StallGuard.RecoveryPitch(aoa, noseUpRate, 0.5f * aoaLimit);
+                    rr = StallGuard.RecoveryRoll(rollRightRate);
+                    ry = StallGuard.RecoveryYaw(yawRightRate);
+                }
+                pitchUp = Mathf.Lerp(pitchUp, rp, stallW);
+                rollRight = Mathf.Lerp(rollRight, rr, stallW);
+                yawRight = Mathf.Lerp(yawRight, ry, stallW);
+                // Don't let the controllers' integrals wind up against the recovery.
+                if (stallW >= 0.999f) { Instructor.Reset(); finePitchI = 0f; fineYawI = 0f; }
+            }
 
             float pitch = -pitchUp * (cfg.InvertPitchOutput.Value ? -1f : 1f);
             float roll = rollRight * (cfg.InvertRollOutput.Value ? -1f : 1f);
@@ -452,7 +497,9 @@ namespace NOWT.MouseFlight
             // Learn how this aircraft answers its controls (any controller, keyboard included).
             Learner.Observe(Learner.KeyOf(ac), new Vector3(noseUpRate, rollRightRate, yawRightRate),
                 new Vector3(-inputs.pitch, inputs.roll, inputs.yaw), ac.speed,
-                ok: !heli && !onGround && hover <= 0f && ac.speed > 40f);
+                // Not in or near a stall: the response there is nothing like normal flight, and learning it
+                // skewed the slow-speed model the controller leans on to fly out.
+                ok: !heli && !onGround && hover <= 0f && ac.speed > 40f && stallW <= 0f && Mathf.Abs(aoa) < aoaLimit + 5f);
 
             // For telemetry and the debug overlay (read only; changes nothing).
             FlightDebug.Tick = Time.fixedTime;
@@ -462,7 +509,8 @@ namespace NOWT.MouseFlight
             FlightDebug.NoseUpRate = noseUpRate; FlightDebug.RollRightRate = rollRightRate; FlightDebug.YawRightRate = yawRightRate;
             FlightDebug.MarkNoseUp = markNoseUp; FlightDebug.MarkYawRight = markYawRight;
             FlightDebug.PitchScale = pitchScale; FlightDebug.YawFade = yawFade; FlightDebug.PitchK = pitchK;
-            FlightDebug.OscRollK = osc.RollK; FlightDebug.OscYawK = osc.YawK;
+            FlightDebug.OscPitchK = osc.PitchK; FlightDebug.OscRollK = osc.RollK; FlightDebug.OscYawK = osc.YawK;
+            FlightDebug.StallWeight = stallW;
             FlightDebug.FinePitchI = finePitchI; FlightDebug.FineYawI = fineYawI;
             FlightDebug.KeyPitch = kp; FlightDebug.KeyRoll = kr; FlightDebug.KeyYaw = ky;
             FlightDebug.OutPitch = inputs.pitch; FlightDebug.OutRoll = inputs.roll; FlightDebug.OutYaw = inputs.yaw;

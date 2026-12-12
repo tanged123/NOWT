@@ -76,6 +76,8 @@ namespace NOWT.MouseFlight
         public ConfigEntry<float> HoverYawRate, HoverYawGain, AimFeedForward, FineBankPerDegree, FineBankMax;
         public ConfigEntry<float> HeliBankStartSpeed, HeliBankFullSpeed, HeliMaxBank, HeliBankPerDegree;
         public ConfigEntry<bool> OscillationGuard;
+        public ConfigEntry<StallRecoveryMode> StallRecovery;
+        public ConfigEntry<float> StallRecoveryMargin;
         public ConfigEntry<KeyCode> TelemetryKey, DebugOverlayKey;
         public Gains Jet, Heli;
 
@@ -221,6 +223,12 @@ namespace NOWT.MouseFlight
             SoftAoALimit = cfg.Bind(ff, "Soft AoA Limit", 0f,
                 "Angle of attack (deg) the instructor holds at most in a hard turn. 0 = automatic: Stall Margin under the main wing's stall angle (read from the game's lift curve; 18 if unreadable).");
             StallMargin = cfg.Bind(ff, "Stall Margin", 3f, "Automatic Soft AoA Limit: this many degrees under the wing's stall angle.");
+            StallRecovery = cfg.Bind(ff, "Stall Recovery", StallRecoveryMode.Auto,
+                "What mouse aim does once the plane is deep in a stall (AoA past the limit plus Stall Recovery Margin). " +
+                "Auto: stop chasing the mark, push the nose toward the flight path and stop any spin, then hand back once the wing flies again. " +
+                "Release: let go of the stick until it flies again (you can fly it out with the keys). Off: keep chasing the mark (can hold the plane in the stall).");
+            StallRecoveryMargin = cfg.Bind(ff, "Stall Recovery Margin", 12f,
+                "Degrees of AoA past the controller's AoA limit (Soft AoA Limit, or '4. Jet Tuning > Max AoA' for the classic controller) before Stall Recovery takes over.");
             SoftGLimit = cfg.Bind(ff, "Soft G Limit", 0f,
                 "Fraction of the aircraft's G limit the instructor won't pull past. 0 = off; the game's fly-by-wire still limits G.");
             AimFeedForward = cfg.Bind("2. Mouse", "Aim Feed Forward", 1f,
@@ -254,7 +262,7 @@ namespace NOWT.MouseFlight
             AoAHoldGain = cfg.Bind(a, "AoA Hold Gain", 2f, "Instructor: at the AoA limit, pitch rate (deg/s) per degree of AoA away from the limit. Lower if the nose bobs at the limit.");
             SideslipGain = cfg.Bind(a, "Sideslip Gain", 1f, "Instructor: in roll-and-pull turns, yaw rate (deg/s) per degree of sideslip, to keep the turn coordinated.");
             OscillationGuard = cfg.Bind(a, "Oscillation Guard", true,
-                "If an aircraft starts rocking side to side (fast roll or yaw reversals), automatically turn down that axis for that aircraft type, then recover slowly. Logged to the console when it happens.");
+                "If an aircraft starts rocking or bobbing (fast pitch, roll or yaw reversals), automatically turn down that axis for that aircraft type, then recover slowly. Logged to the console when it happens.");
             TelemetryKey = cfg.Bind(a, "Telemetry Key", KeyCode.F10,
                 "Start/stop recording flight telemetry (one CSV row per physics tick) to BepInEx/telemetry. Changes nothing about how the plane flies. None = off.");
             DebugOverlayKey = cfg.Bind(a, "Debug Overlay Key", KeyCode.F11,

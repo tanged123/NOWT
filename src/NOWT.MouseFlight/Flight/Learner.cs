@@ -34,13 +34,7 @@ namespace NOWT.MouseFlight
         /// </summary>
         private static readonly float[] DefA = { 150f, 800f, 40f };
         private static readonly float[] DefB = { 5f, 3f, 2f };
-        private static readonly float[] MinA = { 10f, 60f, 15f }, MaxA = { 3000f, 5000f, 300f };
-        private const float MaxB = 12f;
-        // Fits slower than this, or steadier than MaxSteady (deg/s per unit stick = A / B), are the model
-        // failing, not the aircraft: yaw fits mostly came out with negative or tiny B (the weathervane and
-        // roll coupling, not damping), and a 0.3 / 1439 deg/s roll fit (VTOLTrainer1, 200 m/s) was taken.
-        // Those drove the rate loops several times too hard: the side-to-side wobble.
-        private static readonly float[] MinB = { 0.2f, 0.8f, 0.8f }, MaxSteady = { 1000f, 600f, 120f };
+        // What counts as a believable fit (bounds and why) lives in LearnerFit.
 
         private class Bin
         {
@@ -123,14 +117,7 @@ namespace NOWT.MouseFlight
 
         private static void Solve(Bin b, int axis)
         {
-            b.Valid = false;
-            if (b.N < 150 || b.Suu / b.N < 0.002) return; // too few samples, or the stick hardly moved
-            double det = b.Suu * b.Sww - b.Suw * b.Suw;
-            if (det <= 1e-6 * b.Suu * b.Sww) return;      // input and rate not independent enough
-            double A = (b.Suy * b.Sww - b.Swy * b.Suw) / det;
-            double B = (b.Suu * b.Swy - b.Suw * b.Suy) / det;
-            if (A < MinA[axis] || A > MaxA[axis] || B < MinB[axis] || B > MaxB || A / B > MaxSteady[axis]) return;
-            b.A = (float)A; b.B = (float)B; b.Valid = true;
+            b.Valid = LearnerFit.Solve(axis, b.Suu, b.Suw, b.Sww, b.Suy, b.Swy, b.N, out b.A, out b.B);
         }
 
         /// <summary>A and B for this aircraft, axis and speed: the nearest learned bins, else the defaults.</summary>
