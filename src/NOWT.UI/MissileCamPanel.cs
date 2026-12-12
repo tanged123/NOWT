@@ -266,16 +266,17 @@ namespace NOWT.UI
                 ? t.position + rot * ChaseOffset
                 : t.position + fwd * SeekerAhead;
             cam.transform.SetPositionAndRotation(pos, rot);
-            float fov = Plugin.Cfg.MissileCamFov.Value;
+            float fov = Plugin.Cfg.MissileCamFov.Value, far = Plugin.Cfg.MissileCamRange.Value;
             if (cam.fieldOfView != fov) cam.fieldOfView = fov;
+            if (cam.farClipPlane != far) cam.farClipPlane = far;
         }
 
         /// <summary>Make the camera and its picture on first use. False (NO FEED) if that failed.</summary>
         private bool EnsureCamera(Aircraft ac)
         {
-            if (cam != null) return true;
+            if (cam != null && texture != null && texture.height == Plugin.Cfg.MissileCamResolution.Value) return true;
             if (cameraFailed) return false;
-            DestroyCamera(); // the camera went with the last scene: free its picture too
+            DestroyCamera(); // gone with the last scene, or the resolution changed: free the old picture too
             try
             {
                 Rect r = view.rectTransform.rect;
