@@ -5,9 +5,29 @@ namespace NOWT.LockOverhaul
     /// <summary>NOWT-LockOverhaul settings (BepInEx/config/nowt.lockoverhaul.cfg).</summary>
     internal class Settings
     {
-        public ConfigEntry<bool> Enabled, MultiTarget, Salvo, RadarLocks, RadarLockWarning;
+        public ConfigEntry<bool> Enabled, MultiTarget, Salvo, SurfaceLocks, RadarLocks, RadarLockWarning;
         public ConfigEntry<UnityEngine.KeyCode> NarrowKey, ToggleKey;
+        public ConfigEntry<string> ExcludedWeapons;
         public ConfigEntry<float> SeekerAngle, RadarAngle, NarrowAngle, LockTime, GroundCoverStrength, GroundCoverHeight, FlareDistraction, AiFlareChance, ToneVolume;
+
+        /// <summary>True if the weapon name is listed in "Game Firing For".</summary>
+        public bool IsExcluded(string weaponName)
+        {
+            string list = ExcludedWeapons.Value;
+            if (string.IsNullOrWhiteSpace(list) || string.IsNullOrEmpty(weaponName)) return false;
+            if (list != excludedRaw)
+            {
+                excludedRaw = list;
+                excluded.Clear();
+                foreach (string part in list.Split(','))
+                    if (part.Trim().Length > 0) excluded.Add(part.Trim());
+            }
+            return excluded.Contains(weaponName.Trim());
+        }
+
+        private string excludedRaw;
+        private readonly System.Collections.Generic.HashSet<string> excluded =
+            new System.Collections.Generic.HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
 
         public Settings(ConfigFile cfg)
         {
@@ -38,6 +58,11 @@ namespace NOWT.LockOverhaul
                 new ConfigDescription("When you start locking an AI plane, the chance it notices and answers with a flare burst (decided once, the moment the lock begins). Single player and hosting only. 0 = never, 1 = always.", new AcceptableValueRange<float>(0f, 1f)));
             ToneVolume = cfg.Bind(g, "Tone Volume", 0.6f,
                 new ConfigDescription("Volume of the lock buzz and beeps.", new AcceptableValueRange<float>(0f, 1f)));
+
+            SurfaceLocks = cfg.Bind(g, "Surface Missile Locks", false,
+                "Also take over heat-seeking and radar missiles made for ground and sea targets. Off = only air-to-air missiles need a lock; everything else (surface-attack missiles, datalink and other special seekers, seekers added by mods) fires the game's way.");
+            ExcludedWeapons = cfg.Bind(g, "Game Firing For", "",
+                "Weapons that always fire the game's way, by name, comma-separated (case doesn't matter). The names are in BepInEx/LogOutput.log, on lines starting \"Weapon '\".");
 
             const string r = "2. Radar";
             RadarLocks = cfg.Bind(r, "Radar Missile Locks", true,

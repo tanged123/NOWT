@@ -62,7 +62,6 @@ namespace NOWT.LockOverhaul
         private static int fireFrame = -1;
         private static bool lastRaw, lastOut;
 
-        private static readonly Dictionary<WeaponInfo, Kind> kinds = new Dictionary<WeaponInfo, Kind>();
         private static readonly AccessTools.FieldRef<CombatHUD, List<HUDUnitMarker>> Markers =
             AccessTools.FieldRefAccess<CombatHUD, List<HUDUnitMarker>>("markers");
 
@@ -82,7 +81,7 @@ namespace NOWT.LockOverhaul
             var csm = SceneSingleton<CameraStateManager>.i;
             Camera cam = csm != null ? csm.mainCamera : null;
 
-            Kind k = ws != null ? KindOf(ws.WeaponInfo) : Kind.Other;
+            Kind k = ws != null ? HandledKind(ws.WeaponInfo) : Kind.Other;
             bool handled = Plugin.Cfg.Enabled.Value && Plugin.AllowedHere() && ac != null && !ac.disabled
                 && (k == Kind.IR || (k == Kind.Radar && Plugin.Cfg.RadarLocks.Value && !ModCompat.CnoEvil.Active)) && cam != null && ac.cockpit != null;
             if (!handled)
@@ -487,17 +486,48 @@ namespace NOWT.LockOverhaul
             return MultiTarget ? sel.Contains(u) : sel.Count > 0 && sel[0] == u;
         }
 
-        internal static Kind KindOf(WeaponInfo info)
+        /// <summary>What the weapon's seeker is (any IR or radar seeker, subclasses too). Used for enemy lock warnings.</summary>
+        internal static Kind KindOf(WeaponInfo info) => Info(info).Kind;
+
+        /// <summary>
+        /// The kind the lock overhaul takes over, or Other to leave the weapon to the game's own targeting. Only
+        /// air-to-air missiles whose seeker is exactly the game's IRSeeker, ARHSeeker or SARHSeeker: a seeker class
+        /// from a mod, a datalink or other special seeker built on those classes, surface-attack missiles (unless
+        /// "Surface Missile Locks" is on) and the weapons named in "Game Firing For" all fire the game's way.
+        /// </summary>
+        internal static Kind HandledKind(WeaponInfo info)
         {
-            if (info == null) return Kind.Other;
-            if (kinds.TryGetValue(info, out Kind k)) return k;
-            k = Kind.Other;
+            WeaponFacts f = Info(info);
+            if (f.Kind == Kind.Other || !f.StockSeeker) return Kind.Other;
+            if (!f.AntiAir && !Plugin.Cfg.SurfaceLocks.Value) return Kind.Other;
+            if (Plugin.Cfg.IsExcluded(info.name)) return Kind.Other;
+            return f.Kind;
+        }
+
+        private struct WeaponFacts
+        {
+            public Kind Kind;
+            public bool StockSeeker; // the seeker is exactly one of the game's own IR / radar seeker classes
+            public bool AntiAir;     // the game rates it better against air than surface targets
+        }
+
+        private static readonly Dictionary<WeaponInfo, WeaponFacts> facts = new Dictionary<WeaponInfo, WeaponFacts>();
+
+        private static WeaponFacts Info(WeaponInfo info)
+        {
+            if (info == null) return default;
+            if (facts.TryGetValue(info, out WeaponFacts f)) return f;
             MissileSeeker seeker = info.weaponPrefab != null ? info.weaponPrefab.GetComponentInChildren<MissileSeeker>(true) : null;
-            if (seeker is IRSeeker) k = Kind.IR;
-            else if (seeker is ARHSeeker || seeker is SARHSeeker) k = Kind.Radar;
-            kinds[info] = k;
-            Plugin.Log.LogInfo($"Weapon '{info.name}': seeker {(seeker != null ? seeker.GetType().Name : "none")} -> {k}.");
-            return k;
+            System.Type t = seeker != null ? seeker.GetType() : null;
+            f.Kind = seeker is IRSeeker ? Kind.IR : seeker is ARHSeeker || seeker is SARHSeeker ? Kind.Radar : Kind.Other;
+            f.StockSeeker = t == typeof(IRSeeker) || t == typeof(ARHSeeker) || t == typeof(SARHSeeker);
+            f.AntiAir = info.effectiveness.antiAir > info.effectiveness.antiSurface;
+            facts[info] = f;
+            string label = "";
+            try { label = seeker != null ? seeker.GetSeekerType() : ""; } catch (System.Exception) { /* modded seeker */ }
+            Plugin.Log.LogInfo($"Weapon '{info.name}': seeker {(t != null ? t.Name : "none")} '{label}', "
+                + $"{(f.AntiAir ? "air" : "surface")} -> {f.Kind}{(f.Kind != Kind.Other && !f.StockSeeker ? " (not a stock seeker: game's own firing)" : "")}.");
+            return f;
         }
     }
 }
