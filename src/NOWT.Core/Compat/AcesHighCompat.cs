@@ -58,9 +58,6 @@ namespace NOWT
         /// height from the bottom), else 0. NOWT's bottom panels rise above it as they do for the health bars.</summary>
         public static float ThreatTop { get { Refresh(); return threatTop; } }
 
-        /// <summary>Highest top of NO Aces High's pieces along the bottom (health bars, threat gauge), else 0.</summary>
-        public static float BottomTop { get { Refresh(); return Math.Max(healthTop, threatTop); } }
-
         /// <summary>Bottom of the threat gauge while it shows near the top centre (fraction from the bottom), else 1.</summary>
         public static float ThreatBottom { get { Refresh(); return threatBottom; } }
 
