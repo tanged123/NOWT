@@ -331,11 +331,21 @@ namespace NOWT.LockOverhaul
             }
             foreach (Unit u in found)
             {
-                bool instant = Plugin.Cfg.LockTime.Value <= 0f; // "Lock Time" 0: no acquisition, locked at once
+                // "Lock Time" 0: no acquisition, locked at once, unless ground clutter hides it (then it locks the
+                // normal way and Advance holds it short of a lock while it stays hidden).
+                bool instant = Plugin.Cfg.LockTime.Value <= 0f && !HiddenByGround(u, origin);
                 locks.Add(new Lock { Target = u, State = instant ? LockState.Locked : LockState.Searching, Progress = instant ? 1f : 0f });
                 if (kind == Kind.IR) AiFlares.OnLockStart(u);
             }
             return found.Count;
+        }
+
+        private static bool HiddenByGround(Unit u, Vector3 origin)
+        {
+            bool blocked;
+            if (kind == Kind.Radar) GroundCover.RadarMultiplier(u, origin, out blocked);
+            else GroundCover.Multiplier(u, origin, out blocked);
+            return blocked;
         }
 
         private static bool Locked(Unit u)
@@ -384,7 +394,10 @@ namespace NOWT.LockOverhaul
                     list.AddRange(targets);
                     foreach (Unit u in targets)
                         if (!had.Contains(u) && hud.TryGetMarker(u, out HUDUnitMarker mk) && mk != null) mk.SelectMarker();
-                    ac.weaponManager.TargetListChanged();
+                    // One target: an ordinary new lock for NOWT-Tweaks' lock rules. A salvo: keep them all (the rules
+                    // would trim a non-Ctrl change to one target).
+                    if (targets.Count > 1) TargetListChanged(ac);
+                    else ac.weaponManager.TargetListChanged();
                     return;
             }
         }
