@@ -21,7 +21,7 @@ namespace NOWT.UI
             get
             {
                 var c = Plugin.Cfg;
-                return Runs(c.KeepFlightData) || Runs(c.KeepWeapons) || Runs(c.KeepMinimap) || Runs(c.KeepTargetCam) ||
+                return Runs(c.KeepFlightData) || Runs(c.KeepWeapons) || Runs(c.KeepMinimap) || Runs(c.KeepTargetCam) || Runs(c.KeepMissileCam) ||
                        Runs(c.KeepFeeds) || Runs(c.KeepMissileRadar) || Runs(c.KeepObjectives);
             }
         }

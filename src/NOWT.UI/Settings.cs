@@ -8,11 +8,14 @@ namespace NOWT.UI
     {
         public ConfigEntry<bool> NewHud, HudFunds, HudMarkerSync, HudMissileRadar, HudCnoTsd, HudMinimapV2, SpawnScreen, HangarScreen, ShowObjectiveMarkers;
         public ConfigEntry<bool> HudTargetCam, HudMoveMinimap, HudHideGameWeapons, HudHideGameFlight, HudHideBackdrops, HudMoveDamage, HudDamageAlwaysOn,
-            HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight;
-        public ConfigEntry<float> MissileRadarRange, MinimapZoom;
-        public ConfigEntry<KeyCode> MinimapZoomKey, ObjectiveMarkersKey, HudDumpKey;
+            HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight,
+            HudMissileCam, MissileCamFollowNew;
+        public ConfigEntry<float> MissileRadarRange, MinimapZoom, MissileCamFov, MissileCamRange;
+        public ConfigEntry<int> MissileCamResolution;
+        public ConfigEntry<MissileCamView> MissileCamView;
+        public ConfigEntry<KeyCode> MinimapZoomKey, ObjectiveMarkersKey, HudDumpKey, MissileCamKey;
         public ConfigEntry<bool> MainMenuWorld, ControlsScreen;
-        public ConfigEntry<bool> KeepSpawnScreen, KeepHangarScreen, KeepFlightData, KeepWeapons, KeepMinimap, KeepTargetCam, KeepFeeds, KeepMissileRadar, KeepObjectives;
+        public ConfigEntry<bool> KeepSpawnScreen, KeepHangarScreen, KeepFlightData, KeepWeapons, KeepMinimap, KeepTargetCam, KeepMissileCam, KeepFeeds, KeepMissileRadar, KeepObjectives;
 
         public Settings(ConfigFile cfg)
         {
@@ -30,6 +33,7 @@ namespace NOWT.UI
             KeepWeapons = cfg.Bind(u, "Keep Weapons Panel", false, "Keep NOWT's weapons and countermeasure panel, missile range bar and laser / bomb sights." + un);
             KeepMinimap = cfg.Bind(u, "Keep Minimap", false, "Keep NOWT's minimap (bottom right)." + un);
             KeepTargetCam = cfg.Bind(u, "Keep Target Camera", false, "Keep NOWT's target camera panel (top centre)." + un);
+            KeepMissileCam = cfg.Bind(u, "Keep Missile Camera", false, "Keep NOWT's missile camera panel (top centre, left of the target camera)." + un);
             KeepFeeds = cfg.Bind(u, "Keep Kill Feed And Messages", false, "Keep NOWT's kill feed, action log, funds counter and message stack." + un);
             KeepMissileRadar = cfg.Bind(u, "Keep Missile Radar", false, "Keep NOWT's missile radar (top right)." + un);
             KeepObjectives = cfg.Bind(u, "Keep Objective Markers", false, "Keep NOWT's in-world objective markers." + un);
@@ -61,6 +65,21 @@ namespace NOWT.UI
                 "Your money at the top of the screen, right of the target camera. Changes show under it (green in, orange out), then slide up into it and it counts to the new total.");
             HudTargetCam = cfg.Bind(h, "Target Camera Panel", true,
                 "Top-right panel showing the game's target camera picture of your locked target (chase view only; the cockpit already shows it).");
+            HudMissileCam = cfg.Bind(h, "Missile Camera Panel", true,
+                "Live picture from your missile in flight, top centre left of the target camera (chase and cockpit views): " +
+                "brackets on its target, range, time to impact and speed. Opens on launch; holds a moment on the hit, then shows your next missile or closes.");
+            MissileCamKey = cfg.Bind(h, "Missile Camera Key", KeyCode.Period,
+                "Shows your next missile in flight on the missile camera panel; after the last one it closes the panel. None = no key.");
+            MissileCamFollowNew = cfg.Bind(h, "Missile Camera Follows New Launches", true,
+                "Open the missile camera on each missile you launch. Off: it opens only with the missile camera key.");
+            MissileCamView = cfg.Bind(h, "Missile Camera View", NOWT.UI.MissileCamView.Seeker,
+                "Seeker: looks out of the missile's nose. Chase: behind and above the missile.");
+            MissileCamFov = cfg.Bind(h, "Missile Camera Field Of View", 40f,
+                new ConfigDescription("Field of view of the missile camera in degrees (smaller = more zoom).", new AcceptableValueRange<float>(15f, 90f)));
+            MissileCamResolution = cfg.Bind(h, "Missile Camera Resolution", 360,
+                new ConfigDescription("Height in pixels of the missile camera picture. Lower costs less.", new AcceptableValueRange<int>(180, 720)));
+            MissileCamRange = cfg.Bind(h, "Missile Camera Draw Distance", 20000f,
+                new ConfigDescription("How far the missile camera draws, in metres. Lower costs less.", new AcceptableValueRange<float>(2000f, 80000f)));
             HudMoveMinimap = cfg.Bind(h, "Move Minimap Into Frame", true, "Move and resize the game's minimap to fill the new bottom-right frame.");
             HudHideGameWeapons = cfg.Bind(h, "Hide Game Weapon Readout", true,
                 "Hide the game's own weapon and countermeasure readouts while the new HUD shows them.");
