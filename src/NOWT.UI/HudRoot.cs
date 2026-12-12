@@ -127,6 +127,7 @@ namespace NOWT.UI
                     actionLog.Update();
                 }
                 if (gTargetCam.Show(HudShare.Runs(c.KeepTargetCam))) targetCam.Update(ac, thirdPerson: !firstPerson);
+                else targetCam.Hide(); // stops its HD camera
                 if (gMissileCam.Show(HudShare.Runs(c.KeepMissileCam))) missileCam.Update(ac);
                 else missileCam.Hide(); // stops its camera
                 if (sharing) GameHudHider.Restore(); // UI Plus styles the game's HUD
@@ -153,6 +154,7 @@ namespace NOWT.UI
             bombSight?.Hide();
             damage?.Restore();
             missileCam?.Hide();
+            targetCam?.Hide();
             GameHudHider.Restore();
         }
 
