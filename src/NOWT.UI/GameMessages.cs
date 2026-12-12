@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using HarmonyLib;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace NOWT.UI
 {
@@ -12,8 +13,8 @@ namespace NOWT.UI
     /// Style C game messages (design "C · Game messages (above minimap)"): replaces the game's grey
     /// top-left message box (airbase captures, nuclear launch warnings, donations, mission messages),
     /// which sits under the flight data, for the whole mission (drawn on the Feeds layer). Chat stays in the game's box.
-    /// The same trapezoid card as the bottom-centre status messages, 14px text, every card 340px wide
-    /// (20px past each side of the minimap), centred on the minimap and stacked on top of it: newest at
+    /// The same plain ink row as the bottom-centre status messages, 14px text, every row the minimap's
+    /// 300px width (docs/hud-layout.md, zone R3), stacked on top of it: newest at
     /// the bottom next to the map, older ones above, fading. Long lines wrap.
     /// Captures: the place in bold white, the capturing faction blue (your side) or red (enemy).
     /// Alerts (the nuclear launch, lines the game colours whole) get orange text.
@@ -31,15 +32,15 @@ namespace NOWT.UI
         {
             public RectTransform rt;
             public CanvasGroup group;
-            public TrapCard card;
+            public Image card;
             public TextMeshProUGUI text;
         }
 
         private const int Max = 3;
-        private const float W = 340f, MinH = 28f, PadX = 18f, PadY = 5f, Gap = 5f, Fade = 0.5f, Inset = 5f;
+        private const float W = 300f, MinH = 28f, PadX = 14f, PadY = 5f, Gap = 4f, Fade = 0.5f;
         private const float MapRight = 32f, MapBottom = 32f, AboveMap = 8f;
         private static readonly float[] StackFade = { 1f, 0.9f, 0.7f };
-        private static readonly Color Blue = new Color32(0x6F, 0xB7, 0xFF, 255), Red = new Color32(0xFF, 0x6B, 0x5E, 255);
+        private static readonly Color Blue = Ui.HudGauge, Red = Ui.HudPeach; // your side / the other side, as in the kill feed
         private static readonly Regex ColorTag = new Regex(@"<color=#?([0-9A-Fa-f]{6,8}|[a-z]+)>(.*?)</color>");
         private static readonly Regex AnyTag = new Regex("<[^>]*>");
         private static readonly Regex IsHex = new Regex("^[0-9A-F]{6,8}$");
@@ -100,7 +101,7 @@ namespace NOWT.UI
                 return Esc(plain);
             }
 
-            string dim = Ui.Hex(Ui.CDim);
+            string dim = Ui.Hex(Ui.HudLabel);
             Match cap = Captured.Match(plain);
             if (cap.Success)
             {
@@ -119,7 +120,7 @@ namespace NOWT.UI
                 string hex = m.Groups[1].Value.ToUpperInvariant();
                 Color c;
                 if (friendly != null && IsHex.IsMatch(hex)) c = hex.StartsWith(friendly.Substring(0, 6)) ? Blue : Red;
-                else if (!ColorUtility.TryParseHtmlString("#" + hex, out c) && !ColorUtility.TryParseHtmlString(m.Groups[1].Value, out c)) c = Ui.CText;
+                else if (!ColorUtility.TryParseHtmlString("#" + hex, out c) && !ColorUtility.TryParseHtmlString(m.Groups[1].Value, out c)) c = Ui.HudPaper;
                 sb.Append($"<b><color={Ui.Hex(c)}>{Esc(AnyTag.Replace(m.Groups[2].Value, ""))}</color></b>");
                 last = m.Index + m.Length;
             }
@@ -139,11 +140,10 @@ namespace NOWT.UI
             r.rt = Ui.Place(Ui.Rect("Row" + i, root), bc, bc, Vector2.zero, new Vector2(W, MinH));
             r.group = r.rt.gameObject.AddComponent<CanvasGroup>();
             r.group.blocksRaycasts = false;
-            // Trapezoid, narrow at the top and wide at the bottom, as the status messages.
-            r.card = Ui.Trap(r.rt, "Card", Ui.CCard, Ui.CEdge, 0f);
-            r.card.SetInsets(Inset, Inset, 0, 0);
+            // Plain ink row, like the status messages at the bottom centre.
+            r.card = Ui.Image(r.rt, "Card", Ui.HudInk);
             Ui.Fill(r.card.rectTransform);
-            r.text = Ui.Label(r.card.rectTransform, "Text", 14, Ui.CText, TextAlignmentOptions.Center);
+            r.text = Ui.Label(r.card.rectTransform, "Text", 14, Ui.HudPaper, TextAlignmentOptions.Center);
             r.text.enableWordWrapping = true;
             r.text.overflowMode = TextOverflowModes.Overflow;
             r.text.richText = true;
@@ -191,8 +191,7 @@ namespace NOWT.UI
                 Row r = rows[i];
                 Entry e = shown[i];
                 if (!r.rt.gameObject.activeSelf) r.rt.gameObject.SetActive(true);
-                r.card.color = e.warn ? Ui.CCardStrong : Ui.CCard;
-                r.text.color = e.warn ? Ui.Orange : Ui.CText;
+                r.text.color = e.warn ? Ui.Orange : Ui.HudPaper;
                 r.text.text = e.text;
                 float h = Mathf.Max(MinH, r.text.GetPreferredValues(e.text, W - 2f * PadX, 0f).y + 2f * PadY);
                 r.rt.sizeDelta = new Vector2(W, h);
