@@ -35,6 +35,7 @@ namespace NOWT.UI
         private static ObjectiveMarkers objectives;
         private static MissileRadar missileRadar;
         private static MissileAlert missileAlert;
+        private static AcesHud aces;
         private static MinimapV2 minimapV2;
         private static HeliHud heli;
         private static LaserSight laserSight;
@@ -131,6 +132,7 @@ namespace NOWT.UI
                     killFeed.Update();
                     actionLog.Update();
                 }
+                aces.Update(); // NO Aces High's gauge and health bars, restyled
                 if (gTargetCam.Show(HudShare.Runs(c.KeepTargetCam))) targetCam.Update(ac, thirdPerson: !firstPerson);
                 else targetCam.Hide(); // stops its HD camera
                 if (gMissileCam.Show(HudShare.Runs(c.KeepMissileCam))) missileCam.Update(ac);
@@ -225,6 +227,7 @@ namespace NOWT.UI
             var threats = new MissileThreats(); // shared by the radar and the warning
             missileRadar = new MissileRadar(gRadar.In(t), threats);
             missileAlert = new MissileAlert(gRadar.In(t), threats);
+            aces = new AcesHud(t);
             rangeBar = new RangeBar(gWeapons.In(t));
             killFeed = new KillFeed(gFeeds.In(t));
             // The target camera hangs from the top centre; its dock drops when another mod draws there

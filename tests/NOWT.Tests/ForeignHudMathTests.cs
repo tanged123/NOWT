@@ -98,5 +98,20 @@ namespace NOWT.Tests
             float inset = ForeignHudMath.BottomInset(top, 0.25f, 1080f);
             Assert.True(inset > 0.0524f * 1080f + 19f, $"inset {inset} must clear the gauge's top");
         }
+
+        [Theory]
+        [InlineData("ACES INBOUND  \u00B7  AIST  4/4", "ACES", "INBOUND \u00B7 AIST 4/4")]
+        [InlineData("ACES ENGAGED  \u00B7  AIST  2/4", "ACES", "ENGAGED \u00B7 AIST 2/4")]
+        [InlineData("ACE THREAT  62%", "ACE THREAT", "62%")]
+        [InlineData("ACE THREAT  \u00B7  QUIET", "ACE THREAT", "QUIET")]
+        [InlineData("ACE THREAT  \u00B7  HIGH  \u00B7  ACES MAY LAUNCH", "ACE THREAT", "HIGH \u00B7 ACES MAY LAUNCH")]
+        [InlineData("SOMETHING ELSE", "", "SOMETHING ELSE")]
+        [InlineData(null, "", "")]
+        public void AcesThreatKey_SplitsLeadWord(string text, string key, string rest)
+        {
+            ForeignHudMath.AcesThreatKey(text, out string k, out string r);
+            Assert.Equal(key, k);
+            Assert.Equal(rest, r);
+        }
     }
 }

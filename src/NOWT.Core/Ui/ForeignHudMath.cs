@@ -75,5 +75,20 @@ namespace NOWT
             if (!(bottomFraction < 1f) || bottomFraction < 1f - bandFraction) return 0f;
             return (1f - bottomFraction) * canvasHeight + Margin;
         }
+
+        /// <summary>
+        /// Splits a NO Aces High threat gauge text into its lead word and the rest, for a small key label and the
+        /// reading: "ACES INBOUND  ·  AIST  4/4" → "ACES", "INBOUND · AIST 4/4"; "ACE THREAT  62%" → "ACE THREAT",
+        /// "62%". Double spaces close up; any other text has no key.
+        /// </summary>
+        public static void AcesThreatKey(string text, out string key, out string rest)
+        {
+            text = (text ?? "").Trim();
+            key = text.StartsWith("ACE THREAT", StringComparison.Ordinal) ? "ACE THREAT"
+                : text.StartsWith("ACES", StringComparison.Ordinal) ? "ACES" : "";
+            rest = text.Substring(key.Length).Trim();
+            if (rest.StartsWith("\u00B7", StringComparison.Ordinal)) rest = rest.Substring(1).Trim();
+            while (rest.Contains("  ")) rest = rest.Replace("  ", " ");
+        }
     }
 }

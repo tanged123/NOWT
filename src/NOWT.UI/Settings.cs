@@ -6,7 +6,7 @@ namespace NOWT.UI
     /// <summary>NOWT-UI settings (BepInEx/config/nowt.ui.cfg).</summary>
     internal class Settings
     {
-        public ConfigEntry<bool> NewHud, HudFunds, HudMarkerSync, HudMissileRadar, HudMissileAlert, HudCnoTsd, HudMinimapV2, SpawnScreen, HangarScreen, ShowObjectiveMarkers;
+        public ConfigEntry<bool> NewHud, HudFunds, HudMarkerSync, HudMissileRadar, HudMissileAlert, HudRestyleAces, HudCnoTsd, HudMinimapV2, SpawnScreen, HangarScreen, ShowObjectiveMarkers;
         public ConfigEntry<bool> HudTargetCam, HudMoveMinimap, HudHideGameWeapons, HudHideGameFlight, HudHideBackdrops, HudMoveDamage, HudDamageAlwaysOn,
             HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight,
             HudMissileCam, MissileCamFollowNew, TargetCamHidesOwnAircraft;
@@ -55,7 +55,9 @@ namespace NOWT.UI
             HudMissileRadar = cfg.Bind(h, "Missile Radar", true,
                 "Small top-down radar beside the minimap, always on with the HUD: incoming missiles (direction, distance, seeker type, time to impact) and radar pings (strobes on the rim toward each radar sweeping you).");
             HudMissileAlert = cfg.Bind(h, "Missile Warning", true,
-                "Warning above the crosshair for the missile that will reach you first: its seeker type (IR, SARH, ARH ...) and name, how many more are coming, distance, time to impact and its clock position (\"8 O'CLOCK LOW\"), with an arrow pointing at it. Orange and blinking under 5 s to impact or once a radar missile's own seeker locks.");
+                "Small card just above the crosshair for the missile that will reach you first: its seeker type (IR, SARH, ARH ...) and name, distance, time to impact, clock position (\"8 O'CLOCK LOW\") and how many more are coming, with a small chevron by the crosshair pointing at it. The seeker chip turns orange and blinks under 5 s to impact or once a radar missile's own seeker locks.");
+            HudRestyleAces = cfg.Bind(h, "Restyle NO Aces High", true,
+                "With NO Aces High: draw its threat gauge and squadron health bars as NOWT cards, at the spots set in its own layout. Off: they keep NO Aces High's look.");
             HudCnoTsd = cfg.Bind(h, "CNO-EVIL TSD", true,
                 "With CNO-EVIL on and its cockpit screens set to PortalMFD: its tactical display (TSD) shows in the missile radar's place, with its own tracks and threat data. It follows the range of a cockpit screen showing the TSD.");
             MissileRadarRange = cfg.Bind(h, "Missile Radar Range", 6f,
