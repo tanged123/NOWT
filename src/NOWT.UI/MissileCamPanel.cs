@@ -7,8 +7,8 @@ using UnityEngine.UI;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Live missile camera (design: 380x238, 0.9 scale), top centre just left of the target camera, built like it:
-    /// a dark frame, amber corner brackets and readouts over the picture. It opens when you launch a missile and
+    /// Live missile camera (docs/hud-layout.md, zone TC Cameras): the left half of the camera pair across the top
+    /// centre (centred when the target camera is closed), framed like the target camera, with readouts over the picture. It opens when you launch a missile and
     /// shows a camera riding that missile (seeker view from the nose, or a chase view behind it), with brackets on
     /// the missile's target, the range and time to impact, and the missile's speed. The next-missile key steps
     /// through your missiles in flight. When the missile hits or is gone the picture holds for a moment with HIT or
@@ -22,9 +22,7 @@ namespace NOWT.UI
     /// </summary>
     internal class MissileCamPanel
     {
-        private const float W = 380, H = 238, Border = 6, Scale = 0.9f;
-        // The target camera spans 960 ± 189 px across the top (420 px at 0.9) with its picture 6 px from the top.
-        private const float RightOfCentre = -(189 + 16), Top = -6;
+        private const float W = CameraPair.W, H = CameraPair.H;
         private const float ScanEvery = 0.2f; // seconds between looks for new missiles
         private const float MarkerMargin = 0.06f, MarkerSize = 30f;
         private const float SeekerAhead = 3f; // m ahead of the missile's centre: clear of its own nose
@@ -35,7 +33,7 @@ namespace NOWT.UI
         private readonly TextMeshProUGUI noFeed, statusText;
         private readonly MfdText mfdTopLeft, mfdTopRight, mfdBottomLeft, mfdBottomRight; // screen-style readouts
         private readonly Image[] markerParts;
-        private readonly SlantCard status;
+        private readonly Image status;
 
         private readonly MissileCamTracker tracker = new MissileCamTracker();
         private readonly List<Missile> mine = new List<Missile>();
@@ -51,33 +49,13 @@ namespace NOWT.UI
 
         public MissileCamPanel(Transform parent)
         {
-            panel = Ui.Place(Ui.Rect("MissileCam", parent), new Vector2(0.5f, 1), new Vector2(1, 1), new Vector2(RightOfCentre, Top), new Vector2(W, H));
-            panel.localScale = Vector3.one * Scale;
-
-            Image box = Ui.Image(panel, "Box", Ui.CCard);
-            Ui.Fill(box.rectTransform);
-            Image inner = Ui.Image(box.rectTransform, "Inner", new Color32(0x1B, 0x21, 0x26, 255));
-            area = Ui.Fill(inner.rectTransform, Border, Border, Border, Border);
-            view = Ui.Rect("View", area).gameObject.AddComponent<RawImage>();
-            view.raycastTarget = false;
-            Ui.Fill(view.rectTransform);
-
-            noFeed = Ui.Label(area, "NoFeed", 13, new Color(0.95f, 0.96f, 0.97f, 0.5f), TextAlignmentOptions.Center, bold: true);
-            Ui.Fill(noFeed.rectTransform);
-            noFeed.text = "NO FEED";
+            panel = Ui.Place(Ui.Rect("MissileCam", parent), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -CameraPair.Top), new Vector2(W, H));
+            area = CameraFrame.Build(panel, out view, out noFeed);
 
             // Boresight: a small cross in the middle of the picture.
             Color sight = new Color(1f, 1f, 1f, 0.55f);
             Ui.Place(Ui.Image(area, "SightH", sight).rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(18, 1.5f));
             Ui.Place(Ui.Image(area, "SightV", sight).rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1.5f, 18));
-
-            // Amber corner brackets, as on the target camera.
-            foreach (var c in new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) })
-            {
-                Vector2 p = new Vector2(c.x == 0 ? 10 : -10, c.y == 0 ? 10 : -10);
-                Ui.Place(Ui.Image(area, "BrH", Ui.Amber).rectTransform, c, c, p, new Vector2(22, 3));
-                Ui.Place(Ui.Image(area, "BrV", Ui.Amber).rectTransform, c, c, p, new Vector2(3, 22));
-            }
 
             // Target brackets: four corners around the target, moved over the picture each frame.
             marker = Ui.Place(Ui.Rect("Target", area), Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(MarkerSize, MarkerSize));
@@ -85,16 +63,16 @@ namespace NOWT.UI
             int k = 0;
             foreach (var c in new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) })
             {
-                markerParts[k] = Ui.Image(marker, "H", Ui.Amber);
+                markerParts[k] = Ui.Image(marker, "H", Ui.HudCaution);
                 Ui.Place(markerParts[k++].rectTransform, c, c, Vector2.zero, new Vector2(10, 2));
-                markerParts[k] = Ui.Image(marker, "V", Ui.Amber);
+                markerParts[k] = Ui.Image(marker, "V", Ui.HudCaution);
                 Ui.Place(markerParts[k++].rectTransform, c, c, Vector2.zero, new Vector2(2, 10));
             }
 
             // HIT / SIGNAL LOST badge while the picture holds.
-            status = Ui.Slant(area, "Status", Ui.Orange, Color.clear, 0f);
-            Ui.Place(status.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 22), new Vector2(150, 30));
-            statusText = Ui.Label(status.rectTransform, "Text", 17, Ui.CInk, TextAlignmentOptions.Center, bold: true);
+            status = Ui.Image(area, "Status", Ui.Orange);
+            Ui.Place(status.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 16), new Vector2(140, 28));
+            statusText = Ui.Label(status.rectTransform, "Text", 16, CameraFrame.Ink, TextAlignmentOptions.Center, bold: true);
             Ui.Fill(statusText.rectTransform);
             statusText.text = "SIGNAL LOST";
             status.gameObject.SetActive(false);
@@ -109,6 +87,15 @@ namespace NOWT.UI
         }
 
         /// <summary>The next-missile key, read once per frame by HudRoot.</summary>
+        /// <summary>Whether the panel is open this frame (after Update).</summary>
+        public bool Showing => panel.gameObject.activeSelf;
+
+        /// <summary>Moves the panel's centre to <paramref name="x"/> reference px right of the screen centre.</summary>
+        public void SetCentreX(float x)
+        {
+            if (!Mathf.Approximately(panel.anchoredPosition.x, x)) panel.anchoredPosition = new Vector2(x, -CameraPair.Top);
+        }
+
         public static bool NextPressed()
         {
             KeyCode key = Plugin.Cfg.MissileCamKey.Value;

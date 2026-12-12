@@ -22,7 +22,7 @@ All sizes are reference pixels on NOWT's 1920x1080 HUD board; they scale with th
 | L2 Kill feed | under L1 | 520 | kill feed lines, plain text on the world |
 | BL Systems | bottom-left, over the weapons | 320+ | one row, bottom-aligned, 8 apart: a systems card (countermeasures and capacitor, split by thin rules), then nozzle, gear and brake panels while they show; all 62 high |
 | BL Weapons | bottom-left | 320 | one card: selected weapon as the bright top row, the rest as dim rows |
-| TC Cameras | top centre, top at 32 | 2 x 396 | missile and target camera as an equal pair, centred |
+| TC Cameras | top centre, top at 32 | 2 x 396 | missile camera left, target camera right, 396 x 236 each, 16 apart; one alone is centred |
 | R1 Threats | top-right | 300 | missile radar card: most urgent missile's seeker, name and time to impact on top, then the scope, then one row per other missile |
 | R2 Damage | under R1 | 300 | the game's own damage diagram for your aircraft |
 | R3 Map | bottom-right | 300 | game message stack, then the minimap card with its map / heading header inside |
@@ -66,5 +66,6 @@ stays at least 4 s. **Counter** keeps the old always-on counter.
 ## Status
 
 - Done: theme tokens, L1 flight panel with the throttle folded in, L2 kill feed, BC receipts, BL systems row and
-  weapons card (sizes in `src/NOWT.Core/Ui/BottomLeftLayout.cs`), R1 threats card with the threat type first.
-- Next: R2, R3 and the camera pair.
+  weapons card (sizes in `src/NOWT.Core/Ui/BottomLeftLayout.cs`), R1 threats card with the threat type first, TC camera pair
+  (sizes in `src/NOWT.Core/Ui/CameraPair.cs`).
+- Next: R2 and R3.
