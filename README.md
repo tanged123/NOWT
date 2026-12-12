@@ -21,6 +21,9 @@ All keys can be changed in the settings (`BepInEx\config\nowt.*.cfg`, or F1 in g
 
 Flights start in the chase (third-person) view. To start in the cockpit as the game does, turn off "3. Camera > Start In Chase View".
 
+A green flight path marker (circle with wings) shows where the aircraft is actually going, in the chase view too, so
+you can notch a missile while you look around. Turn it off with "8. Crosshair > Show Flight Path Marker".
+
 ### HUD (NOWT-UI)
 | Control | Action |
 |---|---|
@@ -28,6 +31,11 @@ Flights start in the chase (third-person) view. To start in the cockpit as the g
 | N | Cycle minimap zoom (2 / 4 / 8 / 16 km) |
 | F9 | Write a HUD debug dump to the log |
 | . (period) | Show your next missile in flight on the missile camera (after the last one, close it) |
+
+When a missile comes at you, a warning above the crosshair names its seeker (IR, SARH, ARH ...) and type, how many
+more are coming, its distance, time to impact and clock position ("8 O'CLOCK LOW"), and an arrow points at it. It
+turns orange and blinks under 5 s to impact or once a radar missile's own seeker locks (**Missile Warning** in
+`nowt.ui.cfg`).
 
 ### Weapons and menus (NOWT-Tweaks)
 | Control | Action |

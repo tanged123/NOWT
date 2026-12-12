@@ -7,9 +7,9 @@ namespace NOWT.UI
 {
     /// <summary>
     /// Style C missile radar (design artboards CMissileRadar / CMissileRadarStates), bottom-right
-    /// beside the minimap, always shown with the HUD. Missiles come from the game's own warning list,
+    /// beside the minimap, always shown with the HUD. Missiles come from MissileThreats (the game's own warning list,
     /// MissileWarning.knownMissiles (locked on you and within 5 km with line of sight, or tracked by
-    /// radar). Radar pings come from Aircraft.onRadarWarning (the game's RWR event, raised each time
+    /// radar)). Radar pings come from Aircraft.onRadarWarning (the game's RWR event, raised each time
     /// a radar sweeps you): a strobe on the rim toward the emitter, fading over 4 s like the game's
     /// own warning icon. Amber = their radar detected you, dim = swept but not detected, orange = a
     /// ground radar tracking you for a missile (isTarget). Tag A = aircraft radar, G = ground.
@@ -39,9 +39,8 @@ namespace NOWT.UI
         private readonly Blip[] blips = new Blip[(int)MaxShown];
         private readonly Image[] dashes = new Image[16];
 
-        private readonly Dictionary<Missile, Track> tracks = new Dictionary<Missile, Track>();
-        private readonly List<Missile> stale = new List<Missile>();
-        private readonly List<Entry> entries = new List<Entry>();
+        private readonly MissileThreats threats;
+        private IReadOnlyList<MissileThreats.Entry> entries = System.Array.Empty<MissileThreats.Entry>();
         private float noseYaw;
 
         // Radar pings (RWR), one per emitter, refreshed by each sweep.
@@ -61,16 +60,6 @@ namespace NOWT.UI
             public TextMeshProUGUI Tag;
         }
 
-        private class Track { public float Dist, Closing; public bool Has; }
-
-        private struct Entry
-        {
-            public Missile M;
-            public float Dist, Bearing, Heading, Closing;
-            public string Seeker;
-            public bool Active;
-        }
-
         private class Blip
         {
             public Chevron Mark;
@@ -79,8 +68,9 @@ namespace NOWT.UI
             public RectTransform Label;
         }
 
-        public MissileRadar(Transform parent)
+        public MissileRadar(Transform parent, MissileThreats threats)
         {
+            this.threats = threats;
             // Design: top-right corner, 73px from the right and 16px from the top. Pinned to that corner so it
             // stays at the top on taller screens (16:10, 4:3) too.
             root = Ui.Place(Ui.Rect("MissileRadar", parent), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-Right, -Top), new Vector2(W, H));
@@ -212,70 +202,9 @@ namespace NOWT.UI
 
         private void Collect(Aircraft ac)
         {
-            entries.Clear();
-            MissileWarning mw = ac.GetMissileWarningSystem();
-            float dt = Mathf.Max(Time.deltaTime, 1e-4f);
-
-            // Heading frame: nose direction flattened (falls back to the aircraft's up when pointing straight up/down).
-            Vector3 fwd = ac.transform.forward; fwd.y = 0f;
-            if (fwd.sqrMagnitude < 0.01f) { fwd = -ac.transform.up; fwd.y = 0f; }
-            fwd.Normalize();
-            noseYaw = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
-
-            if (mw != null)
-            {
-                foreach (Missile m in mw.knownMissiles)
-                {
-                    if (m == null || m.disabled) continue;
-                    Vector3 rel = m.GlobalPosition() - ac.GlobalPosition();
-                    float d = rel.magnitude;
-
-                    // Closing speed from the change in distance (works for remote missiles too), smoothed.
-                    if (!tracks.TryGetValue(m, out Track t)) tracks[m] = t = new Track();
-                    if (t.Has) t.Closing = Mathf.Lerp(t.Closing, (t.Dist - d) / dt, 1f - Mathf.Exp(-4f * dt));
-                    t.Dist = d;
-                    t.Has = true;
-
-                    Vector3 mf = m.transform.forward;
-                    string seeker = "";
-                    try { seeker = m.GetSeekerType() ?? ""; } catch { /* no seeker */ }
-                    entries.Add(new Entry
-                    {
-                        M = m,
-                        Dist = d,
-                        Bearing = Mathf.DeltaAngle(noseYaw, Mathf.Atan2(rel.x, rel.z) * Mathf.Rad2Deg),
-                        Heading = Mathf.DeltaAngle(noseYaw, Mathf.Atan2(mf.x, mf.z) * Mathf.Rad2Deg),
-                        Closing = t.Closing,
-                        Seeker = Short(seeker),
-                        Active = m.seekerMode == Missile.SeekerMode.activeLock && seeker == "ARH"
-                    });
-                }
-            }
-
-            stale.Clear();
-            foreach (var kv in tracks)
-                if (kv.Key == null || !Contains(kv.Key)) stale.Add(kv.Key);
-            foreach (Missile m in stale) tracks.Remove(m);
-
-            entries.Sort((a, b) => a.Dist.CompareTo(b.Dist));
-        }
-
-        private bool Contains(Missile m)
-        {
-            foreach (Entry e in entries) if (e.M == m) return true;
-            return false;
-        }
-
-        private static string Short(string seeker)
-        {
-            switch (seeker)
-            {
-                case "": return "MSL";
-                case "INS / Opt.": return "OPT";
-                case "Optical": return "OPT";
-                case "Laser": return "LSR";
-                default: return seeker.ToUpperInvariant();
-            }
+            threats.Update(ac);
+            entries = threats.Entries;
+            noseYaw = threats.NoseYaw;
         }
 
         private void Draw()
@@ -289,14 +218,14 @@ namespace NOWT.UI
                 return;
             }
 
-            Entry near = entries[0];
-            float tti = near.Closing > 1f ? near.Dist / near.Closing : float.PositiveInfinity;
+            MissileThreats.Entry near = entries[0];
+            float tti = near.Tti;
             bool critical = tti < 5f || near.Active;
 
             // Critical: the whole line turns orange (there is no frame to fill any more).
             string text = critical ? OrangeHex : TextHex, label = critical ? OrangeHex : LabelHex;
             rim.color = critical ? Ui.Orange : new Color(1f, 1f, 1f, 0.35f);
-            string tt = float.IsInfinity(tti) ? "--" : Mathf.Max(0, Mathf.RoundToInt(tti)).ToString();
+            string tt = ThreatMath.Seconds(tti);
             Ui.SetText(line, Line(label, entries.Count.ToString(), text, $"{Km(near.Dist)} KM", text, $"IMPACT {tt} S", label));
 
             Vector2 nearPos = Vector2.zero;
@@ -307,7 +236,7 @@ namespace NOWT.UI
                 if (b.Mark.gameObject.activeSelf != on) { b.Mark.gameObject.SetActive(on); b.Label.gameObject.SetActive(on); }
                 if (!on) continue;
 
-                Entry e = entries[i];
+                MissileThreats.Entry e = entries[i];
                 bool pinned = e.Dist > rangeM, isNear = i == 0;
                 float r = pinned ? RMax : e.Dist / rangeM * RMax;
                 float a = e.Bearing * Mathf.Deg2Rad;
@@ -431,7 +360,7 @@ namespace NOWT.UI
                 if (strobes[i].Pivot.gameObject.activeSelf) strobes[i].Pivot.gameObject.SetActive(false);
         }
 
-        private static string Km(float meters, bool ringLabel = false)
+        internal static string Km(float meters, bool ringLabel = false)
         {
             float km = meters / 1000f;
             if (ringLabel) return Mathf.Approximately(km, Mathf.Round(km)) ? Mathf.RoundToInt(km).ToString() : km.ToString("0.#");
