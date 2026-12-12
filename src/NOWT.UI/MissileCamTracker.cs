@@ -159,25 +159,6 @@ namespace NOWT.UI
             return (index + 1) + "/" + count;
         }
 
-        /// <summary>Grey of the cockpit screen's text boxes (TextMeshPro mark colour, RRGGBBAA).</summary>
-        public const string MfdBoxColour = "#7F7F7FCC";
-
-        /// <summary>
-        /// Lines of cockpit-screen text for the MFD look (TextMeshPro rich text): each line on its own grey box,
-        /// in fixed-width characters like the game's target camera screen. Empty lines are left out.
-        /// </summary>
-        public static string MfdBlock(params string[] lines)
-        {
-            var sb = new System.Text.StringBuilder();
-            foreach (string line in lines)
-            {
-                if (string.IsNullOrEmpty(line)) continue;
-                if (sb.Length > 0) sb.Append('\n');
-                sb.Append("<mark=").Append(MfdBoxColour).Append("><mspace=0.6em>").Append(line).Append("</mspace></mark>");
-            }
-            return sb.ToString();
-        }
-
         private static readonly System.Globalization.CultureInfo Invariant = System.Globalization.CultureInfo.InvariantCulture;
     }
 }

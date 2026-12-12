@@ -218,20 +218,6 @@ namespace NOWT.Tests
         public void FormatKm(float m, string expected) => Assert.Equal(expected, MissileCamMath.FormatKm(m));
 
         [Fact]
-        public void MfdBlock_PutsEachLineOnAGreyBox()
-        {
-            Assert.Equal("<mark=#7F7F7FCC><mspace=0.6em>RNG 4.2km</mspace></mark>\n<mark=#7F7F7FCC><mspace=0.6em>SPD 2534km/h</mspace></mark>",
-                MissileCamMath.MfdBlock("RNG 4.2km", "SPD 2534km/h"));
-        }
-
-        [Fact]
-        public void MfdBlock_LeavesOutEmptyLines()
-        {
-            Assert.Equal("<mark=#7F7F7FCC><mspace=0.6em>A</mspace></mark>", MissileCamMath.MfdBlock("", "A", null));
-            Assert.Equal("", MissileCamMath.MfdBlock());
-        }
-
-        [Fact]
         public void FormatIndex_OnlyWithSeveralMissiles()
         {
             Assert.Equal("", MissileCamMath.FormatIndex(0, 1));
