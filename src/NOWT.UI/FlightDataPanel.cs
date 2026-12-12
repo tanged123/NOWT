@@ -1,98 +1,116 @@
-using System.Text.RegularExpressions;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace NOWT.UI
 {
     /// <summary>
-    /// Style C flight data, top-left: two straight 156x48 cards with speed and altitude (value and unit,
-    /// no title) over four 74x32 cards whose dim tag names the value: "M 0.54", "3.7 G's", "3.6 AoA",
-    /// "FL 50%". A small card's top edge and value turn amber/orange at warning limits.
-    /// Speed and altitude use the game's unit settings.
-    /// In a helicopter (heli HUD on) altitude, Mach and G go: speed alone on top, AoA and fuel as one row
-    /// under it, the same width (design "Full Hud Heli"; the centre altimeter shows altitude).
-    /// (Funds moved to FundsCounter.)
+    /// Flight data, top-left (docs/hud-layout.md, zone L1): one navy panel with small uppercase labels over the
+    /// values, in three rows:
+    ///   SPEED / ALTITUDE (large), then MACH / G / AOA / FUEL, then THROTTLE as a slim line with an AB tag.
+    /// Labels and values turn amber at caution limits and orange at danger limits (high G or AoA, low fuel).
+    /// Speed and altitude use the game's unit settings. In a helicopter (heli HUD on) altitude, Mach and G go,
+    /// since the centre altimeter shows height: speed alone on the top row, AoA and fuel on the second.
     /// </summary>
     internal class FlightDataPanel
     {
-        private static readonly Regex NumUnit = new Regex(@"^\s*([-+]?[\d.,]+)\s*(.*)$");
-        private static readonly string Dim = Ui.Hex(Ui.CDim);
-        private const float BigW = 156, BigH = 48, SmallW = 74, SmallH = 32, Gap = 8;
-        private static readonly string[] Pre = { "M", "", "", "FL" };
-        private static readonly string[] Post = { "", "G's", "AoA", "" };
+        public const float W = 400, H = 176;
+        private const float PadX = 19, PadY = 14;
+        private const float LabelH = 16, LabelSize = 13, MajorSize = 42, MajorH = 46, MinorSize = 24, MinorH = 28;
+        private const float Row2Y = PadY + LabelH + MajorH + 8;            // top of the second row's labels
+        private const float Row3Y = Row2Y + LabelH + MinorH + 12;          // centre line of the throttle row
+        private const float TrackX = 120, TrackW = 210, TrackH = 4;
 
-        private readonly TextMeshProUGUI spd, alt;
-        private readonly SlantCard altCard;
+        private static readonly string UnitHex = Ui.Hex(Ui.HudLabel);
+
+        private readonly Cell speed, altitude;
+        private readonly Cell[] minor = new Cell[4]; // Mach, G, AoA, fuel
+        private readonly RectTransform trackFill;
+        private readonly TextMeshProUGUI abTag;
         private bool heliLayout;
-        private readonly SlantCard[] smallCard = new SlantCard[4];
-        private readonly TextMeshProUGUI[] smallVal = new TextMeshProUGUI[4];
         private float lastFuelRead = -10f, fuel;
+
+        private class Cell
+        {
+            public RectTransform Root;
+            public TextMeshProUGUI Label, Value;
+        }
 
         public FlightDataPanel(Transform parent)
         {
-            RectTransform root = Ui.Place(Ui.Rect("FlightData", parent), new Vector2(0, 1), new Vector2(0, 1), new Vector2(32, -32), new Vector2(2 * BigW + Gap, BigH + Gap + SmallH));
+            Image panel = Ui.Image(parent, "FlightData", Ui.HudPanel);
+            RectTransform root = Ui.Place(panel.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(32, -32), new Vector2(W, H));
 
-            spd = Big(root, "SPD", 0, out _);
-            alt = Big(root, "ALT", BigW + Gap, out altCard);
+            float colW = (W - 2 * PadX) / 2f;
+            speed = MakeCell(root, "SPEED", PadX, PadY, colW, MajorSize, MajorH);
+            altitude = MakeCell(root, "ALTITUDE", PadX + colW, PadY, colW, MajorSize, MajorH);
 
-            for (int i = 0; i < 4; i++)
-            {
-                SlantCard c = Ui.Slant(root, "Card" + i, Ui.CCard, new Color(1, 1, 1, 0.14f), 0f);
-                c.Slant = 0f;
-                Ui.Place(c.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(i * (SmallW + Gap), -(BigH + Gap)), new Vector2(SmallW, SmallH));
-                // value with its dim tag, centred: rich text so the tag can sit before or after
-                smallVal[i] = Ui.Label(c.rectTransform, "Value", 20, Ui.CText, TextAlignmentOptions.Center, bold: true);
-                smallVal[i].overflowMode = TextOverflowModes.Overflow;
-                Ui.Fill(smallVal[i].rectTransform, 3, 3, 3, 0);
-                smallCard[i] = c;
-            }
+            string[] keys = { "MACH", "G", "AOA", "FUEL" };
+            float minorW = (W - 2 * PadX) / 4f;
+            for (int i = 0; i < 4; i++) minor[i] = MakeCell(root, keys[i], PadX + i * minorW, Row2Y, minorW, MinorSize, MinorH);
+
+            TextMeshProUGUI thr = Ui.Label(root, "ThrottleLabel", LabelSize, Ui.HudLabel);
+            thr.text = "THROTTLE";
+            thr.characterSpacing = 9f; // 0.09 em tracking, like the labels above
+            Ui.Place(thr.rectTransform, new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(PadX, -Row3Y), new Vector2(100, LabelH));
+            Image track = Ui.Image(root, "ThrottleTrack", Ui.HudRule);
+            Ui.Place(track.rectTransform, new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(TrackX, -Row3Y), new Vector2(TrackW, TrackH));
+            Image fill = Ui.Image(track.rectTransform, "Fill", Ui.HudGauge);
+            trackFill = Ui.Place(fill.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(0, TrackH));
+            abTag = Ui.Label(root, "AB", LabelSize, Ui.HudCaution, TextAlignmentOptions.MidlineLeft, bold: true);
+            abTag.text = "AB";
+            abTag.characterSpacing = 9f;
+            Ui.Place(abTag.rectTransform, new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(TrackX + TrackW + 12, -Row3Y), new Vector2(40, LabelH));
         }
 
-        private static TextMeshProUGUI Big(RectTransform root, string key, float x, out SlantCard c)
+        private static Cell MakeCell(RectTransform root, string key, float x, float y, float w, float valueSize, float valueH)
         {
-            c = Ui.Slant(root, "Card" + key, Ui.CCardStrong, Ui.CEdge, 0f);
-            c.Slant = 0f;
-            Ui.Place(c.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, 0), new Vector2(BigW, BigH));
-            var v = Ui.Label(c.rectTransform, "Value", 36, Ui.CText, TextAlignmentOptions.MidlineLeft, bold: true);
-            Ui.Fill(v.rectTransform, 14, 3, 6, 0);
-            return v;
+            var c = new Cell();
+            c.Root = Ui.Place(Ui.Rect("Cell" + key, root), new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, -y), new Vector2(w, LabelH + valueH));
+            c.Label = Ui.Label(c.Root, "Label", LabelSize, Ui.HudLabel);
+            c.Label.text = key;
+            c.Label.characterSpacing = 9f;
+            Ui.Place(c.Label.rectTransform, new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(w, LabelH));
+            c.Value = Ui.Label(c.Root, "Value", valueSize, Ui.HudPaper, TextAlignmentOptions.MidlineLeft, bold: true);
+            c.Value.overflowMode = TextOverflowModes.Overflow;
+            c.Value.richText = true;
+            Ui.Place(c.Value.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -LabelH), new Vector2(w, valueH));
+            return c;
         }
 
-        private static string Split(string reading)
+        /// <summary>"508 km/h" as the number with a small light-blue unit after it.</summary>
+        private static string WithUnit(string reading, float unitSize)
         {
-            Match m = NumUnit.Match(reading ?? "");
-            if (!m.Success) return reading ?? "";
-            return $"{m.Groups[1].Value}<size=13><color={Dim}> {m.Groups[2].Value}</color></size>";
+            (string number, string unit) = HudText.SplitReading(reading);
+            return unit.Length == 0 ? number : $"{number}<size={unitSize}><color={UnitHex}> {unit}</color></size>";
         }
 
-        /// <summary>Heli: hide ALT, M and G; AoA + fuel move under the speed card.</summary>
+        /// <summary>Heli: hide altitude, Mach and G; AoA and fuel move to the front of the second row.</summary>
         private void SetHeliLayout(bool heli)
         {
             if (heli == heliLayout) return;
             heliLayout = heli;
-            altCard.gameObject.SetActive(!heli);
-            smallCard[0].gameObject.SetActive(!heli);
-            smallCard[1].gameObject.SetActive(!heli);
+            altitude.Root.gameObject.SetActive(!heli);
+            minor[0].Root.gameObject.SetActive(!heli);
+            minor[1].Root.gameObject.SetActive(!heli);
+            float minorW = (W - 2 * PadX) / 4f;
             for (int i = 2; i < 4; i++)
-            {
-                float x = heli ? (i - 2) * (SmallW + Gap) : i * (SmallW + Gap);
-                smallCard[i].rectTransform.anchoredPosition = new Vector2(x, -(BigH + Gap));
-            }
+                minor[i].Root.anchoredPosition = new Vector2(PadX + (heli ? i - 2 : i) * minorW, -Row2Y);
         }
 
         public void Update(Aircraft ac)
         {
             SetHeliLayout(HeliHud.Active);
-            Ui.SetText(spd, Split(UnitConverter.SpeedReading(ac.speed)));
-            Ui.SetText(alt, Split(UnitConverter.AltitudeReading(ac.radarAlt)));
+            Ui.SetText(speed.Value, WithUnit(UnitConverter.SpeedReading(ac.speed), 16));
+            Ui.SetText(altitude.Value, WithUnit(UnitConverter.AltitudeReading(ac.radarAlt), 16));
 
             float sos = LevelInfo.GetSpeedOfSound(ac.GlobalPosition().y);
-            Set(0, sos > 1f ? (ac.speed / sos).ToString("F2") : "-", 0);
+            Set(minor[0], sos > 1f ? (ac.speed / sos).ToString("F2") : "-", 0);
 
             float g = 1f;
             if (ac.pilots != null && ac.pilots.Length > 0 && ac.pilots[0] != null)
                 g = Vector3.Dot(ac.pilots[0].GetAccel() + Vector3.up, ac.transform.up);
-            Set(1, g.ToString("F1"), g > 9f || g < -3f ? 2 : g > 7f ? 1 : 0);
+            Set(minor[1], g.ToString("F1"), HudText.GLevel(g));
 
             float aoa = 0f;
             if (ac.cockpit != null && ac.cockpit.rb != null && ac.speed > 20f)
@@ -100,22 +118,25 @@ namespace NOWT.UI
                 Vector3 v = ac.cockpit.transform.InverseTransformDirection(ac.cockpit.rb.velocity);
                 aoa = Mathf.Atan2(v.y, v.z) * -Mathf.Rad2Deg;
             }
-            Set(2, aoa.ToString("F1"), aoa > 20f ? 2 : aoa > 14f ? 1 : 0);
+            Set(minor[2], aoa.ToString("F1") + "°", HudText.AoaLevel(aoa));
 
             if (Time.time - lastFuelRead > 0.5f) { lastFuelRead = Time.time; fuel = ac.GetFuelLevel(); }
-            Set(3, Mathf.RoundToInt(fuel * 100f) + "%", fuel < 0.15f ? 2 : fuel < 0.3f ? 1 : 0);
+            Set(minor[3], Mathf.RoundToInt(fuel * 100f) + "%", HudText.FuelLevel(fuel));
+
+            ThrottleInfo.GetDisplay(ac, out float frac, out bool abOn);
+            float w = (abOn ? 1f : Mathf.Clamp01(frac)) * TrackW;
+            if (Mathf.Abs(trackFill.sizeDelta.x - w) > 0.1f) trackFill.sizeDelta = new Vector2(w, TrackH);
+            if (abTag.gameObject.activeSelf != abOn) abTag.gameObject.SetActive(abOn);
         }
 
-        /// <param name="state">0 normal, 1 warning (amber), 2 danger (orange)</param>
-        private void Set(int i, string text, int state)
+        /// <param name="level">0 normal, 1 caution (amber), 2 danger (orange)</param>
+        private static void Set(Cell c, string text, int level)
         {
-            string tag = $"<size=13><color={Dim}>";
-            string pre = Pre[i].Length > 0 ? $"{tag}{Pre[i]}</color></size> " : "";
-            string post = Post[i].Length > 0 ? $" {tag}{Post[i]}</color></size>" : "";
-            Ui.SetText(smallVal[i], pre + text + post);
-            Color c = state == 2 ? Ui.Orange : state == 1 ? Ui.Amber : Ui.CText;
-            smallVal[i].color = c;
-            smallCard[i].Edge = state == 0 ? new Color(1, 1, 1, 0.14f) : c;
+            Ui.SetText(c.Value, text);
+            Color value = level == 2 ? Ui.Orange : level == 1 ? Ui.HudCaution : Ui.HudPaper;
+            Color label = level == 0 ? Ui.HudLabel : value;
+            if (c.Value.color != value) c.Value.color = value;
+            if (c.Label.color != label) c.Label.color = label;
         }
     }
 }

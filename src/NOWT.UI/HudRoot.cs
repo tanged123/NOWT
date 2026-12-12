@@ -4,7 +4,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// The NOWT HUD: a layer on NOWT-Core's HUD canvas (1920x1080 reference, as designed) holding the
-    /// throttle, weapons, minimap frame, target camera and missile camera. (The mouse-aim crosshair is NOWT-MouseFlight's.) Shown in the cockpit (first
+    /// flight data, weapons, minimap frame, target camera and missile camera. (The mouse-aim crosshair is NOWT-MouseFlight's.) Shown in the cockpit (first
     /// person) and chase (third person) views of your own aircraft; the target camera only in third
     /// person, since the cockpit's own screen shows it in first person.
     /// </summary>
@@ -17,7 +17,6 @@ namespace NOWT.UI
         internal static Rect WeaponsArea { get; private set; }
 
         private static GameObject root;
-        private static ThrottleBar throttle;
         private static WeaponsPanel weapons;
         private static MinimapFrame minimap;
         private static TargetCamPanel targetCam;
@@ -86,7 +85,6 @@ namespace NOWT.UI
                 {
                     // With the weapons panel handed to UI Plus its last tile bounds are stale: the cards go home.
                     float tilesRight = weaponsShown ? weapons.TilesRight : 0f, tilesTop = weaponsShown ? weapons.TilesTop : 0f;
-                    throttle.Update(ac);
                     flightData.Update(ac);
                     capacitor.Update(ac, tilesRight, tilesTop);
                     // Countermeasure row, then the nozzle card, then the gear card, left to right: each moves right
@@ -208,7 +206,6 @@ namespace NOWT.UI
             heli = new HeliHud(gFlight.In(t)); // bottom of the canvas, under the cards
             laserSight = new LaserSight(gWeapons.In(t));
             bombSight = new BombSight(gWeapons.In(t));
-            throttle = new ThrottleBar(gFlight.In(t));
             flightData = new FlightDataPanel(gFlight.In(t));
             funds = new FundsCounter(gFeeds.In(t));
             capacitor = new CapacitorCard(gFlight.In(t));

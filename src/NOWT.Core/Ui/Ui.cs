@@ -29,6 +29,25 @@ namespace NOWT
         public static readonly Color CKillEdge = new Color32(0xFF, 0xD2, 0xBE, 255);
         public static readonly Color CShadow = new Color(10 / 255f, 12 / 255f, 14 / 255f, 0.6f);
 
+        // HUD theme (docs/hud-layout.md, from the 2026-12-12 interface handoff): quiet navy panels, off-white
+        // values under small light-blue labels, amber only for cautions and focus, peach for names in the feed.
+        /// <summary>Panel fill for dense flight data.</summary>
+        public static readonly Color HudPanel = new Color(0x14 / 255f, 0x26 / 255f, 0x39 / 255f, 0.88f);
+        /// <summary>Darker backing for one-line notices (the rearm receipt, status messages).</summary>
+        public static readonly Color HudInk = new Color(0x0C / 255f, 0x15 / 255f, 0x1F / 255f, 0.90f);
+        /// <summary>Values.</summary>
+        public static readonly Color HudPaper = new Color32(0xF3, 0xF7, 0xFA, 255);
+        /// <summary>Small labels above values, and units after them.</summary>
+        public static readonly Color HudLabel = new Color32(0xC1, 0xD2, 0xE3, 255);
+        /// <summary>Cautions (high AoA, afterburner) and focus.</summary>
+        public static readonly Color HudCaution = new Color32(0xEF, 0xBB, 0x69, 255);
+        /// <summary>Thin rules and empty tracks.</summary>
+        public static readonly Color HudRule = new Color32(0x46, 0x55, 0x65, 255);
+        /// <summary>Filled part of a slim gauge (throttle).</summary>
+        public static readonly Color HudGauge = new Color32(0xA2, 0xC6, 0xDE, 255);
+        /// <summary>Unit names in the kill feed.</summary>
+        public static readonly Color HudPeach = new Color32(0xFF, 0xCD, 0x8B, 255);
+
         public static string Hex(Color c) => "#" + ColorUtility.ToHtmlStringRGBA(c);
 
         /// <summary>A slanted card (leans right like italics, 10 degrees) with an optional coloured top edge.</summary>

@@ -8,10 +8,10 @@ using UnityEngine;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Style C kill feed (design "C · Kill feed"): replaces the game's top-left kill feed while the
-    /// new HUD shows. Sits top-left under the flight data (design: 30px in, 200px down), left-aligned,
-    /// newest on top, fading out after a few seconds.
-    /// Blue = your side, red = enemy. Your kills get an amber edge and verb; your death an orange edge.
+    /// Kill feed (docs/hud-layout.md, zone L2): replaces the game's top-left kill feed while the new HUD shows.
+    /// Plain text on the world under the flight data panel, left-aligned, newest on top, fading out after a
+    /// few seconds. Names keep the game's case: your side in light blue, others in peach; the words between
+    /// them are off-white (amber when you made the kill, orange when you were the one killed).
     /// Everything the game sends to its kill feed (kills, captures, repairs) shows here, filtered by
     /// the game's own kill feed settings.
     /// </summary>
@@ -33,9 +33,8 @@ namespace NOWT.UI
         }
 
         private const int Max = 7;
-        private const float Life = 8f, Fade = 1f, H = 24f, Gap = 3f;
-        // brighter than the HUD's usual blue/red so names read over bright sky (design "Kill feed readability" 1+2+3)
-        private static readonly Color Blue = new Color32(0x8F, 0xCB, 0xFF, 255), Red = new Color32(0xFF, 0x5A, 0x4A, 255);
+        private const float Life = 8f, Fade = 1f, H = 26f, Gap = 2f;
+        private static readonly Color Blue = Ui.HudGauge, Other = Ui.HudPeach;
         private static readonly float[] StackFade = { 1f, 1f, 1f, 0.92f, 0.8f, 0.65f, 0.5f };
         private static readonly Regex ColorTag = new Regex(@"<color=#?([0-9A-Fa-f]{6,8})>(.*?)</color>");
 
@@ -45,7 +44,7 @@ namespace NOWT.UI
         private readonly RectTransform root;
         private readonly List<Row> rows = new List<Row>();
 
-        public KillLog(Transform parent) : this(parent, new Vector2(30, -154)) { }
+        public KillLog(Transform parent) : this(parent, new Vector2(32, -(32 + FlightDataPanel.H + 16))) { }
 
         /// <summary>topLeft: offset from the screen's top-left corner (the spawn screen puts it at the top).</summary>
         public KillLog(Transform parent, Vector2 topLeft)
@@ -63,7 +62,7 @@ namespace NOWT.UI
         {
             if (string.IsNullOrEmpty(message)) return;
             string friendly = FriendlyHex();
-            string verbHex = Ui.Hex(youKiller ? Ui.Amber : Color.white);
+            string verbHex = Ui.Hex(youKiller ? Ui.HudCaution : youVictim ? Ui.Orange : Ui.HudPaper);
 
             var sb = new StringBuilder();
             int last = 0;
@@ -72,9 +71,9 @@ namespace NOWT.UI
                 Plain(sb, message.Substring(last, m.Index - last), verbHex);
                 string hex = m.Groups[1].Value.ToUpperInvariant();
                 Color c;
-                if (friendly != null) c = hex.StartsWith(friendly.Substring(0, 6)) ? Blue : Red;
-                else if (!ColorUtility.TryParseHtmlString("#" + hex, out c)) c = Ui.CText;
-                sb.Append($"<color={Ui.Hex(c)}>{StripTags(m.Groups[2].Value).ToUpperInvariant()}</color>");
+                if (friendly != null) c = hex.StartsWith(friendly.Substring(0, 6)) ? Blue : Other;
+                else if (!ColorUtility.TryParseHtmlString("#" + hex, out c)) c = Ui.HudPaper;
+                sb.Append($"<color={Ui.Hex(c)}>{StripTags(m.Groups[2].Value)}</color>");
                 last = m.Index + m.Length;
             }
             Plain(sb, message.Substring(last), verbHex);
@@ -84,12 +83,12 @@ namespace NOWT.UI
             dirty = true;
         }
 
-        /// <summary>Text between unit names ("shot down", "was rescued by") in small spaced capitals.</summary>
+        /// <summary>Text between unit names ("shot down", "was rescued by"), as the game wrote it.</summary>
         private static void Plain(StringBuilder sb, string s, string hex)
         {
             s = StripTags(s).Trim();
             if (s.Length == 0) { sb.Append(' '); return; }
-            sb.Append($"  <size=12.5><cspace=0.04em><color={hex}>{s.ToUpperInvariant()}</color></cspace></size>  ");
+            sb.Append($" <color={hex}>{s}</color> ");
         }
 
         private static string StripTags(string s) => Regex.Replace(s, "<[^>]*>", "");
@@ -126,7 +125,7 @@ namespace NOWT.UI
             r.card = Ui.Slant(r.rt, "Card", Ui.CCard, Ui.CEdge, 2f);
             r.card.Slant = 0f; // straight rows (design: no tilt)
             Ui.Fill(r.card.rectTransform);
-            r.text = Ui.Label(r.card.rectTransform, "Text", 16, Ui.CText, TextAlignmentOptions.Midline, bold: true);
+            r.text = Ui.Label(r.card.rectTransform, "Text", 18, Ui.HudPaper, TextAlignmentOptions.MidlineLeft, bold: true);
             r.text.overflowMode = TextOverflowModes.Overflow;
             r.text.richText = true;
             Ui.Fill(r.text.rectTransform, 0, 2, 0, 0);

@@ -1,0 +1,69 @@
+# HUD layout and theme
+
+The rules every NOWT-UI flight HUD panel follows. They replace one-off positions and per-panel styling, so the HUD
+reads as one quiet instrument set: personality comes from the aircraft and the world, not the panels.
+
+![Target layout](images/hud-layout-target.jpg)
+
+*Target layout on a 3440x1440 screen (mockup: the camera pictures and damage diagram are cut from a game
+screenshot). The coloured top edge on the missile card is not part of the rules.*
+
+All sizes are reference pixels on NOWT's 1920x1080 HUD board; they scale with the screen height.
+
+## Grid
+
+- **Screen margin 32**: a panel's outer edge sits 32 from the screen edge it is pinned to.
+- **Gap 8** inside a group, **16** between groups.
+- Every panel belongs to a zone. Nothing floats outside one.
+
+| Zone | Pinned to | Width | Holds |
+|---|---|---|---|
+| L1 Flight | top-left | 400 | one panel: speed, altitude; Mach, G, AoA, fuel; throttle |
+| L2 Kill feed | under L1 | 520 | kill feed lines, plain text on the world |
+| BL Systems | bottom-left, over the weapons | 320 | one card: flare, ECM, capacitor, nozzle, gear, brake (those the aircraft has) |
+| BL Weapons | bottom-left | 320 | one card: selected weapon as the bright top row, the rest as dim rows |
+| TC Cameras | top centre, top at 32 | 2 x 396 | missile and target camera as an equal pair, centred |
+| R1 Threats | top-right | 300 | missile radar card: most urgent missile's seeker, name and time to impact on top, then the scope, then one row per other missile |
+| R2 Damage | under R1 | 300 | the game's own damage diagram for your aircraft |
+| R3 Map | bottom-right | 300 | game message stack, then the minimap card with its map / heading header inside |
+| BC Status | bottom centre | fits text | status messages and receipts |
+| C Crosshair | screen centre | 400 x 500 | range bar, missile warning, hit feed |
+
+## Panels
+
+- Dense data gets a backing; everything else sits on the world (kill feed, hit feed, aim symbols, the airframe outline).
+- One panel per group, never a row of tiles. Parts of a panel are split by spacing or a 1 px rule, not by boxes.
+- Square corners, no outline, no slant, **no coloured edge strips**.
+- Selection is bright text and a small marker. Unselected items are dim plain rows. No selection fills.
+
+## Type
+
+- Barlow, the game's regular-width UI font, with tabular figures.
+- Labels: small uppercase, tracked 0.09 em, light blue, above the value.
+- Values: 42 (speed, altitude), 24 (other flight values), 15 to 18 (notices, feed). Units small and light blue after the number.
+- Names and messages keep the game's mixed case.
+
+## Colour (`Ui.Hud*` in `src/NOWT.Core/Ui/Ui.cs`)
+
+| Token | Value | Means |
+|---|---|---|
+| `HudPanel` | `#142639` at 88% | panel fill for dense data |
+| `HudInk` | `#0C151F` at 90% | one-line notices |
+| `HudPaper` | `#F3F7FA` | values |
+| `HudLabel` | `#C1D2E3` | labels and units |
+| `HudCaution` | `#EFBB69` | caution (AoA, G, fuel over their limits; afterburner) and focus |
+| `Orange` | `#FF7A45` | danger only: incoming missiles, failures, past a hard limit |
+| `HudRule` | `#465565` | rules, empty tracks |
+| `HudGauge` | `#A2C6DE` | filled part of a slim gauge; your side's names |
+| `HudPeach` | `#FFCD8B` | other names in the kill feed |
+
+## Money
+
+The balance is hidden in flight (**Funds In Flight = Receipt**, the default). When money changes, the status line that
+reports it (for example "Rearmed 100% complete - cost: $415.0k") shows the game's confirmed new balance after it and
+stays at least 4 s. **Counter** keeps the old always-on counter.
+
+## Status
+
+- Done: theme tokens, L1 flight panel with the throttle folded in, L2 kill feed, BC receipts.
+- Next: BL systems and weapons cards; R1 to R3 and the camera pair.

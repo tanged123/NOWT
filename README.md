@@ -43,6 +43,10 @@ distance, time to impact and clock position ("8 O'CLOCK LOW"), plus how many mor
 by the crosshair points at it. The seeker chip turns orange and blinks under 5 s to impact or once a radar
 missile's own seeker locks (**Missile Warning** in `nowt.ui.cfg`).
 
+Your balance stays hidden in flight. When money changes (rearm, repair), the status message at the bottom centre shows
+the cost with your new balance for a few seconds (**Funds In Flight** = Counter brings back the always-on counter).
+The HUD's layout and theme rules are in [docs/hud-layout.md](docs/hud-layout.md).
+
 ### Weapons and menus (NOWT-Tweaks)
 | Control | Action |
 |---|---|

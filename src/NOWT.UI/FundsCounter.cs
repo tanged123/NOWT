@@ -12,6 +12,8 @@ namespace NOWT.UI
     /// then slides up into the counter and fades; the number pops (a quick zoom from its left edge; the $
     /// stays still) and counts to the new total in the tag's colour, then settles white.
     /// Changes that land while a tag is still waiting add up into it.
+    /// Shown only with "Funds In Flight" = Counter. With Receipt (the default) it stays hidden and hands each
+    /// change, with the game's confirmed new balance, to the status messages (<see cref="ActionLog.NoteFunds"/>).
     /// </summary>
     internal class FundsCounter
     {
@@ -64,11 +66,14 @@ namespace NOWT.UI
         {
             NuclearOption.Networking.Player player = null;
             bool on = Plugin.Cfg.HudFunds.Value && GameManager.GetLocalPlayer(out player) && player != null;
-            if (root.gameObject.activeSelf != on) root.gameObject.SetActive(on);
+            bool counter = on && Plugin.Cfg.FundsInFlight.Value == FundsDisplay.Counter;
+            if (root.gameObject.activeSelf != counter) root.gameObject.SetActive(counter);
             if (!on) { have = false; return; }
 
             float now = Time.time;
             double actual = Math.Round((double)player.Allocation * 1e6); // the game keeps money in millions
+            if (have && Math.Abs(actual - last) >= 1.0) ActionLog.NoteFunds(actual);
+            if (!counter) { have = true; last = shown = actual; tagCounted = true; tagStart = countStart = -100f; return; }
             if (!have)
             {
                 have = true;

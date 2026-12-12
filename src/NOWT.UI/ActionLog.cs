@@ -7,17 +7,19 @@ using UnityEngine;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Style C aircraft status messages ("Stability Assist Enabled", "Cleared to taxi to Runway 23",
-    /// "Flares rearmed by ...", system failures ...). Replaces the game's green box at the top centre
-    /// (AircraftActionsReport) while the new HUD shows: trapezoid cards at the bottom centre, newest at
-    /// the bottom, each staying as long as the game asked. Failures (the game colours them as alerts)
-    /// get an orange edge and text.
+    /// Aircraft status messages ("Stability Assist Enabled", "Cleared to taxi to Runway 23", "Rearmed 100%
+    /// complete - cost: $415.0k ...", system failures ...), docs/hud-layout.md zone BC. Replaces the game's green
+    /// box at the top centre (AircraftActionsReport) while the new HUD shows: one-line dark notices at the
+    /// bottom centre, newest at the bottom, each staying as long as the game asked. Failures (the game colours
+    /// them as alerts) are orange.
+    /// Receipts: with "Funds In Flight" = Receipt, a line that names money and arrives within a couple of
+    /// seconds of a funds change gets the game's confirmed new balance added, and stays at least 4 s.
     /// </summary>
     internal class ActionLog
     {
         private class Entry
         {
-            public string text;
+            public string text, baseText;
             public bool warn;
             public float time, life;
         }
@@ -26,12 +28,12 @@ namespace NOWT.UI
         {
             public RectTransform rt;
             public CanvasGroup group;
-            public TrapCard card;
+            public UnityEngine.UI.Image card;
             public TextMeshProUGUI text;
         }
 
         private const int Max = 4;
-        private const float H = 26f, Gap = 4f, Fade = 0.5f, Bottom = 36f;
+        private const float H = 30f, Gap = 4f, Fade = 0.5f, Bottom = 32f, ReceiptLife = 4f;
         private static readonly Regex ColorTag = new Regex(@"</?color[^>]*>");
         private static readonly List<Entry> entries = new List<Entry>();
         private static bool dirty;
@@ -80,10 +82,39 @@ namespace NOWT.UI
                 string l = line.Trim();
                 if (l.Length == 0) continue;
                 // Same message again: refresh it instead of stacking a copy.
-                entries.RemoveAll(e => e.text == l);
-                entries.Add(new Entry { text = l, warn = warn, time = Time.time, life = Mathf.Max(seconds, 1.5f) });
+                entries.RemoveAll(e => e.baseText == l);
+                var e = new Entry { text = l, baseText = l, warn = warn, time = Time.time, life = Mathf.Max(seconds, 1.5f) };
+                entries.Add(e);
+                if (Receipts && HudText.IsReceipt(l, Time.time - fundsTime)) AttachBalance(e);
             }
             while (entries.Count > Max) entries.RemoveAt(0);
+            dirty = true;
+        }
+
+        private static float fundsTime = -100f;
+        private static double fundsBalance;
+
+        private static bool Receipts => Plugin.Cfg.HudFunds.Value && Plugin.Cfg.FundsInFlight.Value == FundsDisplay.Receipt;
+
+        /// <summary>
+        /// The player's money just changed to balance (whole dollars, the game's own value). The newest status
+        /// line about money, if it came in within the receipt window, shows the balance; a line that comes in
+        /// shortly after gets it in <see cref="Add"/>.
+        /// </summary>
+        internal static void NoteFunds(double balance)
+        {
+            fundsTime = Time.time;
+            fundsBalance = balance;
+            if (!Receipts) return;
+            for (int i = entries.Count - 1; i >= 0; i--)
+                if (HudText.IsReceipt(entries[i].baseText, Time.time - entries[i].time)) { AttachBalance(entries[i]); break; }
+        }
+
+        private static void AttachBalance(Entry e)
+        {
+            e.text = HudText.WithBalance(e.baseText, fundsBalance);
+            float left = e.life - (Time.time - e.time);
+            if (left < ReceiptLife) e.life += ReceiptLife - left;
             dirty = true;
         }
 
@@ -94,11 +125,9 @@ namespace NOWT.UI
             r.rt = Ui.Place(Ui.Rect("Row" + i, root), bc, bc, Vector2.zero, new Vector2(100, H));
             r.group = r.rt.gameObject.AddComponent<CanvasGroup>();
             r.group.blocksRaycasts = false;
-            // Trapezoid, narrow at the top and wide at the bottom (sides flare out 10 degrees).
-            r.card = Ui.Trap(r.rt, "Card", Ui.CCard, Ui.CEdge, 0f);
-            r.card.SetInsets(H * 0.1763f, H * 0.1763f, 0, 0);
+            r.card = Ui.Image(r.rt, "Card", Ui.HudInk);
             Ui.Fill(r.card.rectTransform);
-            r.text = Ui.Label(r.card.rectTransform, "Text", 14, Ui.CText, TextAlignmentOptions.Midline, bold: true);
+            r.text = Ui.Label(r.card.rectTransform, "Text", 15, Ui.HudPaper, TextAlignmentOptions.Midline, bold: true);
             r.text.overflowMode = TextOverflowModes.Overflow;
             r.text.richText = true;
             Ui.Fill(r.text.rectTransform, 0, 2.5f, 0, 0);
@@ -131,11 +160,9 @@ namespace NOWT.UI
                 Row r = rows[i];
                 Entry e = entries[entries.Count - 1 - i];
                 if (!r.rt.gameObject.activeSelf) r.rt.gameObject.SetActive(true);
-                r.card.color = e.warn ? Ui.CCardStrong : Ui.CCard;
-                r.card.Edge = e.warn ? Ui.Orange : Ui.CEdge;
-                r.text.color = e.warn ? Ui.Orange : Ui.CText;
+                r.text.color = e.warn ? Ui.Orange : Ui.HudPaper;
                 r.text.text = e.text;
-                float w = r.text.GetPreferredValues(e.text).x + 36f;
+                float w = r.text.GetPreferredValues(e.text).x + 28f;
                 r.rt.sizeDelta = new Vector2(w, H);
                 r.rt.anchoredPosition = new Vector2(0, y);
                 y += H + Gap;

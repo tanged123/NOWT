@@ -13,6 +13,7 @@ namespace NOWT.UI
         public ConfigEntry<float> MissileRadarRange, MinimapZoom, MissileCamFov, MissileCamRange;
         public ConfigEntry<int> MissileCamResolution, CameraPanelFps;
         public ConfigEntry<MissileCamView> MissileCamView;
+        public ConfigEntry<FundsDisplay> FundsInFlight;
         public ConfigEntry<KeyCode> MinimapZoomKey, ObjectiveMarkersKey, HudDumpKey, MissileCamKey;
         public ConfigEntry<bool> MainMenuWorld, ControlsScreen;
         public ConfigEntry<bool> KeepSpawnScreen, KeepHangarScreen, KeepFlightData, KeepWeapons, KeepMinimap, KeepTargetCam, KeepMissileCam, KeepFeeds, KeepMissileRadar, KeepObjectives;
@@ -64,9 +65,12 @@ namespace NOWT.UI
             HudMarkerSync = cfg.Bind(h, "Fix Marker Wobble", true,
                 "Place the game's HUD elements that sit on world points (unit markers, hit markers, gun lead / CCIP / seeker, velocity vector, objective and airbase markers, runway outline, RWR icons) after the camera moves each frame. The game places them before, so they trail the camera by a frame and wobble when you swing the view fast.");
             NewHud = cfg.Bind(h, "New HUD", true,
-                "New HUD in chase and cockpit views: throttle bar, weapons and countermeasures, minimap frame, target camera (chase only).");
+                "New HUD in chase and cockpit views: flight data with throttle, weapons and countermeasures, minimap frame, target camera (chase only).");
             HudFunds = cfg.Bind(h, "Show Funds", true,
-                "Your money at the top of the screen, right of the target camera. Changes show under it (green in, orange out), then slide up into it and it counts to the new total.");
+                "Show your money in flight (how: Funds In Flight).");
+            FundsInFlight = cfg.Bind(h, "Funds In Flight", FundsDisplay.Receipt,
+                "Receipt: the balance stays hidden while you fly; when money changes (rearm, repair ...) the status message shows the cost with your new balance for a few seconds. " +
+                "Counter: the whole amount always shows at the top of the screen, and changes count into it.");
             HudTargetCam = cfg.Bind(h, "Target Camera Panel", true,
                 "Top-right panel showing the game's target camera picture of your locked target (chase view only; the cockpit already shows it).");
             HudMissileCam = cfg.Bind(h, "Missile Camera Panel", true,
@@ -119,7 +123,16 @@ namespace NOWT.UI
             HudDamageAlwaysOn = cfg.Bind(h, "Damage Diagram Always Visible", true,
                 "Keep the game's aircraft damage diagram on screen while the new HUD shows. The game fades it out about 10 s after the last hit.");
             HudHideGameFlight = cfg.Bind(h, "Hide Game Flight HUD", true,
-                "Hide the game's centre flight readouts (speed, altitude, AoA, Mach, G, fuel/throttle arcs, heading tape, pitch ladder); the new HUD shows them top-left. Warnings, target markers and cockpit screens stay.");
+                "Hide the game's centre flight readouts (speed, altitude, AoA, Mach, G, fuel/throttle arcs, heading tape, pitch ladder); the new HUD shows them in its top-left flight panel. Warnings, target markers and cockpit screens stay.");
         }
+    }
+
+    /// <summary>How the funds show while you fly.</summary>
+    internal enum FundsDisplay
+    {
+        /// <summary>Hidden; a money change shows its cost and the new balance in the status message.</summary>
+        Receipt,
+        /// <summary>Always on screen, counting to each new total.</summary>
+        Counter,
     }
 }
