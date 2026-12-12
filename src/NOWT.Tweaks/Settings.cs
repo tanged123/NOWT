@@ -10,7 +10,7 @@ namespace NOWT.Tweaks
         public ConfigEntry<float> MapDragSpeed;
         public ConfigEntry<bool> CameraMouseFallback;
         public ConfigEntry<float> CameraMouseSpeed;
-        public ConfigEntry<bool> LockRules, SkipEmptyWeapons, BlockFireAfterResume, HoldToUnlock;
+        public ConfigEntry<bool> LockRules, OneLock, SkipEmptyWeapons, BlockFireAfterResume, HoldToUnlock;
         public ConfigEntry<KeyCode> MultiLockKey;
         public ConfigEntry<float> HoldToUnlockTime;
         public ConfigEntry<bool> GEffectsInEveryView, GradualGEffects;
@@ -31,15 +31,17 @@ namespace NOWT.Tweaks
 
             const string w = "2. Weapons";
             LockRules = cfg.Bind(w, "Lock Rules", true,
-                "One target locked at a time, whatever the weapon (the newest lock wins). AGMs and bombs: air targets can't be locked.");
+                "AGMs and bombs: air targets can't be locked (switching to one drops air locks). Selecting several targets works as in the game (lock button, T, the minimap) unless One Lock At A Time is on.");
+            OneLock = cfg.Bind(w, "One Lock At A Time", false,
+                "Keep only the newest lock, whatever the weapon; hold the Multi Lock Key while locking to add one instead. Off = the game's own multi-target selection.");
             MultiLockKey = cfg.Bind(w, "Multi Lock Key", KeyCode.LeftControl,
-                "Hold this while pressing the lock button to add a lock instead of replacing the current one. A lock without it held goes back to just the new target. None = off.");
+                "With One Lock At A Time on: hold this while pressing the lock button to add a lock instead of replacing the current one. None = off.");
             SkipEmptyWeapons = cfg.Bind(w, "Skip Empty Weapons", true,
                 "Next/previous weapon skips weapons with no ammo left. If nothing else has ammo, the current weapon stays selected.");
             BlockFireAfterResume = cfg.Bind(w, "Block Fire After Resume", true,
                 "The fire button does nothing while a menu or the big map is open (also when the game's own Menu Weapon Safety option is off), and after you click RESUME or close the map it waits until it has been released, so those clicks can't fire your guns.");
-            HoldToUnlock = cfg.Bind(w, "Hold Lock Button To Unlock", true,
-                "Hold the lock button (the game's 'Select' bind) to drop all locks. Turns off the game's hold-to-paint multi-lock.");
+            HoldToUnlock = cfg.Bind(w, "Hold Select To Drop Locks", false,
+                "Hold the lock button (the game's 'Select' bind) to drop all locks. Turns off the game's hold-to-paint multi-lock, which uses the same hold. Off = the game's own hold-to-paint.");
             HoldToUnlockTime = cfg.Bind(w, "Unlock Hold Time", 0.4f,
                 "Seconds to hold the lock button before locks drop. Always at least the game's click delay + 0.05 s.");
 
