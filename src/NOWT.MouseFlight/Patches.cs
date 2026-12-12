@@ -42,18 +42,51 @@ namespace NOWT.MouseFlight
     /// </summary>
     /// <summary>
     /// When you take a new aircraft the game puts the camera in the cockpit (Aircraft.SetupLocalPlayerAndUI).
-    /// With "Start In Chase View" on, switch to the chase view right after, so you don't have to press the view
-    /// key every flight.
+    /// With "Start In Chase View" on, switch to the chase view a few frames later, so you don't have to press the
+    /// view key every flight.
+    ///
+    /// The switch must not happen inside SetupLocalPlayerAndUI: leaving the cockpit view runs the cockpit's
+    /// AoA feedback, which isn't set up yet on an air start, and the exception aborted the rest of the
+    /// aircraft's client setup (half a HUD, stuck in the cockpit). So the postfix only notes the aircraft, and
+    /// <see cref="Tick"/> switches once setup has finished, inside a try/catch so it can never break a spawn.
     /// </summary>
     [HarmonyPatch(typeof(Aircraft), "SetupLocalPlayerAndUI")]
     internal static class SpawnViewPatch
     {
+        /// <summary>Frames to wait after setup before switching, and how long to keep trying.</summary>
+        private const int DelayFrames = 3;
+        private const float GiveUpAfter = 3f;
+
+        private static Aircraft pending;
+        private static int readyFrame;
+        private static float giveUpAt;
+        private static bool warned;
+
         private static void Postfix(Aircraft __instance)
         {
             if (!Plugin.Cfg.StartInChase.Value) return;
+            pending = __instance;
+            readyFrame = UnityEngine.Time.frameCount + DelayFrames;
+            giveUpAt = UnityEngine.Time.unscaledTime + GiveUpAfter;
+        }
+
+        /// <summary>Per-frame: switch a freshly set-up aircraft's camera from the cockpit to the chase view.</summary>
+        public static void Tick()
+        {
+            if (pending == null || UnityEngine.Time.frameCount < readyFrame) return;
+            Aircraft ac = pending;
+            if (UnityEngine.Time.unscaledTime > giveUpAt) { pending = null; return; }
             var cam = SceneSingleton<CameraStateManager>.i;
-            if (cam == null || cam.followingUnit != __instance || cam.currentState != cam.cockpitState) return;
-            cam.SwitchState(cam.chaseState);
+            if (cam == null || ac.disabled || cam.followingUnit != ac) { pending = null; return; }
+            if (cam.currentState != cam.cockpitState) return; // still on the hangar or elevator camera: wait
+            pending = null;
+            try { cam.SwitchState(cam.chaseState); }
+            catch (System.Exception e)
+            {
+                if (warned) return;
+                warned = true;
+                Plugin.Log.LogWarning($"Start In Chase View: couldn't switch to the chase view ({e.Message}); staying in the cockpit.");
+            }
         }
     }
 
