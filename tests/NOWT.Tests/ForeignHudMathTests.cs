@@ -67,5 +67,20 @@ namespace NOWT.Tests
         {
             Assert.Equal(0f, ForeignHudMath.TopInset(bottom, 0.3f, 1080f));
         }
+    
+        [Fact]
+        public void AcesIntro_CoversWhileCameraCutAndCardFading()
+        {
+            Assert.True(ForeignHudMath.AcesIntroCovers(true, true, 0f, 5.1f));
+            Assert.True(ForeignHudMath.AcesIntroCovers(true, true, 5.1f + ForeignHudMath.AcesCardFade - 0.01f, 5.1f));
+            Assert.False(ForeignHudMath.AcesIntroCovers(true, true, 5.1f + ForeignHudMath.AcesCardFade, 5.1f));
+        }
+
+        [Fact]
+        public void AcesIntro_TitleCardOnlyOrIdle_DoesNotCover()
+        {
+            Assert.False(ForeignHudMath.AcesIntroCovers(true, false, 1f, 5.1f)); // card over normal flight
+            Assert.False(ForeignHudMath.AcesIntroCovers(false, true, 1f, 5.1f)); // waiting or finished
+        }
     }
 }

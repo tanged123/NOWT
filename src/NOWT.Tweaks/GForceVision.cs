@@ -53,6 +53,7 @@ namespace NOWT.Tweaks
             bool cockpit = CameraStateManager.cameraMode == CameraMode.cockpit;
             var cfg = Plugin.Cfg;
             if (cockpit ? !cfg.GradualGEffects.Value : !cfg.GEffectsInEveryView.Value) return; // leave it to the game
+            if (AcesHighCompat.IntroCinematic) return; // NO Aces High's intro camera isn't the pilot's eyes
             try
             {
                 object color = ColorField?.GetValue(__instance), vignette = VignetteField?.GetValue(__instance);
