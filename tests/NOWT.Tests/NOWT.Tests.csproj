@@ -10,6 +10,7 @@
     <Compile Include="../../src/NOWT.Core/Ui/ForeignHudMath.cs" Link="Linked/ForeignHudMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/ThreatMath.cs" Link="Linked/ThreatMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/HudText.cs" Link="Linked/HudText.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/BottomLeftLayout.cs" Link="Linked/BottomLeftLayout.cs" />
     <Compile Include="../../src/NOWT.Core/Compat/UiPlusRules.cs" Link="Linked/UiPlusRules.cs" />
     <Compile Include="../../src/NOWT.Tweaks/GForceVisionMath.cs" Link="Linked/GForceVisionMath.cs" />
     <Compile Include="../../src/NOWT.UI/MissileCamTracker.cs" Link="Linked/MissileCamTracker.cs" />

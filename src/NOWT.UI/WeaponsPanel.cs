@@ -6,42 +6,62 @@ using HarmonyLib;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using L = NOWT.BottomLeftLayout;
 
 namespace NOWT.UI
 {
     /// <summary>
-    /// Style C weapons, bottom-left (32px in). The selected weapon gets one large straight card (game
-    /// weapon icon, ammo beside it in amber, name underneath, amber top edge). Every other station is a
-    /// small one-line tile (small icon, name, ammo) to its right, stacked two rows high and filled
-    /// column by column in cycling order (next weapon top-left, faint amber edge); tiles slide to their new slots when you swap. Countermeasures sit in a row above weapon 1 as square tiles
-    /// (game icon, count, name; the active one has an amber border). The lock-rule line was dropped from
-    /// the design (2026-12-03); the capacitor card sits to the right of the countermeasure row.
+    /// Weapons and systems, bottom-left (docs/hud-layout.md, zones BL Weapons and BL Systems).
+    ///  - Weapons card (320 wide, on the margin): the selected weapon as the bright top row (a slim amber focus
+    ///    tick, name, "reloading" / "empty" in orange, ammo on the right), then a rule, then every other station
+    ///    as a dim plain row in the game's cycling order, so the top one is what "next weapon" picks.
+    ///  - Systems card (above it): countermeasures (the active one's label in amber) and, on aircraft with an
+    ///    energy weapon, the capacitor (charge in kJ, state, eight charge segments), split by thin rules.
+    ///    Replaces the game's countermeasure box and top-right ChargeIndicator.
+    /// Ammo shows the Ace Combat Reloads reserve when that mod tracks one ("6+64"), and a thin blue line under
+    /// the selected row fills while it reloads.
     /// </summary>
     internal class WeaponsPanel
     {
-        private const float CardSelH = 78, Gap = 8, BigW = 170;
-        private const float MiniW = 150, MiniH = 35, MiniGap = 8;
-        private const float TileW = 62, TileH = 70;
-        private const float IconW = 80, IconH = 32; // game weapon icon (user: bigger again)
-        private const float MiniAmmoMax = 56; // widest a small tile's ammo gets before it shrinks (the name keeps the rest)
+        private const float PadX = 14f, CellPadX = 12f, CmCellW = 76f, CapCellW = 168f;
+        private const int CapSegs = 8;
 
         private readonly RectTransform root;
-        private Card big;
-        private readonly List<Mini> minis = new List<Mini>();          // every tile made so far (pool)
-        private readonly Dictionary<WeaponStation, Mini> tileOf = new Dictionary<WeaponStation, Mini>();
-        private readonly List<WeaponStation> order = new List<WeaponStation>();
+        private readonly Image weaponsCard, rule, focus, reloadLine;
+        private readonly TextMeshProUGUI selName, selStatus, selAmmo;
+        private readonly List<Row> rows = new List<Row>();
+        private readonly Image systemsCard;
+        private readonly List<CmCell> cms = new List<CmCell>();
+        private readonly List<Image> dividers = new List<Image>();
+        private readonly RectTransform capCell;
+        private readonly TextMeshProUGUI capLabel, capState, capValue;
+        private readonly Image[] capSegs = new Image[CapSegs];
+        private float lastCharge = -1f, firingUntil;
         private readonly List<WeaponStation> listed = new List<WeaponStation>();
-        private readonly List<WeaponStation> gone = new List<WeaponStation>();
-        private Aircraft lastAc;
-        private readonly List<Tile> tiles = new List<Tile>();
 
-        /// <summary>Right edge and top of the countermeasure row, in canvas px from the bottom-left.</summary>
-        public float TilesRight { get; private set; }
-        public float TilesTop { get; private set; }
+        private float contentW, contentH;
+
+        /// <summary>Right edge, bottom and top of the systems card (canvas px from the bottom-left).</summary>
+        public float SystemsRight { get; private set; } = L.Margin;
+        public float SystemsBottom { get; private set; } = L.Margin;
+
+        private class Row
+        {
+            public RectTransform Rt;
+            public CanvasGroup Group;
+            public TextMeshProUGUI Name, Ammo;
+        }
+
+        private class CmCell
+        {
+            public RectTransform Rt;
+            public TextMeshProUGUI Label, Value;
+            public Image Reload;
+        }
 
         /// <summary>
-        /// The area the panel draws in (large card, small tiles, countermeasure row), in the HUD canvas's local
-        /// space. Zero size when nothing shows. Other HUD parts keep clear of it.
+        /// The area the cards draw in, in the HUD canvas's local space. Zero size when nothing shows. Other HUD
+        /// parts (objective markers) keep clear of it.
         /// </summary>
         public Rect Content(RectTransform canvas)
         {
@@ -52,153 +72,110 @@ namespace NOWT.UI
             return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
         }
 
-        private float contentW, contentH;
-
-        private class Card
-        {
-            public SlantCard bg;
-            public Image icon, reload;
-            public TextMeshProUGUI name, ammo;
-        }
-
-        private class Mini
-        {
-            public bool used;
-            public SlantCard bg;
-            public CanvasGroup group;
-            public Image icon, reload;
-            public TextMeshProUGUI name, ammo;
-        }
-
-        private class Tile
-        {
-            public RectTransform rt;
-            public Image[] border;
-            public Image icon, reload;
-            public TextMeshProUGUI count, name;
-        }
-
         public WeaponsPanel(Transform parent)
         {
-            root = Ui.Place(Ui.Rect("Weapons", parent), Vector2.zero, Vector2.zero, new Vector2(32, 32), new Vector2(900, 160));
+            // Origin on the margin corner; children are placed from the root's bottom-left.
+            root = Ui.Place(Ui.Rect("Weapons", parent), Vector2.zero, Vector2.zero, new Vector2(L.Margin, L.Margin), new Vector2(900, 400));
+            Vector2 bl = Vector2.zero, tl = new Vector2(0, 1);
+
+            weaponsCard = Ui.Image(root, "WeaponsCard", Ui.HudPanel);
+            Ui.Place(weaponsCard.rectTransform, bl, bl, Vector2.zero, new Vector2(L.CardW, L.WeaponsHeight(0)));
+            RectTransform wc = weaponsCard.rectTransform;
+
+            focus = Ui.Image(wc, "Focus", Ui.HudCaution);
+            Ui.Place(focus.rectTransform, tl, new Vector2(0, 0.5f), new Vector2(0, -(L.Pad + L.SelectedH / 2f)), new Vector2(3, 22));
+            selName = Ui.Label(wc, "SelectedName", 22, Ui.HudPaper, TextAlignmentOptions.MidlineLeft, bold: true);
+            selName.enableWordWrapping = false;
+            selName.overflowMode = TextOverflowModes.Ellipsis; // DrawSelected sizes it to leave room for status and ammo
+            Ui.Place(selName.rectTransform, tl, new Vector2(0, 0.5f), new Vector2(PadX, -(L.Pad + L.SelectedH / 2f)), new Vector2(170, L.SelectedH));
+            selStatus = Ui.Label(wc, "SelectedStatus", 14, Ui.Orange, TextAlignmentOptions.MidlineLeft, bold: true);
+            selStatus.overflowMode = TextOverflowModes.Overflow;
+            selAmmo = Ui.Label(wc, "SelectedAmmo", 24, Ui.HudPaper, TextAlignmentOptions.MidlineRight, bold: true);
+            selAmmo.overflowMode = TextOverflowModes.Overflow;
+            selAmmo.richText = true;
+            Ui.Place(selAmmo.rectTransform, new Vector2(1, 1), new Vector2(1, 0.5f), new Vector2(-PadX, -(L.Pad + L.SelectedH / 2f)), new Vector2(110, L.SelectedH));
+            reloadLine = Ui.Image(wc, "Reload", Ui.HudGauge);
+            Ui.Place(reloadLine.rectTransform, tl, tl, new Vector2(PadX, -(L.Pad + L.SelectedH - 3f)), new Vector2(0, 2));
+            reloadLine.gameObject.SetActive(false);
+            rule = Ui.Image(wc, "Rule", new Color(1f, 1f, 1f, 0.10f));
+            Ui.Place(rule.rectTransform, tl, tl, new Vector2(10, -(L.Pad + L.SelectedH)), new Vector2(L.CardW - 20, 1));
+
+            systemsCard = Ui.Image(root, "SystemsCard", Ui.HudPanel);
+            Ui.Place(systemsCard.rectTransform, bl, bl, Vector2.zero, new Vector2(L.CardW, L.SystemsH));
+            capCell = Ui.Place(Ui.Rect("Capacitor", systemsCard.rectTransform), tl, tl, Vector2.zero, new Vector2(CapCellW, L.SystemsH));
+            capLabel = CellLabel(capCell, "CAPACITOR");
+            capState = Ui.Label(capCell, "State", 11, Ui.HudLabel, TextAlignmentOptions.TopRight, bold: true);
+            capState.characterSpacing = 6f;
+            Ui.Place(capState.rectTransform, tl, tl, new Vector2(CellPadX, -9), new Vector2(CapCellW - 2 * CellPadX, 14));
+            capValue = CellValue(capCell);
+            float segX0 = CellPadX + 70f, segW = (CapCellW - CellPadX - segX0 - (CapSegs - 1) * 2f) / CapSegs;
+            for (int i = 0; i < CapSegs; i++)
+            {
+                capSegs[i] = Ui.Image(capCell, "Seg" + i, Color.clear);
+                Ui.Place(capSegs[i].rectTransform, tl, tl, new Vector2(segX0 + i * (segW + 2f), -36), new Vector2(segW, 10));
+            }
         }
 
-        private Card MakeCard(int i)
+        private static TextMeshProUGUI CellLabel(RectTransform cell, string text)
         {
-            var c = new Card();
-            c.bg = Ui.Slant(root, "Card" + i, Ui.CCard, Ui.CEdge, 0f);
-            c.bg.Slant = 0f; // straight (design: no tilt)
-            RectTransform rt = c.bg.rectTransform;
-            rt.anchorMin = rt.anchorMax = rt.pivot = Vector2.zero;
-
-            c.icon = Ui.Image(rt, "Icon", Color.white);
-            c.icon.preserveAspect = true;
-            Ui.Place(c.icon.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(14, -9), new Vector2(IconW, IconH));
-
-            c.name = Ui.Label(rt, "Name", 15, Ui.CText, TextAlignmentOptions.BottomLeft, bold: true);
-            c.ammo = Ui.Label(rt, "Ammo", 22, Ui.CText, TextAlignmentOptions.MidlineLeft, bold: true);
-            c.ammo.overflowMode = TextOverflowModes.Overflow;
-            c.reload = ReloadBar(rt);
-            return c;
-        }
-
-        private Mini MakeMini(int i)
-        {
-            var m = new Mini();
-            m.bg = Ui.Slant(root, "Mini" + i, new Color(12 / 255f, 16 / 255f, 20 / 255f, 0.62f), Ui.CEdge, 0f);
-            m.bg.Slant = 0f;
-            RectTransform rt = m.bg.rectTransform;
-            rt.anchorMin = rt.anchorMax = rt.pivot = Vector2.zero;
-            rt.sizeDelta = new Vector2(MiniW, MiniH);
-            m.group = m.bg.gameObject.AddComponent<CanvasGroup>();
-            m.group.blocksRaycasts = false;
-            Color fg = new Color32(0xC4, 0xCD, 0xD4, 255);
-
-            m.icon = Ui.Image(rt, "Icon", fg);
-            m.icon.preserveAspect = true;
-            Ui.Place(m.icon.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(9, -1), new Vector2(38, 15));
-
-            m.name = Ui.Label(rt, "Name", 12, fg, TextAlignmentOptions.MidlineLeft, bold: true);
-            m.ammo = Ui.Label(rt, "Ammo", 17, Ui.CText, TextAlignmentOptions.MidlineRight, bold: true);
-            m.ammo.overflowMode = TextOverflowModes.Overflow;
-            Ui.Place(m.ammo.rectTransform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-9, -1), new Vector2(40, 24));
-            m.reload = ReloadBar(rt);
-            return m;
-        }
-
-        private Mini Take()
-        {
-            Mini m = null;
-            foreach (Mini x in minis) if (!x.used) { m = x; break; }
-            if (m == null) { m = MakeMini(minis.Count); minis.Add(m); }
-            m.used = true;
-            m.bg.gameObject.SetActive(true);
-            m.bg.rectTransform.SetAsLastSibling(); // a tile sliding out of the large card draws on top
-            return m;
-        }
-
-        private static void Release(Mini m)
-        {
-            m.used = false;
-            if (m.bg.gameObject.activeSelf) m.bg.gameObject.SetActive(false);
-        }
-
-        private Tile MakeTile(int i)
-        {
-            var t = new Tile();
-            Image bg = Ui.Image(root, "CM" + i, Ui.CCard);
-            t.rt = bg.rectTransform;
-            t.rt.anchorMin = t.rt.anchorMax = t.rt.pivot = Vector2.zero;
-            t.rt.sizeDelta = new Vector2(TileW, TileH);
-            Ui.Border(t.rt, Ui.Amber, 2f);
-            t.border = new Image[4];
-            for (int b = 0; b < 4; b++) t.border[b] = t.rt.GetChild(b).GetComponent<Image>();
-            t.icon = Ui.Image(t.rt, "Icon", Color.white);
-            t.icon.preserveAspect = true;
-            Ui.Place(t.icon.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -4), new Vector2(30, 26));
-            t.count = Ui.Label(t.rt, "Count", 22, Ui.CText, TextAlignmentOptions.Center, bold: true);
-            t.count.overflowMode = TextOverflowModes.Overflow; // 22px text is taller than its 24px box: Ellipsis hid it all
-            Ui.Place(t.count.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -7), new Vector2(TileW, 24));
-            t.name = Ui.Label(t.rt, "Name", 11, Ui.CDim, TextAlignmentOptions.Bottom, bold: true);
-            Ui.Fill(t.name.rectTransform, 2, 0, 2, 5);
-            t.reload = ReloadBar(t.rt);
+            var t = Ui.Label(cell, "Label", 12, Ui.HudLabel, TextAlignmentOptions.TopLeft, bold: true);
+            t.text = text;
+            t.characterSpacing = 9f;
+            t.overflowMode = TextOverflowModes.Overflow;
+            Ui.Place(t.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(CellPadX, -9), new Vector2(120, 14));
             return t;
         }
 
-        /// <summary>
-        /// A thin amber bar along the bottom of a card that fills as an in-flight reload (Ace Combat Reloads)
-        /// comes in. Hidden when nothing is reloading.
-        /// </summary>
-        private static Image ReloadBar(RectTransform card)
+        private static TextMeshProUGUI CellValue(RectTransform cell)
         {
-            Image bar = Ui.Image(card, "Reload", Ui.Amber);
-            RectTransform rt = bar.rectTransform;
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = new Vector2(0f, 0f);
-            rt.pivot = Vector2.zero;
-            rt.offsetMin = new Vector2(2f, 2f);
-            rt.offsetMax = new Vector2(2f, 5f);
-            bar.gameObject.SetActive(false);
-            return bar;
+            var t = Ui.Label(cell, "Value", 22, Ui.HudPaper, TextAlignmentOptions.MidlineLeft, bold: true);
+            t.overflowMode = TextOverflowModes.Overflow;
+            t.richText = true;
+            Ui.Place(t.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(CellPadX, -24), new Vector2(120, 28));
+            return t;
         }
 
-        private static void ShowReload(Image bar, float progress)
+        private Row MakeRow(int i)
         {
-            bool on = progress >= 0f;
-            if (bar.gameObject.activeSelf != on) bar.gameObject.SetActive(on);
-            if (on) bar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(progress), 0f);
+            var r = new Row();
+            r.Rt = Ui.Place(Ui.Rect("Row" + i, weaponsCard.rectTransform), new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(L.CardW, L.RowH));
+            r.Group = r.Rt.gameObject.AddComponent<CanvasGroup>();
+            r.Group.blocksRaycasts = false;
+            r.Name = Ui.Label(r.Rt, "Name", 17, Ui.HudLabel, TextAlignmentOptions.MidlineLeft, bold: true);
+            r.Name.enableWordWrapping = false;
+            r.Name.overflowMode = TextOverflowModes.Ellipsis;
+            Ui.Place(r.Name.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(PadX, 0), new Vector2(190, L.RowH));
+            r.Ammo = Ui.Label(r.Rt, "Ammo", 17, Ui.HudLabel, TextAlignmentOptions.MidlineRight, bold: true);
+            r.Ammo.overflowMode = TextOverflowModes.Overflow;
+            r.Ammo.richText = true;
+            Ui.Place(r.Ammo.rectTransform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-PadX, 0), new Vector2(100, L.RowH));
+            return r;
         }
 
-        /// <summary>Shrinks a text below maxSize (never under minSize) so it fits width; returns its drawn width.</summary>
-        private static float Fit(TextMeshProUGUI t, float maxSize, float minSize, float width)
+        private CmCell MakeCm(int i)
         {
-            t.fontSize = maxSize;
-            float w = t.GetPreferredValues(t.text).x;
-            t.fontSize = HudLayoutMath.FitFontSize(maxSize, minSize, w, width);
-            return w * t.fontSize / maxSize;
+            var c = new CmCell();
+            c.Rt = Ui.Place(Ui.Rect("CM" + i, systemsCard.rectTransform), new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(CmCellW, L.SystemsH));
+            c.Label = CellLabel(c.Rt, "");
+            c.Value = CellValue(c.Rt);
+            c.Reload = Ui.Image(c.Rt, "Reload", Ui.HudGauge);
+            Ui.Place(c.Reload.rectTransform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(CellPadX, 6), new Vector2(0, 2));
+            c.Reload.gameObject.SetActive(false);
+            return c;
         }
 
-        /// <summary>Ammo text with the reload reserve when Ace Combat Reloads tracks one, and the reload progress.</summary>
+        private Image Divider(int i)
+        {
+            while (dividers.Count <= i)
+            {
+                Image d = Ui.Image(systemsCard.rectTransform, "Divider" + dividers.Count, new Color(1f, 1f, 1f, 0.10f));
+                Ui.Place(d.rectTransform, new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(1, L.SystemsH - 20));
+                dividers.Add(d);
+            }
+            return dividers[i];
+        }
+
+        /// <summary>Ammo text with the reload reserve when Ace Combat Reloads tracks one, and the reload progress (&lt; 0: none).</summary>
         private static string AmmoFor(Aircraft ac, WeaponStation st, out float progress)
         {
             bool tracked = AceCombatReloadsCompat.Station(ac, st, out int reserve, out progress);
@@ -207,141 +184,166 @@ namespace NOWT.UI
 
         public void Update(Aircraft ac)
         {
-            // --- weapons: selected one large, the rest small, two rows, column by column ---
+            // --- weapons card ---
             WeaponStation current = ac.weaponManager != null ? ac.weaponManager.currentWeaponStation : null;
-            const float baseY = 0f;
-            if (big == null) big = MakeCard(0);
-
-            WeaponStation shown = null;
-            foreach (WeaponStation st in ac.weaponStations)
-                if (st != null && st.WeaponInfo != null && (shown == null || st == current)) { shown = st; if (st == current) break; }
-
-            bool any = shown != null;
-            if (big.bg.gameObject.activeSelf != any) big.bg.gameObject.SetActive(any);
-            if (any) DrawBig(ac, shown, baseY);
-
-            // Small tiles follow the cycling order: the station after the selected one first, wrapping
-            // round, so the top-left tile is always what "next weapon" picks. Each tile belongs to one
-            // station and slides to its new slot when the order changes; the weapon leaving the large
-            // card starts from the large card's spot.
-            if (ac != lastAc) { lastAc = ac; foreach (var kv in tileOf) Release(kv.Value); tileOf.Clear(); }
             listed.Clear();
             foreach (WeaponStation st in ac.weaponStations)
                 if (st != null && st.WeaponInfo != null) listed.Add(st);
-            order.Clear();
-            int at = shown != null ? listed.IndexOf(shown) : -1;
-            for (int step = 1; step <= listed.Count; step++)
-            {
-                WeaponStation st = listed[((at + step) % listed.Count + listed.Count) % listed.Count];
-                if (st != shown && !order.Contains(st)) order.Add(st);
-            }
+            int sel = current != null ? listed.IndexOf(current) : -1;
+            if (sel < 0 && listed.Count > 0) sel = 0;
+            bool any = sel >= 0;
+            List<int> order = L.CycleOrder(listed.Count, sel);
+            if (weaponsCard.gameObject.activeSelf != any) weaponsCard.gameObject.SetActive(any);
 
-            gone.Clear();
-            foreach (var kv in tileOf) if (!order.Contains(kv.Key)) gone.Add(kv.Key);
-            foreach (WeaponStation st in gone) { Release(tileOf[st]); tileOf.Remove(st); }
-
-            float ease = 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime);
-            for (int mi = 0; mi < order.Count; mi++)
+            float weaponsH = 0f;
+            if (any)
             {
-                WeaponStation st = order[mi];
-                int col = mi / 2, row = mi % 2; // row 0 on top
-                Vector2 slot = new Vector2(BigW + 10f + col * (MiniW + MiniGap), baseY + (row == 0 ? MiniH + MiniGap : 0f));
-                if (!tileOf.TryGetValue(st, out Mini m))
+                weaponsH = L.WeaponsHeight(order.Count);
+                weaponsCard.rectTransform.sizeDelta = new Vector2(L.CardW, weaponsH);
+                DrawSelected(ac, listed[sel]);
+                if (rule.gameObject.activeSelf != order.Count > 0) rule.gameObject.SetActive(order.Count > 0);
+                for (int i = 0; i < order.Count; i++)
                 {
-                    m = Take();
-                    tileOf[st] = m;
-                    // a weapon that just left the large card slides out from it; others appear in place
-                    m.bg.rectTransform.anchoredPosition = big != null && big.bg.gameObject.activeSelf ? new Vector2(0f, baseY + MiniH + MiniGap) : slot;
+                    if (i >= rows.Count) rows.Add(MakeRow(i));
+                    Row r = rows[i];
+                    WeaponStation st = listed[order[i]];
+                    if (!r.Rt.gameObject.activeSelf) r.Rt.gameObject.SetActive(true);
+                    r.Rt.anchoredPosition = new Vector2(0, -(L.Pad + L.SelectedH + 1f + L.RuleGap + i * L.RowH));
+                    Ui.SetText(r.Name, WeaponName(st.WeaponInfo));
+                    Ui.SetText(r.Ammo, AmmoFor(ac, st, out _));
+                    r.Group.alpha = st.Ammo <= 0 ? 0.45f : 1f;
                 }
-                RectTransform rt = m.bg.rectTransform;
-                Vector2 p = Vector2.Lerp(rt.anchoredPosition, slot, ease);
-                rt.anchoredPosition = (p - slot).sqrMagnitude < 0.04f ? slot : p;
-
-                WeaponInfo info = st.WeaponInfo;
-                m.icon.sprite = Ui.LineIcon(info.weaponIcon);
-                m.icon.enabled = info.weaponIcon != null;
-                Ui.SetText(m.name, WeaponName(info));
-                Ui.SetText(m.ammo, AmmoFor(ac, st, out float reloading));
-                ShowReload(m.reload, reloading);
-                float ammoW = Fit(m.ammo, 17f, 10f, MiniAmmoMax); // "1000+3000" shrinks rather than covering the name
-                m.ammo.rectTransform.sizeDelta = new Vector2(Mathf.Max(40f, ammoW), 24f);
-                Ui.Place(m.name.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(51, -1), new Vector2(MiniW - 51 - 9 - ammoW - 5, 20));
-                m.group.alpha = st.Ammo <= 0 ? 0.45f : 1f;
-                m.bg.Edge = mi == 0 ? new Color(1f, 0.71f, 0.28f, 0.6f) : Ui.CEdge; // next weapon: faint amber edge
             }
+            for (int i = any ? order.Count : 0; i < rows.Count; i++)
+                if (rows[i].Rt.gameObject.activeSelf) rows[i].Rt.gameObject.SetActive(false);
 
-            // --- countermeasure tiles: their own row above weapon 1 ---
-            float ty = baseY + CardSelH + Gap;
-            int t = 0;
+            // --- systems card ---
+            float bottom = L.SystemsBottom(any, order.Count) - L.Margin; // in root space
+            float x = 0f;
+            int cells = 0;
             CountermeasureManager cm = ac.countermeasureManager;
             IList list = cm != null ? CmReflect.Stations(cm) : null;
+            int t = 0;
             if (list != null)
             {
                 for (int s = 0; s < list.Count; s++)
                 {
                     object station = list[s];
                     if (station == null) continue;
-                    if (t >= tiles.Count) tiles.Add(MakeTile(t));
-                    Tile tile = tiles[t];
-                    if (!tile.rt.gameObject.activeSelf) tile.rt.gameObject.SetActive(true);
-                    tile.rt.anchoredPosition = new Vector2(t * (TileW + Gap), ty);
+                    if (t >= cms.Count) cms.Add(MakeCm(t));
+                    CmCell c = cms[t++];
+                    if (!c.Rt.gameObject.activeSelf) c.Rt.gameObject.SetActive(true);
+                    if (cells > 0) PlaceDivider(cells - 1, x);
+                    c.Rt.anchoredPosition = new Vector2(x, 0);
+                    x += CmCellW;
+                    cells++;
                     bool active = s == cm.activeIndex;
                     int ammo = CmReflect.Ammo(station);
-                    Color col = active ? Ui.Amber : Ui.CText;
-                    foreach (Image b in tile.border) b.color = active ? Ui.Amber : new Color(1, 1, 1, 0.14f);
-                    tile.icon.sprite = Ui.LineIcon(CmReflect.Icon(station));
-                    tile.icon.enabled = tile.icon.sprite != null;
-                    tile.icon.color = col;
+                    Ui.SetText(c.Label, ShortCm(CmReflect.Name(station)));
+                    c.Label.color = active ? Ui.HudCaution : Ui.HudLabel;
                     bool tracked = AceCombatReloadsCompat.Countermeasure(ac, CmReflect.RawName(station), out int reserve, out float reloading);
-                    Ui.SetText(tile.count, AmmoText.Format(ammo, tracked, reserve));
-                    Fit(tile.count, 22f, 12f, TileW - 6f);
-                    ShowReload(tile.reload, reloading);
-                    tile.count.color = ammo <= 0 ? new Color(1, 1, 1, 0.4f) : col;
-                    Ui.SetText(tile.name, ShortCm(CmReflect.Name(station)));
-                    t++;
+                    Ui.SetText(c.Value, AmmoText.Format(ammo, tracked, reserve));
+                    c.Value.color = ammo <= 0 ? Ui.Orange : Ui.HudPaper;
+                    ShowReload(c.Reload, reloading, CmCellW - 2 * CellPadX);
                 }
             }
-            for (int k = t; k < tiles.Count; k++)
-                if (tiles[k].rt.gameObject.activeSelf) tiles[k].rt.gameObject.SetActive(false);
+            for (int k = t; k < cms.Count; k++)
+                if (cms[k].Rt.gameObject.activeSelf) cms[k].Rt.gameObject.SetActive(false);
 
-            TilesTop = 32f + ty + TileH;
-            TilesRight = 32f + (t > 0 ? t * (TileW + Gap) - Gap : 0f);
+            bool cap = DrawCapacitor(ac);
+            if (cap)
+            {
+                if (cells > 0) PlaceDivider(cells - 1, x);
+                capCell.anchoredPosition = new Vector2(x, 0);
+                x += CapCellW;
+                cells++;
+            }
+            for (int k = Mathf.Max(0, cells - 1); k < dividers.Count; k++)
+                if (dividers[k].gameObject.activeSelf) dividers[k].gameObject.SetActive(false);
 
-            int cols = (order.Count + 1) / 2;
-            contentW = !any && order.Count == 0 && t == 0 ? 0f
-                : Mathf.Max(any ? BigW : 0f, cols > 0 ? BigW + 10f + cols * (MiniW + MiniGap) - MiniGap : 0f, t > 0 ? t * (TileW + Gap) - Gap : 0f);
-            contentH = t > 0 ? ty + TileH : any || order.Count > 0 ? Mathf.Max(CardSelH, 2f * MiniH + MiniGap) : 0f;
+            bool systems = cells > 0;
+            if (systemsCard.gameObject.activeSelf != systems) systemsCard.gameObject.SetActive(systems);
+            float systemsW = Mathf.Max(L.CardW, x);
+            if (systems)
+            {
+                systemsCard.rectTransform.anchoredPosition = new Vector2(0, bottom);
+                systemsCard.rectTransform.sizeDelta = new Vector2(systemsW, L.SystemsH);
+            }
+
+            SystemsBottom = L.Margin + bottom;
+            SystemsRight = L.Margin + (systems ? systemsW : any ? L.CardW : 0f);
+            contentW = systems ? systemsW : any ? L.CardW : 0f;
+            contentH = systems ? bottom + L.SystemsH : weaponsH;
         }
 
-        private void DrawBig(Aircraft ac, WeaponStation st, float baseY)
+        private void PlaceDivider(int i, float x)
         {
-            Card c = big;
-            RectTransform rt = c.bg.rectTransform;
-            rt.anchoredPosition = new Vector2(0f, baseY);
-            rt.sizeDelta = new Vector2(BigW, CardSelH);
-            c.bg.color = Ui.CCardStrong;
-            c.bg.Edge = Ui.Amber;
-            Color fg = st.Ammo <= 0 ? new Color(0.77f, 0.8f, 0.83f, 0.45f) : Color.white;
+            Image d = Divider(i);
+            if (!d.gameObject.activeSelf) d.gameObject.SetActive(true);
+            d.rectTransform.anchoredPosition = new Vector2(x, -10);
+        }
 
-            WeaponInfo info = st.WeaponInfo;
-            c.icon.sprite = Ui.LineIcon(info.weaponIcon);
-            c.icon.enabled = info.weaponIcon != null;
-            c.icon.color = fg;
-            Ui.SetText(c.name, WeaponName(info));
-            c.name.color = fg;
-            Ui.Place(c.name.rectTransform, Vector2.zero, Vector2.zero, new Vector2(14, 6), new Vector2(BigW - 26, 22));
-            Ui.SetText(c.ammo, AmmoFor(ac, st, out float reloading));
-            ShowReload(c.reload, reloading);
-            Fit(c.ammo, 30f, 14f, BigW - IconW - 24f);
-            c.ammo.color = st.Ammo <= 0 ? fg : Ui.Amber;
-            // ammo sits right of the icon, centred on it
-            Ui.Place(c.ammo.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(14 + IconW + 6, -9 + (34 - IconH) / 2f), new Vector2(BigW - IconW - 24, 34));
+        private void DrawSelected(Aircraft ac, WeaponStation st)
+        {
+            bool empty = st.Ammo <= 0;
+            Ui.SetText(selAmmo, AmmoFor(ac, st, out float reloading));
+            selAmmo.color = empty ? Ui.Orange : Ui.HudPaper;
+            bool isReloading = reloading >= 0f && reloading < 1f;
+            string status = isReloading ? "reloading" : empty ? "empty" : "";
+            Ui.SetText(selStatus, status);
+
+            // The name gets what is left after the ammo and the status word, and ellipsizes past that.
+            float ammoW = Mathf.Min(selAmmo.GetPreferredValues(selAmmo.text).x, 110f);
+            float statusW = status.Length > 0 ? selStatus.GetPreferredValues(status).x + 10f : 0f;
+            float maxNameW = Mathf.Max(40f, L.CardW - 2 * PadX - ammoW - 12f - statusW);
+            Ui.SetText(selName, WeaponName(st.WeaponInfo));
+            float nameW = Mathf.Min(selName.GetPreferredValues(selName.text).x, maxNameW);
+            selName.rectTransform.sizeDelta = new Vector2(maxNameW, L.SelectedH);
+            selName.color = empty ? Ui.HudLabel : Ui.HudPaper;
+            Ui.Place(selStatus.rectTransform, new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(PadX + nameW + 10f, -(L.Pad + L.SelectedH / 2f) - 1f), new Vector2(100, L.SelectedH));
+            ShowReload(reloadLine, reloading, L.CardW - 2 * PadX);
+        }
+
+        private static void ShowReload(Image bar, float progress, float fullW)
+        {
+            bool on = progress >= 0f && progress < 1f;
+            if (bar.gameObject.activeSelf != on) bar.gameObject.SetActive(on);
+            if (on) bar.rectTransform.sizeDelta = new Vector2(fullW * Mathf.Clamp01(progress), 2f);
+        }
+
+        /// <summary>The capacitor cell, on aircraft with an energy weapon (PowerSupply users &gt; 0). Returns whether it shows.</summary>
+        private bool DrawCapacitor(Aircraft ac)
+        {
+            PowerSupply ps = ac.GetPowerSupply();
+            bool show = ps != null && ps.Users > 0;
+            if (capCell.gameObject.activeSelf != show) capCell.gameObject.SetActive(show);
+            if (!show) { lastCharge = -1f; return false; }
+
+            float frac = Mathf.Clamp01(ps.GetCharge());
+            if (lastCharge >= 0f && frac < lastCharge - 0.0005f) firingUntil = Time.time + 0.3f;
+            lastCharge = frac;
+            bool firing = Time.time < firingUntil, full = frac >= 0.999f, low = ps.GetPowerAvailable() < 0.4f;
+
+            string st; Color stc;
+            if (firing) { st = "FIRING"; stc = Ui.HudCaution; }
+            else if (full) { st = "READY"; stc = Ui.HudLabel; }
+            else if (low) { st = "LOW"; stc = Ui.Orange; }
+            else { st = "CHARGING"; stc = Ui.HudLabel; }
+            Ui.SetText(capState, st);
+            capState.color = stc;
+            Ui.SetText(capValue, $"{ps.GetChargeKJ():0}<size=13><color={Ui.Hex(Ui.HudLabel)}> kJ</color></size>");
+            capValue.color = low ? Ui.Orange : Ui.HudPaper;
+
+            int lit = Mathf.RoundToInt(frac * CapSegs);
+            Color on = low ? Ui.Orange : Ui.HudPaper, off = new Color(1f, 1f, 1f, 0.15f);
+            for (int i = 0; i < CapSegs; i++) capSegs[i].color = i < lit ? on : off;
+            return true;
         }
 
         private static string WeaponName(WeaponInfo info)
         {
             string name = string.IsNullOrEmpty(info.shortName) ? info.weaponName : info.shortName;
-            return (name ?? "").ToUpperInvariant();
+            return name ?? "";
         }
 
         /// <summary>"IR FLARES" → "FLARE", "RADAR ECM" → "ECM"; else the last word.</summary>

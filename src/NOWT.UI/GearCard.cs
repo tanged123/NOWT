@@ -6,17 +6,16 @@ using UnityEngine.UI;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Style C landing gear (design artboard CGear): a compact 128x62 card beside the bottom of the
-    /// throttle bar. Three wheel lights (nose, left, right) and a state word:
-    /// DOWN (white), MOVING (amber), UP (dim; hidden 3 s after the gear locks up), and an orange
-    /// GEAR UP! when low, slow and sinking with the gear up (the game's own lower-gear rule).
-    /// Gear down above the game's gear speed limit turns the edge and word orange.
-    /// Replaces the game's GearIndicator icon (its voice warnings still play). Brakes: BrakeCard.
+    /// Landing gear (docs/hud-layout.md, zone BL Systems): a 128x62 panel in the systems row. Three wheel lights
+    /// (nose, left, right) and a state word: DOWN (white), MOVING (amber), UP (dim; hidden 3 s after the gear
+    /// locks up), and an orange GEAR UP! when low, slow and sinking with the gear up (the game's own lower-gear
+    /// rule). Gear down above the game's gear speed limit turns the word orange. Replaces the game's
+    /// GearIndicator icon (its voice warnings still play). Brakes: BrakeCard.
     /// </summary>
     internal class GearCard
     {
-        private const float W = 128, H = 62; // nozzle card's size (was 164x72)
-        private readonly SlantCard card;
+        public const float W = 128, H = BottomLeftLayout.SystemsH;
+        private readonly Image card;
         private readonly Image[] fill = new Image[3];
         private readonly Image[][] edges = new Image[3][];
         private readonly TextMeshProUGUI word;
@@ -28,9 +27,8 @@ namespace NOWT.UI
 
         public GearCard(Transform parent)
         {
-            card = Ui.Slant(parent, "Gear", Ui.CCard, Ui.CEdge, 0f);
-            card.Slant = 0f; // square card (user asked for no tilt on gear / nozzle / brake)
-            Ui.PlaceDesign(card.rectTransform, new Vector2(0, 0), new Vector2(0, 1), 381, 894, W, H); // just above the weapons panel: pinned bottom-left like it
+            card = Ui.Image(parent, "Gear", Ui.HudPanel);
+            Ui.Place(card.rectTransform, Vector2.zero, Vector2.zero, new Vector2(BottomLeftLayout.Margin, BottomLeftLayout.Margin), new Vector2(W, H));
             RectTransform rt = card.rectTransform;
 
             // 34x31 wheel diagram (the design's 54x50 drawing scaled down), 12px in, centred vertically.
@@ -42,32 +40,33 @@ namespace NOWT.UI
             for (int i = 0; i < 3; i++)
             {
                 RectTransform box = Ui.Place(Ui.Rect("Wheel" + i, diag), new Vector2(0, 1), new Vector2(0, 1), at[i], new Vector2(8, 8));
-                fill[i] = Ui.Image(box, "Fill", Ui.CText);
+                fill[i] = Ui.Image(box, "Fill", Ui.HudPaper);
                 Ui.Fill(fill[i].rectTransform, 1f, 1f, 1f, 1f);
-                Ui.Border(box, Ui.CText, 1f);
+                Ui.Border(box, Ui.HudPaper, 1f);
                 edges[i] = new Image[4];
                 for (int b = 0; b < 4; b++) edges[i][b] = box.GetChild(b + 1).GetComponent<Image>();
             }
 
-            var label = Ui.Label(rt, "Label", 9, Ui.CDim, TextAlignmentOptions.TopLeft, bold: true);
-            label.characterSpacing = 12;
+            var label = Ui.Label(rt, "Label", 11, Ui.HudLabel, TextAlignmentOptions.TopLeft, bold: true);
+            label.characterSpacing = 9;
             label.text = "GEAR";
             Ui.Place(label.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(56, -15), new Vector2(64, 12));
-            word = Ui.Label(rt, "State", 20, Ui.CText, TextAlignmentOptions.TopLeft, bold: true);
+            word = Ui.Label(rt, "State", 20, Ui.HudPaper, TextAlignmentOptions.TopLeft, bold: true);
             word.overflowMode = TextOverflowModes.Overflow;
             Ui.Place(word.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(56, -26), new Vector2(70, 24));
             card.gameObject.SetActive(false);
         }
 
-        private const float HomeX = 381f;
+        /// <summary>Right edge (reference px from the left) while shown, else -1.</summary>
+        public float Right { get; private set; } = -1f;
 
-        /// <summary>minX: leftmost x (canvas px) it may sit at, so it clears the countermeasure row and the nozzle
-        /// card when those have moved right; at home otherwise.</summary>
-        public void Update(Aircraft ac, float minX)
+        /// <summary>Places the card with its bottom-left corner at (x, bottom), reference px from the screen's
+        /// bottom-left; HudRoot lines it up in the systems row.</summary>
+        public void Update(Aircraft ac, float x, float bottom)
         {
-            float x = Mathf.Max(HomeX, minX);
+            Right = -1f;
             RectTransform crt = card.rectTransform;
-            if (!Mathf.Approximately(crt.anchoredPosition.x, x)) crt.anchoredPosition = new Vector2(x, crt.anchoredPosition.y);
+            if (crt.anchoredPosition != new Vector2(x, bottom)) crt.anchoredPosition = new Vector2(x, bottom);
 
             LandingGear.GearState gs = ac.gearState;
             ControlInputs inputs = ac.GetInputs();
@@ -86,6 +85,7 @@ namespace NOWT.UI
             bool show = gs != LandingGear.GearState.Uninitialized && (warn || upSince < 0f || t - upSince < 3f);
             if (card.gameObject.activeSelf != show) card.gameObject.SetActive(show);
             if (!show) return;
+            Right = x + W;
 
             if (speedLimit < 0f)
             {
@@ -93,25 +93,25 @@ namespace NOWT.UI
                 if (gi != null) { try { speedLimit = SpeedLimitRef(gi); } catch { speedLimit = 0f; } }
             }
 
-            Color lightFill, lightEdge, wc, edge;
+            Color lightFill, lightEdge, wc;
             string w;
             Color off = new Color(1f, 1f, 1f, 0.08f);
             switch (gs)
             {
                 case LandingGear.GearState.LockedExtended:
                     bool fast = speedLimit > 1f && ac.speed > speedLimit;
-                    lightFill = lightEdge = Ui.CText;
-                    w = "DOWN"; wc = fast ? Ui.Orange : Ui.CText; edge = fast ? Ui.Orange : Ui.CEdge;
+                    lightFill = lightEdge = Ui.HudPaper;
+                    w = "DOWN"; wc = fast ? Ui.Orange : Ui.HudPaper;
                     break;
                 case LandingGear.GearState.Extending:
                 case LandingGear.GearState.Retracting:
-                    lightFill = new Color(1f, 0.71f, 0.28f, 0.35f); lightEdge = Ui.Amber;
-                    w = "MOVING"; wc = Ui.Amber; edge = Ui.Amber;
+                    lightFill = new Color(Ui.HudCaution.r, Ui.HudCaution.g, Ui.HudCaution.b, 0.35f); lightEdge = Ui.HudCaution;
+                    w = "MOVING"; wc = Ui.HudCaution;
                     break;
                 default:
                     lightFill = off;
                     lightEdge = warn ? Ui.Orange : new Color(1f, 1f, 1f, 0.35f);
-                    w = warn ? "GEAR UP!" : "UP"; wc = warn ? Ui.Orange : Ui.CDim; edge = warn ? Ui.Orange : Ui.CEdge;
+                    w = warn ? "GEAR UP!" : "UP"; wc = warn ? Ui.Orange : Ui.HudLabel;
                     break;
             }
             for (int i = 0; i < 3; i++)
@@ -121,7 +121,6 @@ namespace NOWT.UI
             }
             Ui.SetText(word, w);
             word.color = wc;
-            card.Edge = edge;
         }
     }
 }

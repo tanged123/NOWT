@@ -8,22 +8,20 @@ using UnityEngine.UI;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Style C engine direction (design artboard CNozzle): a compact 128x62 card (gear card's width; was 196x82) left of the gear card,
-    /// only on VTOL aircraft. Side view of the aircraft with a quarter-circle scale (0 deg = exhaust
-    /// straight back, 90 deg = straight down) and a needle where the exhaust points; needle and arc
-    /// turn amber past 45 deg. Big angle number and the game's vectoring mode underneath; amber top
-    /// edge while hovering. Tilt-wing aircraft read WING TILT. Replaces the game's NozzleGauge /
-    /// WingAngleGauge (hidden by GameHudHider). Hidden 3 s after the engines are back to 0 deg in
-    /// forward flight.
+    /// Engine direction (docs/hud-layout.md, zone BL Systems): a 128x62 panel in the systems row, only on VTOL
+    /// aircraft. Side view of the aircraft with a quarter-circle scale (0 deg = exhaust straight back, 90 deg =
+    /// straight down) and a needle where the exhaust points; needle and arc turn amber past 45 deg. Angle and the
+    /// game's vectoring mode beside it (mode amber while hovering). Tilt-wing aircraft read WING TILT. Replaces
+    /// the game's NozzleGauge / WingAngleGauge (hidden by GameHudHider). Hidden 3 s after the engines are back to
+    /// 0 deg in forward flight.
     /// </summary>
     internal class NozzleCard
     {
-        private const float W = 128, H = 62;
-        internal const float HudGap = 16f; // space between the countermeasure row and the next card
+        public const float W = 128, H = BottomLeftLayout.SystemsH;
         private static readonly Vector2 Pivot = new Vector2(39, -18); // needle pivot, from the card's top-left
         private const float ArcR = 27f, NeedleLen = 24f;
 
-        private readonly SlantCard card;
+        private readonly Image card;
         private readonly Image arcLit, needle, hub, tip;
         private readonly TextMeshProUGUI label, angleText, mode;
 
@@ -36,15 +34,14 @@ namespace NOWT.UI
 
         public NozzleCard(Transform parent)
         {
-            card = Ui.Slant(parent, "Nozzle", Ui.CCard, Ui.CEdge, 0f);
-            card.Slant = 0f; // square card (user asked for no tilt on gear / nozzle / brake)
-            Ui.PlaceDesign(card.rectTransform, new Vector2(0, 0), new Vector2(0, 1), 216, 894, W, H); // just above the weapons panel: pinned bottom-left like it
+            card = Ui.Image(parent, "Nozzle", Ui.HudPanel);
+            Ui.Place(card.rectTransform, Vector2.zero, Vector2.zero, new Vector2(BottomLeftLayout.Margin, BottomLeftLayout.Margin), new Vector2(W, H));
             RectTransform rt = card.rectTransform;
 
             // Quarter-circle scale: back (left of the pivot) round to straight down.
             Image arcBg = ArcImage(rt, "Arc", new Color(1f, 1f, 1f, 0.18f));
             arcBg.fillAmount = 0.25f;
-            arcLit = ArcImage(rt, "ArcLit", Ui.CText);
+            arcLit = ArcImage(rt, "ArcLit", Ui.HudPaper);
             foreach (float a in new[] { 0f, 45f, 90f })
             {
                 Image tick = Ui.Image(rt, "Tick" + a, new Color(1f, 1f, 1f, 0.45f));
@@ -58,23 +55,23 @@ namespace NOWT.UI
             Ui.Place(Ui.Image(rt, "Fuselage", body).rectTransform, new Vector2(0, 1), new Vector2(0, 0.5f), Pivot + new Vector2(-25, 0), new Vector2(40, 4));
             Ui.Place(Ui.Image(rt, "Canopy", body).rectTransform, new Vector2(0, 1), new Vector2(0, 0), Pivot + new Vector2(-7, 2), new Vector2(9, 3));
 
-            needle = Ui.Image(rt, "Needle", Ui.CText);
+            needle = Ui.Image(rt, "Needle", Ui.HudPaper);
             Ui.Place(needle.rectTransform, new Vector2(0, 1), new Vector2(0, 0.5f), Pivot, new Vector2(NeedleLen - 3f, 2f));
-            tip = Ui.Image(rt, "Tip", Ui.CText);
+            tip = Ui.Image(rt, "Tip", Ui.HudPaper);
             Ui.Place(tip.rectTransform, new Vector2(0, 1), new Vector2(0.5f, 0.5f), Pivot, new Vector2(5, 5));
-            hub = Ui.Image(rt, "Hub", Ui.CText);
+            hub = Ui.Image(rt, "Hub", Ui.HudPaper);
             hub.sprite = Ui.Disc;
             Ui.Place(hub.rectTransform, new Vector2(0, 1), new Vector2(0.5f, 0.5f), Pivot, new Vector2(5, 5));
 
             const float tx = 62;
-            label = Ui.Label(rt, "Label", 9, Ui.CDim, TextAlignmentOptions.TopLeft, bold: true);
-            label.characterSpacing = 12;
+            label = Ui.Label(rt, "Label", 11, Ui.HudLabel, TextAlignmentOptions.TopLeft, bold: true);
+            label.characterSpacing = 9;
             Ui.Place(label.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(tx, -9), new Vector2(W - tx - 4, 12));
-            angleText = Ui.Label(rt, "Angle", 22, Ui.CText, TextAlignmentOptions.TopLeft, bold: true);
+            angleText = Ui.Label(rt, "Angle", 22, Ui.HudPaper, TextAlignmentOptions.TopLeft, bold: true);
             angleText.overflowMode = TextOverflowModes.Overflow;
             Ui.Place(angleText.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(tx, -20), new Vector2(W - tx - 4, 24));
-            mode = Ui.Label(rt, "Mode", 9, Ui.Amber, TextAlignmentOptions.TopLeft, bold: true);
-            mode.characterSpacing = 8;
+            mode = Ui.Label(rt, "Mode", 11, Ui.HudLabel, TextAlignmentOptions.TopLeft, bold: true);
+            mode.characterSpacing = 6;
             Ui.Place(mode.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(tx, -44), new Vector2(W - tx - 4, 12));
             card.gameObject.SetActive(false);
         }
@@ -142,16 +139,12 @@ namespace NOWT.UI
             { "True", "AUTO" }, { "False", "MANUAL" },
         };
 
-        /// <summary>Design x of the card's left edge; it moves right past a long countermeasure row.</summary>
-        public const float HomeX = 216f;
-        /// <summary>Space between this card and the gear card at their home spots (381 - 216 - 128).</summary>
-        public const float GapToGear = 37f;
-        /// <summary>Right edge (canvas px from the left) while shown, else -1.</summary>
+        /// <summary>Right edge (reference px from the left) while shown, else -1.</summary>
         public float Right { get; private set; } = -1f;
 
-        /// <summary>tilesRight: where the countermeasure row ends (canvas px from the left). CNO-EVIL's chaff
-        /// and decoy tiles made the row run under this card.</summary>
-        public void Update(Aircraft ac, float tilesRight)
+        /// <summary>Places the card with its bottom-left corner at (x, bottom), reference px from the screen's
+        /// bottom-left; HudRoot lines it up in the systems row.</summary>
+        public void Update(Aircraft ac, float x, float bottom)
         {
             Right = -1f;
             if (ac != forAc) Find(ac);
@@ -178,28 +171,26 @@ namespace NOWT.UI
             bool show = has && (idleSince < 0f || t - idleSince < 3f);
             if (card.gameObject.activeSelf != show) card.gameObject.SetActive(show);
             if (!show) return;
-            float x = Mathf.Max(HomeX, tilesRight + HudGap);
             RectTransform crt = card.rectTransform;
-            if (!Mathf.Approximately(crt.anchoredPosition.x, x)) crt.anchoredPosition = new Vector2(x, crt.anchoredPosition.y);
+            if (crt.anchoredPosition != new Vector2(x, bottom)) crt.anchoredPosition = new Vector2(x, bottom);
             Right = x + W;
 
             float shown = Mathf.Clamp(a, -30f, 135f);
             bool vertical = shown >= 45f;
-            Color c = vertical ? Ui.Amber : Ui.CText;
+            Color c = vertical ? Ui.HudCaution : Ui.HudPaper;
 
             needle.rectTransform.localEulerAngles = new Vector3(0, 0, 180f + shown);
             tip.rectTransform.anchoredPosition = Pivot + Dir(shown) * NeedleLen;
             tip.rectTransform.localEulerAngles = new Vector3(0, 0, 45f + shown);
             needle.color = tip.color = hub.color = c;
             arcLit.fillAmount = Mathf.Clamp(shown, 0f, 90f) / 360f;
-            arcLit.color = vertical ? Ui.Amber : new Color(0.95f, 0.96f, 0.97f, 0.7f);
+            arcLit.color = vertical ? Ui.HudCaution : new Color(0.95f, 0.96f, 0.97f, 0.7f);
 
             Ui.SetText(label, wing != null && nozzle == null ? "WING TILT" : "NOZZLES");
             Ui.SetText(angleText, $"{Mathf.RoundToInt(a)}<size=13><color=#B8C3CC>°</color></size>");
             string m = ModeNames.TryGetValue(modeKey, out string mm) ? mm : modeKey.ToUpperInvariant();
             Ui.SetText(mode, m);
-            mode.color = m == "FORWARD" ? Ui.CDim : m == "MANUAL" || m == "AUTO" ? Ui.CText : Ui.Amber;
-            card.Edge = m == "HOVER" ? Ui.Amber : Ui.CEdge;
+            mode.color = m == "FORWARD" ? Ui.HudLabel : m == "MANUAL" || m == "AUTO" ? Ui.HudPaper : Ui.HudCaution;
         }
     }
 }

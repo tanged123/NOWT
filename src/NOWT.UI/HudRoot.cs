@@ -27,7 +27,6 @@ namespace NOWT.UI
         private static KillFeed killFeed;
         private static RangeBar rangeBar;
         private static ActionLog actionLog;
-        private static CapacitorCard capacitor;
         private static GearCard gear;
         private static NozzleCard nozzle;
         private static BrakeCard brake;
@@ -77,22 +76,23 @@ namespace NOWT.UI
                     laserSight.Update();
                     bombSight.Update(ac);
                     rangeBar.Update(); // sets the can't-fire cue NOWT-MouseFlight's crosshair shows
-                    weapons.Update(ac); // before the cards below, which line up with its tiles
+                    weapons.Update(ac); // before the cards below, which line up with its systems card
                     WeaponsArea = weapons.Content(CanvasRect);
                 }
                 else { laserSight.Hide(); bombSight.Hide(); WeaponsArea = default; }
                 if (flight)
                 {
-                    // With the weapons panel handed to UI Plus its last tile bounds are stale: the cards go home.
-                    float tilesRight = weaponsShown ? weapons.TilesRight : 0f, tilesTop = weaponsShown ? weapons.TilesTop : 0f;
                     flightData.Update(ac);
-                    capacitor.Update(ac, tilesRight, tilesTop);
-                    // Countermeasure row, then the nozzle card, then the gear card, left to right: each moves right
-                    // only when the one before it has grown into its spot (CNO-EVIL adds chaff and decoy tiles).
-                    nozzle.Update(ac, tilesRight);
-                    gear.Update(ac, Mathf.Max(tilesRight + NozzleCard.HudGap,
-                        nozzle.Right >= 0f ? nozzle.Right + NozzleCard.GapToGear : 0f));
-                    brake.Update(ac);
+                    // Systems row (docs/hud-layout.md, zone BL Systems): the weapons panel's systems card, then the
+                    // nozzle, gear and brake panels, left to right, each one gap after the last one showing. With the
+                    // weapons panel handed to UI Plus its bounds are stale, so the row starts on the margin corner.
+                    float x = weaponsShown ? weapons.SystemsRight + BottomLeftLayout.GroupGap : BottomLeftLayout.Margin;
+                    float bottom = weaponsShown ? weapons.SystemsBottom : BottomLeftLayout.Margin;
+                    nozzle.Update(ac, x, bottom);
+                    if (nozzle.Right >= 0f) x = nozzle.Right + BottomLeftLayout.GroupGap;
+                    gear.Update(ac, x, bottom);
+                    if (gear.Right >= 0f) x = gear.Right + BottomLeftLayout.GroupGap;
+                    brake.Update(ac, x, bottom);
                 }
                 if (gObjectives.Show(HudShare.Runs(c.KeepObjectives))) objectives.Update(ac);
                 else { objectives.HideAll(); ObjectiveMarkers.Live.Clear(); }
@@ -208,8 +208,6 @@ namespace NOWT.UI
             bombSight = new BombSight(gWeapons.In(t));
             flightData = new FlightDataPanel(gFlight.In(t));
             funds = new FundsCounter(gFeeds.In(t));
-            capacitor = new CapacitorCard(gFlight.In(t));
-            brake = new BrakeCard(gFlight.In(t));
             objectives = new ObjectiveMarkers(gObjectives.In(t));
             // Panels along the bottom edge live in a dock that rises when another mod draws along the bottom
             // (NO Aces High's health bars), so they never sit under it.
@@ -217,6 +215,7 @@ namespace NOWT.UI
             weapons = new WeaponsPanel(gWeapons.In(bottomDock));
             gear = new GearCard(gFlight.In(bottomDock));
             nozzle = new NozzleCard(gFlight.In(bottomDock));
+            brake = new BrakeCard(gFlight.In(bottomDock));
             minimap = new MinimapFrame(gMap.In(bottomDock));
             minimapV2 = new MinimapV2(gMap.In(bottomDock));
             damage = new StatusDisplayMover(gDamage.In(bottomDock));

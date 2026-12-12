@@ -30,8 +30,8 @@ namespace NOWT.UI
             const string un = " Only with UI Plus installed and 'Share HUD With UI Plus' on (nowt.core.cfg).";
             KeepSpawnScreen = cfg.Bind(u, "Keep Spawn Screen", true, "Keep NOWT's spawn screen (airbase list) instead of the game's/UI Plus's." + un);
             KeepHangarScreen = cfg.Bind(u, "Keep Hangar Screen", true, "Keep NOWT's hangar / loadout screen." + un);
-            KeepFlightData = cfg.Bind(u, "Keep Flight Data", false, "Keep NOWT's speed / altitude cards, throttle bar and gear, nozzle, brake and capacitor cards." + un);
-            KeepWeapons = cfg.Bind(u, "Keep Weapons Panel", false, "Keep NOWT's weapons and countermeasure panel, missile range bar and laser / bomb sights." + un);
+            KeepFlightData = cfg.Bind(u, "Keep Flight Data", false, "Keep NOWT's flight panel and the gear, nozzle and brake panels." + un);
+            KeepWeapons = cfg.Bind(u, "Keep Weapons Panel", false, "Keep NOWT's weapons card and systems card (countermeasures, capacitor), missile range bar and laser / bomb sights." + un);
             KeepMinimap = cfg.Bind(u, "Keep Minimap", false, "Keep NOWT's minimap (bottom right)." + un);
             KeepTargetCam = cfg.Bind(u, "Keep Target Camera", false, "Keep NOWT's target camera panel (top centre)." + un);
             KeepMissileCam = cfg.Bind(u, "Keep Missile Camera", false, "Keep NOWT's missile camera panel (top centre, left of the target camera)." + un);
