@@ -24,6 +24,12 @@ Flights start in the chase (third-person) view. To start in the cockpit as the g
 A green flight path marker (circle with wings) shows where the aircraft is actually going, in the chase view too, so
 you can notch a missile while you look around. Turn it off with "8. Crosshair > Show Flight Path Marker".
 
+If the plane ends up deep in a stall (angle of attack well past the controller's limit), mouse aim stops chasing the
+aim point, pushes the nose toward the flight path and stops any spin, then hands back once the wing flies again
+("4. Flight Feel > Stall Recovery": Auto, Release to let go of the stick instead, or Off). If an aircraft rocks or
+bobs its nose, the oscillation guard turns that axis down for that aircraft type ("6. Advanced > Oscillation Guard").
+After updating, setting "4. Flight Feel > Reset Learned Flight Data" once clears response data learned in stalls.
+
 ### HUD (NOWT-UI)
 | Control | Action |
 |---|---|

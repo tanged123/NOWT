@@ -13,6 +13,9 @@
     <Compile Include="../../src/NOWT.Tweaks/GForceVisionMath.cs" Link="Linked/GForceVisionMath.cs" />
     <Compile Include="../../src/NOWT.UI/MissileCamTracker.cs" Link="Linked/MissileCamTracker.cs" />
     <Compile Include="../../src/NOWT.LockOverhaul/MultiLock.cs" Link="Linked/MultiLock.cs" />
+    <Compile Include="../../src/NOWT.MouseFlight/Flight/StallGuard.cs" Link="Linked/StallGuard.cs" />
+    <Compile Include="../../src/NOWT.MouseFlight/Flight/OscillationDetector.cs" Link="Linked/OscillationDetector.cs" />
+    <Compile Include="../../src/NOWT.MouseFlight/Flight/LearnerFit.cs" Link="Linked/LearnerFit.cs" />
   </ItemGroup>
 
   <ItemGroup>
