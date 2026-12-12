@@ -40,7 +40,10 @@ Flights start in the chase (third-person) view. To start in the cockpit as the g
 G effects show in every view, not just the cockpit, and build up gradually: the edges close in, then the colour drains, then the picture dims to black (**3. Pilot** in `nowt.tweaks.cfg`).
 
 ### Missile locks (NOWT-LockOverhaul)
-Heat-seeking and radar missiles need a lock before they fire. Delete `NOWT.LockOverhaul.dll` to keep the game's own firing.
+Air-to-air heat-seeking and radar missiles need a lock before they fire. Everything else fires the game's way:
+surface-attack missiles (unless **Surface Missile Locks** is on), datalink and other special seekers, seekers added
+by mods, and any weapon named in **Game Firing For** (names are in `LogOutput.log` on lines starting `Weapon '`).
+Delete `NOWT.LockOverhaul.dll` to keep the game's own firing for everything.
 
 | Control | Action |
 |---|---|
