@@ -8,7 +8,8 @@ namespace NOWT.Tweaks
 {
     /// <summary>
     /// NOWT-Tweaks: gameplay and menu fixes that are neither HUD nor mouse flight: one-target lock rules,
-    /// hold-to-unlock, skip empty weapons, no firing from menu clicks, Esc closes menus, big-map mouse fallback.
+    /// hold-to-unlock, skip empty weapons, no firing from menu clicks, Esc closes menus, big-map mouse fallback,
+    /// G effects that build up gradually in every view.
     /// </summary>
     [BepInPlugin(Guid, Name, NowtCore.Version)]
     [BepInDependency(NowtCore.Guid)]
