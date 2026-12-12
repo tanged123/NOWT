@@ -6,10 +6,10 @@ namespace NOWT.Tweaks
 {
     /// <summary>
     /// Lock rules:
-    ///  - one target locked at a time, whatever the weapon; the newest lock wins;
-    ///  - multi-lock: hold the multi-lock key (Left Ctrl) while locking to add to the locks instead.
-    ///    A later lock without the key drops them all again for the new one;
-    ///  - AGM / bomb selected: air targets can't be locked at all.
+    ///  - AGM / bomb selected: air targets can't be locked at all;
+    ///  - "One Lock At A Time" (off by default; then selecting several targets is the game's own): the newest lock
+    ///    wins, and holding the multi-lock key (Left Ctrl) while locking adds to the locks instead. A later lock
+    ///    without the key drops them all again for the new one.
     /// The game adds new targets at index 0 of WeaponManager's target list, which is the same
     /// List object CombatHUD uses, and every change ends in WeaponManager.TargetListChanged().
     /// </summary>
@@ -24,6 +24,9 @@ namespace NOWT.Tweaks
         private static readonly HashSet<Unit> lastSeen = new HashSet<Unit>();
 
         private static bool MultiKeyHeld => Input.GetKey(Plugin.Cfg.MultiLockKey.Value);
+
+        /// <summary>True when several locks are allowed right now: always, unless "One Lock At A Time" is on.</summary>
+        private static bool MultiAllowed => !Plugin.Cfg.OneLock.Value || multi;
 
         public static WeaponKind Classify(WeaponInfo w)
         {
@@ -42,7 +45,7 @@ namespace NOWT.Tweaks
             WeaponKind kind = Classify(ac.weaponManager.currentWeaponStation?.WeaponInfo);
             int n = ac.weaponManager.GetTargetList().Count;
             warn = n > 0;
-            string count = multi && n > 1 ? $"LOCK {n} MULTI" : $"LOCK {n}/1";
+            string count = !Plugin.Cfg.OneLock.Value ? $"LOCK {n}" : multi && n > 1 ? $"LOCK {n} MULTI" : $"LOCK {n}/1";
             if (kind == WeaponKind.AirToAir) return $"{count} - AAM/GUN";
             if (kind == WeaponKind.Surface) return $"{count} - GROUND ONLY";
             return count;
@@ -76,9 +79,9 @@ namespace NOWT.Tweaks
             {
                 Unit u = list[i];
                 bool allowed = !(kind == WeaponKind.Surface && IsAirTarget(u));
-                if (allowed && (!kept || multi))
+                if (allowed && (!kept || MultiAllowed))
                 {
-                    kept = true; // newest allowed lock (lowest index) stays; in multi-lock, all of them
+                    kept = true; // newest allowed lock (lowest index) stays; with several allowed, all of them
                     continue;
                 }
                 list.RemoveAt(i--);

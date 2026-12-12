@@ -32,8 +32,9 @@ Flights start in the chase (third-person) view. To start in the cockpit as the g
 ### Weapons and menus (NOWT-Tweaks)
 | Control | Action |
 |---|---|
-| Hold Left Ctrl + lock | Add a lock instead of replacing the current one |
-| Hold lock button | Drop all locks |
+| Lock button, T, minimap | Select several targets, as in the game |
+| Hold Left Ctrl + lock | With **One Lock At A Time** on: add a lock instead of replacing the current one |
+| Hold lock button | With **Hold Select To Drop Locks** on: drop all locks (instead of the game's hold-to-paint) |
 | Esc | Go back one step in menus |
 | Mouse Wheel / Left-drag on the big map | Zoom / pan the map (when the game's binds are missing) |
 
@@ -52,7 +53,7 @@ Delete `NOWT.LockOverhaul.dll` to keep the game's own firing for everything.
 | Hold 1 | Narrow the seeker circle to pick one plane out of a crowd |
 | Lock Toggle Key (unset by default) | Turn the lock sequence on or off in flight; off is the game's own select-and-fire |
 
-**Several targets:** select them (hold Left Ctrl while locking to add targets), then press Fire. Every selected
+**Several targets:** select them the game's way (lock button, T or the minimap), then press Fire. Every selected
 target inside the seeker circle gets its own lock circle. Once locks finish, one press of Fire launches a missile at
 every locked target (**Salvo Fire**; off = one missile per press, at each locked target in turn). Selected targets
 that come into the circle later start locking on your next press.
