@@ -40,6 +40,8 @@ namespace NOWT.UI
         private readonly List<long> ids = new List<long>();
         private float nextScan;
         private Aircraft owner;
+        // Missile.target is private in the game assembly; read it through a cached field ref.
+        private static readonly AccessTools.FieldRef<Missile, Unit> MissileTarget = AccessTools.FieldRefAccess<Missile, Unit>("target");
         private Unit lastTarget;
         private bool lastFrameLive;
 
@@ -181,7 +183,7 @@ namespace NOWT.UI
             Ui.SetText(title, UnitLabel(m).ToUpperInvariant() + (count.Length > 0 ? $"  <color={Dim}>{count}</color>" : ""));
             Ui.SetText(speed, UnitConverter.SpeedReading(m.speed));
 
-            Unit target = m.target;
+            Unit target = MissileTarget(m);
             if (target != null && target.disabled) target = null;
             lastTarget = target;
             if (target == null)
