@@ -4,7 +4,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// The NOWT HUD: a layer on NOWT-Core's HUD canvas (1920x1080 reference, as designed) holding the
-    /// throttle, weapons, minimap frame and target camera. (The mouse-aim crosshair is NOWT-MouseFlight's.) Shown in the cockpit (first
+    /// throttle, weapons, minimap frame, target camera and missile camera. (The mouse-aim crosshair is NOWT-MouseFlight's.) Shown in the cockpit (first
     /// person) and chase (third person) views of your own aircraft; the target camera only in third
     /// person, since the cockpit's own screen shows it in first person.
     /// </summary>
@@ -21,6 +21,7 @@ namespace NOWT.UI
         private static WeaponsPanel weapons;
         private static MinimapFrame minimap;
         private static TargetCamPanel targetCam;
+        private static MissileCamPanel missileCam;
         private static FlightDataPanel flightData;
         private static FundsCounter funds;
         private static StatusDisplayMover damage;
@@ -39,7 +40,7 @@ namespace NOWT.UI
         private static BombSight bombSight;
         private static RectTransform bottomDock, topDock;
         // Groups of panels that can be handed to UI Plus one by one (HudShare); a group may span both docks.
-        private static Group gFlight, gWeapons, gMap, gTargetCam, gFeeds, gRadar, gObjectives, gDamage;
+        private static Group gFlight, gWeapons, gMap, gTargetCam, gMissileCam, gFeeds, gRadar, gObjectives, gDamage;
         private static float bottomInset, topInset;
 
         /// <summary>How far the bottom dock (minimap, weapons, ...) is currently raised to clear another mod's HUD.</summary>
@@ -126,6 +127,8 @@ namespace NOWT.UI
                     actionLog.Update();
                 }
                 if (gTargetCam.Show(HudShare.Runs(c.KeepTargetCam))) targetCam.Update(ac, thirdPerson: !firstPerson);
+                if (gMissileCam.Show(HudShare.Runs(c.KeepMissileCam))) missileCam.Update(ac);
+                else missileCam.Hide(); // stops its camera
                 if (sharing) GameHudHider.Restore(); // UI Plus styles the game's HUD
                 else GameHudHider.Hide();
             }
@@ -149,6 +152,7 @@ namespace NOWT.UI
             laserSight?.Hide();
             bombSight?.Hide();
             damage?.Restore();
+            missileCam?.Hide();
             GameHudHider.Restore();
         }
 
@@ -189,7 +193,7 @@ namespace NOWT.UI
             root = HudCanvas.Layer("NOWT.UI", 0).gameObject; // under NOWT-MouseFlight's crosshair layer
 
             Transform t = root.transform;
-            gFlight = new Group(); gWeapons = new Group(); gMap = new Group(); gTargetCam = new Group();
+            gFlight = new Group(); gWeapons = new Group(); gMap = new Group(); gTargetCam = new Group(); gMissileCam = new Group();
             gFeeds = new Group(); gRadar = new Group(); gObjectives = new Group(); gDamage = new Group();
             heli = new HeliHud(gFlight.In(t)); // bottom of the canvas, under the cards
             laserSight = new LaserSight(gWeapons.In(t));
@@ -217,6 +221,7 @@ namespace NOWT.UI
             // (NO Aces High's threat gauge).
             topDock = Dock(t, "TopDock");
             targetCam = new TargetCamPanel(gTargetCam.In(topDock));
+            missileCam = new MissileCamPanel(gMissileCam.In(topDock)); // left of the target camera
             Plugin.Log.LogInfo($"HUD built (font: {(Ui.Font != null ? Ui.Font.name : "none")}).");
         }
 

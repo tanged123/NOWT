@@ -243,6 +243,7 @@ namespace NOWT.UI
                 NowtToggle(ui, w, "Keep Weapons Panel", "Keep NOWT weapons panel", "Weapons, countermeasures, range bar, laser and bomb sights."),
                 NowtToggle(ui, w, "Keep Minimap", "Keep NOWT minimap", "While sharing with UI Plus."),
                 NowtToggle(ui, w, "Keep Target Camera", "Keep NOWT target camera", "While sharing with UI Plus."),
+                NowtToggle(ui, w, "Keep Missile Camera", "Keep NOWT missile camera", "While sharing with UI Plus."),
                 NowtToggle(ui, w, "Keep Kill Feed And Messages", "Keep NOWT kill feed", "Kill feed, action log, funds, messages."),
                 NowtToggle(ui, w, "Keep Missile Radar", "Keep NOWT missile radar", "While sharing with UI Plus."),
                 NowtToggle(ui, w, "Keep Objective Markers", "Keep NOWT objective markers", "While sharing with UI Plus."));

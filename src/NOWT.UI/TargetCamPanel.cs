@@ -14,7 +14,7 @@ namespace NOWT.UI
     {
         private const float W = 420, H = 290, HeaderH = 44;
 
-        private static readonly AccessTools.FieldRef<TargetCam, Camera> CamRef =
+        internal static readonly AccessTools.FieldRef<TargetCam, Camera> CamRef =
             AccessTools.FieldRefAccess<TargetCam, Camera>("cam");
         private static readonly AccessTools.FieldRef<TargetCam, Renderer> ScreenRef =
             AccessTools.FieldRefAccess<TargetCam, Renderer>("targetScreenRenderer");
