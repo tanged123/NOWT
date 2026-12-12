@@ -180,10 +180,12 @@ namespace NOWT.UI
             float aspect = r.height > 1f ? r.width / r.height : 368f / 226f;
             bool hasPicture = camera.Ensure(owner, Plugin.Cfg.MissileCamResolution.Value, aspect, look);
             Camera cam = camera.Cam;
+            bool rendering = false;
             if (hasPicture)
             {
-                // Moved only on the frames it renders, so the picture and the marker agree.
-                if (camera.Render(true, Plugin.Cfg.CameraPanelFps.Value)) PlaceCamera(cam, m);
+                // The camera and the target marker move only on the frames it renders, so they match the held picture.
+                rendering = camera.Render(true, Plugin.Cfg.CameraPanelFps.Value);
+                if (rendering) PlaceCamera(cam, m);
                 view.texture = camera.Texture;
                 PanelCamera.Crop(view, camera.Texture);
             }
@@ -231,6 +233,7 @@ namespace NOWT.UI
             }
 
             if (target == null || !hasPicture) { SetMarker(false, 0f, 0f, false); return; }
+            if (!rendering && marker.gameObject.activeSelf) return; // keep the marker where the held picture has the target
             Vector3 vp = cam.WorldToViewportPoint(target.transform.position);
             bool inView = MissileCamMath.PlaceMarker(vp.x, vp.y, vp.z, MarkerMargin, out float u, out float v);
             SetMarker(true, u, v, inView);

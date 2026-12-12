@@ -19,6 +19,7 @@ namespace NOWT.UI
         private readonly TextMeshProUGUI[] labels;
         private readonly Vector2 corner;
         private readonly string[] shown;
+        private int styleVersion = -1;
 
         /// <param name="corner">(0, 1) top left, (1, 1) top right, (0, 0) bottom left, (1, 0) bottom right.</param>
         public MfdText(Transform parent, string name, Vector2 corner, int maxLines)
@@ -54,6 +55,7 @@ namespace NOWT.UI
         /// </summary>
         public void Set(params string[] lines)
         {
+            if (styleVersion != MfdStyle.Version) Restyle();
             int n = 0;
             foreach (string l in lines)
                 if (!string.IsNullOrEmpty(l) && n < labels.Length) n++;
@@ -68,6 +70,19 @@ namespace NOWT.UI
             }
             for (int i = n; i < labels.Length; i++)
                 if (boxes[i].gameObject.activeSelf) { boxes[i].gameObject.SetActive(false); shown[i] = null; }
+        }
+
+        /// <summary>Apply the current MfdStyle (it may be read from the game after these lines were made).</summary>
+        private void Restyle()
+        {
+            styleVersion = MfdStyle.Version;
+            for (int i = 0; i < labels.Length; i++)
+            {
+                boxes[i].color = MfdStyle.Box;
+                labels[i].color = MfdStyle.Text;
+                if (MfdStyle.Font != null && labels[i].font != MfdStyle.Font) labels[i].font = MfdStyle.Font;
+                shown[i] = null; // the font may have changed: measure again
+            }
         }
 
         private void Show(int i, string text)
@@ -93,6 +108,9 @@ namespace NOWT.UI
         public static Color Box { get; private set; } = new Color(0.04f, 0.04f, 0.04f, 0.62f); // dark, see-through: grey over a bright picture, near black over a dark one
         private static bool read;
 
+        /// <summary>Goes up each time the style changes, so text made earlier can restyle itself.</summary>
+        public static int Version { get; private set; }
+
         /// <summary>Copy the game's screen text style from this aircraft's target camera, once per session.</summary>
         public static void ReadFrom(Aircraft ac)
         {
@@ -111,6 +129,7 @@ namespace NOWT.UI
                 if (c.a > 0.2f) Text = new Color(c.r, c.g, c.b, 1f);
                 Graphic bg = t.transform.parent != null ? t.transform.parent.GetComponent<Graphic>() : null;
                 if (bg != null && bg.color.a > 0.2f) Box = bg.color;
+                Version++;
                 Plugin.Log.LogInfo($"HUD: MFD text style from the game's target camera screen (font {(Font != null ? Font.name : "none")}, box {(bg != null ? "found" : "stand-in")}).");
             }
             catch (System.Exception e)
