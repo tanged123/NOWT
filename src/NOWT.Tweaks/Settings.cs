@@ -13,6 +13,7 @@ namespace NOWT.Tweaks
         public ConfigEntry<bool> LockRules, SkipEmptyWeapons, BlockFireAfterResume, HoldToUnlock;
         public ConfigEntry<KeyCode> MultiLockKey;
         public ConfigEntry<float> HoldToUnlockTime;
+        public ConfigEntry<bool> GEffectsInEveryView, GradualGEffects;
 
         public Settings(ConfigFile cfg)
         {
@@ -41,6 +42,14 @@ namespace NOWT.Tweaks
                 "Hold the lock button (the game's 'Select' bind) to drop all locks. Turns off the game's hold-to-paint multi-lock.");
             HoldToUnlockTime = cfg.Bind(w, "Unlock Hold Time", 0.4f,
                 "Seconds to hold the lock button before locks drop. Always at least the game's click delay + 0.05 s.");
+
+            const string p = "3. Pilot";
+            GEffectsInEveryView = cfg.Bind(p, "G Effects In Every View", true,
+                "Show the G effects (edges closing in, colour draining, dimming to black, muffled sound) in the chase and other views too. " +
+                "The game shows them only in the cockpit, so outside it a blackout comes as a sudden cut to black.");
+            GradualGEffects = cfg.Bind(p, "Gradual G Effects", true,
+                "The G effects start earlier and build up smoothly: first the edges close in, then the colour drains, then the picture dims. " +
+                "Off: the game's own curve in the cockpit. The game's G model (when you black out and for how long) is not changed.");
         }
     }
 }
