@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 
 namespace NOWT
 {
@@ -72,5 +74,28 @@ namespace NOWT
         /// <summary>Whole seconds to impact for display, or "--" when the missile isn't closing.</summary>
         public static string Seconds(float tti) =>
             float.IsInfinity(tti) || float.IsNaN(tti) ? "--" : Math.Max(0, (int)Math.Round(tti)).ToString();
+
+        /// <summary>Distance and position in sentence case, for the radar card: "4.2 km, 7 o'clock high".</summary>
+        public static string Callout(float distanceM, float bearingDeg, float elevationDeg)
+        {
+            string s = Km(distanceM) + " km, " + Clock(bearingDeg) + " o'clock";
+            string hl = HighLow(elevationDeg);
+            return hl.Length > 0 ? s + " " + hl.ToLowerInvariant() : s;
+        }
+
+        /// <summary>Kilometres with one decimal, culture-independent: 4150 m is "4.2".</summary>
+        public static string Km(float meters) => (meters / 1000f).ToString("0.0", CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// The missiles listed under the radar card's header: every index except the most urgent one, in list order
+        /// (nearest first), at most <paramref name="max"/>.
+        /// </summary>
+        public static List<int> Others(int count, int urgent, int max)
+        {
+            var list = new List<int>();
+            for (int i = 0; i < count && list.Count < max; i++)
+                if (i != urgent) list.Add(i);
+            return list;
+        }
     }
 }
