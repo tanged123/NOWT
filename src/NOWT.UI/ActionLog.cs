@@ -82,7 +82,7 @@ namespace NOWT.UI
                 string l = line.Trim();
                 if (l.Length == 0) continue;
                 // Same message again: refresh it instead of stacking a copy.
-                entries.RemoveAll(e => e.text == l);
+                entries.RemoveAll(e => e.baseText == l);
                 var e = new Entry { text = l, baseText = l, warn = warn, time = Time.time, life = Mathf.Max(seconds, 1.5f) };
                 entries.Add(e);
                 if (Receipts && HudText.IsReceipt(l, Time.time - fundsTime)) AttachBalance(e);
