@@ -192,7 +192,7 @@ namespace NOWT.UI
                 Add(weaponGroups, WeaponPanelRef(ws)); // may live outside the WeaponStatus object
             }
             Add(weaponGroups, CmBackgroundRef(hud));
-            // The top-right capacitor bar, replaced by CapacitorCard.
+            // The top-right capacitor bar, replaced by the capacitor cell in WeaponsPanel.
             var charge = UnityEngine.Object.FindObjectOfType<ChargeIndicator>(true);
             if (charge != null) Add(weaponGroups, charge.gameObject);
             foreach (string f in CmParts)
