@@ -32,6 +32,47 @@ namespace NOWT.Tests
             Assert.Equal(MultiLock.Send.Replace, MultiLock.HowToSend(new List<U>(), C));
         }
 
+        [Fact]
+        public void SalvoTargetsAreTheWholeSelection_LaunchAsIs()
+        {
+            Assert.Equal(MultiLock.Send.AsIs, MultiLock.HowToSend(new List<U> { A, B, C }, new List<U> { C, A, B }));
+        }
+
+        [Fact]
+        public void SalvoAtSomeOfTheSelection_NarrowsForTheLaunchOnly()
+        {
+            Assert.Equal(MultiLock.Send.Temporary, MultiLock.HowToSend(new List<U> { A, B, C }, new List<U> { A, C }));
+        }
+
+        [Fact]
+        public void SalvoWithAnUnselectedTarget_BecomesTheSelection()
+        {
+            Assert.Equal(MultiLock.Send.Replace, MultiLock.HowToSend(new List<U> { A, B }, new List<U> { A, C }));
+        }
+
+        // ---- ShotsForPress -----------------------------------------------------------------------
+
+        [Fact]
+        public void Salvo_FiresAtEveryFinishedLockInLockOrder()
+        {
+            var shots = MultiLock.ShotsForPress(new[] { true, false, true, true }, new float?[] { 3f, null, null, 1f }, salvo: true);
+            Assert.Equal(new[] { 0, 2, 3 }, shots);
+        }
+
+        [Fact]
+        public void NoSalvo_FiresAtTheNextLockOnly()
+        {
+            var shots = MultiLock.ShotsForPress(new[] { true, false, true }, new float?[] { 3f, null, null }, salvo: false);
+            Assert.Equal(new[] { 2 }, shots);
+        }
+
+        [Fact]
+        public void NothingFinished_NoShots()
+        {
+            Assert.Empty(MultiLock.ShotsForPress(new[] { false, false }, new float?[] { null, null }, salvo: true));
+            Assert.Empty(MultiLock.ShotsForPress(new[] { false }, new float?[] { null }, salvo: false));
+        }
+
         // ---- NextShot ----------------------------------------------------------------------------
 
         [Fact]

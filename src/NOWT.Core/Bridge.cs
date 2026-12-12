@@ -29,7 +29,7 @@ namespace NOWT
 
         /// <summary>
         /// True while the lock overhaul changes the target list for one launch (only the target the missile goes to,
-        /// or none for a wasted shot) or puts the selection back right after. NOWT-Tweaks' lock rules must leave
+        /// or none for a wasted shot), puts the selection back right after, or makes a salvo's locked targets the selection. NOWT-Tweaks' lock rules must leave
         /// those changes alone: they are not new locks and must not trim a multi-lock selection.
         /// </summary>
         public static bool TemporaryTargetChange;

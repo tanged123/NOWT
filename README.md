@@ -50,9 +50,14 @@ Heat-seeking and radar missiles need a lock before they fire. Delete `NOWT.LockO
 | Lock Toggle Key (unset by default) | Turn the lock sequence on or off in flight; off is the game's own select-and-fire |
 
 **Several targets:** select them (hold Left Ctrl while locking to add targets), then press Fire. Every selected
-target inside the seeker circle gets its own lock circle. Once locks finish, each press of Fire launches one
-missile at the next locked target, so every target gets a missile before any gets a second. Selected targets that
-come into the circle later start locking on your next press.
+target inside the seeker circle gets its own lock circle. Once locks finish, one press of Fire launches a missile at
+every locked target (**Salvo Fire**; off = one missile per press, at each locked target in turn). Selected targets
+that come into the circle later start locking on your next press.
+
+**Seeker circle and lock time:** the big circle is **Seeker Circle Angle** (8 degrees from the nose to its edge;
+radar missiles use **Radar Circle Angle**, 12). Holding **1** shrinks it to **Narrow Circle Angle** (2.5). A target
+must stay inside for **Lock Time** (0.5 s, longer when it flies low against the ground). Set **Lock Time** to 0 for
+the game's instant feel: one press locks what is in the circle and fires.
 
 **Turning the lock sequence off:** set **Enabled** to off in `nowt.lockoverhaul.cfg` (or the NOWT settings page,
 Mods tab), or give **Lock Toggle Key** a key and press it in flight. With it off, every missile fires the game's

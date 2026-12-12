@@ -12,21 +12,45 @@ namespace NOWT.LockOverhaul
         /// <summary>How the target list is changed for one launch.</summary>
         internal enum Send
         {
-            /// <summary>The list already holds only the target: launch as it is.</summary>
+            /// <summary>The list already holds exactly the launch's targets: launch as it is.</summary>
             AsIs,
             /// <summary>
-            /// The target is one of several selected: for the launch frame the list holds only the target, then the
+            /// The targets are some of the selected ones: for the launch frame the list holds only them, then the
             /// whole selection is put back unchanged, so the other locks stay for the next missiles.
             /// </summary>
             Temporary,
-            /// <summary>The target isn't selected (a heat lock found by the nose): it becomes the selection.</summary>
+            /// <summary>A target isn't selected (a heat lock found by the nose): the targets become the selection.</summary>
             Replace,
         }
 
-        public static Send HowToSend<T>(IList<T> selection, T target) where T : class
+        /// <summary>How to change the selection so one press launches at exactly <paramref name="targets"/>.</summary>
+        public static Send HowToSend<T>(IList<T> selection, IList<T> targets) where T : class
         {
-            if (selection.Count == 1 && selection[0] == target) return Send.AsIs;
-            return selection.Contains(target) ? Send.Temporary : Send.Replace;
+            foreach (T t in targets) if (!selection.Contains(t)) return Send.Replace;
+            if (selection.Count != targets.Count) return Send.Temporary;
+            foreach (T s in selection) if (!targets.Contains(s)) return Send.Temporary;
+            return Send.AsIs;
+        }
+
+        public static Send HowToSend<T>(IList<T> selection, T target) where T : class =>
+            HowToSend(selection, new[] { target });
+
+        /// <summary>
+        /// The targets one press of Fire launches at. With <paramref name="salvo"/>, every finished lock, in the
+        /// order the locks were started (the game fires one missile at each target in the list, like its own
+        /// multi-target salvo). Without it, only the one <see cref="NextShot"/> picks. Empty if no lock is finished.
+        /// </summary>
+        public static List<int> ShotsForPress(IList<bool> locked, IList<float?> lastShotAt, bool salvo)
+        {
+            var shots = new List<int>();
+            if (salvo)
+            {
+                for (int i = 0; i < locked.Count; i++) if (locked[i]) shots.Add(i);
+                return shots;
+            }
+            int next = NextShot(locked, lastShotAt);
+            if (next >= 0) shots.Add(next);
+            return shots;
         }
 
         /// <summary>
