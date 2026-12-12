@@ -27,6 +27,20 @@ namespace NOWT.UI
         private static readonly MethodInfo updateReadouts = AccessTools.Method(typeof(AircraftSelectionMenu), "UpdateReadouts");
         public static bool Visible { get; private set; }
 
+        /// <summary>Right edge of the left column (aircraft list and description), in screen pixels; 0 when hidden.</summary>
+        internal static float LeftColumnRight
+        {
+            get
+            {
+                if (!Visible || rosterCard == null || aboutBox == null) return 0f;
+                rosterCard.GetWorldCorners(corners);
+                float r = corners[2].x;
+                aboutBox.GetWorldCorners(corners);
+                return Mathf.Max(r, corners[2].x); // overlay canvas: world units are screen pixels
+            }
+        }
+        private static readonly Vector3[] corners = new Vector3[4];
+
         private static readonly Color Blue = new Color32(0x6C, 0xB8, 0xFF, 255);
         private static readonly Color Dim = new Color32(0x8D, 0x99, 0xA3, 255);
         private static readonly Color Body = new Color32(0xDC, 0xE2, 0xE7, 255);
@@ -335,11 +349,11 @@ namespace NOWT.UI
             var selected = F<AircraftDefinition>(inv, "selectedType");
             DrawRoster(inv, player, selected);
 
-            // description, grows to fit
+            // description: grows to fit, down to the loadout slots; a long one shrinks its text to stay above them
             Ui.SetText(about, Txt(menu, "info"));
-            float aboutH = Mathf.Max(180f, about.GetPreferredValues(about.text, 292f, 0f).y + 24f);
-            aboutBox.anchoredPosition = new Vector2(ColX, -(rosterCard.sizeDelta.y + RosterY + 16f));
-            aboutBox.sizeDelta = new Vector2(ColW, aboutH);
+            float aboutTop = rosterCard.sizeDelta.y + RosterY + 16f;
+            LayoutAbout(SlotsY - SlotGap - aboutTop);
+            aboutBox.anchoredPosition = new Vector2(ColX, -aboutTop);
 
             // faction
             Ui.SetText(factionName, $"<cspace=0.1em>{Txt(menu, "factionName").ToUpperInvariant()}</cspace>");
@@ -1208,6 +1222,35 @@ namespace NOWT.UI
             Box(lk, "Top", 2.2f, 0.5f, 5.6f, 1.5f, Dim);
             tile.lockIcon = lk.gameObject;
             return tile;
+        }
+
+        private const float AboutFont = 17f, AboutMinFont = 12f, AboutTextW = 292f, AboutPadH = 24f, AboutMinH = 180f;
+        private static string aboutFor;
+        private static float aboutRoom = -1f;
+
+        /// <summary>
+        /// Sizes the description box for its text and the room above the loadout slots. It keeps its usual
+        /// height (at least AboutMinH) when that fits. A text too long for the room is drawn smaller, down to
+        /// AboutMinFont, and past that it is cut with an ellipsis, so it never runs over the slots.
+        /// Recomputed only when the text or the room changes.
+        /// </summary>
+        private static void LayoutAbout(float room)
+        {
+            if (about.text == aboutFor && Mathf.Abs(room - aboutRoom) < 0.5f) return;
+            aboutFor = about.text;
+            aboutRoom = room;
+            float size = AboutFont, need = 0f;
+            for (; size >= AboutMinFont; size -= 1f)
+            {
+                about.fontSize = size;
+                need = about.GetPreferredValues(about.text, AboutTextW, 0f).y + AboutPadH;
+                if (need <= room) break;
+            }
+            if (size < AboutMinFont) size = AboutMinFont;
+            about.fontSize = size;
+            about.overflowMode = need > room ? TextOverflowModes.Ellipsis : TextOverflowModes.Overflow;
+            float h = Mathf.Max(AboutMinH, need);
+            aboutBox.sizeDelta = new Vector2(ColW, Mathf.Max(0f, Mathf.Min(h, room)));
         }
 
         private static void BuildAbout(Transform t)
