@@ -93,7 +93,7 @@ namespace NOWT.UI
             SetAlpha(weaponGroups, Plugin.Cfg.HudHideGameWeapons.Value ? 0f : 1f);
             SetAlpha(flightGroups, Plugin.Cfg.HudHideGameFlight.Value ? 0f : 1f);
             SetEnabled(backdrops, !Plugin.Cfg.HudHideBackdrops.Value);
-            SetAlpha(threatGroups, Plugin.Cfg.HudHideGameThreats.Value && Plugin.Cfg.HudMissileRadar.Value ? 0f : 1f);
+            SetAlpha(threatGroups, Plugin.Cfg.HudHideGameThreats.Value && (Plugin.Cfg.HudMissileRadar.Value || Plugin.Cfg.HudMissileAlert.Value) ? 0f : 1f);
             hidden = true;
         }
 

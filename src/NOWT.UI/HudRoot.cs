@@ -34,6 +34,7 @@ namespace NOWT.UI
         private static BrakeCard brake;
         private static ObjectiveMarkers objectives;
         private static MissileRadar missileRadar;
+        private static MissileAlert missileAlert;
         private static MinimapV2 minimapV2;
         private static HeliHud heli;
         private static LaserSight laserSight;
@@ -113,7 +114,11 @@ namespace NOWT.UI
                     minimap.SetVisible(true);
                     minimap.Update(ac);
                 }
-                if (gRadar.Show(HudShare.Runs(c.KeepMissileRadar))) missileRadar.Update(ac);
+                if (gRadar.Show(HudShare.Runs(c.KeepMissileRadar)))
+                {
+                    missileRadar.Update(ac);
+                    missileAlert.Update(ac);
+                }
                 if (gDamage.Show(!sharing)) // UI Plus places the game's damage diagram itself
                 {
                     damage.Lift = Feeds.MessagesTop - bottomInset; // the diagram sits above the game message stack while it shows (its slot is in the bottom dock)
@@ -217,7 +222,9 @@ namespace NOWT.UI
             minimapV2 = new MinimapV2(gMap.In(bottomDock));
             damage = new StatusDisplayMover(gDamage.In(bottomDock));
             actionLog = new ActionLog(gFeeds.In(bottomDock));
-            missileRadar = new MissileRadar(gRadar.In(t));
+            var threats = new MissileThreats(); // shared by the radar and the warning
+            missileRadar = new MissileRadar(gRadar.In(t), threats);
+            missileAlert = new MissileAlert(gRadar.In(t), threats);
             rangeBar = new RangeBar(gWeapons.In(t));
             killFeed = new KillFeed(gFeeds.In(t));
             // The target camera hangs from the top centre; its dock drops when another mod draws there

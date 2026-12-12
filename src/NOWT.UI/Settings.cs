@@ -6,7 +6,7 @@ namespace NOWT.UI
     /// <summary>NOWT-UI settings (BepInEx/config/nowt.ui.cfg).</summary>
     internal class Settings
     {
-        public ConfigEntry<bool> NewHud, HudFunds, HudMarkerSync, HudMissileRadar, HudCnoTsd, HudMinimapV2, SpawnScreen, HangarScreen, ShowObjectiveMarkers;
+        public ConfigEntry<bool> NewHud, HudFunds, HudMarkerSync, HudMissileRadar, HudMissileAlert, HudCnoTsd, HudMinimapV2, SpawnScreen, HangarScreen, ShowObjectiveMarkers;
         public ConfigEntry<bool> HudTargetCam, HudMoveMinimap, HudHideGameWeapons, HudHideGameFlight, HudHideBackdrops, HudMoveDamage, HudDamageAlwaysOn,
             HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight,
             HudMissileCam, MissileCamFollowNew;
@@ -54,6 +54,8 @@ namespace NOWT.UI
                 "Style C aircraft selection / loadout screen (hangar). Replaces the game's panels; every button still uses the game's own buy, sell, requisition, loadout and fly logic.");
             HudMissileRadar = cfg.Bind(h, "Missile Radar", true,
                 "Small top-down radar beside the minimap, always on with the HUD: incoming missiles (direction, distance, seeker type, time to impact) and radar pings (strobes on the rim toward each radar sweeping you).");
+            HudMissileAlert = cfg.Bind(h, "Missile Warning", true,
+                "Warning above the crosshair for the missile that will reach you first: its seeker type (IR, SARH, ARH ...) and name, how many more are coming, distance, time to impact and its clock position (\"8 O'CLOCK LOW\"), with an arrow pointing at it. Orange and blinking under 5 s to impact or once a radar missile's own seeker locks.");
             HudCnoTsd = cfg.Bind(h, "CNO-EVIL TSD", true,
                 "With CNO-EVIL on and its cockpit screens set to PortalMFD: its tactical display (TSD) shows in the missile radar's place, with its own tracks and threat data. It follows the range of a cockpit screen showing the TSD.");
             MissileRadarRange = cfg.Bind(h, "Missile Radar Range", 6f,
@@ -114,7 +116,7 @@ namespace NOWT.UI
                 "Don't show \"<player> joined the game\", \"joined <faction>\" and \"Disconnected\" messages top-left. Other game messages still show.");
             HudMoveDamage = cfg.Bind(h, "Move Damage Diagram", true, "Move the game's aircraft damage diagram to sit above the minimap.");
             HudHideGameThreats = cfg.Bind(h, "Hide Game Missile Warnings", true,
-                "Hide the game's incoming-missile text list (\"Missile [IR] 3.8km\") while the new HUD and the missile radar show. The missile tracks on the big map stay.");
+                "Hide the game's incoming-missile text list (\"Missile [IR] 3.8km\") while the new HUD and its missile radar or missile warning show. The missile tracks on the big map stay.");
             HudDamageAlwaysOn = cfg.Bind(h, "Damage Diagram Always Visible", true,
                 "Keep the game's aircraft damage diagram on screen while the new HUD shows. The game fades it out about 10 s after the last hit.");
             HudHideGameFlight = cfg.Bind(h, "Hide Game Flight HUD", true,

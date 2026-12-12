@@ -16,6 +16,9 @@ namespace NOWT.MouseFlight
     ///   first, as the nose moves out: a dash shows once it fits before the nose marker. Their
     ///   spacing grows with the distance.
     /// • "Crosshair Scale" (default 0.55) scales all of it; the sizes below are before scaling.
+    /// • Flight path marker ("Show Flight Path Marker"): a green circle with wings and a tail where the
+    ///   aircraft is actually going (its velocity), kept level with the horizon. It works in the chase view
+    ///   too, so you can see where the jet is heading while you look elsewhere, for notching a missile.
     /// • An orange X around the ring = the selected missile has a target but can't be fired yet.
     /// • Hit markers: spikes around the ring for gun hits (HitMarkers).
     /// Sizes are in 1920x1080 reference pixels.
@@ -51,6 +54,11 @@ namespace NOWT.MouseFlight
         private float bakedPx = -1f;
         private float ringR = -1f;
         private const float ArmLen = 26f;
+        // Flight path marker, reference px before "Crosshair Scale": circle radius and line, wing tip, tail tip.
+        private const float FpmR = 11f, FpmLine = 3f, FpmWing = 27f, FpmTail = 22f;
+        private const float FpmMinSpeed = 10f; // m/s; below this the velocity has no useful direction (as the game's own marker)
+        private readonly RectTransform fpm;
+        private readonly Image fpmImage;
 
         public CrosshairUi(Transform parent)
         {
@@ -88,6 +96,13 @@ namespace NOWT.MouseFlight
             }
             trail.gameObject.SetActive(false);
 
+            // Flight path marker, under the nose marker and aim ring (sprite baked in Rebake).
+            fpm = Ui.Place(Ui.Rect("FlightPath", parent), mid, mid, Vector2.zero, Vector2.zero);
+            fpmImage = Ui.Image(fpm, "Marker", Ui.Green);
+            Ui.Fill(fpmImage.rectTransform);
+            fpm.SetAsFirstSibling();
+            fpm.gameObject.SetActive(false);
+
             // Nose marker: thin ring (sized with the aim ring in SetRingSize) + centre dot.
             nose = Ui.Place(Ui.Rect("Nose", parent), mid, mid, Vector2.zero, Vector2.zero);
             noseRing = Ui.Image(nose, "NoseRing", Color.white);
@@ -119,6 +134,19 @@ namespace NOWT.MouseFlight
                 return Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(qx, qy), 0f) - 1f;
             }, 1f, 1f, 0.6f);
             foreach (Image a in arms) a.sprite = bar;
+
+            // Flight path marker: ring plus two wings and a tail, all one line width, with a dark outline.
+            SpriteBaker.Free(fpmImage.sprite);
+            float fb = (FpmWing + FpmLine / 2f + 3f) * 2f;
+            fpm.sizeDelta = new Vector2(fb, fb);
+            fpmImage.sprite = SpriteBaker.Bake(aaPx, -fb / 2, -fb / 2, fb, fb, (x, y) =>
+            {
+                float ring = Mathf.Abs(Mathf.Sqrt(x * x + y * y) - FpmR);
+                float wing = Segment(x, y, FpmR, 0f, FpmWing, 0f);
+                wing = Mathf.Min(wing, Segment(x, y, -FpmR, 0f, -FpmWing, 0f));
+                float tail = Segment(x, y, 0f, FpmR, 0f, FpmTail);
+                return Mathf.Min(ring, Mathf.Min(wing, tail)) - FpmLine / 2f;
+            }, 1f, 1f, 0.6f);
 
             SetRingSize(Mathf.Clamp(Plugin.Cfg.AimRingSize.Value, 20f, 300f) / 2f);
         }
@@ -175,6 +203,8 @@ namespace NOWT.MouseFlight
             if (showNose) nose.anchoredPosition = n;
             SetActive(nose, showNose);
 
+            UpdateFlightPath(ac, cam, live, scale);
+
             // Lead dashes.
             float dist = n.magnitude;
             bool trailOn = onScreen && showAim && Plugin.Cfg.ShowLeadDashes.Value;
@@ -208,6 +238,33 @@ namespace NOWT.MouseFlight
                     arcs[i].rectTransform.anchoredPosition = box.center;
                 }
             }
+        }
+
+        /// <summary>
+        /// Puts the flight path marker where the aircraft's velocity points: a point far along it, so in the
+        /// chase view the camera's offset makes no visible difference. Hidden when slower than
+        /// <see cref="FpmMinSpeed"/> or when the velocity points behind the camera.
+        /// </summary>
+        private void UpdateFlightPath(Aircraft ac, Camera cam, bool live, float scale)
+        {
+            Rigidbody rb = ac.cockpit.rb;
+            bool on = live && Plugin.Cfg.ShowFlightPathMarker.Value && rb != null && rb.velocity.sqrMagnitude > FpmMinSpeed * FpmMinSpeed;
+            Vector2 p = default;
+            if (on) on = HudCanvas.WorldToCanvas(cam, ac.cockpit.transform.position + rb.velocity.normalized * 4000f, out p);
+            SetActive(fpm, on);
+            if (!on) return;
+            fpm.anchoredPosition = p / scale;
+            // Level with the horizon: undo the camera's roll.
+            fpm.localEulerAngles = new Vector3(0, 0, -cam.transform.eulerAngles.z);
+        }
+
+        /// <summary>Distance from (x, y) to the segment (ax, ay)-(bx, by).</summary>
+        private static float Segment(float x, float y, float ax, float ay, float bx, float by)
+        {
+            float dx = bx - ax, dy = by - ay;
+            float t = Mathf.Clamp01(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy));
+            float ex = x - (ax + t * dx), ey = y - (ay + t * dy);
+            return Mathf.Sqrt(ex * ex + ey * ey);
         }
 
         private static void SetActive(RectTransform rt, bool on)
