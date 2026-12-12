@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using BepInEx.Configuration;
 using HarmonyLib;
 using NuclearOption.SavedMission;
+using Rewired;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -98,13 +100,20 @@ namespace NOWT.UI
             bool show = MainMenuWorld.MenuVisible;
             if (!show)
             {
+                if (KeyCapture.Active && KeyCapture.Target is KeyBtn) KeyCapture.Cancel();
                 if (root != null && root.activeSelf) root.SetActive(false);
                 return;
             }
             if (root == null) Build();
             if (!root.activeSelf) { root.SetActive(true); hidden = false; shadeAlpha = 1f; }
 
-            Keys();
+            if (KeyCapture.Active && KeyCapture.Target is KeyBtn)
+            {
+                // a key button on the clash card is listening: the key is for it, not the menu
+                NowtCore.EscOwnedFrame = Time.frameCount;
+                KeyCapture.Tick();
+            }
+            else Keys();
             Paint();
         }
 
@@ -219,6 +228,7 @@ namespace NOWT.UI
             // right: Early Access panel and Hide Menu, on the right edge on wide screens
             rightCol = Ui.Place(Ui.Rect("Right", t), new Vector2(1, 1), new Vector2(1, 1), Vector2.zero, new Vector2(1920, 1080));
             BuildInfo(rightCol);
+            BuildClashes(rightCol);
             BuildHideButton(rightCol);
             Plugin.Log.LogInfo("Main menu screen built.");
         }
@@ -249,6 +259,162 @@ namespace NOWT.UI
         }
 
         private static RectTransform infoPanel;
+
+        // ---------- key clash warning ----------
+
+        // Under the Early Access panel: our keys that another mod (ModCompat) also listens for. Nothing is rebound
+        // on its own: each row shows both settings with a key button, so the player picks which to move right here
+        // (click, press a key, Esc cancels; saved at once). Its button opens Settings > Controls > Conflicts, which
+        // lists every conflict (the game's binds too).
+        private const int ClashRowsMax = 5;
+        private const float ClashRowH = 58f;
+        private static Image clashPanel, clashBtnBg;
+        private static TextMeshProUGUI clashCount, clashNote;
+        private static Hit clashBtnHit;
+        private class KeyBtn { public Image bg; public GameObject frame; public TextMeshProUGUI text; public Hit hit; public ConfigEntryBase entry; public KeyCode key; }
+        private class ClashRow { public RectTransform rt; public TextMeshProUGUI ours, theirs; public KeyBtn oursKey, theirsKey; }
+        private static readonly List<ClashRow> clashRows = new List<ClashRow>();
+        private static float clashNextCheck;
+        private static int clashShown = -1;
+        private static string clashSig, loggedSig;
+
+        private static void BuildClashes(Transform t)
+        {
+            clashPanel = MenuKit.Box(t, "KeyClashes", 1416, infoPanel.sizeDelta.y + 60 + 16, 440, 100, MenuKit.Panel);
+            Transform p = clashPanel.transform;
+            MenuKit.Box(p, "Bar", 0, 0, 4, 40, MenuKit.Orange);
+            MenuKit.Box(p, "Rule", 0, 38, 440, 2, MenuKit.Orange);
+            MenuKit.Label(p, "Title", 18, MenuKit.Text, 14, 0, 260, 40).text = "<cspace=0.1em>KEY CLASHES</cspace>";
+            clashCount = MenuKit.Label(p, "Count", 12, MenuKit.Orange, 220, 0, 204, 40, TextAlignmentOptions.MidlineRight);
+            for (int i = 0; i < ClashRowsMax; i++)
+            {
+                var r = new ClashRow { rt = MenuKit.TL(p, "Clash", 0, 0, 440, ClashRowH) };
+                if (i > 0) MenuKit.Box(r.rt, "Rule", 16, 0, 408, 1, MenuKit.LineFaint);
+                r.ours = MenuKit.Label(r.rt, "Ours", 15, MenuKit.Body, 16, 6, 290, 24, TextAlignmentOptions.MidlineLeft, false);
+                r.theirs = MenuKit.Label(r.rt, "Theirs", 15, MenuKit.Sub, 16, 30, 290, 24, TextAlignmentOptions.MidlineLeft, false);
+                r.oursKey = MakeKeyBtn(r.rt, 6);
+                r.theirsKey = MakeKeyBtn(r.rt, 30);
+                clashRows.Add(r);
+            }
+            clashNote = MenuKit.Para(p, "Note", 15, MenuKit.Sub, 16, 0, 408, 40);
+            clashBtnBg = MenuKit.Box(p, "Open", 16, 0, 408, 44, MenuKit.A(MenuKit.Text, 0.06f));
+            MenuKit.Label(clashBtnBg.transform, "Label", 20, MenuKit.Body, 16, 0, 340, 44).text = "All conflicts in Settings";
+            MenuKit.Label(clashBtnBg.transform, "Mark", 14, MenuKit.Dim, 360, 0, 34, 44, TextAlignmentOptions.MidlineRight).text = "›";
+            clashBtnHit = MenuKit.Hit(clashBtnBg, () => { KeyCapture.Cancel(); SettingsScreen.OpenOnConflicts = true; MainMenuWorld.OpenSettings(); });
+            clashPanel.gameObject.SetActive(false);
+        }
+
+        private static KeyBtn MakeKeyBtn(Transform row, float y)
+        {
+            var b = new KeyBtn { bg = MenuKit.Box(row, "Key", 314, y + 1, 110, 22, MenuKit.KeyBg) };
+            b.frame = MenuKit.Frame(b.bg.transform, MenuKit.Amber, 1f);
+            b.frame.SetActive(false);
+            b.text = MenuKit.Label(b.bg.transform, "K", 13, MenuKit.Text, 0, 0, 110, 22, TextAlignmentOptions.Center);
+            b.hit = MenuKit.Hit(b.bg, () => Listen(b));
+            return b;
+        }
+
+        /// <summary>Click on a key button: the next key (or mouse button) becomes that setting's key.</summary>
+        private static void Listen(KeyBtn b)
+        {
+            if (b.entry == null) return;
+            if (KeyCapture.Active && KeyCapture.Target == b) { KeyCapture.Cancel(); return; } // second click: stop
+            bool shortcut = b.entry is ConfigEntry<KeyboardShortcut>;
+            KeyCapture.Begin(b, shortcut, () => b.hit.hover, (k, m) =>
+            {
+                try
+                {
+                    if (b.entry is ConfigEntry<KeyCode> kc) kc.Value = k;
+                    else if (b.entry is ConfigEntry<KeyboardShortcut> ks) ks.Value = Shortcut(k, m);
+                    Plugin.Log.LogInfo($"Key clash card: {b.entry.Definition.Key} is now {KeyCapture.Name(k, m)}.");
+                }
+                catch (Exception e) { Plugin.Log.LogWarning($"Key clash card: couldn't set {b.entry.Definition.Key}: {e.Message}"); }
+                clashNextCheck = 0f; // look again now
+            });
+        }
+
+        private static KeyboardShortcut Shortcut(KeyCode k, ModifierKeyFlags m)
+        {
+            var mods = new List<KeyCode>();
+            if ((m & (ModifierKeyFlags.LeftControl | ModifierKeyFlags.RightControl)) != 0) mods.Add(KeyCode.LeftControl);
+            if ((m & (ModifierKeyFlags.LeftAlt | ModifierKeyFlags.RightAlt)) != 0) mods.Add(KeyCode.LeftAlt);
+            if ((m & (ModifierKeyFlags.LeftShift | ModifierKeyFlags.RightShift)) != 0) mods.Add(KeyCode.LeftShift);
+            return new KeyboardShortcut(k, mods.ToArray());
+        }
+
+        /// <summary>Checks again every couple of seconds (keys can change in Settings) and lays the card out.</summary>
+        private static void PaintClashes(bool menuOn)
+        {
+            if (Time.unscaledTime >= clashNextCheck && !KeyCapture.Active)
+            {
+                clashNextCheck = Time.unscaledTime + 2f;
+                List<ModCompat.KeyClash> clashes;
+                try { clashes = ModCompat.KeyClashes(); }
+                catch (Exception e) { Plugin.Log.LogWarning($"Key clash check: {e.Message}"); clashes = new List<ModCompat.KeyClash>(); }
+                LayoutClashes(clashes);
+            }
+            bool on = menuOn && clashShown > 0;
+            if (clashPanel.gameObject.activeSelf != on) clashPanel.gameObject.SetActive(on);
+            if (!on) return;
+            clashBtnBg.color = MenuKit.A(MenuKit.Text, clashBtnHit.hover ? 0.12f : 0.06f);
+            foreach (ClashRow r in clashRows)
+            {
+                if (!r.rt.gameObject.activeSelf) continue;
+                PaintKeyBtn(r.oursKey);
+                PaintKeyBtn(r.theirsKey);
+            }
+        }
+
+        private static void PaintKeyBtn(KeyBtn b)
+        {
+            bool listening = KeyCapture.Active && KeyCapture.Target == b;
+            if (b.frame.activeSelf != listening) b.frame.SetActive(listening);
+            b.bg.color = listening ? MenuKit.A(MenuKit.Amber, 0.16f) : b.hit.hover ? MenuKit.A(MenuKit.Text, 0.16f) : MenuKit.KeyBg;
+            string txt = listening ? "PRESS A KEY" : KeyCapture.Name(b.key);
+            if (b.text.text != txt) b.text.text = txt;
+            b.text.color = listening ? MenuKit.Amber : MenuKit.Text;
+        }
+
+        private static void LayoutClashes(List<ModCompat.KeyClash> clashes)
+        {
+            string sig = string.Join("|", clashes.Select(c => $"{c.Key}{c.Ours}{c.Theirs}"));
+            int count = clashes.Count;
+            if (count == clashShown && sig == clashSig) return;
+            clashShown = count;
+            clashSig = sig;
+            if (count == 0) return;
+            if (sig != loggedSig) // each new set of clashes goes in the log once
+            {
+                loggedSig = sig;
+                foreach (var c in clashes) Plugin.Log.LogWarning($"Key clash: {KeyCapture.Name(c.Key)} is bound in {c.Ours} and {c.Theirs}.");
+            }
+
+            clashCount.text = $"<cspace=0.06em>{count} {(count == 1 ? "KEY" : "KEYS")}</cspace>";
+            float y = 44;
+            for (int i = 0; i < clashRows.Count; i++)
+            {
+                ClashRow r = clashRows[i];
+                bool on = i < count;
+                if (r.rt.gameObject.activeSelf != on) r.rt.gameObject.SetActive(on);
+                if (!on) { r.oursKey.entry = r.theirsKey.entry = null; continue; }
+                MenuKit.Move(r.rt, 0, y, 440, ClashRowH);
+                ModCompat.KeyClash c = clashes[i];
+                r.ours.text = c.Ours;
+                r.theirs.text = c.Theirs;
+                r.oursKey.entry = c.OursEntry; r.oursKey.key = c.Key;
+                r.theirsKey.entry = c.TheirsEntry; r.theirsKey.key = c.Key;
+                y += ClashRowH;
+            }
+            string note = (count > ClashRowsMax ? $"And {count - ClashRowsMax} more (see the log). " : "")
+                + "Each key does both jobs. Click a key and press a new one to move it (Esc cancels).";
+            clashNote.text = note;
+            float nh = MenuKit.Height(clashNote, note, 408);
+            MenuKit.Move(clashNote.rectTransform, 16, y + 6, 408, nh);
+            y += 6 + nh + 12;
+            MenuKit.Move(clashBtnBg.rectTransform, 16, y, 408, 44);
+            y += 44 + 14;
+            clashPanel.rectTransform.sizeDelta = new Vector2(440, y);
+        }
 
         private static void BuildHideButton(Transform t)
         {
@@ -335,6 +501,7 @@ namespace NOWT.UI
             bool menuOn = !hidden;
             if (menuGroup.gameObject.activeSelf != menuOn) menuGroup.gameObject.SetActive(menuOn);
             if (infoPanel.gameObject.activeSelf != menuOn) infoPanel.gameObject.SetActive(menuOn);
+            PaintClashes(menuOn);
 
             // pick the selection first: changing it mid-layout drew two entries expanded for a frame
             for (int i = 0; i < entries.Count; i++)

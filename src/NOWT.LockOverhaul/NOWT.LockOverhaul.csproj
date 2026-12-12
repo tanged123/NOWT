@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Settings and references are in Directory.Build.props; this module also references NOWT.Core.
+       The lock tones play through Unity's audio, which the other modules don't use. -->
+  <ItemGroup>
+    <Reference Include="UnityEngine.AudioModule"><HintPath>$(ManagedDir)UnityEngine.AudioModule.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

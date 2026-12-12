@@ -52,13 +52,18 @@ namespace NOWT.MouseFlight
             return v;
         }
 
-        /// <summary>How far the thrust points down, 0..1 (nozzle/wing 30 deg -> 0, 75 deg -> 1); -1 if unknown.</summary>
+        /// <summary>
+        /// How far the thrust points down, 0..1: full hover from VTOL Hover Angle (45 deg) of nozzle / wing,
+        /// blending in over the 10 deg before it; -1 if unknown. It used to blend over 30-75 deg, so at 45 deg
+        /// two thirds of the jet logic (bank up to 90 deg toward the aim) was still flying a hovering aircraft.
+        /// </summary>
         private static float ThrustDown(VtolInfo v)
         {
+            float full = Mathf.Clamp(Plugin.Cfg.HoverAngle.Value, 15f, 90f);
             try
             {
-                if (v.Nozzle != null) return Mathf.InverseLerp(30f, 75f, v.Nozzle.GetNozzleAngle());
-                if (v.Wing != null) return Mathf.InverseLerp(30f, 75f, v.Wing.GetWingAngle());
+                if (v.Nozzle != null) return Mathf.InverseLerp(full - 10f, full, v.Nozzle.GetNozzleAngle());
+                if (v.Wing != null) return Mathf.InverseLerp(full - 10f, full, v.Wing.GetWingAngle());
             }
             catch { }
             return -1f;
@@ -123,6 +128,7 @@ namespace NOWT.MouseFlight
         public static void Apply(Aircraft ac, ControlInputs inputs)
         {
             var cfg = Plugin.Cfg;
+            AircraftSurvey.Live(ac);
             bool heli = ac.GetControlsFilter() is HeloControlsFilter;
             Gains g = heli ? cfg.Heli : cfg.Jet;
 
@@ -143,9 +149,40 @@ namespace NOWT.MouseFlight
             float yawRightRate = w.y;
             Osc osc = UpdateOsc(ac, rollRightRate, yawRightRate, !ManualControl);
 
+            // VTOL with the thrust pointing down: the wings aren't flying it, so pointing the nose at
+            // the aim just tips the lift-thrust over. Blend to hover control by how far down the
+            // nozzles / wings point (or, with no gauge, by low airspeed): hold position with small
+            // tilts, wings held level, turn with the yaw (below).
+            float hover = 0f;
+            if (!heli)
+            {
+                VtolInfo vi = Vtol(ac);
+                if (vi.Any)
+                {
+                    AircraftParameters ap = ac.GetAircraftParameters();
+                    float ts = ap != null && ap.takeoffSpeed > 1f ? ap.takeoffSpeed : 60f;
+                    float vFwd = Vector3.Dot(ac.rb.velocity, fwd);
+                    hover = ThrustDown(vi);
+                    if (hover < 0f)
+                        hover = 1f - Mathf.InverseLerp(0.5f * ts, 0.9f * ts, vFwd);
+                    else
+                        // Nozzles angled down but flying fast: the wings carry it, so fly it like a jet.
+                        hover *= 1f - Mathf.InverseLerp(0.8f * ts, 1.2f * ts, vFwd);
+                }
+            }
+            // The game's auto-hover holds the attitude itself: it adds its own pitch / roll corrections to
+            // ours (ControlsFilter.AutoHover) and sets the nozzles. Two controllers on the roll fought each
+            // other, and with the nozzles read under the hover angle ours flew it as a jet and banked toward
+            // the aim: barrel rolls. While it is on, it's a hover, and pitch / roll are left to the game (below).
+            bool gameHover = !heli && ac.IsAutoHoverEnabled();
+            if (gameHover) hover = 1f;
+
             // On the ground: low, or any wheel carrying weight (the game's own nosewheel test). The
             // height test alone misses tall-geared aircraft, which then got air control on the runway.
-            bool onGround = ac.radarAlt < ac.definition.spawnOffset.y + 1f || WeightOnWheels(ac);
+            // A hovering VTOL is on the ground only once a wheel carries weight: the height test switched
+            // the hover assist off a metre above the ground, just as it was landing.
+            bool wheels = WeightOnWheels(ac);
+            bool onGround = hover > 0f ? wheels : ac.radarAlt < ac.definition.spawnOffset.y + 1f || wheels;
             float bankErr;
             float pitchScale = 1f;
             float yawFade = 1f;
@@ -233,28 +270,7 @@ namespace NOWT.MouseFlight
                 }
             }
 
-            // VTOL with the thrust pointing down: the wings aren't flying it, so pointing the nose at
-            // the aim just tips the lift-thrust over. Blend to hover control by how far down the
-            // nozzles / wings point (or, with no gauge, by low airspeed): hold position with small
-            // tilts, turn with the yaw (below).
-            float hover = 0f;
-            if (!heli && !onGround)
-            {
-                VtolInfo vi = Vtol(ac);
-                if (vi.Any)
-                {
-                    AircraftParameters ap = ac.GetAircraftParameters();
-                    float ts = ap != null && ap.takeoffSpeed > 1f ? ap.takeoffSpeed : 60f;
-                    float vFwd = Vector3.Dot(ac.rb.velocity, fwd);
-                    hover = ThrustDown(vi);
-                    if (hover < 0f)
-                        hover = 1f - Mathf.InverseLerp(0.5f * ts, 0.9f * ts, vFwd);
-                    else
-                        // Nozzles angled down but flying fast: the wings carry it, so fly it like a jet.
-                        hover *= 1f - Mathf.InverseLerp(0.8f * ts, 1.2f * ts, vFwd);
-                }
-            }
-            if (hover <= 0f) { hoverPitchTrim = 0f; hoverBankTrim = 0f; }
+            if (hover <= 0f || onGround) { hoverPitchTrim = 0f; hoverBankTrim = 0f; }
             else
             {
                 float nosePitch = Mathf.Asin(Mathf.Clamp(fwd.y, -1f, 1f)) * Mathf.Rad2Deg;
@@ -388,11 +404,22 @@ namespace NOWT.MouseFlight
                 // Hovering: turn with the yaw (nozzle vectoring / reaction control), no banking into
                 // the turn. Rate command, not angle: the error asks for a turn rate (capped), and the
                 // yaw input steers the actual rate toward it. Vectoring answers with a lag, and the
-                // old angle-based gain overshot further each swing.
+                // old angle-based gain overshot further each swing. Full rudder is allowed: in a hover
+                // the yaw does all the turning.
                 float wantRate = Mathf.Clamp(yawErr * 1.2f, -cfg.HoverYawRate.Value, cfg.HoverYawRate.Value);
                 if (Mathf.Abs(yawErr) < 0.5f) wantRate = 0f;
-                float yawHover = Mathf.Clamp((wantRate - yawRightRate) * cfg.HoverYawGain.Value * osc.YawK, -0.6f, 0.6f);
+                float yawHover = Mathf.Clamp((wantRate - yawRightRate) * cfg.HoverYawGain.Value * osc.YawK, -1f, 1f);
                 yawRight = Mathf.Lerp(yawRight, yawHover, hover);
+
+                // Roll: hold the wings level (plus the small position-hold tilt) with much more damping
+                // than the jet gains have. Reaction control answers with a lag, and the jet's light
+                // damping let the roll build up until the aircraft tipped over. On the ground (a wheel
+                // carrying weight) only damp: the gear holds the attitude, and levelling against a slope
+                // or a bounce could tip it.
+                float bankCmd = onGround ? 0f : bankErr;
+                float rollHover = Mathf.Clamp(cfg.HoverRollP.Value * osc.RollK * bankCmd - cfg.HoverRollD.Value * rollRightRate, -1f, 1f);
+                rollRight = Mathf.Lerp(rollRight, rollHover, hover);
+                if (onGround) pitchUp = Mathf.Lerp(pitchUp, Mathf.Clamp(-g.PitchD.Value * noseUpRate, -0.3f, 0.3f), hover);
             }
 
             // Jets in forward flight: the instructor replaces everything above.
@@ -403,6 +430,9 @@ namespace NOWT.MouseFlight
                     out pitchUp, out rollRight, out yawRight);
                 finePitchI = 0f; fineYawI = 0f;
             }
+
+            // Auto-hover: the game levels and holds position; mouse aim only turns (yaw).
+            if (gameHover) { pitchUp = 0f; rollRight = 0f; }
 
             float pitch = -pitchUp * (cfg.InvertPitchOutput.Value ? -1f : 1f);
             float roll = rollRight * (cfg.InvertRollOutput.Value ? -1f : 1f);

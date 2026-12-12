@@ -4,5 +4,6 @@
     <InternalsVisibleTo Include="NOWT.UI" />
     <InternalsVisibleTo Include="NOWT.MouseFlight" />
     <InternalsVisibleTo Include="NOWT.Tweaks" />
+    <InternalsVisibleTo Include="NOWT.LockOverhaul" />
   </ItemGroup>
 </Project>

@@ -3,7 +3,7 @@ using System;
 namespace NOWT
 {
     /// <summary>
-    /// The arithmetic behind the HUD canvas, kept free of Unity types so it runs in the unit tests (tests/NOWT.Tests).
+    /// The arithmetic behind the HUD canvas.
     ///
     /// The HUD is designed on a 1920x1080 board. On any screen the canvas is scaled so that the whole board fits
     /// in both directions (Unity calls this "Expand"): a 16:9 screen shows exactly the board, a wider screen

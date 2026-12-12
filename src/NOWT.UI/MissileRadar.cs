@@ -30,6 +30,8 @@ namespace NOWT.UI
         private static readonly Vector2 Center = new Vector2(W / 2f, -(54 + Disc / 2f)); // from the card's top-left
 
         private readonly RectTransform root;
+        private readonly RectTransform scope; // our radar; hidden while CNO-EVIL's TSD shows
+        private readonly CnoTsdPanel cnoTsd;
         private readonly SlantCard header;
         private readonly TextMeshProUGUI line;
         private readonly Image rim;
@@ -48,6 +50,7 @@ namespace NOWT.UI
         private readonly List<Unit> pingStale = new List<Unit>();
         private readonly Strobe[] strobes = new Strobe[10];
         private Aircraft subscribed;
+        private IList<Unit> radarLocks = System.Array.Empty<Unit>(); // enemy radar locks on us (lock overhaul), this frame
 
         private class Ping { public float Time; public bool Detected, IsTarget, Air; }
 
@@ -125,6 +128,12 @@ namespace NOWT.UI
 
             for (int i = 0; i < strobes.Length; i++) strobes[i] = MakeStrobe(root);
             for (int i = 0; i < blips.Length; i++) blips[i] = MakeBlip(root);
+
+            // Everything above goes in one holder, so CNO-EVIL's TSD can take its place (same size, so nothing moves).
+            scope = Ui.Rect("Scope", root);
+            Ui.Fill(scope);
+            while (root.childCount > 1) root.GetChild(0).SetParent(scope, false);
+            cnoTsd = new CnoTsdPanel(root);
             root.gameObject.SetActive(false);
         }
 
@@ -179,6 +188,10 @@ namespace NOWT.UI
             if (root.gameObject.activeSelf != show) root.gameObject.SetActive(show);
             if (!show) return;
             KeepClearOfMinimap();
+            bool tsd = cnoTsd.Update(ac);
+            if (scope.gameObject.activeSelf == tsd) scope.gameObject.SetActive(!tsd);
+            if (tsd) return;
+            radarLocks = Bridge.RadarLocksOnMe(ac);
             DrawPings(ac);
             Draw();
         }
@@ -363,6 +376,7 @@ namespace NOWT.UI
                 any = true;
                 lockOn |= p.IsTarget;
             }
+            if (radarLocks.Count > 0) any = lockOn = true;
             rim.color = new Color(1f, 1f, 1f, 0.35f);
             string state = Ui.Hex(lockOn ? Ui.Orange : any ? Ui.Amber : Ui.CDim);
             Ui.SetText(line, Line(LabelHex, "0", "#FFFFFF73", any ? "RADAR" : "CLEAR", state, lockOn ? "LOCK" : any ? "PING" : "", LabelHex));
@@ -379,7 +393,7 @@ namespace NOWT.UI
                 Ping p = kv.Value;
                 float age = Time.time - p.Time;
                 if (u == null || u.disabled || age > PingLife) { pingStale.Add(u); continue; }
-                if (used >= strobes.Length) continue;
+                if (used >= strobes.Length || radarLocks.Contains(u)) continue; // a locked emitter gets the lock strobe below
 
                 Vector3 rel = u.GlobalPosition() - ac.GlobalPosition();
                 float bearing = Mathf.DeltaAngle(noseYaw, Mathf.Atan2(rel.x, rel.z) * Mathf.Rad2Deg);
@@ -395,6 +409,24 @@ namespace NOWT.UI
                 Ui.SetText(s.Tag, p.Air ? "A" : "G");
             }
             foreach (Unit u in pingStale) pings.Remove(u);
+
+            // Radar locks on us: pulsing orange strobes toward each plane holding one, tagged L.
+            float pulse = 0.45f + 0.55f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * Mathf.PI * 3f));
+            foreach (Unit u in radarLocks)
+            {
+                if (u == null || used >= strobes.Length) continue;
+                Vector3 rel = u.GlobalPosition() - ac.GlobalPosition();
+                float bearing = Mathf.DeltaAngle(noseYaw, Mathf.Atan2(rel.x, rel.z) * Mathf.Rad2Deg);
+                Strobe s = strobes[used++];
+                if (!s.Pivot.gameObject.activeSelf) s.Pivot.gameObject.SetActive(true);
+                s.Pivot.localEulerAngles = new Vector3(0, 0, -bearing);
+                s.Tag.rectTransform.localEulerAngles = new Vector3(0, 0, bearing);
+                Color c = Ui.Orange;
+                c.a = pulse;
+                s.Bar.color = c;
+                s.Tag.color = c;
+                Ui.SetText(s.Tag, "L");
+            }
             for (int i = used; i < strobes.Length; i++)
                 if (strobes[i].Pivot.gameObject.activeSelf) strobes[i].Pivot.gameObject.SetActive(false);
         }

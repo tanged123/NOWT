@@ -13,7 +13,7 @@ All keys can be changed in the settings (`BepInEx\config\nowt.*.cfg`, or F1 in g
 | F8 | Turn mouse aim on / off |
 | Hold C | Free look (look around without moving the aim) |
 | Hold Right Mouse | Zoom |
-| Mouse Wheel | Throttle up / down |
+| Mouse Wheel | Throttle up / down in steps (each direction can be rebound to a key, a mouse button or the other wheel direction) |
 | Hold Left Shift | Afterburner |
 | Pitch / roll / yaw keys or stick | Fly manually while held; mouse aim takes over again on release |
 | F10 | Start / stop recording flight telemetry |
@@ -33,6 +33,18 @@ All keys can be changed in the settings (`BepInEx\config\nowt.*.cfg`, or F1 in g
 | Hold lock button | Drop all locks |
 | Esc | Go back one step in menus |
 | Mouse Wheel / Left-drag on the big map | Zoom / pan the map (when the game's binds are missing) |
+
+### Missile locks (NOWT-LockOverhaul)
+Heat-seeking and radar missiles need a lock before they fire. Delete `NOWT.LockOverhaul.dll` to keep the game's own firing.
+
+| Control | Action |
+|---|---|
+| Fire | Start a lock on a target inside the seeker circle (heat: the target you selected, else the one nearest the nose; radar: only the target you selected) |
+| Fire again once locked | Launch (the lock stays for the next missile) |
+| Hold 1 | Narrow the seeker circle to pick one plane out of a crowd |
+
+Flares throw a heat lock off for a moment (firing then wastes the missile), low targets are harder to lock, and
+enemy radar locks on you show on the missile radar.
 
 ## Screen shapes (ultrawide, 16:10, 4:3)
 

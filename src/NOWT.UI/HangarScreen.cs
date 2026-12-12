@@ -20,7 +20,7 @@ namespace NOWT.UI
     /// rules. Texts (value, payload, weights, P/W, RCS, funds...) are read from the game's own labels.
     /// The game's pop-ups (donate panel, no-hangars notice, reserve notice) stay visible.
     /// </summary>
-    internal static class HangarScreen
+    internal static partial class HangarScreen
     {
         internal static AircraftSelectionMenu menu;
         private static float nextFlyCheck;
@@ -68,7 +68,15 @@ namespace NOWT.UI
 
         private static TextMeshProUGUI callsign, rankChipText, funds, spawnName, title, about, factionName, escState;
         private static Image rankChip, escFill, escMarker, escChip;
-        private static RectTransform rosterCard, aboutBox, statsCard, escBar;
+        private static RectTransform rosterContent;
+        private static ScrollRect rosterScroll;
+        private static TMP_InputField rosterSearch;
+        private static TextMeshProUGUI rosterEmpty;
+        private static string rosterQuery = "";
+        private const float RosterY = 208f; // below the search field (164 + 36 + 8)
+        private const int MaxRosterRows = 7; // card height stops here (room left for About above the loadout row); the rest scrolls
+        private static RectTransform rosterCard, aboutBox, statsCard, escBar, statsLower, acquireCard;
+        private static float statsLowerY, statsBaseH;
         private static readonly TextMeshProUGUI[] factionVals = new TextMeshProUGUI[3];
         private static TextMeshProUGUI valueVal, payloadVal, fuelPct, fuelKg, totalVal, pwLabel, pwVal, rcsVal;
         private static Image fuelFill, fuelThumb;
@@ -121,9 +129,28 @@ namespace NOWT.UI
             public RectTransform rt;
             public Image bg, bar, chip;
             public TextMeshProUGUI name, qty, price;
+            public GameObject optPart, headPart;
+            public TextMeshProUGUI headLabel, headCount;
+            public Image headRule;
             public Hit hit;
             public int option;
         }
+
+        /// <summary>One line of the open list: an option of the game's dropdown, or (option -1) a group heading.</summary>
+        private struct Entry { public int option; public string head; public int count; }
+        private static readonly List<Entry> entries = new List<Entry>();
+        private const float HeadH = 24f;
+
+        // hover card: the hovered weapon's details beside the list (design: hangar canvas, weapon list artboard)
+        private const float CardW = 300f, CardStatsH = 288f, CardGap = 16f;
+        private static float cardH = CardStatsH;
+        private static RectTransform card;
+        private static TextMeshProUGUI cardName, cardChipText, cardDesc;
+        private static GameObject cardDescRule;
+        private static Image cardChip, cardIcon;
+        private static readonly TextMeshProUGUI[] cardVals = new TextMeshProUGUI[6];
+        private static WeaponMount cardFor;
+        private static readonly string[] CardLabels = { "RANGE", "COST / ROUND", "AP", "HE", "RCS", "MASS / ROUND" };
 
         /// <summary>Hover and click for any of the screen's controls.</summary>
         private class Hit : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
@@ -135,16 +162,18 @@ namespace NOWT.UI
             public void OnPointerClick(PointerEventData e) { if (e.button == PointerEventData.InputButton.Left) click?.Invoke(); }
         }
 
-        /// <summary>Fuel slider: drag anywhere on the track sets the game's own fuel slider.</summary>
-        private class FuelDrag : MonoBehaviour, IPointerDownHandler, IDragHandler
+        /// <summary>A slider track (fuel, countermeasures): drag anywhere on it to set 0..1 along it.</summary>
+        private class TrackDrag : MonoBehaviour, IPointerDownHandler, IDragHandler
         {
+            public RectTransform track;
+            public Action<float> set;
             public void OnPointerDown(PointerEventData e) => Set(e);
             public void OnDrag(PointerEventData e) => Set(e);
             private void Set(PointerEventData e)
             {
-                if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(fuelTrack, e.position, e.pressEventCamera, out Vector2 p)) return;
-                Rect r = fuelTrack.rect;
-                SetFuel(Mathf.Clamp01((p.x - r.xMin) / r.width));
+                if (track == null || !RectTransformUtility.ScreenPointToLocalPointInRectangle(track, e.position, e.pressEventCamera, out Vector2 p)) return;
+                Rect r = track.rect;
+                set?.Invoke(Mathf.Clamp01((p.x - r.xMin) / r.width));
             }
         }
 
@@ -187,6 +216,7 @@ namespace NOWT.UI
         {
             Visible = false;
             CloseList();
+            if (rosterSearch != null && rosterSearch.isFocused) rosterSearch.DeactivateInputField();
             RestoreGameMenu();
             if (root != null) root.SetActive(false);
         }
@@ -308,7 +338,7 @@ namespace NOWT.UI
             // description, grows to fit
             Ui.SetText(about, Txt(menu, "info"));
             float aboutH = Mathf.Max(180f, about.GetPreferredValues(about.text, 292f, 0f).y + 24f);
-            aboutBox.anchoredPosition = new Vector2(ColX, -(rosterCard.sizeDelta.y + 164f + 16f));
+            aboutBox.anchoredPosition = new Vector2(ColX, -(rosterCard.sizeDelta.y + RosterY + 16f));
             aboutBox.sizeDelta = new Vector2(ColW, aboutH);
 
             // faction
@@ -333,6 +363,7 @@ namespace NOWT.UI
             float f = slider != null ? Mathf.InverseLerp(slider.minValue, slider.maxValue, slider.value) : 0f;
             fuelFill.rectTransform.sizeDelta = new Vector2(fuelTrack.rect.width * f, 6f);
             fuelThumb.rectTransform.anchoredPosition = new Vector2(fuelTrack.rect.width * f, 0f);
+            LayoutStats(DrawCountermeasures(loadout));
 
             // buy / sell / requisition
             if (selected != null)
@@ -376,10 +407,8 @@ namespace NOWT.UI
             // loadout
             DrawSlots(loadout);
             if (openSlot >= 0) DrawList();
-            if (openSlot >= 0 && Input.mouseScrollDelta.y != 0f && optNames.Count > MaxOptRows)
-            {
-                listScroll = Mathf.Clamp(listScroll - (int)Mathf.Sign(Input.mouseScrollDelta.y), 0, optNames.Count - MaxOptRows);
-            }
+            if (openSlot >= 0 && Input.mouseScrollDelta.y != 0f)
+                listScroll = Mathf.Clamp(listScroll - (int)Mathf.Sign(Input.mouseScrollDelta.y), 0, MaxListScroll());
         }
 
         private static void DrawEscalation()
@@ -408,18 +437,31 @@ namespace NOWT.UI
         {
             var buttons = F<List<AircraftSelectionButton>>(inv, "listAircraftButtons");
             int n = buttons?.Count ?? 0;
-            int rows = Mathf.Max(1, Mathf.CeilToInt(n / 5f));
+            int shownCount = 0;
+            for (int i = 0; i < n; i++)
+            {
+                AircraftDefinition d = buttons[i] != null ? buttons[i].definition : null;
+                if (d != null && Matches(d)) shownCount++;
+            }
+            bool none = shownCount == 0 && n > 0;
+            if (rosterEmpty.gameObject.activeSelf != none) rosterEmpty.gameObject.SetActive(none);
+            int rows = Mathf.Max(1, Mathf.CeilToInt(shownCount / 5f));
+            int shown = Mathf.Min(rows, MaxRosterRows);
             float gridH = rows * TileS + (rows - 1) * TileGap;
-            rosterCard.sizeDelta = new Vector2(ColW, gridH + 20f);
-            float gridW = 5 * TileS + 4 * TileGap, x0 = (ColW - gridW) / 2f;
+            rosterCard.sizeDelta = new Vector2(ColW, shown * TileS + (shown - 1) * TileGap + 20f);
+            rosterContent.sizeDelta = new Vector2(ColW, gridH + 20f);
+            bool scrolls = rows > MaxRosterRows;
+            float gridW = 5 * TileS + 4 * TileGap, x0 = (ColW - (scrolls ? 10f : 0f) - gridW) / 2f; // room for the scroll bar
+            int slot = 0;
             for (int i = 0; i < n; i++)
             {
                 if (i >= tiles.Count) tiles.Add(MakeTile(i));
                 Tile t = tiles[i];
                 AircraftDefinition def = buttons[i] != null ? buttons[i].definition : null;
-                if (def == null) { t.rt.gameObject.SetActive(false); continue; }
+                if (def == null || !Matches(def)) { if (t.rt.gameObject.activeSelf) t.rt.gameObject.SetActive(false); continue; }
                 if (!t.rt.gameObject.activeSelf) t.rt.gameObject.SetActive(true);
-                t.rt.anchoredPosition = new Vector2(x0 + (i % 5) * (TileS + TileGap), -(10f + (i / 5) * (TileS + TileGap)));
+                t.rt.anchoredPosition = new Vector2(x0 + (slot % 5) * (TileS + TileGap), -(10f + (slot / 5) * (TileS + TileGap)));
+                slot++;
                 if (t.def != def)
                 {
                     t.def = def;
@@ -460,6 +502,14 @@ namespace NOWT.UI
             }
             for (int i = n; i < tiles.Count; i++)
                 if (tiles[i].rt.gameObject.activeSelf) tiles[i].rt.gameObject.SetActive(false);
+        }
+
+        /// <summary>Search: the typed text anywhere in the aircraft's code (F-4E) or name, any case.</summary>
+        private static bool Matches(AircraftDefinition d)
+        {
+            if (rosterQuery.Length == 0) return true;
+            return (d.code != null && d.code.IndexOf(rosterQuery, StringComparison.OrdinalIgnoreCase) >= 0)
+                || (d.unitName != null && d.unitName.IndexOf(rosterQuery, StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
         private static void ClickTile(Tile t)
@@ -533,9 +583,9 @@ namespace NOWT.UI
             TMP_Dropdown dd = SlotDropdown(i);
             if (dd == null || (i > 0 && !dd.interactable) || dd.options.Count == 0) return;
             openSlot = i;
-            listScroll = 0;
-            int cur = dd.value;
-            if (dd.options.Count > MaxOptRows) listScroll = Mathf.Clamp(cur - MaxOptRows / 2, 0, dd.options.Count - MaxOptRows);
+            BuildEntries(dd);
+            int cur = entries.FindIndex(e => e.option == dd.value);
+            listScroll = Mathf.Clamp(cur - MaxOptRows / 2, 0, MaxListScroll()); // the fitted weapon roughly mid-list
             listRoot.gameObject.SetActive(true);
             listBlocker.gameObject.SetActive(true);
             DrawList();
@@ -547,6 +597,7 @@ namespace NOWT.UI
             openSlot = -1;
             if (listRoot != null) listRoot.gameObject.SetActive(false);
             if (listBlocker != null) listBlocker.gameObject.SetActive(false);
+            if (card != null) card.gameObject.SetActive(false);
         }
 
         private static readonly Regex Multi = new Regex(@"^(.*?)\s*[x×]\s*(\d+)$", RegexOptions.IgnoreCase);
@@ -571,8 +622,9 @@ namespace NOWT.UI
             bool weapons = openSlot > 0;
             optNames.Clear();
             foreach (TMP_Dropdown.OptionData o in dd.options) optNames.Add(o.text);
-            int shown = Mathf.Min(optNames.Count, MaxOptRows);
-            listScroll = Mathf.Clamp(listScroll, 0, Mathf.Max(0, optNames.Count - shown));
+            BuildEntries(dd);
+            float viewH = ListViewH();
+            listScroll = Mathf.Clamp(listScroll, 0, MaxListScroll());
 
             Ui.SetText(listHeadName, weapons ? "<cspace=0.08em>WEAPON</cspace>" : "<cspace=0.08em>LIVERY</cspace>");
             Ui.SetText(listHeadQty, weapons ? "<cspace=0.08em>QTY</cspace>" : "");
@@ -584,7 +636,7 @@ namespace NOWT.UI
                 var set = F<HardpointSet>(slots[openSlot].sel, "hardpointSet");
                 if (set != null && set.hardpoints != null) hardpoints = Mathf.Max(set.hardpoints.Count, 1);
             }
-            float h = ListHeadH + 8f + shown * OptH;
+            float h = ListHeadH + 8f + viewH;
             Slot s = slots[openSlot];
             float cx = SlotsX + s.rt.anchoredPosition.x + s.rt.sizeDelta.x / 2f;
             float canvasW = Mathf.Max(1920f, ((RectTransform)root.transform).rect.width);
@@ -592,13 +644,35 @@ namespace NOWT.UI
             listRoot.anchoredPosition = new Vector2(left, -(SlotsY - 10f - h));
             listRoot.sizeDelta = new Vector2(ListW, h);
 
-            for (int r = 0; r < shown; r++)
+            listRows.sizeDelta = new Vector2(ListW, viewH);
+            int r = 0;
+            float y = 0f;
+            for (int e = listScroll; e < entries.Count && y < viewH; e++, r++)
             {
                 if (r >= optRows.Count) optRows.Add(MakeOptRow(r));
                 OptRow row = optRows[r];
                 if (!row.rt.gameObject.activeSelf) row.rt.gameObject.SetActive(true);
-                int o = listScroll + r;
-                row.option = o;
+                Entry en = entries[e];
+                float rowH = en.option < 0 ? HeadH : OptH;
+                row.rt.anchoredPosition = new Vector2(0f, -y);
+                row.rt.sizeDelta = new Vector2(ListW, rowH);
+                y += rowH;
+                row.option = en.option;
+                bool isHead = en.option < 0;
+                if (row.headPart.activeSelf != isHead) row.headPart.SetActive(isHead);
+                if (row.optPart.activeSelf == isHead) row.optPart.SetActive(!isHead);
+                if (isHead)
+                {
+                    Ui.SetText(row.headLabel, $"<cspace=0.1em>{en.head}</cspace>");
+                    Ui.SetText(row.headCount, en.count.ToString());
+                    float x0 = 14f + row.headLabel.GetPreferredValues(row.headLabel.text).x + 10f;
+                    float x1 = ListW - 12f - row.headCount.GetPreferredValues(row.headCount.text).x - 10f;
+                    row.headRule.rectTransform.anchoredPosition = new Vector2(x0, -HeadH / 2f);
+                    row.headRule.rectTransform.sizeDelta = new Vector2(Mathf.Max(0f, x1 - x0), 1f);
+                    row.bg.color = new Color32(0x1B, 0x21, 0x27, 255); // opaque: covers the column lines
+                    continue;
+                }
+                int o = en.option;
                 Split(optNames[o], weapons, out string name, out string qty);
                 bool fitted = o == dd.value;
                 Ui.SetText(row.name, name);
@@ -611,8 +685,243 @@ namespace NOWT.UI
                 row.bg.color = fitted ? new Color(1f, 181 / 255f, 71 / 255f, 0.14f) : row.hit.hover ? new Color(1, 1, 1, 0.10f) : Color.clear;
                 row.bar.color = fitted ? Ui.Amber : row.hit.hover ? Blue : Color.clear;
             }
-            for (int r = shown; r < optRows.Count; r++)
+            for (; r < optRows.Count; r++)
                 if (optRows[r].rt.gameObject.activeSelf) optRows[r].rt.gameObject.SetActive(false);
+            DrawCard(weapons, left, h);
+        }
+
+        // ---------- hover card ----------
+
+        private static WeaponMount MountAt(int option)
+        {
+            if (openSlot < 1 || openSlot >= slots.Count || slots[openSlot].sel == null) return null;
+            var list = F<IList>(slots[openSlot].sel, "dropdownOptions");
+            if (list == null || option < 0 || option >= list.Count) return null;
+            object tuple = list[option];
+            return tuple?.GetType().GetField("Item2")?.GetValue(tuple) as WeaponMount;
+        }
+
+        /// <summary>
+        /// The card beside the list for the weapon row under the pointer: top level with the row, right of the list
+        /// (left when there's no room). Read from the row's hover state every frame, so it follows scrolling.
+        /// </summary>
+        private static void DrawCard(bool weapons, float listLeft, float listH)
+        {
+            OptRow hovered = null;
+            if (weapons)
+                foreach (OptRow row in optRows)
+                    if (row.rt.gameObject.activeSelf && row.option >= 0 && row.hit.hover) { hovered = row; break; }
+            WeaponMount m = hovered != null ? MountAt(hovered.option) : null;
+            if (m == null || m.info == null) { if (card.gameObject.activeSelf) card.gameObject.SetActive(false); return; }
+            if (!card.gameObject.activeSelf) card.gameObject.SetActive(true);
+            if (cardFor != m) { cardFor = m; FillCard(m); }
+
+            float canvasW = Mathf.Max(1920f, ((RectTransform)root.transform).rect.width);
+            float x = listLeft + ListW + CardGap;
+            if (x + CardW > canvasW - 8f) x = listLeft - CardGap - CardW;
+            float listTop = SlotsY - 10f - listH;
+            float y = listTop + ListHeadH + 4f - hovered.rt.anchoredPosition.y;
+            y = Mathf.Clamp(y, 8f, SlotsY - 10f - cardH);
+            card.anchoredPosition = new Vector2(x, -y);
+        }
+
+        private static void FillCard(WeaponMount m)
+        {
+            WeaponInfo info = m.info;
+            string name = !string.IsNullOrEmpty(info.weaponName) ? info.weaponName : m.mountName;
+            Ui.SetText(cardName, name);
+            string g = GroupOf(m) ?? "OTHER";
+            Ui.SetText(cardChipText, $"<cspace=0.08em>{g}</cspace>");
+            float cw = cardChipText.GetPreferredValues(cardChipText.text).x + 12f;
+            cardChip.rectTransform.sizeDelta = new Vector2(cw, 18f);
+            cardChip.rectTransform.anchoredPosition = new Vector2(CardW - 12f - cw, -11f);
+            cardName.rectTransform.sizeDelta = new Vector2(CardW - 18f - 12f - cw - 10f, 40f);
+
+            cardIcon.sprite = info.weaponIcon;
+            cardIcon.enabled = info.weaponIcon != null;
+
+            // the same sources as the game's own weapon card (AircraftSelectionMenu): the missile prefab when there
+            // is one, else the WeaponInfo; cargo and troops have no figures
+            string[] v = { "-", "-", "-", "-", "-", "-" };
+            try
+            {
+                if (!(info.cargo || info.troops || m.Cargo || m.Troops))
+                {
+                    Missile missile = info.weaponPrefab != null ? info.weaponPrefab.GetComponent<Missile>() : null;
+                    if (info.targetRequirements.maxRange > 0f) v[0] = UnitConverter.DistanceReading(info.targetRequirements.maxRange);
+                    if (info.costPerRound > 0f) v[1] = UnitConverter.ValueReading(info.costPerRound);
+                    float ap = missile != null ? missile.GetPierce() : info.pierceDamage;
+                    float he = missile != null ? missile.GetYield() : info.blastDamage;
+                    v[2] = ap.ToString("0.#");
+                    v[3] = UnitConverter.YieldReading(he);
+                    if (missile != null && missile.definition != null) v[4] = missile.definition.radarSize.ToString("0.0###");
+                    if (info.massPerRound > 0f) v[5] = UnitConverter.WeightReading(info.massPerRound);
+                }
+            }
+            catch (Exception e) { Plugin.Log.LogWarning($"Hangar: weapon card for {m.name}: {e.Message}"); }
+            for (int i = 0; i < 6; i++) Ui.SetText(cardVals[i], v[i]);
+
+            // the description (the line the game shows in the About panel), under the figures; the card grows to fit
+            string desc = info.description?.Trim() ?? "";
+            Ui.SetText(cardDesc, desc);
+            bool hasDesc = desc.Length > 0;
+            cardDesc.gameObject.SetActive(hasDesc);
+            cardDescRule.SetActive(hasDesc);
+            float descH = hasDesc ? Mathf.Ceil(cardDesc.GetPreferredValues(desc, CardW - 32f, 0f).y) : 0f;
+            cardDesc.rectTransform.sizeDelta = new Vector2(CardW - 32f, descH);
+            cardH = hasDesc ? CardStatsH + 12f + descH + 14f : CardStatsH;
+            card.sizeDelta = new Vector2(CardW, cardH);
+        }
+
+        private static void BuildCard(Transform t)
+        {
+            Image bg = Box(t, "WeaponCard", 0, 0, CardW, CardStatsH, new Color(14 / 255f, 18 / 255f, 22 / 255f, 0.96f));
+            card = bg.rectTransform;
+            var cg = card.gameObject.AddComponent<CanvasGroup>();
+            cg.blocksRaycasts = false; // never takes the pointer off the list
+            cg.interactable = false;
+            Image tick = Ui.Image(card, "Tick", Blue); // full height, whatever the card grows to
+            tick.rectTransform.anchorMin = Vector2.zero;
+            tick.rectTransform.anchorMax = new Vector2(0, 1);
+            tick.rectTransform.pivot = new Vector2(0, 0.5f);
+            tick.rectTransform.offsetMin = Vector2.zero;
+            tick.rectTransform.offsetMax = new Vector2(4, 0);
+            cardName = Text(card, "Name", 21, Ui.CText, TextAlignmentOptions.MidlineLeft, 18, 0, CardW - 120, 40);
+            cardName.enableWordWrapping = false;
+            cardName.overflowMode = TextOverflowModes.Ellipsis;
+            cardChip = Box(card, "Chip", CardW - 60, 11, 48, 18, Blue.WithAlphaC(0.18f));
+            cardChipText = Text(cardChip.rectTransform, "T", 11, Blue, TextAlignmentOptions.Center, 0, 0, 0, 0);
+            Ui.Fill(cardChipText.rectTransform);
+            Box(card, "Rule1", 4, 40, CardW - 4, 1, Line);
+            Image iconBg = Box(card, "IconArea", 4, 41, CardW - 4, 92, new Color(1, 1, 1, 0.03f));
+            cardIcon = Ui.Image(iconBg.rectTransform, "Icon", Body);
+            cardIcon.preserveAspect = true;
+            Ui.Fill(cardIcon.rectTransform, 30, 14, 30, 14);
+            Box(card, "Rule2", 4, 133, CardW - 4, 1, Line);
+            float colW = (CardW - 18f - 14f - 12f) / 2f;
+            for (int i = 0; i < 6; i++)
+            {
+                float x = 18f + (i % 2) * (colW + 12f), y = 146f + (i / 2) * 46f;
+                var label = Text(card, "L" + i, 10, Ui.CDim, TextAlignmentOptions.TopLeft, x, y, colW, 14);
+                label.text = $"<cspace=0.08em>{CardLabels[i]}</cspace>";
+                cardVals[i] = Text(card, "V" + i, 17, Ui.CText, TextAlignmentOptions.TopLeft, x, y + 16f, colW, 22);
+                cardVals[i].enableWordWrapping = false;
+            }
+            cardDescRule = Box(card, "Rule3", 4, CardStatsH, CardW - 4, 1, Line).gameObject;
+            cardDesc = Text(card, "Desc", 15, Body, TextAlignmentOptions.TopLeft, 18, CardStatsH + 12f, CardW - 32f, 20, bold: false);
+            cardDesc.enableWordWrapping = true;
+            cardDesc.overflowMode = TextOverflowModes.Overflow;
+            Ui.Border(card, Line, 1f);
+            card.gameObject.SetActive(false);
+        }
+
+        // ---------- grouping the open list by guidance ----------
+
+        // Headings in this order; a label a mod invents goes after these (A-Z), then OTHER last.
+        private static readonly string[] GroupOrder = { "IR", "ARH", "SARH", "ARAD", "LASER", "OPTICAL", "INS", "GUN", "ENERGY", "POD", "CARGO" };
+        private static readonly Dictionary<WeaponMount, string> groupCache = new Dictionary<WeaponMount, string>();
+
+        /// <summary>
+        /// The heading a mount goes under: the guidance label the game itself shows on the weapon card
+        /// (AircraftSelectionMenu: the seeker's GetSeekerType(), or Gun / Laser without a missile prefab), so modded
+        /// weapons sort by what their seeker reports. Jammers, radar and countermeasure pods, drop tanks and other
+        /// non-firing stores go under POD; the energy weapons under ENERGY (the game calls them "Laser" too).
+        /// </summary>
+        private static string GroupOf(WeaponMount m)
+        {
+            if (m == null) return null;
+            if (groupCache.TryGetValue(m, out string g)) return g;
+            g = "OTHER";
+            try
+            {
+                WeaponInfo info = m.info;
+                if (m.Cargo || m.Troops || (info != null && (info.cargo || info.troops))) g = "CARGO";
+                else if (m.radar || m.countermeasure || (info != null && info.jammer)) g = "POD";
+                else if (info == null) g = "OTHER";
+                else if (info.weaponPrefab == null) g = info.energy ? "ENERGY" : info.gun ? "GUN" : "POD";
+                else
+                {
+                    var seeker = info.weaponPrefab.GetComponent<MissileSeeker>();
+                    string s = seeker != null ? seeker.GetSeekerType() : null;
+                    if (!string.IsNullOrWhiteSpace(s))
+                    {
+                        s = s.Trim().ToUpperInvariant();
+                        g = s.StartsWith("INS") ? "INS" : s; // "INS / Opt." (cruise missiles) with the INS ones
+                    }
+                }
+            }
+            catch (Exception e) { Plugin.Log.LogWarning($"Hangar: weapon group for {m.name}: {e.Message}"); }
+            groupCache[m] = g;
+            return g;
+        }
+
+        private static int GroupRank(string g)
+        {
+            int i = Array.IndexOf(GroupOrder, g);
+            if (i >= 0) return i;
+            return g == "OTHER" ? 1000 : 500; // unknown labels between the known ones and OTHER
+        }
+
+        /// <summary>
+        /// The open list as shown: options that are no weapon (Empty, "different values") first with no heading,
+        /// then one heading per group that has weapons here, each followed by its weapons in the game's own A-Z
+        /// order. The livery list, or a list the game's option data doesn't match, stays as the game has it.
+        /// </summary>
+        private static void BuildEntries(TMP_Dropdown dd)
+        {
+            entries.Clear();
+            int n = dd.options.Count;
+            IList mounts = openSlot > 0 && openSlot < slots.Count && slots[openSlot].sel != null
+                ? F<IList>(slots[openSlot].sel, "dropdownOptions") : null;
+            if (mounts == null || mounts.Count != n)
+            {
+                for (int i = 0; i < n; i++) entries.Add(new Entry { option = i });
+                return;
+            }
+            var grouped = new List<(int rank, string group, int option)>();
+            for (int i = 0; i < n; i++)
+            {
+                object tuple = mounts[i];
+                var mount = tuple?.GetType().GetField("Item2")?.GetValue(tuple) as WeaponMount;
+                string g = GroupOf(mount);
+                if (g == null) entries.Add(new Entry { option = i });
+                else grouped.Add((GroupRank(g), g, i));
+            }
+            grouped.Sort((a, b) =>
+            {
+                int c = a.rank.CompareTo(b.rank);
+                if (c == 0) c = string.CompareOrdinal(a.group, b.group);
+                return c != 0 ? c : a.option.CompareTo(b.option);
+            });
+            for (int k = 0; k < grouped.Count; k++)
+            {
+                if (k == 0 || grouped[k].group != grouped[k - 1].group)
+                {
+                    int count = 0;
+                    for (int j = k; j < grouped.Count && grouped[j].group == grouped[k].group; j++) count++;
+                    entries.Add(new Entry { option = -1, head = grouped[k].group, count = count });
+                }
+                entries.Add(new Entry { option = grouped[k].option });
+            }
+        }
+
+        private static float EntryH(int e) => entries[e].option < 0 ? HeadH : OptH;
+
+        /// <summary>Height of the list's rows area: everything, or MaxOptRows options' worth (then it scrolls).</summary>
+        private static float ListViewH()
+        {
+            float all = 0f;
+            for (int e = 0; e < entries.Count; e++) all += EntryH(e);
+            return Mathf.Min(all, MaxOptRows * OptH);
+        }
+
+        /// <summary>Furthest scroll (first entry shown) that still fills the list to the bottom.</summary>
+        private static int MaxListScroll()
+        {
+            float view = ListViewH(), fromEnd = 0f;
+            int s = entries.Count;
+            while (s > 0 && fromEnd + EntryH(s - 1) <= view + 0.01f) { fromEnd += EntryH(s - 1); s--; }
+            return Mathf.Min(s, Mathf.Max(0, entries.Count - 1));
         }
 
         /// <summary>
@@ -637,17 +946,6 @@ namespace NOWT.UI
             if (dd == null || option < 0 || option >= dd.options.Count) return;
             if (dd.value != option) dd.value = option; // fires the game's own change handler
             if (slot == 0) F<LoadoutSelector>(menu, "loadoutSelector")?.SelectLivery();
-        }
-
-        /// <summary>Hovering a weapon shows its description in the About box, as the game does.</summary>
-        private static void HoverOption(int option)
-        {
-            if (openSlot < 1 || openSlot >= slots.Count || slots[openSlot].sel == null) return;
-            var list = F<IList>(slots[openSlot].sel, "dropdownOptions");
-            if (list == null || option < 0 || option >= list.Count) return;
-            object tuple = list[option];
-            var mount = tuple?.GetType().GetField("Item2")?.GetValue(tuple) as WeaponMount;
-            ShowMountInfo(mount);
         }
 
         private static void ShowMountInfo(WeaponMount mount)
@@ -812,14 +1110,77 @@ namespace NOWT.UI
 
         private static void BuildRoster(Transform t)
         {
-            Image card = Box(t, "Roster", ColX, 164, ColW, 236, Panel);
+            // search field above the tiles (design: hangar canvas, HangarScreen artboard)
+            rosterSearch = MenuKit.Field(t, ColX, 164, ColW, 36, "Search aircraft");
+            rosterSearch.pointSize = 18;
+            ((TextMeshProUGUI)rosterSearch.placeholder).fontSize = 18;
+            ((TextMeshProUGUI)rosterSearch.placeholder).color = Dim;
+            Ui.Fill((RectTransform)rosterSearch.textViewport, 38, 4, 12, 4);
+            rosterSearch.onValueChanged.AddListener(s =>
+            {
+                rosterQuery = (s ?? "").Trim();
+                if (rosterScroll != null) rosterScroll.verticalNormalizedPosition = 1f;
+            });
+            // magnifier: ring from four bars plus a handle
+            RectTransform mag = TL(rosterSearch.transform, "Magnifier", 12, 10, 16, 16);
+            Box(mag, "T", 3, 1, 7, 2, Dim);
+            Box(mag, "B", 3, 10, 7, 2, Dim);
+            Box(mag, "L", 1, 3, 2, 7, Dim);
+            Box(mag, "R", 10, 3, 2, 7, Dim);
+            Image handle0 = Box(mag, "Handle", 10.5f, 11f, 6, 2.2f, Dim);
+            handle0.rectTransform.pivot = new Vector2(0, 0.5f);
+            handle0.rectTransform.localEulerAngles = new Vector3(0, 0, -45f);
+
+            Image card = Box(t, "Roster", ColX, RosterY, ColW, 236, Panel);
             rosterCard = card.rectTransform;
+            rosterEmpty = Text(rosterCard, "NoMatch", 16, Dim, TextAlignmentOptions.Center, 0, 0, ColW, 88);
+            rosterEmpty.text = "No aircraft match";
+
+            // Fixed-height card (MaxRosterRows); modded aircraft lists scroll with the wheel or the bar.
+            Image vp = Ui.Image(rosterCard, "Viewport", Color.clear);
+            vp.raycastTarget = true; // wheel works over the gaps between tiles too
+            Ui.Fill(vp.rectTransform);
+            vp.gameObject.AddComponent<RectMask2D>();
+            rosterContent = TL(vp.transform, "Tiles", 0, 0, ColW, 0);
+
+            Image track = Ui.Image(rosterCard, "Scrollbar", new Color(1f, 1f, 1f, 0.08f));
+            track.raycastTarget = true;
+            RectTransform tr = track.rectTransform;
+            tr.anchorMin = new Vector2(1, 0);
+            tr.anchorMax = new Vector2(1, 1);
+            tr.pivot = new Vector2(1, 0.5f);
+            tr.offsetMin = new Vector2(-9, 10);
+            tr.offsetMax = new Vector2(-4, -10);
+            Image handle = Ui.Image(tr, "Handle", Dim.WithAlphaC(0.7f));
+            handle.raycastTarget = true;
+            Ui.Fill(handle.rectTransform);
+            var bar = track.gameObject.AddComponent<Scrollbar>();
+            bar.handleRect = handle.rectTransform;
+            bar.targetGraphic = handle;
+            bar.direction = Scrollbar.Direction.BottomToTop;
+            bar.transition = Selectable.Transition.ColorTint;
+            var cb = bar.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(1.3f, 1.3f, 1.3f, 1f);
+            cb.pressedColor = Ui.Amber;
+            cb.selectedColor = Color.white;
+            bar.colors = cb;
+            bar.navigation = new Navigation { mode = Navigation.Mode.None };
+
+            rosterScroll = vp.gameObject.AddComponent<ScrollRect>();
+            rosterScroll.content = rosterContent;
+            rosterScroll.viewport = vp.rectTransform;
+            rosterScroll.horizontal = false;
+            rosterScroll.movementType = ScrollRect.MovementType.Clamped;
+            rosterScroll.scrollSensitivity = 40f;
+            rosterScroll.verticalScrollbar = bar;
+            rosterScroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
         }
 
         private static Tile MakeTile(int i)
         {
             var tile = new Tile();
-            tile.bg = Box(rosterCard, "Tile" + i, 0, 0, TileS, TileS, Card);
+            tile.bg = Box(rosterContent, "Tile" + i, 0, 0, TileS, TileS, Card);
             tile.bg.raycastTarget = true;
             tile.rt = tile.bg.rectTransform;
             tile.hit = tile.bg.gameObject.AddComponent<Hit>();
@@ -909,7 +1270,7 @@ namespace NOWT.UI
 
         private static void BuildStats(Transform t)
         {
-            Image card = Box(t, "Stats", RightX, 236, ColW, 262, Panel);
+            Image card = Box(t, "Stats", RightX, StatsY, ColW, 262, Panel);
             statsCard = card.rectTransform;
             float y = 12;
             valueVal = StatRow(statsCard, "VALUE", ref y);
@@ -923,8 +1284,10 @@ namespace NOWT.UI
             RectTransform hitArea = TL(statsCard, "FuelHit", 14, y, ColW - 28, 20);
             var hitImg = hitArea.gameObject.AddComponent<Image>();
             hitImg.color = Color.clear;
-            hitArea.gameObject.AddComponent<FuelDrag>();
             fuelTrack = TL(hitArea, "Track", 0, 7, ColW - 28, 6);
+            var fuelDrag = hitArea.gameObject.AddComponent<TrackDrag>();
+            fuelDrag.track = fuelTrack;
+            fuelDrag.set = SetFuel;
             fuelTrack.gameObject.AddComponent<Image>().color = new Color(1, 1, 1, 0.16f);
             fuelTrack.GetComponent<Image>().raycastTarget = false;
             fuelFill = Box(fuelTrack, "Fill", 0, 0, 0, 6, Blue);
@@ -932,10 +1295,17 @@ namespace NOWT.UI
             Ui.Place(fuelThumb.rectTransform, new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(12, 20));
             y += 30;
 
-            totalVal = StatRow(statsCard, "TOTAL", ref y);
-            pwVal = StatRow(statsCard, "P/W", ref y, out pwLabel);
-            rcsVal = StatRow(statsCard, "RCS", ref y);
-            statsCard.sizeDelta = new Vector2(ColW, y + 8);
+            BuildCountermeasures(statsCard, y); // CNO-EVIL's loadout sliders; hidden unless it is installed
+
+            // The rows under the countermeasures move down while those show.
+            statsLowerY = y;
+            statsLower = TL(statsCard, "Lower", 0, y, ColW, 90);
+            float ly = 0;
+            totalVal = StatRow(statsLower, "TOTAL", ref ly);
+            pwVal = StatRow(statsLower, "P/W", ref ly, out pwLabel);
+            rcsVal = StatRow(statsLower, "RCS", ref ly);
+            statsBaseH = y + ly + 8;
+            statsCard.sizeDelta = new Vector2(ColW, statsBaseH);
         }
 
         private static TextMeshProUGUI StatRow(RectTransform card, string label, ref float y) => StatRow(card, label, ref y, out _);
@@ -949,10 +1319,25 @@ namespace NOWT.UI
             return v;
         }
 
+        private const float StatsY = 236f, AcquireY = 566f;
+
+        /// <summary>
+        /// Countermeasure rows (cmH tall, 0 = hidden) push the lower stat rows down and grow the card; the acquire
+        /// card then sits under it, else at its usual place.
+        /// </summary>
+        private static void LayoutStats(float cmH)
+        {
+            statsLower.anchoredPosition = new Vector2(0f, -(statsLowerY + cmH));
+            statsCard.sizeDelta = new Vector2(ColW, statsBaseH + cmH);
+            float ay = cmH > 0f ? Mathf.Max(AcquireY, StatsY + statsBaseH + cmH + 16f) : AcquireY;
+            acquireCard.anchoredPosition = new Vector2(RightX, -ay);
+        }
+
         private static void BuildAcquire(Transform t)
         {
-            Image card = Box(t, "Acquire", RightX, 566, ColW, 186, Panel);
+            Image card = Box(t, "Acquire", RightX, AcquireY, ColW, 186, Panel);
             RectTransform c = card.rectTransform;
+            acquireCard = c;
             Text(c, "Head", 10, Ui.CDim, TextAlignmentOptions.MidlineLeft, 14, 10, 160, 16).text = "<cspace=0.1em>THIS AIRFRAME</cspace>";
             ownedText = Text(c, "Owned", 11, Blue, TextAlignmentOptions.MidlineRight, 180, 10, ColW - 194, 16);
             var hoverBlue = new Color(108 / 255f, 184 / 255f, 1f, 0.3f);
@@ -1060,8 +1445,10 @@ namespace NOWT.UI
             listHeadName = Text(head, "Name", 10, Ui.CDim, TextAlignmentOptions.MidlineLeft, NameX, 0, 160, ListHeadH);
             listHeadQty = Text(head, "Qty", 10, Ui.CDim, TextAlignmentOptions.MidlineRight, ListW - QtyW, 0, QtyW - 12, ListHeadH);
             listRows = TL(listRoot, "Rows", 0, ListHeadH + 4, ListW, 10);
+            listRows.gameObject.AddComponent<RectMask2D>(); // a long list clips its last row part-way
             Ui.Border(listRoot, Ui.Amber, 2f); // amber outline round the whole list, header included (drawn last, on top)
             listRoot.gameObject.SetActive(false);
+            BuildCard(t);
         }
 
         private static OptRow MakeOptRow(int r)
@@ -1071,17 +1458,29 @@ namespace NOWT.UI
             row.bg.raycastTarget = true;
             row.rt = row.bg.rectTransform;
             row.hit = row.bg.gameObject.AddComponent<Hit>();
-            row.hit.click = () => PickOption(row.option);
-            row.hit.enter = () => HoverOption(row.option);
-            row.hit.exit = () => ShowMountInfo(null);
-            row.bar = Box(row.rt, "Bar", 0, 0, 4, OptH, Color.clear);
-            row.price = Text(row.rt, "Price", 13, Ui.CText, TextAlignmentOptions.MidlineRight, 0, 0, PriceW - 12, OptH);
-            row.name = Text(row.rt, "Name", 18, Ui.CText, TextAlignmentOptions.MidlineLeft, NameX, 0, ListW - NameX - QtyW - StatusW - 8, OptH);
-            row.chip = Box(row.rt, "Equipped", ListW - QtyW - StatusW + (StatusW - 64) / 2f, 7, 64, 16, Ui.Amber);
+            row.hit.click = () => { if (row.option >= 0) PickOption(row.option); }; // headings do nothing
+            // hovering shows the weapon in the card beside the list (DrawCard); the About panel keeps the aircraft's text
+            RectTransform op = TL(row.rt, "Option", 0, 0, ListW, OptH);
+            row.optPart = op.gameObject;
+            row.bar = Box(op, "Bar", 0, 0, 4, OptH, Color.clear);
+            row.price = Text(op, "Price", 13, Ui.CText, TextAlignmentOptions.MidlineRight, 0, 0, PriceW - 12, OptH);
+            row.name = Text(op, "Name", 18, Ui.CText, TextAlignmentOptions.MidlineLeft, NameX, 0, ListW - NameX - QtyW - StatusW - 8, OptH);
+            row.chip = Box(op, "Equipped", ListW - QtyW - StatusW + (StatusW - 64) / 2f, 7, 64, 16, Ui.Amber);
             var chipText = Text(row.chip.rectTransform, "T", 10, Ui.CInk, TextAlignmentOptions.Center, 0, 0, 0, 0);
             Ui.Fill(chipText.rectTransform);
             chipText.text = "EQUIPPED";
-            row.qty = Text(row.rt, "Qty", 13, Ui.CDim, TextAlignmentOptions.MidlineRight, ListW - QtyW, 0, QtyW - 12, OptH);
+            row.qty = Text(op, "Qty", 13, Ui.CDim, TextAlignmentOptions.MidlineRight, ListW - QtyW, 0, QtyW - 12, OptH);
+
+            // group heading (design: hangar canvas, "Hangar weapon list: grouped by guidance")
+            RectTransform hp = TL(row.rt, "Heading", 0, 0, ListW, HeadH);
+            row.headPart = hp.gameObject;
+            Box(hp, "Top", 0, 0, ListW, 1, Line);
+            row.headLabel = Text(hp, "Label", 11, Blue, TextAlignmentOptions.MidlineLeft, 14, 0, 120, HeadH);
+            row.headLabel.enableWordWrapping = false;
+            row.headLabel.overflowMode = TextOverflowModes.Overflow;
+            row.headCount = Text(hp, "Count", 11, Dim, TextAlignmentOptions.MidlineRight, ListW - 60, 0, 48, HeadH);
+            row.headRule = Box(hp, "Rule", 0, HeadH / 2f, 10, 1, Blue.WithAlphaC(0.25f));
+            row.headPart.SetActive(false);
             return row;
         }
     }

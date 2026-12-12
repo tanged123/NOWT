@@ -13,7 +13,7 @@ namespace NOWT.UI
     /// </summary>
     [BepInPlugin(Guid, Name, NowtCore.Version)]
     [BepInDependency(NowtCore.Guid)]
-    [BepInDependency(UiPlusCompat.Guid, BepInDependency.DependencyFlags.SoftDependency)] // load after UI Plus when present
+    [BepInDependency(ModCompat.UiPlus.Guid, BepInDependency.DependencyFlags.SoftDependency)] // load after UI Plus when present
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nowt.ui";
@@ -57,6 +57,7 @@ namespace NOWT.UI
             Hooks.OnLateUpdate("Encyclopedia screen", 126, EncyclopediaScreen.LateUpdate);
             Hooks.OnLateUpdate("Settings screen", 125, SettingsScreen.LateUpdate);
             Hooks.OnLateUpdate("Boot curtain", 130, BootCurtain.LateUpdate); // after the menu world has moved on this frame
+            Hooks.OnLateUpdate("Typing guard", 140, TypingGuard.LateUpdate); // game binds off while a NOWT text field has the cursor
 
             Log.LogInfo($"{Name} {NowtCore.Version} loaded.");
         }

@@ -217,7 +217,8 @@ namespace NOWT.UI
             foreach (CanvasGroup g in hiddenGame)
                 if (g != null) g.alpha = 1f;
             hiddenGame.Clear();
-            hoverFor = null;
+            // hoverFor is kept: Hide runs every frame in a jet, and forgetting it re-ran UpdateHover's
+            // whole-scene FindObjectsOfType each frame (5-28 ms). HideAll forgets it with the HUD.
         }
 
         // --- centre ---

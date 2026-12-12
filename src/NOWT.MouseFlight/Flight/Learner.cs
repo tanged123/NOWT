@@ -35,7 +35,12 @@ namespace NOWT.MouseFlight
         private static readonly float[] DefA = { 150f, 800f, 40f };
         private static readonly float[] DefB = { 5f, 3f, 2f };
         private static readonly float[] MinA = { 10f, 60f, 15f }, MaxA = { 3000f, 5000f, 300f };
-        private const float MinB = 0.2f, MaxB = 12f;
+        private const float MaxB = 12f;
+        // Fits slower than this, or steadier than MaxSteady (deg/s per unit stick = A / B), are the model
+        // failing, not the aircraft: yaw fits mostly came out with negative or tiny B (the weathervane and
+        // roll coupling, not damping), and a 0.3 / 1439 deg/s roll fit (VTOLTrainer1, 200 m/s) was taken.
+        // Those drove the rate loops several times too hard: the side-to-side wobble.
+        private static readonly float[] MinB = { 0.2f, 0.8f, 0.8f }, MaxSteady = { 1000f, 600f, 120f };
 
         private class Bin
         {
@@ -124,7 +129,7 @@ namespace NOWT.MouseFlight
             if (det <= 1e-6 * b.Suu * b.Sww) return;      // input and rate not independent enough
             double A = (b.Suy * b.Sww - b.Swy * b.Suw) / det;
             double B = (b.Suu * b.Swy - b.Suw * b.Suy) / det;
-            if (A < MinA[axis] || A > MaxA[axis] || B < MinB || B > MaxB) return;
+            if (A < MinA[axis] || A > MaxA[axis] || B < MinB[axis] || B > MaxB || A / B > MaxSteady[axis]) return;
             b.A = (float)A; b.B = (float)B; b.Valid = true;
         }
 

@@ -22,20 +22,22 @@ namespace NOWT.UI
 
         private static Action<KeyCode, ModifierKeyFlags> done;
         private static Func<bool> pointerOnTarget;
-        private static bool armed, allowMods;
+        private static bool armed, allowMods, allowWheel;
         private static KeyCode heldMod;
         private static bool otherWhileMod;
 
         public static bool Active => done != null;
         public static object Target { get; private set; }
 
-        /// <summary>Start listening. target: what is being bound (for the screen to highlight).</summary>
-        public static void Begin(object target, bool modifiers, Func<bool> onTarget, Action<KeyCode, ModifierKeyFlags> onDone)
+        /// <summary>Start listening. target: what is being bound (for the screen to highlight). wheel: a wheel
+        /// notch is taken too, as InputBind.WheelUp / WheelDown.</summary>
+        public static void Begin(object target, bool modifiers, Func<bool> onTarget, Action<KeyCode, ModifierKeyFlags> onDone, bool wheel = false)
         {
             Target = target;
             done = onDone;
             pointerOnTarget = onTarget;
             allowMods = modifiers;
+            allowWheel = wheel;
             armed = false;
             heldMod = KeyCode.None;
             otherWhileMod = false;
@@ -58,6 +60,12 @@ namespace NOWT.UI
                 return true;
             }
             if (Input.GetKeyDown(KeyCode.Escape)) { Cancel(); return true; }
+            if (allowWheel)
+            {
+                float y = Input.mouseScrollDelta.y;
+                if (y > 0.01f) { Finish(InputBind.WheelUp, ModifierKeyFlags.None); return true; }
+                if (y < -0.01f) { Finish(InputBind.WheelDown, ModifierKeyFlags.None); return true; }
+            }
 
             for (int b = 0; b < 7; b++)
             {
@@ -114,7 +122,7 @@ namespace NOWT.UI
             { KeyCode.Mouse4, "MOUSE 5" }, { KeyCode.Mouse5, "MOUSE 6" }, { KeyCode.Mouse6, "MOUSE 7" }, { KeyCode.CapsLock, "CAPS LOCK" },
             { KeyCode.LeftBracket, "[" }, { KeyCode.RightBracket, "]" }, { KeyCode.BackQuote, "`" }, { KeyCode.Backslash, "\\" },
             { KeyCode.KeypadPlus, "NUM +" }, { KeyCode.KeypadMinus, "NUM -" }, { KeyCode.KeypadMultiply, "NUM *" }, { KeyCode.KeypadDivide, "NUM /" },
-            { KeyCode.KeypadPeriod, "NUM ." },
+            { KeyCode.KeypadPeriod, "NUM ." }, { InputBind.WheelUp, "WHEEL UP" }, { InputBind.WheelDown, "WHEEL DOWN" },
         };
 
         public static string Name(KeyCode k, ModifierKeyFlags mods = ModifierKeyFlags.None)
