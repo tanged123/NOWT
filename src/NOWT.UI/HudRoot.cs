@@ -13,6 +13,9 @@ namespace NOWT.UI
         public static bool Visible { get; private set; }
         public static RectTransform CanvasRect => HudCanvas.Rect;
 
+        /// <summary>Where the weapons panel draws this frame (canvas local space); zero size when hidden.</summary>
+        internal static Rect WeaponsArea { get; private set; }
+
         private static GameObject root;
         private static ThrottleBar throttle;
         private static WeaponsPanel weapons;
@@ -73,8 +76,9 @@ namespace NOWT.UI
                     bombSight.Update(ac);
                     rangeBar.Update(); // sets the can't-fire cue NOWT-MouseFlight's crosshair shows
                     weapons.Update(ac); // before the cards below, which line up with its tiles
+                    WeaponsArea = weapons.Content(CanvasRect);
                 }
-                else { laserSight.Hide(); bombSight.Hide(); }
+                else { laserSight.Hide(); bombSight.Hide(); WeaponsArea = default; }
                 if (flight)
                 {
                     // With the weapons panel handed to UI Plus its last tile bounds are stale: the cards go home.

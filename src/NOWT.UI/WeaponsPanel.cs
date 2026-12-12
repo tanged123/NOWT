@@ -23,6 +23,7 @@ namespace NOWT.UI
         private const float MiniW = 150, MiniH = 35, MiniGap = 8;
         private const float TileW = 62, TileH = 70;
         private const float IconW = 80, IconH = 32; // game weapon icon (user: bigger again)
+        private const float MiniAmmoMax = 56; // widest a small tile's ammo gets before it shrinks (the name keeps the rest)
 
         private readonly RectTransform root;
         private Card big;
@@ -37,6 +38,21 @@ namespace NOWT.UI
         /// <summary>Right edge and top of the countermeasure row, in canvas px from the bottom-left.</summary>
         public float TilesRight { get; private set; }
         public float TilesTop { get; private set; }
+
+        /// <summary>
+        /// The area the panel draws in (large card, small tiles, countermeasure row), in the HUD canvas's local
+        /// space. Zero size when nothing shows. Other HUD parts keep clear of it.
+        /// </summary>
+        public Rect Content(RectTransform canvas)
+        {
+            if (contentW <= 0f || contentH <= 0f || canvas == null) return default;
+            Vector2 min = root.rect.min;
+            Vector3 a = canvas.InverseTransformPoint(root.TransformPoint(new Vector3(min.x, min.y, 0f)));
+            Vector3 b = canvas.InverseTransformPoint(root.TransformPoint(new Vector3(min.x + contentW, min.y + contentH, 0f)));
+            return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
+        }
+
+        private float contentW, contentH;
 
         private class Card
         {
@@ -173,6 +189,15 @@ namespace NOWT.UI
             if (on) bar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(progress), 0f);
         }
 
+        /// <summary>Shrinks a text below maxSize (never under minSize) so it fits width; returns its drawn width.</summary>
+        private static float Fit(TextMeshProUGUI t, float maxSize, float minSize, float width)
+        {
+            t.fontSize = maxSize;
+            float w = t.GetPreferredValues(t.text).x;
+            t.fontSize = HudLayoutMath.FitFontSize(maxSize, minSize, w, width);
+            return w * t.fontSize / maxSize;
+        }
+
         /// <summary>Ammo text with the reload reserve when Ace Combat Reloads tracks one, and the reload progress.</summary>
         private static string AmmoFor(Aircraft ac, WeaponStation st, out float progress)
         {
@@ -238,7 +263,7 @@ namespace NOWT.UI
                 Ui.SetText(m.name, WeaponName(info));
                 Ui.SetText(m.ammo, AmmoFor(ac, st, out float reloading));
                 ShowReload(m.reload, reloading);
-                float ammoW = Mathf.Min(70f, m.ammo.preferredWidth); // room for a "+reserve" suffix
+                float ammoW = Fit(m.ammo, 17f, 10f, MiniAmmoMax); // "1000+3000" shrinks rather than covering the name
                 m.ammo.rectTransform.sizeDelta = new Vector2(Mathf.Max(40f, ammoW), 24f);
                 Ui.Place(m.name.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(51, -1), new Vector2(MiniW - 51 - 9 - ammoW - 5, 20));
                 m.group.alpha = st.Ammo <= 0 ? 0.45f : 1f;
@@ -269,6 +294,7 @@ namespace NOWT.UI
                     tile.icon.color = col;
                     bool tracked = AceCombatReloadsCompat.Countermeasure(ac, CmReflect.RawName(station), out int reserve, out float reloading);
                     Ui.SetText(tile.count, AmmoText.Format(ammo, tracked, reserve));
+                    Fit(tile.count, 22f, 12f, TileW - 6f);
                     ShowReload(tile.reload, reloading);
                     tile.count.color = ammo <= 0 ? new Color(1, 1, 1, 0.4f) : col;
                     Ui.SetText(tile.name, ShortCm(CmReflect.Name(station)));
@@ -280,6 +306,11 @@ namespace NOWT.UI
 
             TilesTop = 32f + ty + TileH;
             TilesRight = 32f + (t > 0 ? t * (TileW + Gap) - Gap : 0f);
+
+            int cols = (order.Count + 1) / 2;
+            contentW = !any && order.Count == 0 && t == 0 ? 0f
+                : Mathf.Max(any ? BigW : 0f, cols > 0 ? BigW + 10f + cols * (MiniW + MiniGap) - MiniGap : 0f, t > 0 ? t * (TileW + Gap) - Gap : 0f);
+            contentH = t > 0 ? ty + TileH : any || order.Count > 0 ? Mathf.Max(CardSelH, 2f * MiniH + MiniGap) : 0f;
         }
 
         private void DrawBig(Aircraft ac, WeaponStation st, float baseY)
@@ -301,7 +332,7 @@ namespace NOWT.UI
             Ui.Place(c.name.rectTransform, Vector2.zero, Vector2.zero, new Vector2(14, 6), new Vector2(BigW - 26, 22));
             Ui.SetText(c.ammo, AmmoFor(ac, st, out float reloading));
             ShowReload(c.reload, reloading);
-            c.ammo.fontSize = 30;
+            Fit(c.ammo, 30f, 14f, BigW - IconW - 24f);
             c.ammo.color = st.Ammo <= 0 ? fg : Ui.Amber;
             // ammo sits right of the icon, centred on it
             Ui.Place(c.ammo.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(14 + IconW + 6, -9 + (34 - IconH) / 2f), new Vector2(BigW - IconW - 24, 34));
