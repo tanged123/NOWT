@@ -40,6 +40,23 @@ namespace NOWT.MouseFlight
     /// The game's view key goes cockpit -> orbit (not chase); chase is only reached with "Center"
     /// from orbit. While mouse aim can run, send orbit view of our own aircraft straight to chase.
     /// </summary>
+    /// <summary>
+    /// When you take a new aircraft the game puts the camera in the cockpit (Aircraft.SetupLocalPlayerAndUI).
+    /// With "Start In Chase View" on, switch to the chase view right after, so you don't have to press the view
+    /// key every flight.
+    /// </summary>
+    [HarmonyPatch(typeof(Aircraft), "SetupLocalPlayerAndUI")]
+    internal static class SpawnViewPatch
+    {
+        private static void Postfix(Aircraft __instance)
+        {
+            if (!Plugin.Cfg.StartInChase.Value) return;
+            var cam = SceneSingleton<CameraStateManager>.i;
+            if (cam == null || cam.followingUnit != __instance || cam.currentState != cam.cockpitState) return;
+            cam.SwitchState(cam.chaseState);
+        }
+    }
+
     [HarmonyPatch(typeof(CameraOrbitState), nameof(CameraOrbitState.UpdateState))]
     internal static class OrbitUpdatePatch
     {
