@@ -15,6 +15,20 @@ namespace NOWT
         public const float AcesHealthRowStep = 22f;
         /// <summary>NO Aces High threat gauge: half its height, 1080p px (drawn centred on its anchor).</summary>
         public const float AcesThreatHalfHeight = 19f;
+        /// <summary>NO Aces High title card: seconds it takes to fade out after the intro's camera shots end.</summary>
+        public const float AcesCardFade = 0.7f;
+
+        /// <summary>
+        /// True while a NO Aces High intro covers the screen as a cinematic: it is playing, it cut the camera away
+        /// to the aces (single player, or its multiplayer cinematic option), and its shots and the title card's
+        /// fade haven't finished. A title-card-only intro (no camera cut) plays over normal flight, so NOWT's
+        /// HUD stays for it. When the cut ends early (danger nearby), NO Aces High clears the cut flag.
+        /// </summary>
+        public static bool AcesIntroCovers(bool playing, bool cameraCut, float clock, float cameraEnd)
+        {
+            return playing && cameraCut && clock < cameraEnd + AcesCardFade;
+        }
+
         /// <summary>Gap kept between another mod's piece and NOWT's panels, reference px.</summary>
         public const float Margin = 8f;
 

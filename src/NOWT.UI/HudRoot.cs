@@ -177,6 +177,7 @@ namespace NOWT.UI
             if (!HudShare.AnyHud) return "UI Plus runs the HUD";
             if (!Plugin.AllowedHere()) return "multiplayer";
             if (GroundControlCompat.CommanderActive) return "Ground Control's Commander view";
+            if (AcesHighCompat.IntroCinematic) return "NO Aces High intro";
             if (DynamicMap.mapMaximized) return "big map open";
             if (GameplayUI.GameIsPaused) return "paused";
             var csm = SceneSingleton<CameraStateManager>.i;

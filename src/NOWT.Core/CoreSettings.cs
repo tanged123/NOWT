@@ -45,7 +45,7 @@ namespace NOWT
                 "only the parts ticked under '4. With UI Plus' in nowt.ui.cfg (by default its spawn and hangar screens). Hide whatever you keep from NOWT in UI Plus's layout editor so it isn't drawn twice.");
             AcesHighIntegration = cfg.Bind(m, "NO Aces High Integration", true,
                 "With NO Aces High installed: while its squadron health bars show along the bottom, NOWT's bottom panels (weapons, minimap, action log...) rise above them, " +
-                "and while its threat gauge shows at the top centre, NOWT's target camera moves below it. NO Aces High's own settings are not changed.");
+                "and while its threat gauge shows at the top centre, NOWT's target camera moves below it. While its cinematic squadron intro has the camera, NOWT's HUD, crosshair and G effects stand down. NO Aces High's own settings are not changed.");
         }
     }
 }

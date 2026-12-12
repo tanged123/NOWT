@@ -12,8 +12,13 @@ namespace NOWT
     /// action log and minimap, and the gauge sits on NOWT's target camera. While a piece is showing, NOWT
     /// moves its own panels clear of it (see HudRoot's docks); NO Aces High's settings are never changed.
     ///
-    /// Read by reflection only (HudLayoutBridge.Health / Threat places, SquadronHealth.Current, ThreatBar.Read);
-    /// a renamed member turns the integration off with one warning.
+    /// It also plays an intro for each ace squadron. In single player (or with its multiplayer cinematic option)
+    /// that intro cuts the camera away to the aces behind a title card; <see cref="IntroCinematic"/> is true for
+    /// that stretch, and NOWT's HUD, crosshair, throttle readout and G effects stand down for it.
+    ///
+    /// Read by reflection only (HudLayoutBridge.Health / Threat places, SquadronHealth.Current, ThreatBar.Read,
+    /// IntroDirector.Playing / CameraCut / Clock / Plan, IntroPlan.CameraEnd); a renamed member turns that part
+    /// of the integration off with one warning.
     /// </summary>
     internal static class AcesHighCompat
     {
@@ -26,6 +31,11 @@ namespace NOWT
         private static PropertyInfo healthPlace, threatPlace;
         private static MethodInfo healthCurrent, threatRead;
         private static FieldInfo placeX, placeY, placeScale, readingShow;
+        private static PropertyInfo introPlaying, introCut, introClock, introPlan;
+        private static FieldInfo planCameraEnd;
+        private static bool introBroken;
+        private static int introFrame = -1;
+        private static bool introCinematic;
 
         private static int frame = -1;
         private static float healthTop, threatBottom = 1f;
@@ -45,6 +55,36 @@ namespace NOWT
 
         /// <summary>Bottom of the threat gauge while it shows near the top centre (fraction from the bottom), else 1.</summary>
         public static float ThreatBottom { get { Refresh(); return threatBottom; } }
+
+        /// <summary>True while a NO Aces High intro has the camera cut away to the aces (see
+        /// <see cref="ForeignHudMath.AcesIntroCovers"/>). False without the mod or with the integration off.</summary>
+        public static bool IntroCinematic
+        {
+            get
+            {
+                int f = Time.frameCount;
+                if (f == introFrame) return introCinematic;
+                introFrame = f;
+                introCinematic = false;
+                if (!NowtCore.Cfg.AcesHighIntegration.Value) return false;
+                if (!looked) Look();
+                if (!installed || introBroken) return false; // independent of the HUD-placement part
+                try
+                {
+                    if (!(bool)introPlaying.GetValue(null) || !(bool)introCut.GetValue(null)) return false;
+                    object plan = introPlan.GetValue(null);
+                    if (plan == null) return false;
+                    introCinematic = ForeignHudMath.AcesIntroCovers(true, true,
+                        (float)introClock.GetValue(null), (float)planCameraEnd.GetValue(plan));
+                }
+                catch (Exception e)
+                {
+                    introBroken = true;
+                    NowtCore.Log.LogWarning($"NO Aces High intro can't be read ({e.Message}): NOWT's HUD stays up during its intros.");
+                }
+                return introCinematic;
+            }
+        }
 
         private static void Refresh()
         {
@@ -93,6 +133,20 @@ namespace NOWT
             placeY = place != null ? AccessTools.Field(place, "Y") : null;
             placeScale = place != null ? AccessTools.Field(place, "Scale") : null;
             readingShow = reading != null ? AccessTools.Field(reading, "Show") : null;
+
+            Type director = AccessTools.TypeByName("NOAcesHigh.IntroDirector");
+            Type plan = AccessTools.TypeByName("NOAcesHigh.IntroPlan");
+            introPlaying = director != null ? AccessTools.Property(director, "Playing") : null;
+            introCut = director != null ? AccessTools.Property(director, "CameraCut") : null;
+            introClock = director != null ? AccessTools.Property(director, "Clock") : null;
+            introPlan = director != null ? AccessTools.Property(director, "Plan") : null;
+            planCameraEnd = plan != null ? AccessTools.Field(plan, "CameraEnd") : null;
+            if (introPlaying == null || introCut == null || introClock == null || introPlan == null || planCameraEnd == null)
+            {
+                introBroken = true;
+                NowtCore.Log.LogWarning($"NO Aces High {info.Metadata?.Version} found, but its intro can't be read (renamed in an update?): " +
+                    "NOWT's HUD stays up during its intros.");
+            }
 
             if (healthPlace == null || threatPlace == null || healthCurrent == null || threatRead == null ||
                 placeX == null || placeY == null || placeScale == null || readingShow == null)
