@@ -11,6 +11,7 @@
     <Compile Include="../../src/NOWT.Core/Compat/UiPlusRules.cs" Link="Linked/UiPlusRules.cs" />
     <Compile Include="../../src/NOWT.Tweaks/GForceVisionMath.cs" Link="Linked/GForceVisionMath.cs" />
     <Compile Include="../../src/NOWT.UI/MissileCamTracker.cs" Link="Linked/MissileCamTracker.cs" />
+    <Compile Include="../../src/NOWT.LockOverhaul/MultiLock.cs" Link="Linked/MultiLock.cs" />
   </ItemGroup>
 
   <ItemGroup>
