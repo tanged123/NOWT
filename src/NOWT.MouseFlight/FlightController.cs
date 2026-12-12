@@ -409,6 +409,9 @@ namespace NOWT.MouseFlight
             // Stall recovery: deep past the AoA limit, stop chasing the mark (which only held the nose up in
             // the stall) and fly the recovery, or let go of the stick, until the wing is flying again.
             StallRecoveryMode recMode = cfg.StallRecovery.Value;
+            // Leaving jet flight (auto-hover, nozzles down, ground): drop the recovery at once. Fading it out
+            // would push the nose down while the hover code or the game's auto-hover levels the aircraft.
+            if (!jetFlight) stallGuard.Reset();
             bool wasStalled = stallGuard.Stalled;
             stallGuard.Update(Time.fixedDeltaTime, aoa, ac.speed, aoaLimit, cfg.StallRecoveryMargin.Value,
                 jetFlight && !ManualControl && recMode != StallRecoveryMode.Off);
