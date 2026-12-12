@@ -12,8 +12,8 @@ namespace NOWT.UI
     /// shows a camera riding that missile (seeker view from the nose, or a chase view behind it), with brackets on
     /// the missile's target, the range and time to impact, and the missile's speed. The next-missile key steps
     /// through your missiles in flight. When the missile hits or is gone the picture holds for a moment with HIT or
-    /// SIGNAL LOST, then moves on to your next missile or closes. Missile Camera Look picks the picture: HD
-    /// (full colour, NOWT's text) or MFD (rendered like the game's target camera, with its boxed screen text).
+    /// SIGNAL LOST, then moves on to your next missile or closes. The picture looks like the cockpit's target
+    /// screen: rendered like the game's target camera, with its boxed screen text.
     ///
     /// Idea and approach from two Nuclear Option mods: Missile Cam by Talamander (MIT; finding your own missiles
     /// in flight by owner id, the hold after an impact) and Missile Screen by byt[0]rpilot (a camera on the missile
@@ -32,8 +32,8 @@ namespace NOWT.UI
 
         private readonly RectTransform panel, area, marker;
         private readonly RawImage view;
-        private readonly TextMeshProUGUI title, range, speed, noFeed, statusText;
-        private readonly MfdText mfdTopLeft, mfdTopRight, mfdBottomLeft, mfdBottomRight; // MFD look readouts
+        private readonly TextMeshProUGUI noFeed, statusText;
+        private readonly MfdText mfdTopLeft, mfdTopRight, mfdBottomLeft, mfdBottomRight; // screen-style readouts
         private readonly Image[] markerParts;
         private readonly SlantCard status;
 
@@ -48,7 +48,6 @@ namespace NOWT.UI
         private bool lastFrameLive;
 
         private readonly PanelCamera camera = new PanelCamera("NOWT.MissileCam");
-        private CameraLook look;
 
         public MissileCamPanel(Transform parent)
         {
@@ -92,18 +91,6 @@ namespace NOWT.UI
                 Ui.Place(markerParts[k++].rectTransform, c, c, Vector2.zero, new Vector2(2, 10));
             }
 
-            // Readouts over the picture: weapon and count top left, range and time to impact top right, speed bottom left.
-            title = Ui.Label(area, "Title", 16, Ui.CText, TextAlignmentOptions.TopLeft, bold: true);
-            Ui.Fill(title.rectTransform, 40, 12, 150, 0);
-            Ui.Outline(title);
-            range = Ui.Label(area, "Range", 16, Ui.CText, TextAlignmentOptions.TopRight, bold: true);
-            Ui.Fill(range.rectTransform, 150, 12, 40, 0);
-            range.overflowMode = TextOverflowModes.Overflow;
-            Ui.Outline(range);
-            speed = Ui.Label(area, "Speed", 14, Ui.CText, TextAlignmentOptions.BottomLeft, bold: true);
-            Ui.Fill(speed.rectTransform, 40, 0, 150, 12);
-            Ui.Outline(speed);
-
             // HIT / SIGNAL LOST badge while the picture holds.
             status = Ui.Slant(area, "Status", Ui.Orange, Color.clear, 0f);
             Ui.Place(status.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 22), new Vector2(150, 30));
@@ -112,12 +99,11 @@ namespace NOWT.UI
             statusText.text = "SIGNAL LOST";
             status.gameObject.SetActive(false);
 
-            // MFD look: the cockpit screen's grey boxed text in the four corners instead.
+            // Readouts in the four corners, in the cockpit screen's boxed text.
             mfdTopLeft = new MfdText(area, "MfdTL", new Vector2(0, 1), 3);
             mfdTopRight = new MfdText(area, "MfdTR", new Vector2(1, 1), 2);
             mfdBottomLeft = new MfdText(area, "MfdBL", new Vector2(0, 0), 1);
             mfdBottomRight = new MfdText(area, "MfdBR", new Vector2(1, 0), 1);
-            ApplyLook(Plugin.Cfg.MissileCamLook.Value);
 
             panel.gameObject.SetActive(false);
         }
@@ -139,7 +125,6 @@ namespace NOWT.UI
                 mine.Clear();
                 nextScan = 0f;
             }
-            if (Plugin.Cfg.MissileCamLook.Value != look) ApplyLook(Plugin.Cfg.MissileCamLook.Value);
 
             float now = Time.unscaledTime;
             if (now >= nextScan)
@@ -178,7 +163,7 @@ namespace NOWT.UI
 
             Rect r = view.rectTransform.rect;
             float aspect = r.height > 1f ? r.width / r.height : 368f / 226f;
-            bool hasPicture = camera.Ensure(owner, Plugin.Cfg.MissileCamResolution.Value, aspect, look);
+            bool hasPicture = camera.Ensure(owner, Plugin.Cfg.MissileCamResolution.Value, aspect);
             Camera cam = camera.Cam;
             bool rendering = false;
             if (hasPicture)
@@ -210,27 +195,16 @@ namespace NOWT.UI
                 tti = MissileCamMath.TimeToGo(dist, closing);
             }
 
-            if (look == CameraLook.Mfd)
-            {
-                MfdStyle.ReadFrom(owner);
-                mfdTopLeft.Set(
-                    "RNG " + (target != null ? MissileCamMath.FormatKm(dist) + "km" : "--"),
-                    "ALT " + UnitConverter.AltitudeReading(m.transform.GlobalPosition().y),
-                    "SPD " + spd);
-                mfdTopRight.Set(
-                    "TTI " + MissileCamMath.FormatTime(tti),
-                    target != null ? "TGT " + UnitLabel(target).ToUpperInvariant() : "NO TGT");
-                mfdBottomLeft.Set(count.Length > 0 ? name + " " + count : name);
-                mfdBottomRight.Set("MODE: " + (Plugin.Cfg.MissileCamView.Value == MissileCamView.Chase ? "CHS" : "SKR"));
-            }
-            else
-            {
-                Ui.SetText(title, name + (count.Length > 0 ? $"  <color={Dim}>{count}</color>" : ""));
-                Ui.SetText(speed, spd);
-                Ui.SetText(range, target == null ? $"<color={Dim}>NO TARGET</color>"
-                    : MissileCamMath.FormatKm(dist) + $"<size=11><color={Dim}> km</color></size>  " +
-                      $"<color={Dim}>T</color> " + MissileCamMath.FormatTime(tti));
-            }
+            MfdStyle.ReadFrom(owner);
+            mfdTopLeft.Set(
+                "RNG " + (target != null ? MissileCamMath.FormatKm(dist) + "km" : "--"),
+                "ALT " + UnitConverter.AltitudeReading(m.transform.GlobalPosition().y),
+                "SPD " + spd);
+            mfdTopRight.Set(
+                "TTI " + MissileCamMath.FormatTime(tti),
+                target != null ? "TGT " + UnitLabel(target).ToUpperInvariant() : "NO TGT");
+            mfdBottomLeft.Set(count.Length > 0 ? name + " " + count : name);
+            mfdBottomRight.Set("MODE: " + (Plugin.Cfg.MissileCamView.Value == MissileCamView.Chase ? "CHS" : "SKR"));
 
             if (target == null || !hasPicture) { SetMarker(false, 0f, 0f, false); return; }
             if (!rendering && marker.gameObject.activeSelf) return; // keep the marker where the held picture has the target
@@ -247,8 +221,8 @@ namespace NOWT.UI
             {
                 lastFrameLive = false;
                 bool hit = lastTarget != null && TargetCamPanel.LastHitUnit == lastTarget && Time.time - TargetCamPanel.LastHitTime < 1f;
-                status.color = look == CameraLook.Mfd ? MfdStyle.Box : hit ? Ui.Orange : Ui.CCardStrong;
-                statusText.color = look == CameraLook.Mfd ? MfdStyle.Text : hit ? Ui.CInk : Ui.CText;
+                status.color = MfdStyle.Box;
+                statusText.color = MfdStyle.Text;
                 Ui.SetText(statusText, hit ? "HIT" : "SIGNAL LOST");
                 SetMarker(false, 0f, 0f, false);
             }
@@ -261,7 +235,7 @@ namespace NOWT.UI
             if (!show) return;
             Rect r = area.rect; // the picture is made at the view's shape, so viewport 0..1 spans the whole area
             marker.anchoredPosition = new Vector2(u * r.width, v * r.height);
-            Color on = look == CameraLook.Mfd ? Color.white : Ui.Amber;
+            Color on = Color.white;
             Color c = inView ? on : new Color(on.r, on.g, on.b, 0.45f); // dim at the edge: off picture
             if (markerParts[0].color != c) foreach (Image img in markerParts) img.color = c;
         }
@@ -286,7 +260,6 @@ namespace NOWT.UI
             return string.IsNullOrEmpty(u.unitName) ? "MISSILE" : u.unitName;
         }
 
-        private static readonly string Dim = Ui.Hex(Ui.CDim);
 
         // ---- camera ----
 
@@ -304,22 +277,6 @@ namespace NOWT.UI
             float fov = Plugin.Cfg.MissileCamFov.Value, far = Plugin.Cfg.MissileCamRange.Value;
             if (cam.fieldOfView != fov) cam.fieldOfView = fov;
             if (cam.farClipPlane != far) cam.farClipPlane = far;
-        }
-
-        // ---- look ----
-
-        private void ApplyLook(CameraLook l)
-        {
-            look = l;
-            bool mfd = l == CameraLook.Mfd;
-            title.gameObject.SetActive(!mfd);
-            range.gameObject.SetActive(!mfd);
-            speed.gameObject.SetActive(!mfd);
-            mfdTopLeft.SetActive(mfd);
-            mfdTopRight.SetActive(mfd);
-            mfdBottomLeft.SetActive(mfd);
-            mfdBottomRight.SetActive(mfd);
-            lastFrameLive = false;
         }
     }
 
