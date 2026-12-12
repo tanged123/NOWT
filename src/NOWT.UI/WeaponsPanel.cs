@@ -85,7 +85,8 @@ namespace NOWT.UI
             focus = Ui.Image(wc, "Focus", Ui.HudCaution);
             Ui.Place(focus.rectTransform, tl, new Vector2(0, 0.5f), new Vector2(0, -(L.Pad + L.SelectedH / 2f)), new Vector2(3, 22));
             selName = Ui.Label(wc, "SelectedName", 22, Ui.HudPaper, TextAlignmentOptions.MidlineLeft, bold: true);
-            selName.overflowMode = TextOverflowModes.Overflow;
+            selName.enableWordWrapping = false;
+            selName.overflowMode = TextOverflowModes.Ellipsis; // DrawSelected sizes it to leave room for status and ammo
             Ui.Place(selName.rectTransform, tl, new Vector2(0, 0.5f), new Vector2(PadX, -(L.Pad + L.SelectedH / 2f)), new Vector2(170, L.SelectedH));
             selStatus = Ui.Label(wc, "SelectedStatus", 14, Ui.Orange, TextAlignmentOptions.MidlineLeft, bold: true);
             selStatus.overflowMode = TextOverflowModes.Overflow;
@@ -141,6 +142,8 @@ namespace NOWT.UI
             r.Group = r.Rt.gameObject.AddComponent<CanvasGroup>();
             r.Group.blocksRaycasts = false;
             r.Name = Ui.Label(r.Rt, "Name", 17, Ui.HudLabel, TextAlignmentOptions.MidlineLeft, bold: true);
+            r.Name.enableWordWrapping = false;
+            r.Name.overflowMode = TextOverflowModes.Ellipsis;
             Ui.Place(r.Name.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(PadX, 0), new Vector2(190, L.RowH));
             r.Ammo = Ui.Label(r.Rt, "Ammo", 17, Ui.HudLabel, TextAlignmentOptions.MidlineRight, bold: true);
             r.Ammo.overflowMode = TextOverflowModes.Overflow;
@@ -283,14 +286,20 @@ namespace NOWT.UI
         private void DrawSelected(Aircraft ac, WeaponStation st)
         {
             bool empty = st.Ammo <= 0;
-            Ui.SetText(selName, WeaponName(st.WeaponInfo));
-            float nameW = Mathf.Min(selName.GetPreferredValues(selName.text).x, 170f);
-            selName.color = empty ? Ui.HudLabel : Ui.HudPaper;
             Ui.SetText(selAmmo, AmmoFor(ac, st, out float reloading));
             selAmmo.color = empty ? Ui.Orange : Ui.HudPaper;
             bool isReloading = reloading >= 0f && reloading < 1f;
             string status = isReloading ? "reloading" : empty ? "empty" : "";
             Ui.SetText(selStatus, status);
+
+            // The name gets what is left after the ammo and the status word, and ellipsizes past that.
+            float ammoW = Mathf.Min(selAmmo.GetPreferredValues(selAmmo.text).x, 110f);
+            float statusW = status.Length > 0 ? selStatus.GetPreferredValues(status).x + 10f : 0f;
+            float maxNameW = Mathf.Max(40f, L.CardW - 2 * PadX - ammoW - 12f - statusW);
+            Ui.SetText(selName, WeaponName(st.WeaponInfo));
+            float nameW = Mathf.Min(selName.GetPreferredValues(selName.text).x, maxNameW);
+            selName.rectTransform.sizeDelta = new Vector2(maxNameW, L.SelectedH);
+            selName.color = empty ? Ui.HudLabel : Ui.HudPaper;
             Ui.Place(selStatus.rectTransform, new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(PadX + nameW + 10f, -(L.Pad + L.SelectedH / 2f) - 1f), new Vector2(100, L.SelectedH));
             ShowReload(reloadLine, reloading, L.CardW - 2 * PadX);
         }
