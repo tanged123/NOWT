@@ -42,6 +42,8 @@ When a missile comes at you, a small card just above the crosshair shows its see
 distance, time to impact and clock position ("8 O'CLOCK LOW"), plus how many more are coming, and a small chevron
 by the crosshair points at it. The seeker chip turns orange and blinks under 5 s to impact or once a radar
 missile's own seeker locks (**Missile Warning** in `nowt.ui.cfg`).
+The threats card in the top-right corner leads with the same thing: the most urgent missile's seeker in an orange
+tag, its name and seconds to impact, then its distance and clock position, the scope, and one row per other missile.
 
 Your balance stays hidden in flight. When money changes (rearm, repair), the status message at the bottom centre shows
 the cost with your new balance for a few seconds (**Funds In Flight** = Counter brings back the always-on counter).

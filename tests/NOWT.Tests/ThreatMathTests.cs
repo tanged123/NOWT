@@ -80,5 +80,21 @@ namespace NOWT.Tests
         [InlineData(float.PositiveInfinity, "--")]
         [InlineData(float.NaN, "--")]
         public void Seconds(float tti, string text) => Assert.Equal(text, ThreatMath.Seconds(tti));
+
+        [Fact]
+        public void Callout_IsSentenceCaseWithDistance()
+        {
+            Assert.Equal("4.2 km, 7 o'clock high", ThreatMath.Callout(4150f, -150f, 30f));
+            Assert.Equal("0.8 km, 12 o'clock", ThreatMath.Callout(800f, 2f, 0f));
+        }
+
+        [Fact]
+        public void Others_SkipsTheUrgentOneAndCaps()
+        {
+            Assert.Equal(new[] { 0, 2, 3 }, ThreatMath.Others(5, 1, 3));
+            Assert.Equal(new[] { 1 }, ThreatMath.Others(2, 0, 3));
+            Assert.Empty(ThreatMath.Others(1, 0, 3));
+            Assert.Equal(new[] { 0, 1 }, ThreatMath.Others(2, -1, 3));
+        }
     }
 }

@@ -66,5 +66,5 @@ stays at least 4 s. **Counter** keeps the old always-on counter.
 ## Status
 
 - Done: theme tokens, L1 flight panel with the throttle folded in, L2 kill feed, BC receipts, BL systems row and
-  weapons card (sizes in `src/NOWT.Core/Ui/BottomLeftLayout.cs`).
-- Next: R1 to R3 and the camera pair.
+  weapons card (sizes in `src/NOWT.Core/Ui/BottomLeftLayout.cs`), R1 threats card with the threat type first.
+- Next: R2, R3 and the camera pair.
