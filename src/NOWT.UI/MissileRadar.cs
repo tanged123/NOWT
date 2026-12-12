@@ -279,16 +279,19 @@ namespace NOWT.UI
             }
             rim.color = Critical(entries[urgent]) ? Ui.Orange : RimIdle;
 
+            // The nearest missiles get blips; the most urgent always does, in the last slot if it is further out.
+            int shownBlips = Mathf.Min(entries.Count, blips.Length);
             Vector2 urgentPos = Vector2.zero;
             for (int i = 0; i < blips.Length; i++)
             {
                 Blip b = blips[i];
-                bool on = i < entries.Count;
+                bool on = i < shownBlips;
                 if (b.Mark.gameObject.activeSelf != on) { b.Mark.gameObject.SetActive(on); b.Label.gameObject.SetActive(on); }
                 if (!on) continue;
 
-                MissileThreats.Entry e = entries[i];
-                bool pinned = e.Dist > rangeM, isUrgent = i == urgent;
+                int idx = i == shownBlips - 1 && urgent >= shownBlips ? urgent : i;
+                MissileThreats.Entry e = entries[idx];
+                bool pinned = e.Dist > rangeM, isUrgent = idx == urgent;
                 float r = pinned ? RMax : e.Dist / rangeM * RMax;
                 float a = e.Bearing * Mathf.Deg2Rad;
                 Vector2 p = Center + new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * r;
@@ -342,12 +345,9 @@ namespace NOWT.UI
         /// <summary>Threat: seeker tag, name, seconds and the callout. None: THREATS and the radar state.</summary>
         private void DrawHeader(bool threat, MissileThreats.Entry e)
         {
-            if (tag.gameObject.activeSelf != threat)
-            {
-                tag.gameObject.SetActive(threat);
-                threatName.gameObject.SetActive(threat);
-                title.gameObject.SetActive(!threat);
-            }
+            if (tag.gameObject.activeSelf != threat) tag.gameObject.SetActive(threat);
+            if (threatName.gameObject.activeSelf != threat) threatName.gameObject.SetActive(threat);
+            if (title.gameObject.activeSelf == threat) title.gameObject.SetActive(!threat);
             if (!threat)
             {
                 bool lockOn = radarLocks.Count > 0, ping = lockOn;
