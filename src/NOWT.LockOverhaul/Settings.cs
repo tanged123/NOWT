@@ -5,7 +5,7 @@ namespace NOWT.LockOverhaul
     /// <summary>NOWT-LockOverhaul settings (BepInEx/config/nowt.lockoverhaul.cfg).</summary>
     internal class Settings
     {
-        public ConfigEntry<bool> Enabled, MultiTarget, RadarLocks, RadarLockWarning;
+        public ConfigEntry<bool> Enabled, MultiTarget, Salvo, RadarLocks, RadarLockWarning;
         public ConfigEntry<UnityEngine.KeyCode> NarrowKey, ToggleKey;
         public ConfigEntry<float> SeekerAngle, RadarAngle, NarrowAngle, LockTime, GroundCoverStrength, GroundCoverHeight, FlareDistraction, AiFlareChance, ToneVolume;
 
@@ -17,7 +17,9 @@ namespace NOWT.LockOverhaul
             ToggleKey = cfg.Bind(g, "Lock Toggle Key", UnityEngine.KeyCode.None,
                 "Press in flight to turn the lock sequence on or off (switches \"Enabled\" above and saves it), so you can go back to the game's own select-and-fire without opening the settings. A message shows which is on. None = no key.");
             MultiTarget = cfg.Bind(g, "Multi-Target Locks", true,
-                "With several targets selected, Fire locks every selected target inside the circle at once, and each launch goes to the next locked target in turn (one missile per target before any gets a second). Fire also starts locking selected targets that have come into the circle since. Off = one lock at a time, on the newest selection.");
+                "With several targets selected, Fire locks every selected target inside the circle at once (see Salvo Fire for how they are fired at). Fire also starts locking selected targets that have come into the circle since. Off = one lock at a time, on the newest selection.");
+            Salvo = cfg.Bind(g, "Salvo Fire", true,
+                "With several targets locked, one press of Fire launches a missile at every locked target, like the game's own multi-target firing. Off = one missile per press, at the next locked target in turn (every target gets one before any gets a second).");
             SeekerAngle = cfg.Bind(g, "Seeker Circle Angle", 8f,
                 new ConfigDescription("How wide the seeker circle is, in degrees from the nose to its edge. A target must stay inside it to lock.", new AcceptableValueRange<float>(2f, 25f)));
             NarrowKey = cfg.Bind(g, "Narrow Circle Key", UnityEngine.KeyCode.Alpha1,
@@ -25,7 +27,7 @@ namespace NOWT.LockOverhaul
             NarrowAngle = cfg.Bind(g, "Narrow Circle Angle", 2.5f,
                 new ConfigDescription("The seeker circle's size while the narrow key is held, in degrees from the nose to its edge.", new AcceptableValueRange<float>(0.5f, 10f)));
             LockTime = cfg.Bind(g, "Lock Time", 0.5f,
-                new ConfigDescription("Seconds a target has to stay in the seeker circle before it is locked.", new AcceptableValueRange<float>(0.1f, 3f)));
+                new ConfigDescription("Seconds a target has to stay in the seeker circle before it is locked. 0 = no acquisition: Fire locks whatever is in the circle and launches in the same press, like the game's own lock-and-fire (ground cover and flares still apply).", new AcceptableValueRange<float>(0f, 3f)));
             GroundCoverStrength = cfg.Bind(g, "Ground Cover Strength", 1f,
                 new ConfigDescription("How much flying low hides a target's heat. Low targets with the ground behind them lock slower; from behind (engine heat) only a little slower, head-on much slower, and very low head-on not at all. 0 = off.", new AcceptableValueRange<float>(0f, 2f)));
             GroundCoverHeight = cfg.Bind(g, "Ground Cover Height", 150f,

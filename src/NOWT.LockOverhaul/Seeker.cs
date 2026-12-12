@@ -15,8 +15,9 @@ namespace NOWT.LockOverhaul
     ///     Locked     - small circle on the target (beep). The lock stays for the next shot.
     ///     Distracted - the target fired flares: for "Flare Distraction Time" its small circle chases the flares
     ///                  (combined, distorted tone). Afterwards the seeker finds the target again, halfway to a lock.
-    ///   Fire with at least one lock finished launches one missile at one locked target, taking the locked targets
-    ///   in turn (MultiLock.NextShot), so with several targets locked each press sends a missile at the next one.
+    ///   Fire with at least one lock finished launches: with "Salvo Fire", one missile at every locked target in the
+    ///   same press (the game's own multi-target salvo); without it, one missile at the next locked target in turn
+    ///   (MultiLock.NextShot). With "Lock Time" 0 a lock finishes the moment it starts, so one press locks and fires.
     ///   The same press also starts locking selected targets that have come into the circle since.
     ///   Fire with nothing locked but a target throwing flares wastes the missile (launched with no target).
     /// Radar missiles use the same machine, but lock only targets you have selected, ignore flares, and feel ground
@@ -284,29 +285,23 @@ namespace NOWT.LockOverhaul
             Vector3 origin = ct.position, fwd = ct.forward;
             float cone = Cone();
 
-            if (locks.Count == 0)
-            {
-                if (StartLocks(hud, ac, origin, fwd, cone) == 0) LockTones.Error();
-                return false;
-            }
+            // Fire finds new targets: the first press, or (multi-target) selected targets that came into the circle
+            // since. Done before a launch changes the list. With "Lock Time" 0 they are locked at once.
+            if (locks.Count == 0 || MultiTarget) StartLocks(hud, ac, origin, fwd, cone);
+            if (locks.Count == 0) { LockTones.Error(); return false; }
 
             var finished = new bool[locks.Count];
             var lastShot = new float?[locks.Count];
             for (int i = 0; i < locks.Count; i++) { finished[i] = locks[i].State == LockState.Locked; lastShot[i] = locks[i].LastShotAt; }
-            int next = MultiLock.NextShot(finished, lastShot);
-            Lock shot = next >= 0 ? locks[next] : null;
-            bool waste = shot == null && Any(LockState.Distracted);
-
-            // Selected targets that came into the circle since start locking too (before a launch changes the list).
-            if (MultiTarget) StartLocks(hud, ac, origin, fwd, cone);
-
-            if (shot != null)
+            List<int> shots = MultiLock.ShotsForPress(finished, lastShot, Plugin.Cfg.Salvo.Value);
+            if (shots.Count > 0)
             {
-                shot.LastShotAt = Time.time;
-                SendTarget(hud, ac, shot.Target);
+                var targets = new List<Unit>(shots.Count);
+                foreach (int i in shots) { locks[i].LastShotAt = Time.time; targets.Add(locks[i].Target); }
+                SendTargets(hud, ac, targets);
                 return true;
             }
-            if (waste) { WasteShot(ac); return true; }
+            if (Any(LockState.Distracted)) { WasteShot(ac); return true; }
             return false; // still locking
         }
 
@@ -336,7 +331,8 @@ namespace NOWT.LockOverhaul
             }
             foreach (Unit u in found)
             {
-                locks.Add(new Lock { Target = u });
+                bool instant = Plugin.Cfg.LockTime.Value <= 0f; // "Lock Time" 0: no acquisition, locked at once
+                locks.Add(new Lock { Target = u, State = instant ? LockState.Locked : LockState.Searching, Progress = instant ? 1f : 0f });
                 if (kind == Kind.IR) AiFlares.OnLockStart(u);
             }
             return found.Count;
@@ -361,44 +357,47 @@ namespace NOWT.LockOverhaul
         }
 
         /// <summary>
-        /// Makes the locked unit the one target this missile flies at. If it is one of several selected targets, the
-        /// list holds only it for the launch frame and the full selection comes back in LateUpdate, so the other
-        /// locks stay selected for the next missiles. A heat lock on an unselected target becomes the selection.
+        /// Makes the given locked units the targets of this press (one, or every lock for a salvo). If they are some
+        /// of the selected targets, the list holds only them for the launch frame and the full selection comes back
+        /// in LateUpdate, so the other locks stay selected for the next missiles. A heat lock on an unselected
+        /// target makes the locked units the selection.
         /// </summary>
-        private static void SendTarget(CombatHUD hud, Aircraft ac, Unit u)
+        private static void SendTargets(CombatHUD hud, Aircraft ac, List<Unit> targets)
         {
             List<Unit> list = ac.weaponManager.GetTargetList();
-            switch (MultiLock.HowToSend(list, u))
+            switch (MultiLock.HowToSend(list, targets))
             {
                 case MultiLock.Send.AsIs:
                     return;
                 case MultiLock.Send.Temporary:
-                    ChangeForLaunch(ac, list, u);
+                    ChangeForLaunch(ac, list, targets);
                     return;
                 default:
                     foreach (Unit other in list)
                     {
-                        if (other == null) continue;
+                        if (other == null || targets.Contains(other)) continue;
                         if (hud.TryGetMarker(other, out HUDUnitMarker m) && m != null) m.DeselectMarker();
                         SceneSingleton<DynamicMap>.i?.DeselectIcon(other);
                     }
+                    var had = new List<Unit>(list);
                     list.Clear();
-                    list.Add(u);
-                    if (hud.TryGetMarker(u, out HUDUnitMarker mk) && mk != null) mk.SelectMarker();
+                    list.AddRange(targets);
+                    foreach (Unit u in targets)
+                        if (!had.Contains(u) && hud.TryGetMarker(u, out HUDUnitMarker mk) && mk != null) mk.SelectMarker();
                     ac.weaponManager.TargetListChanged();
                     return;
             }
         }
 
         /// <summary>
-        /// For this frame's launch the target list holds only <paramref name="only"/> (or nothing); the selection is
-        /// kept to be put back in LateUpdate. NOWT-Tweaks' lock rules are told to leave both changes alone.
+        /// For this frame's launch the target list holds only <paramref name="only"/> (empty for a wasted shot); the
+        /// selection is kept to be put back in LateUpdate. NOWT-Tweaks' lock rules are told to leave both changes alone.
         /// </summary>
-        private static void ChangeForLaunch(Aircraft ac, List<Unit> list, Unit only)
+        private static void ChangeForLaunch(Aircraft ac, List<Unit> list, List<Unit> only)
         {
             restoreTargets = new List<Unit>(list);
             list.Clear();
-            if (only != null) list.Add(only);
+            if (only != null) list.AddRange(only);
             restoreIf = new List<Unit>(list);
             TargetListChanged(ac);
         }
