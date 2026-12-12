@@ -55,6 +55,8 @@ namespace NOWT.Tweaks
         public static bool Enforce(WeaponManager wm, bool newLock)
         {
             if (!Plugin.Cfg.LockRules.Value || !Plugin.AllowedHere()) return false;
+            // The lock overhaul narrowing the list for one launch, or putting the selection back: not a new lock.
+            if (Bridge.TemporaryTargetChange) return false;
             if (!GameManager.GetLocalAircraft(out Aircraft local) || local.weaponManager != wm) return false;
 
             WeaponKind kind = Classify(wm.currentWeaponStation?.WeaponInfo);

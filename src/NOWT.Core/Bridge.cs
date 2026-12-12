@@ -27,6 +27,13 @@ namespace NOWT
         /// <summary>Enemy units that have a radar missile locked on this aircraft right now (none without the lock overhaul).</summary>
         public static Func<Aircraft, IList<Unit>> RadarLocksOnMe = _ => Array.Empty<Unit>();
 
+        /// <summary>
+        /// True while the lock overhaul changes the target list for one launch (only the target the missile goes to,
+        /// or none for a wasted shot) or puts the selection back right after. NOWT-Tweaks' lock rules must leave
+        /// those changes alone: they are not new locks and must not trim a multi-lock selection.
+        /// </summary>
+        public static bool TemporaryTargetChange;
+
         // --- From NOWT-UI ---
 
         /// <summary>True while NOWT-UI's HUD is on screen.</summary>

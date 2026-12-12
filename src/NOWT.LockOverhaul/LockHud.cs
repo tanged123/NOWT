@@ -5,14 +5,15 @@ namespace NOWT.LockOverhaul
 {
     /// <summary>
     /// The seeker circles on their own HUD layer: the big circle (the seeker's field of view, round the
-    /// nose) and the small lock circle that slides onto the target.
+    /// nose) and one small lock circle per target being locked, sliding onto it.
     /// </summary>
     internal static class LockHud
     {
         private const float SmallR = 16f;
 
         private static RectTransform layer;
-        private static RingGraphic big, small;
+        private static RingGraphic big;
+        private static readonly System.Collections.Generic.List<RingGraphic> smalls = new System.Collections.Generic.List<RingGraphic>();
 
         public static void Hide()
         {
@@ -28,21 +29,29 @@ namespace NOWT.LockOverhaul
             big.Set(radius, 1.6f, color);
         }
 
-        public static void Small(bool on, Vector2 pos, Color color, float scale = 1f)
+        /// <summary>Show lock circle number <paramref name="i"/> (one per lock) at a canvas position.</summary>
+        public static void Small(int i, Vector2 pos, Color color, float scale = 1f)
         {
             if (layer == null) Build();
-            if (small.gameObject.activeSelf != on) small.gameObject.SetActive(on);
-            if (!on) return;
+            while (smalls.Count <= i) smalls.Add(Ring("LockCircle" + smalls.Count));
+            RingGraphic small = smalls[i];
+            if (!small.gameObject.activeSelf) small.gameObject.SetActive(true);
             small.rectTransform.anchoredPosition = pos;
             small.Set(SmallR * scale, 2.4f, color);
+        }
+
+        /// <summary>Hide lock circles number <paramref name="n"/> and up (fewer locks than last frame).</summary>
+        public static void HideSmallFrom(int n)
+        {
+            for (int i = n; i < smalls.Count; i++)
+                if (smalls[i] != null && smalls[i].gameObject.activeSelf) smalls[i].gameObject.SetActive(false);
         }
 
         private static void Build()
         {
             layer = HudCanvas.Layer("NOWT.LockOverhaul", 60);
             big = Ring("SeekerCircle");
-            small = Ring("LockCircle");
-            small.gameObject.SetActive(false);
+            smalls.Clear(); // a rebuilt layer (new scene) starts with no lock circles
         }
 
         private static RingGraphic Ring(string name)

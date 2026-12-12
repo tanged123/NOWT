@@ -47,6 +47,16 @@ Heat-seeking and radar missiles need a lock before they fire. Delete `NOWT.LockO
 | Fire | Start a lock on a target inside the seeker circle (heat: the target you selected, else the one nearest the nose; radar: only the target you selected) |
 | Fire again once locked | Launch (the lock stays for the next missile) |
 | Hold 1 | Narrow the seeker circle to pick one plane out of a crowd |
+| Lock Toggle Key (unset by default) | Turn the lock sequence on or off in flight; off is the game's own select-and-fire |
+
+**Several targets:** select them (hold Left Ctrl while locking to add targets), then press Fire. Every selected
+target inside the seeker circle gets its own lock circle. Once locks finish, each press of Fire launches one
+missile at the next locked target, so every target gets a missile before any gets a second. Selected targets that
+come into the circle later start locking on your next press.
+
+**Turning the lock sequence off:** set **Enabled** to off in `nowt.lockoverhaul.cfg` (or the NOWT settings page,
+Mods tab), or give **Lock Toggle Key** a key and press it in flight. With it off, every missile fires the game's
+way. **Multi-Target Locks** off goes back to one lock at a time.
 
 Flares throw a heat lock off for a moment (firing then wastes the missile), low targets are harder to lock, and
 enemy radar locks on you show on the missile radar.

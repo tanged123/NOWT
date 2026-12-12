@@ -5,15 +5,19 @@ namespace NOWT.LockOverhaul
     /// <summary>NOWT-LockOverhaul settings (BepInEx/config/nowt.lockoverhaul.cfg).</summary>
     internal class Settings
     {
-        public ConfigEntry<bool> Enabled, RadarLocks, RadarLockWarning;
-        public ConfigEntry<UnityEngine.KeyCode> NarrowKey;
+        public ConfigEntry<bool> Enabled, MultiTarget, RadarLocks, RadarLockWarning;
+        public ConfigEntry<UnityEngine.KeyCode> NarrowKey, ToggleKey;
         public ConfigEntry<float> SeekerAngle, RadarAngle, NarrowAngle, LockTime, GroundCoverStrength, GroundCoverHeight, FlareDistraction, AiFlareChance, ToneVolume;
 
         public Settings(ConfigFile cfg)
         {
             const string g = "1. Lock";
             Enabled = cfg.Bind(g, "Enabled", true,
-                "Heat-seeking missiles need a lock: press Fire to start locking a heat source inside the seeker circle, and Fire again once locked to launch. Off = the game's normal firing.");
+                "Missiles need a lock before they fire: press Fire to start locking inside the seeker circle, and Fire again once locked to launch. Off = the game's own select-and-fire for every missile (radar too), with no lock sequence.");
+            ToggleKey = cfg.Bind(g, "Lock Toggle Key", UnityEngine.KeyCode.None,
+                "Press in flight to turn the lock sequence on or off (switches \"Enabled\" above and saves it), so you can go back to the game's own select-and-fire without opening the settings. A message shows which is on. None = no key.");
+            MultiTarget = cfg.Bind(g, "Multi-Target Locks", true,
+                "With several targets selected, Fire locks every selected target inside the circle at once, and each launch goes to the next locked target in turn (one missile per target before any gets a second). Fire also starts locking selected targets that have come into the circle since. Off = one lock at a time, on the newest selection.");
             SeekerAngle = cfg.Bind(g, "Seeker Circle Angle", 8f,
                 new ConfigDescription("How wide the seeker circle is, in degrees from the nose to its edge. A target must stay inside it to lock.", new AcceptableValueRange<float>(2f, 25f)));
             NarrowKey = cfg.Bind(g, "Narrow Circle Key", UnityEngine.KeyCode.Alpha1,
