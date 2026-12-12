@@ -6,13 +6,14 @@ using UnityEngine.UI;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Top-centre target camera (design: 420x290), third person only, with a HIT badge when your shots land
-    /// on the locked target. It shows the picture the game already renders for the cockpit's target screen
-    /// (TargetCam's camera, with the game's own text on it).
+    /// Target camera (docs/hud-layout.md, zone TC Cameras): the right half of the camera pair across the top centre
+    /// (centred when the missile camera is closed), third person only, with a HIT badge when your shots land on the
+    /// locked target. It shows the picture the game already renders for the cockpit's target screen (TargetCam's
+    /// camera, with the game's own text on it), so the target's name and range come from the game.
     /// </summary>
     internal class TargetCamPanel
     {
-        private const float W = 420, H = 290, HeaderH = 44;
+        private const float W = CameraPair.W, H = CameraPair.H;
 
         internal static readonly AccessTools.FieldRef<TargetCam, Camera> CamRef =
             AccessTools.FieldRefAccess<TargetCam, Camera>("cam");
@@ -24,68 +25,33 @@ namespace NOWT.UI
         internal static float LastHitTime = -10f;
         internal static int HitCount;
 
-        private readonly RectTransform panel;
+        private readonly RectTransform panel, area;
         private readonly RawImage view;
-        private readonly TextMeshProUGUI name, range, noFeed, hitText;
+        private readonly TextMeshProUGUI noFeed, hitText;
         private readonly RectTransform hitBadge;
-        private static readonly string Dim = Ui.Hex(Ui.CDim);
         private bool warnedNoTexture;
 
         public TargetCamPanel(Transform parent)
         {
-            // Top centre at 90% (design 2026-12-04): panel raised 41px so the picture, now without its
-            // header bars, starts ~6px from the top; exactly centred.
-            panel = Ui.Place(Ui.Rect("TargetCam", parent), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, 41), new Vector2(W, H));
-            panel.localScale = Vector3.one * 0.9f;
+            panel = Ui.Place(Ui.Rect("TargetCam", parent), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -CameraPair.Top), new Vector2(W, H));
+            area = CameraFrame.Build(panel, out view, out noFeed);
 
-            // Header: amber LOCKED tab + name/range card, both slanted toward the screen centre.
-            SlantCard locked = Ui.Slant(panel, "Locked", Ui.Amber, Color.clear, 0f);
-            locked.Slant = 0f; // straight header (design: no tilt)
-            Ui.Place(locked.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(8, 0), new Vector2(92, HeaderH));
-            var lt = Ui.Label(locked.rectTransform, "Text", 18, Ui.CInk, TextAlignmentOptions.Center, bold: true);
-            Ui.Fill(lt.rectTransform);
-            lt.characterSpacing = 4;
-            lt.text = "LOCKED";
-            locked.gameObject.SetActive(false); // header bars removed from the design
-
-            SlantCard info = Ui.Slant(panel, "Info", Ui.CCardStrong, Ui.CEdge, 3f);
-            info.Slant = 0f;
-            Ui.Place(info.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(106, 0), new Vector2(W - 114, HeaderH));
-            name = Ui.Label(info.rectTransform, "Name", 20, Ui.CText, TextAlignmentOptions.MidlineLeft, bold: true);
-            Ui.Fill(name.rectTransform, 14, 3, 110, 0);
-            range = Ui.Label(info.rectTransform, "Range", 28, Ui.CText, TextAlignmentOptions.MidlineRight, bold: true);
-            Ui.Fill(range.rectTransform, 150, 3, 14, 0);
-            range.overflowMode = TextOverflowModes.Overflow;
-            info.gameObject.SetActive(false);
-
-            // Feed box: 6px dark border around the game's target camera picture.
-            Image box = Ui.Image(panel, "Box", Ui.CCard);
-            Ui.Place(box.rectTransform, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(W, H - HeaderH - 8));
-            Image inner = Ui.Image(box.rectTransform, "Inner", new Color32(0x1B, 0x21, 0x26, 255));
-            RectTransform area = Ui.Fill(inner.rectTransform, 6, 6, 6, 6);
-            view = Ui.Rect("View", area).gameObject.AddComponent<RawImage>();
-            view.raycastTarget = false;
-            Ui.Fill(view.rectTransform);
-
-            noFeed = Ui.Label(area, "NoFeed", 13, new Color(0.95f, 0.96f, 0.97f, 0.5f), TextAlignmentOptions.Center, bold: true);
-            Ui.Fill(noFeed.rectTransform);
-            noFeed.text = "NO FEED";
-
-            // Amber corner brackets, 22px, 3px thick, 10px in.
-            foreach (var c in new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) })
-            {
-                Vector2 p = new Vector2(c.x == 0 ? 10 : -10, c.y == 0 ? 10 : -10);
-                Ui.Place(Ui.Image(area, "BrH", Ui.Amber).rectTransform, c, c, p, new Vector2(22, 3));
-                Ui.Place(Ui.Image(area, "BrV", Ui.Amber).rectTransform, c, c, p, new Vector2(3, 22));
-            }
-
-            // HIT badge, slanted orange, bottom-left of the picture.
-            SlantCard badge = Ui.Slant(area, "Hit", Ui.Orange, Color.clear, 0f);
-            badge.Slant = -badge.Slant;
-            hitBadge = Ui.Place(badge.rectTransform, Vector2.zero, Vector2.zero, new Vector2(22, 22), new Vector2(104, 34));
-            hitText = Ui.Label(hitBadge, "Text", 20, Ui.CInk, TextAlignmentOptions.Center, bold: true);
+            // HIT badge, bottom-left of the picture.
+            Image badge = Ui.Image(area, "Hit", Ui.Orange);
+            hitBadge = Ui.Place(badge.rectTransform, Vector2.zero, Vector2.zero, new Vector2(14, 14), new Vector2(88, 28));
+            hitText = Ui.Label(hitBadge, "Text", 17, CameraFrame.Ink, TextAlignmentOptions.Center, bold: true);
             Ui.Fill(hitText.rectTransform);
             hitBadge.gameObject.SetActive(false);
+            panel.gameObject.SetActive(false);
+        }
+
+        /// <summary>Whether the panel is open this frame (after Update).</summary>
+        public bool Showing => panel.gameObject.activeSelf;
+
+        /// <summary>Moves the panel's centre to <paramref name="x"/> reference px right of the screen centre.</summary>
+        public void SetCentreX(float x)
+        {
+            if (!Mathf.Approximately(panel.anchoredPosition.x, x)) panel.anchoredPosition = new Vector2(x, -CameraPair.Top);
         }
 
         public void Update(Aircraft ac, bool thirdPerson)
@@ -101,13 +67,6 @@ namespace NOWT.UI
             bool show = target != null && !target.disabled;
             if (!show) { Hide(); return; }
             if (!panel.gameObject.activeSelf) panel.gameObject.SetActive(true);
-
-            // Header
-            string unitName = target.definition != null && !string.IsNullOrEmpty(target.definition.unitName)
-                ? target.definition.unitName : target.unitName;
-            Ui.SetText(name, (unitName ?? "TARGET").ToUpperInvariant());
-            float km = Vector3.Distance(ac.transform.position, target.transform.position) / 1000f;
-            Ui.SetText(range, (km >= 10f ? km.ToString("0") : km.ToString("0.0")) + $"<size=12><color={Dim}> km</color></size>");
 
             // Picture
             Texture tex = FeedTexture(ac);
@@ -143,7 +102,7 @@ namespace NOWT.UI
             if (tex == null && !warnedNoTexture)
             {
                 warnedNoTexture = true;
-                Plugin.Log.LogWarning("HUD: the target camera has no render texture; the target panel will show NO FEED.");
+                Plugin.Log.LogWarning("HUD: the target camera has no render texture; the target panel will show \"No feed\".");
             }
             return tex;
         }

@@ -135,6 +135,9 @@ namespace NOWT.UI
                 else targetCam.Hide(); // stops its HD camera
                 if (gMissileCam.Show(HudShare.Runs(c.KeepMissileCam))) missileCam.Update(ac);
                 else missileCam.Hide(); // stops its camera
+                // Camera pair (docs/hud-layout.md, zone TC Cameras): side by side when both are open, else centred.
+                missileCam.SetCentreX(CameraPair.CentreX(left: true, otherShowing: targetCam.Showing));
+                targetCam.SetCentreX(CameraPair.CentreX(left: false, otherShowing: missileCam.Showing));
                 if (sharing) GameHudHider.Restore(); // UI Plus styles the game's HUD
                 else GameHudHider.Hide();
             }

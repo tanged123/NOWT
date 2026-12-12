@@ -37,7 +37,7 @@ namespace NOWT.UI
 
         /// <summary>
         /// Make the camera if needed for this aircraft, picture height and aspect. False if it can't be made
-        /// (the panel shows NO FEED).
+        /// (the panel shows "No feed").
         /// </summary>
         public bool Ensure(Aircraft ac, int height, float aspect)
         {
@@ -84,7 +84,7 @@ namespace NOWT.UI
             {
                 failedAt = height;
                 failedFor = ac;
-                Plugin.Log.LogWarning($"HUD: {name} could not be made; its panel will show NO FEED. {e}");
+                Plugin.Log.LogWarning($"HUD: {name} could not be made; its panel will show \"No feed\". {e}");
                 Destroy();
                 return false;
             }
