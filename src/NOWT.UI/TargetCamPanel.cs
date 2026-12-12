@@ -102,7 +102,7 @@ namespace NOWT.UI
             if (tex == null && !warnedNoTexture)
             {
                 warnedNoTexture = true;
-                Plugin.Log.LogWarning("HUD: the target camera has no render texture; the target panel will show "No feed".");
+                Plugin.Log.LogWarning("HUD: the target camera has no render texture; the target panel will show \"No feed\".");
             }
             return tex;
         }
