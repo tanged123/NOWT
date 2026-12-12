@@ -7,29 +7,27 @@ namespace NOWT.UI
     /// <summary>
     /// Keeps your own aircraft out of the target camera's picture. The game's target camera sits on your
     /// aircraft, so at some angles its view of the target passes through your own wings or fuselage and the
-    /// screen goes dark grey (the game does this too). While a target camera renders (the game's, which also
-    /// feeds the cockpit screen, and NOWT's Hd one), every renderer of your aircraft is switched off, and switched
-    /// back on as soon as that camera is done. Any other camera starting to render restores them first, so the
+    /// screen goes dark grey (the game does this too). While the target camera renders (for the HUD panel and
+    /// the cockpit screen alike), every renderer of your aircraft is switched off, and switched back on as soon
+    /// as that camera is done. Any other camera starting to render restores them first, so the
     /// main view can never lose your aircraft.
     /// </summary>
     internal static class OwnAircraftHider
     {
         private const float RefreshEvery = 2f; // seconds; parts break off and loadouts change
 
-        private static readonly HashSet<Camera> cameras = new HashSet<Camera>();
+        private static Camera camera;
         private static readonly List<Renderer> hidden = new List<Renderer>();
         private static Aircraft aircraft, cachedFor;
         private static Renderer[] renderers = new Renderer[0];
         private static float refreshAt;
         private static bool hooked;
 
-        /// <summary>Hide <paramref name="ac"/> from these cameras from now on (call every frame; null cameras are skipped).</summary>
-        public static void Use(Aircraft ac, Camera a, Camera b)
+        /// <summary>Hide <paramref name="ac"/> from <paramref name="targetCamera"/> from now on (call every frame).</summary>
+        public static void Use(Aircraft ac, Camera targetCamera)
         {
             aircraft = ac;
-            cameras.Clear();
-            if (a != null) cameras.Add(a);
-            if (b != null) cameras.Add(b);
+            camera = targetCamera;
             if (!hooked)
             {
                 RenderPipelineManager.beginCameraRendering += OnBegin;
@@ -41,7 +39,7 @@ namespace NOWT.UI
         private static void OnBegin(ScriptableRenderContext context, Camera c)
         {
             Restore(); // never carry a hidden aircraft into another camera
-            if (!Plugin.Cfg.TargetCamHidesOwnAircraft.Value || c == null || !cameras.Contains(c)) return;
+            if (!Plugin.Cfg.TargetCamHidesOwnAircraft.Value || c == null || c != camera) return;
             if (aircraft == null || aircraft.disabled) return;
             try
             {

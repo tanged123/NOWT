@@ -5,34 +5,24 @@ using UnityEngine.UI;
 
 namespace NOWT.UI
 {
-    /// <summary>How a HUD camera panel's picture looks.</summary>
-    internal enum CameraLook
-    {
-        /// <summary>The cockpit screen's look: rendered like the game's target camera (its picture grading and IR mode), with screen-style text.</summary>
-        Mfd,
-        /// <summary>Full-colour picture graded like the main view, with NOWT's text over it.</summary>
-        Hd,
-    }
-
     /// <summary>
-    /// A camera NOWT owns for a HUD panel (the missile camera, the target camera's HD look), with the picture it
-    /// renders into. Made on first use and made again when the picture height or look changes; a failed build is
-    /// tried again only at another height, look or aircraft. Renders only while <see cref="Render"/> is on.
+    /// A camera NOWT owns for a HUD panel (the missile camera), with the picture it renders into. Made on first
+    /// use and made again when the picture height or aircraft changes; a failed build is tried again only at
+    /// another height or aircraft. Renders only while <see cref="Render"/> is on.
     ///
-    /// The MFD look copies the game's target camera: its camera settings, its render pipeline settings (renderer,
-    /// post-processing volumes) and, while it renders, its IR mode's fog switch. The HD look copies the main view.
-    /// Pipeline settings are copied by name, so NOWT needs no reference to the pipeline assembly.
+    /// It draws like the game's target camera, so the picture looks like the cockpit screen: the target camera's
+    /// camera settings, its render pipeline settings (renderer, post-processing volumes) and, while it renders,
+    /// its IR mode's fog switch. Without a target camera it draws like the main view. Pipeline settings are
+    /// copied by name, so NOWT needs no reference to the pipeline assembly.
     /// </summary>
     internal sealed class PanelCamera
     {
         private readonly string name;
         private Camera cam;
         private RenderTexture texture;
-        private TargetCam irSource; // MFD look: the target camera whose IR mode turns fog off for this camera too
-        private CameraLook builtLook;
+        private TargetCam irSource; // the target camera whose IR mode turns fog off for this camera too
         private Aircraft builtFor;
         private int failedAt = -1;
-        private CameraLook failedLook;
         private Aircraft failedFor;
         private bool hooked, savedFog;
         private float nextFrame;
@@ -46,14 +36,14 @@ namespace NOWT.UI
         public RenderTexture Texture => texture;
 
         /// <summary>
-        /// Make the camera if needed for this aircraft, picture height, aspect and look. False if it can't be made
+        /// Make the camera if needed for this aircraft, picture height and aspect. False if it can't be made
         /// (the panel shows NO FEED).
         /// </summary>
-        public bool Ensure(Aircraft ac, int height, float aspect, CameraLook look)
+        public bool Ensure(Aircraft ac, int height, float aspect)
         {
-            if (cam != null && texture != null && texture.height == height && builtLook == look && builtFor == ac) return true;
-            if (failedAt == height && failedLook == look && failedFor == ac) return false;
-            Destroy(); // gone with the last scene, or another size, look or aircraft: free the old picture too
+            if (cam != null && texture != null && texture.height == height && builtFor == ac) return true;
+            if (failedAt == height && failedFor == ac) return false;
+            Destroy(); // gone with the last scene, or another size or aircraft: free the old picture too
             try
             {
                 int w = Mathf.Max(16, Mathf.RoundToInt(height * aspect));
@@ -74,35 +64,25 @@ namespace NOWT.UI
                 cam.enabled = false;
                 cam.targetTexture = texture;
                 cam.nearClipPlane = 0.3f;
-                if (look == CameraLook.Mfd && targetCam != null)
+                if (targetCam != null)
                 {
                     CopyPipelineSettings(targetCam, cam, renderer: true);
                     irSource = tc;
                 }
-                else
-                {
-                    CopyPipelineSettings(main != null ? main : like, cam, renderer: false);
-                    // A small picture on the HUD doesn't need shadows, MSAA or HDR, and they cost the most.
-                    SetPipelineSetting(cam, "renderShadows", false);
-                    SetPipelineSetting(cam, "antialiasing", 0); // AntialiasingMode.None
-                    cam.allowMSAA = false;
-                    cam.allowHDR = false;
-                }
+                else CopyPipelineSettings(like, cam, renderer: false);
                 if (!hooked)
                 {
                     RenderPipelineManager.beginCameraRendering += OnBegin;
                     RenderPipelineManager.endCameraRendering += OnEnd;
                     hooked = true;
                 }
-                builtLook = look;
                 builtFor = ac;
-                Plugin.Log.LogInfo($"HUD: {name} ready ({w}x{height}, {look}, like {(like != null ? like.name : "default")}).");
+                Plugin.Log.LogInfo($"HUD: {name} ready ({w}x{height}, like {(like != null ? like.name : "default")}).");
                 return true;
             }
             catch (System.Exception e)
             {
                 failedAt = height;
-                failedLook = look;
                 failedFor = ac;
                 Plugin.Log.LogWarning($"HUD: {name} could not be made; its panel will show NO FEED. {e}");
                 Destroy();
@@ -148,7 +128,7 @@ namespace NOWT.UI
             }
         }
 
-        // The game's target camera turns fog off while it renders in IR mode; do the same for an MFD-look camera.
+        // The game's target camera turns fog off while it renders in IR mode; do the same here.
         private void OnBegin(ScriptableRenderContext context, Camera c)
         {
             if (c != cam || cam == null || irSource == null) return;
@@ -175,7 +155,7 @@ namespace NOWT.UI
                 else if (p != null && p.PropertyType == typeof(bool) && p.CanRead) irMode = t => (bool)p.GetValue(t, null);
                 else
                 {
-                    Plugin.Log.LogWarning("HUD: TargetCam.IRMode not found; MFD-look cameras keep the fog in IR mode.");
+                    Plugin.Log.LogWarning("HUD: TargetCam.IRMode not found; the missile camera keeps the fog in IR mode.");
                     irMode = t => false;
                 }
             }
@@ -211,25 +191,6 @@ namespace NOWT.UI
             catch (System.Exception e)
             {
                 Plugin.Log.LogWarning($"HUD: a camera panel keeps the default look (render settings not copied: {e.Message}).");
-            }
-        }
-
-        /// <summary>Set one of the render pipeline's per-camera settings by name (enums from their number); ignored if missing.</summary>
-        private static void SetPipelineSetting(Camera to, string prop, object value)
-        {
-            try
-            {
-                System.Type type = AccessTools.TypeByName("UnityEngine.Rendering.Universal.UniversalAdditionalCameraData");
-                if (type == null) return;
-                Component dst = to.GetComponent(type);
-                if (dst == null) dst = to.gameObject.AddComponent(type);
-                var p = AccessTools.Property(type, prop);
-                if (p == null || !p.CanWrite) return;
-                p.SetValue(dst, p.PropertyType.IsEnum ? System.Enum.ToObject(p.PropertyType, value) : value, null);
-            }
-            catch (System.Exception e)
-            {
-                Plugin.Log.LogWarning($"HUD: camera panel setting {prop} not applied: {e.Message}");
             }
         }
 
