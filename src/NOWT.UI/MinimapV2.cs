@@ -8,7 +8,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// Style C minimap v2 (design artboard CMinimapV2), drawn by the mod instead of moving the
-    /// game's minimap into a frame. Bottom-right, 300x340: slanted header (MAP + zoom width, HDG)
+    /// game's minimap into a frame. Bottom-right, 300x340: one navy card with its header row (MAP + zoom width, HDG) inside
     /// over a 288x282 map.
     ///
     /// Heading-up, you a little below centre. Terrain is the big map's own picture
@@ -74,20 +74,18 @@ namespace NOWT.UI
             root = Ui.Place(Ui.Rect("MinimapV2", parent), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-32, 32), new Vector2(W, H));
             zoomIndex = Mathf.Clamp(System.Array.IndexOf(Zooms, Plugin.Cfg.MinimapZoom.Value), 0, Zooms.Length - 1);
 
-            // Header.
-            SlantCard head = Ui.Slant(root, "Header", Ui.CCardStrong, Ui.Amber, 0f);
-            head.Slant = 0f; // straight header (design: no tilt)
-            Ui.Place(head.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(8, 0), new Vector2(284, 40));
-            RectTransform h = head.rectTransform;
+            // One card: the header row (MAP zoom, HDG) inside it, above the map.
+            Ui.Fill(Ui.Image(root, "Card", Ui.HudPanel).rectTransform);
+            RectTransform h = Ui.Place(Ui.Rect("Header", root), new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 0), new Vector2(W, H - 294));
             Key(h, "MAP", new Vector2(14, 0), TextAlignmentOptions.MidlineLeft, new Vector2(0, 0));
-            zoomText = Ui.Label(h, "Zoom", 20, Ui.CText, TextAlignmentOptions.MidlineLeft, bold: true);
+            zoomText = Ui.Label(h, "Zoom", 20, Ui.HudPaper, TextAlignmentOptions.MidlineLeft, bold: true);
             Ui.Place(zoomText.rectTransform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(52, 2), new Vector2(80, 34));
             Key(h, "HDG", new Vector2(-62, 0), TextAlignmentOptions.MidlineRight, new Vector2(1, 0));
-            heading = Ui.Label(h, "Hdg", 28, Ui.CText, TextAlignmentOptions.MidlineRight, bold: true);
+            heading = Ui.Label(h, "Hdg", 24, Ui.HudPaper, TextAlignmentOptions.MidlineRight, bold: true);
             Ui.Place(heading.rectTransform, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-14, 2), new Vector2(50, 34));
 
             // Box + map area (clips everything inside it).
-            Image box = Ui.Image(root, "Box", Ui.CCard);
+            Image box = Ui.Image(root, "Box", Color.clear);
             Ui.Place(box.rectTransform, new Vector2(0, 0), new Vector2(0, 0), Vector2.zero, new Vector2(W, 294));
             Image water = Ui.Image(box.rectTransform, "Area", new Color32(0x1D, 0x2F, 0x3B, 255));
             area = Ui.Place(water.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(6, -6), new Vector2(MapW, MapH));
@@ -131,29 +129,25 @@ namespace NOWT.UI
             Ui.Place(own.rectTransform, new Vector2(0, 1), new Vector2(0.5f, 0.5f), Own, new Vector2(22, 22));
 
             // North chip.
-            Image n = Ui.Image(area, "North", Ui.Amber);
+            Image n = Ui.Image(area, "North", Ui.HudCaution);
             north = Ui.Place(n.rectTransform, new Vector2(0, 1), new Vector2(0.5f, 0.5f), MapMid, new Vector2(20, 20));
-            var nt = Ui.Label(north, "N", 14, Ui.CInk, TextAlignmentOptions.Center, bold: true);
+            var nt = Ui.Label(north, "N", 14, Ink, TextAlignmentOptions.Center, bold: true);
             Ui.Fill(nt.rectTransform);
             nt.text = "N";
 
             // Scale bar, bottom-left.
-            scaleBar = Ui.Image(area, "ScaleBar", Ui.CText);
+            scaleBar = Ui.Image(area, "ScaleBar", Ui.HudPaper);
             Ui.Place(scaleBar.rectTransform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(10, 10), new Vector2(72, 2));
-            scaleLabel = Ui.Label(area, "Scale", 10, Ui.CText, TextAlignmentOptions.BottomLeft, bold: true, outline: true);
+            scaleLabel = Ui.Label(area, "Scale", 10, Ui.HudPaper, TextAlignmentOptions.BottomLeft, bold: true, outline: true);
             Ui.Place(scaleLabel.rectTransform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(88, 6), new Vector2(60, 14));
-
-            Image strip = Ui.Image(area, "Strip", Ui.CEdge);
-            strip.rectTransform.anchorMin = new Vector2(0, 1); strip.rectTransform.anchorMax = new Vector2(1, 1);
-            strip.rectTransform.offsetMin = new Vector2(0, -3); strip.rectTransform.offsetMax = Vector2.zero;
 
             root.gameObject.SetActive(false);
         }
 
         private static void Key(RectTransform parent, string text, Vector2 pos, TextAlignmentOptions align, Vector2 anchor)
         {
-            var k = Ui.Label(parent, text, 11, Ui.CDim, align, bold: true);
-            k.characterSpacing = 8;
+            var k = Ui.Label(parent, text, 12, Ui.HudLabel, align, bold: true);
+            k.characterSpacing = 9;
             k.text = text;
             Ui.Place(k.rectTransform, anchor, anchor, pos + new Vector2(0, 2), new Vector2(44, 34));
         }
@@ -192,7 +186,7 @@ namespace NOWT.UI
                 var corner = new Vector2(i % 2, i / 2);
                 foreach (bool horiz in new[] { true, false })
                 {
-                    Image img = Ui.Image(b, "Corner", Ui.Amber);
+                    Image img = Ui.Image(b, "Corner", Ui.HudCaution);
                     RectTransform rt = img.rectTransform;
                     rt.anchorMin = rt.anchorMax = rt.pivot = corner;
                     rt.anchoredPosition = Vector2.zero;
@@ -209,12 +203,12 @@ namespace NOWT.UI
             Image edge = Ui.Image(o.Rt, "DiamondEdge", Ink);
             Ui.Place(edge.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(14, 14));
             edge.rectTransform.localEulerAngles = new Vector3(0, 0, 45);
-            Image d = Ui.Image(o.Rt, "Diamond", Ui.Amber);
+            Image d = Ui.Image(o.Rt, "Diamond", Ui.HudCaution);
             Ui.Place(d.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(11, 11));
             d.rectTransform.localEulerAngles = new Vector3(0, 0, 45);
-            o.Card = Ui.Slant(o.Rt, "Card", Ui.CCardStrong, Color.clear, 0f);
+            o.Card = Ui.Slant(o.Rt, "Card", Ui.HudInk, Color.clear, 0f);
             Ui.Place(o.Card.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12, 0), new Vector2(90, 18));
-            o.Label = Ui.Label(o.Card.rectTransform, "Label", 13, Ui.CText, TextAlignmentOptions.MidlineLeft, bold: true);
+            o.Label = Ui.Label(o.Card.rectTransform, "Label", 13, Ui.HudPaper, TextAlignmentOptions.MidlineLeft, bold: true);
             Ui.Fill(o.Label.rectTransform, 6, 0, 4, 0);
             o.Rt.gameObject.SetActive(false);
             return o;

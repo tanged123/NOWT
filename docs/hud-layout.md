@@ -67,5 +67,5 @@ stays at least 4 s. **Counter** keeps the old always-on counter.
 
 - Done: theme tokens, L1 flight panel with the throttle folded in, L2 kill feed, BC receipts, BL systems row and
   weapons card (sizes in `src/NOWT.Core/Ui/BottomLeftLayout.cs`), R1 threats card with the threat type first, TC camera pair
-  (sizes in `src/NOWT.Core/Ui/CameraPair.cs`).
-- Next: R2 and R3.
+  (sizes in `src/NOWT.Core/Ui/CameraPair.cs`), R3 message stack and minimap card with its header inside.
+- R2 is the game's own damage diagram, moved into place by `StatusDisplayMover`; it keeps the game's look.

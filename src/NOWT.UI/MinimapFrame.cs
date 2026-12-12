@@ -6,7 +6,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// Style C minimap, bottom-right (32px in): a square 300px box (6px dark border, no fill over the
-    /// map) with a slanted amber-edged heading tab above it and a small MAP chip. The map inside is the
+    /// map) with a navy heading tab above it and a small MAP chip. The map inside is the
     /// game's own minimap: each frame its HUD anchor is moved and scaled so the map fills the box.
     /// The anchor's original position and scale are put back whenever the new HUD hides.
     /// Total height 350: the map stays square (the design's 300x280 box would squash it).
@@ -29,30 +29,28 @@ namespace NOWT.UI
 
             // Map box: border bars only, so the game's map (drawn underneath) shows through.
             RectTransform box = Ui.Place(Ui.Rect("Box", panel), Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(W, BoxH));
-            Bar(box, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -Border), Vector2.zero, Ui.CCard);              // top
-            Bar(box, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, Border), Ui.CCard);               // bottom
-            Bar(box, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, Border), new Vector2(Border, -Border), Ui.CCard);  // left
-            Bar(box, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-Border, Border), new Vector2(0, -Border), Ui.CCard); // right
-            Bar(box, new Vector2(0, 1), new Vector2(1, 1), new Vector2(Border, -Border - 3), new Vector2(-Border, -Border), Ui.CEdge); // light strip
+            Bar(box, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -Border), Vector2.zero, Ui.HudPanel);              // top
+            Bar(box, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, Border), Ui.HudPanel);               // bottom
+            Bar(box, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, Border), new Vector2(Border, -Border), Ui.HudPanel);  // left
+            Bar(box, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-Border, Border), new Vector2(0, -Border), Ui.HudPanel); // right
             mapArea = Ui.Fill(Ui.Rect("MapArea", box), Border, Border, Border, Border);
 
             // Heading tab, top-right.
-            SlantCard tab = Ui.Slant(panel, "HdgTab", Ui.CCardStrong, Ui.Amber, 3f);
-            tab.Slant = -tab.Slant; // right side: leans toward the screen centre
-            Ui.Place(tab.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-8, 0), new Vector2(170, 42));
-            var hk = Ui.Label(tab.rectTransform, "Key", 11, Ui.CDim, TextAlignmentOptions.MidlineLeft, bold: true);
+            Image tab = Ui.Image(panel, "HdgTab", Ui.HudPanel);
+            Ui.Place(tab.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(0, 0), new Vector2(150, 42));
+            var hk = Ui.Label(tab.rectTransform, "Key", 12, Ui.HudLabel, TextAlignmentOptions.MidlineLeft, bold: true);
             Ui.Fill(hk.rectTransform, 14, 3, 12, 0);
-            hk.characterSpacing = 8;
+            hk.characterSpacing = 9;
             hk.text = "HDG";
-            heading = Ui.Label(tab.rectTransform, "Value", 30, Ui.CText, TextAlignmentOptions.MidlineRight, bold: true);
+            heading = Ui.Label(tab.rectTransform, "Value", 24, Ui.HudPaper, TextAlignmentOptions.MidlineRight, bold: true);
             Ui.Fill(heading.rectTransform, 14, 3, 12, 0);
 
             // MAP chip, top-left.
-            Image chip = Ui.Image(panel, "MapChip", Ui.CCard);
+            Image chip = Ui.Image(panel, "MapChip", Ui.HudPanel);
             Ui.Place(chip.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(6, -26), new Vector2(52, 18));
-            var mk = Ui.Label(chip.rectTransform, "Text", 11, Ui.CDim, TextAlignmentOptions.Center, bold: true);
+            var mk = Ui.Label(chip.rectTransform, "Text", 12, Ui.HudLabel, TextAlignmentOptions.Center, bold: true);
             Ui.Fill(mk.rectTransform);
-            mk.characterSpacing = 8;
+            mk.characterSpacing = 9;
             mk.text = "MAP";
         }
 
