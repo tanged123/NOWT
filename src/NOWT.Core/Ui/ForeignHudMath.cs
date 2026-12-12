@@ -49,6 +49,12 @@ namespace NOWT
             return y - AcesThreatHalfHeight * Math.Max(0.05f, scale) / HudLayoutMath.RefHeight;
         }
 
+        /// <summary>Top of NO Aces High's threat gauge, as a fraction of the screen height from the bottom.</summary>
+        public static float AcesThreatTop(float y, float scale)
+        {
+            return y + AcesThreatHalfHeight * Math.Max(0.05f, scale) / HudLayoutMath.RefHeight;
+        }
+
         /// <summary>
         /// How far (reference px) NOWT's bottom-docked panels rise so they clear a foreign piece whose top is at
         /// topFraction of the screen height. Zero when nothing is there or the piece isn't in the bottom band

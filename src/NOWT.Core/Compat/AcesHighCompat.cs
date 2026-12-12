@@ -9,7 +9,8 @@ namespace NOWT
     /// NO Aces High (plugin NOAcesHigh) draws two HUD pieces of its own when UI Plus isn't there to host them:
     /// squadron health bars along the bottom of the screen and an ace threat gauge near the top centre, at
     /// spots set in its config (fractions of the screen). By default the bars run under NOWT's weapons panel,
-    /// action log and minimap, and the gauge sits on NOWT's target camera. While a piece is showing, NOWT
+    /// action log and minimap, and the gauge sits on NOWT's target camera. The gauge can be moved anywhere; placed
+    /// along the bottom (over the minimap, say) it counts as a bottom piece like the bars. While a piece is showing, NOWT
     /// moves its own panels clear of it (see HudRoot's docks); NO Aces High's settings are never changed.
     ///
     /// It also plays an intro for each ace squadron. In single player (or with its multiplayer cinematic option)
@@ -38,7 +39,7 @@ namespace NOWT
         private static bool introCinematic;
 
         private static int frame = -1;
-        private static float healthTop, threatBottom = 1f;
+        private static float healthTop, threatTop, threatBottom = 1f;
 
         public static bool Enabled
         {
@@ -52,6 +53,10 @@ namespace NOWT
 
         /// <summary>Top of the health bars while they show (fraction of screen height from the bottom), else 0.</summary>
         public static float HealthTop { get { Refresh(); return healthTop; } }
+
+        /// <summary>Top of the threat gauge while it shows in the bottom band, anywhere across (fraction of screen
+        /// height from the bottom), else 0. NOWT's bottom panels rise above it as they do for the health bars.</summary>
+        public static float ThreatTop { get { Refresh(); return threatTop; } }
 
         /// <summary>Bottom of the threat gauge while it shows near the top centre (fraction from the bottom), else 1.</summary>
         public static float ThreatBottom { get { Refresh(); return threatBottom; } }
@@ -92,6 +97,7 @@ namespace NOWT
             if (f == frame) return;
             frame = f;
             healthTop = 0f;
+            threatTop = 0f;
             threatBottom = 1f;
             if (!Enabled) return;
             try
@@ -105,9 +111,11 @@ namespace NOWT
                 if (reading != null && (bool)readingShow.GetValue(reading))
                 {
                     object p = threatPlace.GetValue(null);
-                    float x = (float)placeX.GetValue(p);
-                    if (Mathf.Abs(x - 0.5f) < 0.2f) // only the centre of the top edge holds NOWT panels (target camera)
-                        threatBottom = ForeignHudMath.AcesThreatBottom((float)placeY.GetValue(p), (float)placeScale.GetValue(p));
+                    float x = (float)placeX.GetValue(p), y = (float)placeY.GetValue(p), scale = (float)placeScale.GetValue(p);
+                    if (y < BottomBand) // along the bottom, anywhere across: the bottom panels span the width
+                        threatTop = ForeignHudMath.AcesThreatTop(y, scale);
+                    else if (Mathf.Abs(x - 0.5f) < 0.2f) // only the centre of the top edge holds NOWT panels (target camera)
+                        threatBottom = ForeignHudMath.AcesThreatBottom(y, scale);
                 }
             }
             catch (Exception e) { Fail(e); }
