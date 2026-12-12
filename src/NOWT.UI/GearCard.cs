@@ -59,8 +59,16 @@ namespace NOWT.UI
             card.gameObject.SetActive(false);
         }
 
-        public void Update(Aircraft ac)
+        private const float HomeX = 381f;
+
+        /// <summary>minX: leftmost x (canvas px) it may sit at, so it clears the countermeasure row and the nozzle
+        /// card when those have moved right; at home otherwise.</summary>
+        public void Update(Aircraft ac, float minX)
         {
+            float x = Mathf.Max(HomeX, minX);
+            RectTransform crt = card.rectTransform;
+            if (!Mathf.Approximately(crt.anchoredPosition.x, x)) crt.anchoredPosition = new Vector2(x, crt.anchoredPosition.y);
+
             LandingGear.GearState gs = ac.gearState;
             ControlInputs inputs = ac.GetInputs();
             float t = Time.time;

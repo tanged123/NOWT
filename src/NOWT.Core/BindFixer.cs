@@ -62,7 +62,11 @@ namespace NOWT
             if (!NowtCore.Cfg.FixBindConflicts.Value || key == KeyCode.None) return false;
             foreach (Claim c in claims)
             {
-                try { foreach (KeyCode k in c.Keys()) if (k == key) return true; }
+                try
+                {
+                    if (InputBind.IsWheel(key)) { if (c.Wheel != null && c.Wheel()) return true; continue; }
+                    foreach (KeyCode k in c.Keys()) if (k == key) return true;
+                }
                 catch { /* a module's settings are mid-change */ }
             }
             return false;

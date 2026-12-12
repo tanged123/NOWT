@@ -28,19 +28,24 @@ namespace NOWT.UI
     {
         public ConfigEntryBase Entry;
         public bool Shortcut; // KeyboardShortcut (main key + modifiers) rather than a plain KeyCode
+        public bool Text;     // a text bind (InputBind): a key, a mouse button or a wheel direction
 
-        public static NowtKey Find(string guid, string section, string key)
+        public static NowtKey Find(string guid, string section, string key) => Of(NowtCfg.Find(guid, section, key));
+
+        /// <summary>Any mod's key setting (ours or another mod's), or null if it isn't a key.</summary>
+        public static NowtKey Of(ConfigEntryBase e)
         {
-            ConfigEntryBase e = NowtCfg.Find(guid, section, key);
             if (e == null) return null;
             if (e.SettingType == typeof(KeyCode)) return new NowtKey { Entry = e };
             if (e.SettingType == typeof(KeyboardShortcut)) return new NowtKey { Entry = e, Shortcut = true };
+            if (e.SettingType == typeof(string)) return new NowtKey { Entry = e, Text = true };
             return null;
         }
 
         public KeyCode Read(object v, out ModifierKeyFlags mods)
         {
             mods = ModifierKeyFlags.None;
+            if (Text) return InputBind.Parse(v as string);
             if (!Shortcut) return (KeyCode)v;
             var s = (KeyboardShortcut)v;
             foreach (KeyCode m in s.Modifiers)
@@ -54,6 +59,7 @@ namespace NOWT.UI
 
         public object Make(KeyCode k, ModifierKeyFlags mods)
         {
+            if (Text) return InputBind.Text(k);
             if (!Shortcut) return k;
             var m = new List<KeyCode>();
             if ((mods & ModifierKeyFlags.LeftControl) != 0) m.Add(KeyCode.LeftControl);
@@ -88,9 +94,11 @@ namespace NOWT.UI
         // game
         public InputAction Action;
         public Pole Pole;
-        // NOWT
+        // a key held in a mod's cfg: NOWT's own, or another mod's (Mod = its name)
         public NowtKey Nowt;
-        public bool IsNowt => Nowt != null;
+        public string Mod;
+        public bool IsNowt => Nowt != null;       // a cfg key: one key, staged and written on Apply
+        public bool IsOurs => Nowt != null && Mod == null;
 
         public List<BindSlot> Slots = new List<BindSlot>();
     }
@@ -103,10 +111,12 @@ namespace NOWT.UI
     internal static class BindModel
     {
         public static readonly string[] Groups =
-            { "Flight", "Weapons & Targeting", "Aircraft Systems", "Camera", "Gameplay & Chat", "Mission Editor", "Debug", "NOWT" };
+            { "Flight", "Weapons & Targeting", "Aircraft Systems", "Camera", "Gameplay & Chat", "Mission Editor", "Debug", "NOWT", OtherMods };
+        public const string OtherMods = "Other mods";
         public static readonly string[] GroupNotes =
             { "Stick, rudder and throttle", "Fire, lock and countermeasures", "Gear, radar, lights and engine", "Views and the free camera",
-              "Map, pause, chat and votes", "Only in the mission editor", "Developer overlays", "Keys added by the mod" };
+              "Map, pause, chat and votes", "Only in the mission editor", "Developer overlays", "Keys added by the mod",
+              "Keys of other installed mods (read straight from the keyboard)" };
 
         // (Rewired action name, pole) -> label, group, flags (h hold, f free camera, c chat box, e editor)
         private static readonly Dictionary<string, (string label, int group, string flags)> Known = new Dictionary<string, (string, int, string)>
@@ -200,6 +210,8 @@ namespace NOWT.UI
             AddNowt(NowtCfg.MouseFlight, "2. Mouse", "Zoom Key", "Zoom", true);
             BindRow ab = AddNowt(NowtCfg.MouseFlight, "7. Throttle", "Afterburner Key", "Afterburner", true);
             if (ab != null) ab.SharesWith = Rows.FirstOrDefault(r => r.Action != null && r.Action.name == "Throttle" && r.Pole == Pole.Positive);
+            AddNowt(NowtCfg.MouseFlight, "7. Throttle", "Throttle Up", "Throttle up (stepped)", false);
+            AddNowt(NowtCfg.MouseFlight, "7. Throttle", "Throttle Down", "Throttle down (stepped)", false);
             AddNowt(NowtCfg.Tweaks, "2. Weapons", "Multi Lock Key", "Add a lock (hold with Target select)", true);
             AddNowt(Plugin.Guid, "1. HUD", "Objective Markers Key", "Objective markers", false);
             AddNowt(Plugin.Guid, "1. HUD", "Minimap Zoom Key", "Minimap zoom", false);
@@ -207,7 +219,31 @@ namespace NOWT.UI
             AddNowt(NowtCfg.MouseFlight, "6. Advanced", "Telemetry Key", "Record flight telemetry", false);
             AddNowt(NowtCfg.MouseFlight, "6. Advanced", "Debug Overlay Key", "Flight debug overlay", false);
 
+            // other mods' keys (ModCompat), so their clashes with ours and the game's show and can be fixed here
+            foreach (var (mod, entry) in ModCompat.OtherModKeys())
+            {
+                NowtKey k = NowtKey.Of(entry);
+                if (k != null) Rows.Add(new BindRow { Nowt = k, Mod = mod, Label = $"{mod}: {Pretty(entry.Definition.Key)}", Group = OtherMods });
+            }
+
             Refresh();
+        }
+
+        /// <summary>"Program2Key" -> "Program 2", "ToggleHUDKey" -> "Toggle HUD": a cfg key name made readable.</summary>
+        private static string Pretty(string key)
+        {
+            string s = key ?? "";
+            if (s.EndsWith("Key") && s.Length > 3) s = s.Substring(0, s.Length - 3);
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i], p = i > 0 ? s[i - 1] : ' ';
+                bool upperStart = char.IsUpper(c) && i > 0 && (char.IsLower(p) || (i + 1 < s.Length && char.IsLower(s[i + 1]) && char.IsUpper(p)));
+                bool digitStart = char.IsDigit(c) && i > 0 && !char.IsDigit(p);
+                if ((upperStart || digitStart) && p != ' ' && p != '_') sb.Append(' ');
+                sb.Append(c == '_' ? ' ' : c);
+            }
+            return sb.ToString().Trim();
         }
 
         private static string GroupFor(InputAction a)
@@ -266,7 +302,7 @@ namespace NOWT.UI
                         }
                         else
                         {
-                            slot.Key = aem.elementType == ControllerElementType.Button ? KeyCapture.MouseKey(aem.elementIdentifierName) : KeyCode.None;
+                            slot.Key = aem.elementType == ControllerElementType.Button ? KeyCapture.MouseKey(aem.elementIdentifierName) : WheelKey(aem);
                             slot.Text = slot.Key != KeyCode.None ? KeyCapture.Name(slot.Key) : MouseAxisName(aem);
                         }
                         r.Slots.Add(slot);
@@ -281,6 +317,24 @@ namespace NOWT.UI
             if (aem.elementType == ControllerElementType.Axis && aem.axisRange == AxisRange.Full)
                 return r.Pole == Pole.Positive; // a full axis covers both sides: list it once
             return aem.axisContribution == r.Pole;
+        }
+
+        private static bool IsWheelElement(string name) => name != null && name.IndexOf("wheel", StringComparison.OrdinalIgnoreCase) >= 0;
+
+        /// <summary>One direction of the mouse wheel as InputBind.WheelUp / WheelDown; None for anything else (a full axis, mouse movement).</summary>
+        private static KeyCode WheelKey(ActionElementMap aem)
+        {
+            if (aem.elementType != ControllerElementType.Axis || !IsWheelElement(aem.elementIdentifierName)) return KeyCode.None;
+            bool up = aem.axisRange == AxisRange.Positive ? !aem.invert : aem.axisRange == AxisRange.Negative ? aem.invert : false;
+            bool down = aem.axisRange == AxisRange.Negative ? !aem.invert : aem.axisRange == AxisRange.Positive ? aem.invert : false;
+            return up ? InputBind.WheelUp : down ? InputBind.WheelDown : KeyCode.None;
+        }
+
+        private static int WheelElementId()
+        {
+            foreach (ControllerElementIdentifier e in ReInput.controllers.Mouse.ElementIdentifiers)
+                if (e.elementType == ControllerElementType.Axis && IsWheelElement(e.name)) return e.id;
+            return -1;
         }
 
         private static string MouseAxisName(ActionElementMap aem)
@@ -352,7 +406,8 @@ namespace NOWT.UI
                 Read(r);
                 return true;
             }
-            bool mouse = KeyCapture.IsMouse(key);
+            bool wheel = InputBind.IsWheel(key);
+            bool mouse = wheel || KeyCapture.IsMouse(key);
             ControllerType ct = mouse ? ControllerType.Mouse : ControllerType.Keyboard;
             BindSlot old = i < r.Slots.Count ? r.Slots[i] : null;
             ControllerMap map = old?.Map != null && old.Map.controllerType == ct ? old.Map : MapFor(ct, r.Action);
@@ -362,7 +417,15 @@ namespace NOWT.UI
             Snap(map);
             int id = old?.Aem?.id ?? -1;
             ElementAssignment ea;
-            if (mouse)
+            if (wheel)
+            {
+                // one direction of the wheel axis, as a button (or one side of an axis action)
+                int el = WheelElementId();
+                if (el < 0) { error = "The mouse wheel isn't available to bind."; return false; }
+                AxisRange range = key == InputBind.WheelUp ? AxisRange.Positive : AxisRange.Negative;
+                ea = id >= 0 ? ElementAssignment.SplitAxisAssignment(el, range, r.Action.id, r.Pole, id) : ElementAssignment.SplitAxisAssignment(el, range, r.Action.id, r.Pole);
+            }
+            else if (mouse)
             {
                 int el = MouseElementId(key);
                 if (el < 0) { error = "Unknown mouse button."; return false; }

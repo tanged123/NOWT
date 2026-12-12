@@ -326,7 +326,7 @@ namespace NOWT.MouseFlight
                         s.AppendLine(string.Format(Inv, "model P {0}{1:0}/{2:0.0}  R {3}{4:0}/{5:0.0}  Y {6}{7:0}/{8:0.0}  (A/B)",
                             Instructor.PitchFromFbw ? "fbw " : "", Instructor.AP, Instructor.BP,
                             Instructor.RollLearned ? "learned " : "default ", Instructor.AR, Instructor.BR,
-                            Instructor.YawLearned ? "learned " : "default ", Instructor.AY, Instructor.BY));
+                            Instructor.YawFromFbw ? "fbw " : Instructor.YawLearned ? "learned " : "default ", Instructor.AY, Instructor.BY));
                         s.AppendLine(string.Format(Inv, "response P {0:0.00} s  R {1:0.00} s", Instructor.TauP, Instructor.TauR));
                     }
                     else s.AppendLine("classic controller");

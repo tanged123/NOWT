@@ -22,12 +22,16 @@ namespace NOWT.MouseFlight
     {
         // Debug / telemetry (last tick).
         public static float WDirect, DesPitch, DesRoll, DesYaw, AP, BP, AR, BR, AY, BY, AoaLimit;
-        public static bool PitchFromFbw, RollLearned, YawLearned;
+        public static bool PitchFromFbw, RollLearned, YawLearned, YawFromFbw;
         public static float PathRate; // nose-up rate of the flight path (= pitch rate - AoA rate), deg/s
         public static float TauP, TauR; // response times the rate loops actually ask for (s), after the lag floor
         public static float ClimbCap = float.PositiveInfinity; // level-turn guard: most nose-up rate allowed this tick (deg/s)
 
         private const float MaxPitchLag = 0.6f, MaxRollLag = 1.2f;
+        private const float MaxKTau = 0.69f; // angle gain x rate-loop lag for a damping ratio of 0.6
+
+        private static float prevBankFlat;
+        private static bool havePrevBankFlat, liftBelly;
 
         private static float prevAoa, aoaRate;
         private static bool havePrevAoa;
@@ -39,7 +43,7 @@ namespace NOWT.MouseFlight
         private static float iPitch, iRoll, iYaw;
         private static int rollDir = 1;
 
-        public static void Reset() { iPitch = iRoll = iYaw = 0f; havePrevAoa = false; aoaRate = 0f; havePrevMarkEl = false; markElRate = 0f; }
+        public static void Reset() { iPitch = iRoll = iYaw = 0f; havePrevAoa = false; aoaRate = 0f; havePrevMarkEl = false; markElRate = 0f; havePrevBankFlat = false; liftBelly = false; }
 
         private static readonly Dictionary<string, float> stallCache = new Dictionary<string, float>();
 
@@ -158,6 +162,16 @@ namespace NOWT.MouseFlight
             float resp = Mathf.Max(cfg.Response.Value, 0.05f);
             float alphaP = 0.5f * AP * resp, alphaR = 0.5f * AR * resp, alphaY = 0.5f * AY * yawMax * resp;
             float kP = cfg.PitchAngleGain.Value * resp * slowP, kR = cfg.RollAngleGain.Value * resp * slowR, kY = cfg.YawAngleGain.Value * resp;
+            // The oscillation guard slows the roll / yaw rate loops; slow the angle loops by the same factor.
+            // Slowing only the inner loop left the outer one outrunning it (damping 0.65 -> 0.3): the guard
+            // turned a small rock into a steady side-to-side wobble, and kept it for ~40 s per aircraft type.
+            float oscR = Mathf.Clamp(oscRollK, 0.1f, 1f), oscY = Mathf.Clamp(oscYawK, 0.1f, 1f);
+            kR *= oscR; kY *= oscY;
+            // Angle gain x rate-loop time constant sets the damping (zeta = 1 / (2 sqrt(k tau))). Keep it at
+            // least 0.6: yaw at gain 3 on its 0.5 s loop was 0.41 and swung the nose side to side.
+            float tauY = Mathf.Max(cfg.YawResponseTime.Value, 0.02f) / oscY;
+            kR = Mathf.Min(kR, MaxKTau / (TauR / oscR));
+            kY = Mathf.Min(kY, MaxKTau / tauY);
 
             // Roll rate allowed for this size of correction (allowed roll rate coefficient): gentle when small.
             // Mid-turn weight (see the flat aim's lift-vector roll below): small corrections there may roll at the
@@ -203,17 +217,35 @@ namespace NOWT.MouseFlight
             // Otherwise a nudge down mid-turn rolls the plane back toward the gentle flat-aim bank and pushes,
             // when it should roll further and pull down. Faded out right at the mark, where its direction from
             // the nose is noise.
+            // Upside down the bank to level is ~180 deg and its sign flips with noise each tick (roll left,
+            // roll right, go nowhere): keep rolling the way it was going until it is clearly past.
+            if (havePrevBankFlat && Mathf.Abs(bankErrFlat) > 150f && Mathf.Abs(prevBankFlat) > 150f
+                && Mathf.Sign(bankErrFlat) != Mathf.Sign(prevBankFlat))
+                bankErrFlat += Mathf.Sign(prevBankFlat) * 360f;
             if (turnW > 0f)
             {
-                float liftRoll = Mathf.Atan2(a.x, a.y) * Mathf.Rad2Deg;
-                if (Mathf.Abs(liftRoll) > 90f) liftRoll -= Mathf.Sign(liftRoll) * 180f;
+                float canopy = Mathf.Atan2(a.x, a.y) * Mathf.Rad2Deg;       // roll that puts the mark over the canopy
+                float belly = canopy - Mathf.Sign(canopy) * 180f;          // ... or under the belly
+                // The belly only if the roll leaves the plane upright: from inverted it held it there,
+                // pushing at the mark, and never rolled out. Hysteresis around 90 deg (mark straight out to
+                // the side) so the choice doesn't flip the roll command back and forth.
+                bool bellyOk = Mathf.Abs(Mathf.DeltaAngle(0f, -bankToLevel + belly)) < 90f;
+                liftBelly = bellyOk && Mathf.Abs(canopy) > (liftBelly ? 80f : 100f);
+                float liftRoll = liftBelly ? belly : canopy;
+                // The same roll measured the way bankErrFlat is: blending +175 with -178 gave ~0 (no roll).
+                liftRoll = bankErrFlat + Mathf.DeltaAngle(bankErrFlat, liftRoll);
                 bankErrFlat = Mathf.Lerp(bankErrFlat, liftRoll, turnW);
             }
+            else liftBelly = false;
+            if (Mathf.Abs(bankErrFlat) > 270f) bankErrFlat -= Mathf.Sign(bankErrFlat) * 360f;
+            prevBankFlat = bankErrFlat; havePrevBankFlat = true;
             float dRdir = Shape(bankErrFlat, alphaR, kR, capR);
 
             // --- Roll and pull ---
             float rollErr;
-            bool shallowBelow = a.y < 0f && a.z > 0f && pitchErr > -cfg.PushAngle.Value;
+            // Only right way up: inverted, "below the nose" is above the horizon, and pushing to it held the
+            // plane upside down. Inverted, the mark goes over the canopy instead (rolls it upright).
+            bool shallowBelow = a.y < 0f && a.z > 0f && pitchErr > -cfg.PushAngle.Value && Mathf.Abs(bankToLevel) < 90f;
             if (shallowBelow)
             {
                 // Slightly below: bank toward its side (straight below = wings level, push).
@@ -254,7 +286,11 @@ namespace NOWT.MouseFlight
             // --- Blend ---
             float dP = Mathf.Lerp(dPrp, dPdir, WDirect);
             float dR = Mathf.Lerp(dRrp, dRdir, WDirect);
-            float dY = Mathf.Lerp(dYrp, dYdir, WDirect);
+            // The rudder keeps steering toward the mark further into the blend than the pitch does
+            // (sqrt of the flat weight): sideways moves are flown with the rudder while it can still
+            // help, instead of handing them all to the roll. Banked over in a roll-and-pull turn the
+            // mark sits above the nose in body terms, so the yaw error (and this) is small there.
+            float dY = Mathf.Lerp(dYrp, dYdir, Mathf.Sqrt(WDirect));
 
             // --- Level side turns ---
             // A mark moved sideways (level, or barely up) asks for a turn, not a climb. The pull only turns
@@ -313,7 +349,18 @@ namespace NOWT.MouseFlight
             // --- Inner loops (the oscillation guard, if it sees rocking, slows roll / yaw down) ---
             pitchUp = RateLoop(dP, wP, AP, BP, TauP, ref iPitch, -maxPush, 1f, ovPitch, dt);
             rollRight = RateLoop(dR, wR, AR, BR, TauR / Mathf.Max(oscRollK, 0.1f), ref iRoll, -1f, 1f, ovRoll, dt);
-            yawRight = RateLoop(dY, wY, AY, BY, cfg.YawResponseTime.Value / Mathf.Max(oscYawK, 0.1f), ref iYaw, -yawMax, yawMax, ovYaw, dt);
+            // Yaw on fly-by-wire: the game's yaw input already IS a yaw-rate command (rad/s; its filter sets the
+            // rudder and yaw vectoring to tightness x (input - yaw rate)). Our own rate loop on top multiplied its
+            // rate feedback ~4x, which on thrust-vectoring aircraft (FS-12: yaw tightness 4, 15 deg yaw vectoring)
+            // overshot and bounced side to side harder each swing. So ask for the rate and let the game's loop fly it.
+            YawFromFbw = fbw;
+            if (fbw)
+            {
+                yawRight = Mathf.Clamp(dY * Mathf.Deg2Rad, -yawMax, yawMax);
+                iYaw = 0f;
+            }
+            else
+                yawRight = RateLoop(dY, wY, AY, BY, cfg.YawResponseTime.Value / Mathf.Max(oscYawK, 0.1f), ref iYaw, -yawMax, yawMax, ovYaw, dt);
         }
 
         /// <summary>

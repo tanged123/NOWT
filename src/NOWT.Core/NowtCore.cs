@@ -15,13 +15,13 @@ namespace NOWT
     /// without needing each other installed.
     /// </summary>
     [BepInPlugin(Guid, Name, Version)]
-    [BepInDependency(UiPlusCompat.Guid, BepInDependency.DependencyFlags.SoftDependency)] // load after UI Plus when present
+    [BepInDependency(ModCompat.UiPlus.Guid, BepInDependency.DependencyFlags.SoftDependency)] // load after UI Plus when present
     public class NowtCore : BaseUnityPlugin
     {
         public const string Guid = "nowt.core";
         public const string Name = "NOWT-Core";
         /// <summary>One version for every module; they ship together. Keep in step with &lt;Version&gt; in Directory.Build.props.</summary>
-        public const string Version = "0.26.2";
+        public const string Version = "0.31.0";
 
         internal static ManualLogSource Log;
         internal static CoreSettings Cfg;

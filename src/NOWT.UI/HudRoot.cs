@@ -63,25 +63,32 @@ namespace NOWT.UI
                 UpdateDocks();
                 var c = Plugin.Cfg;
                 bool sharing = HudShare.Sharing;
-                if (gFlight.Show(HudShare.Runs(c.KeepFlightData)))
-                {
-                    heli.Update(ac);    // first: flight data (and NOWT-MouseFlight's crosshair, later) read HeliHud.Active
-                    throttle.Update(ac);
-                    flightData.Update(ac);
-                    capacitor.Update(ac, weapons.TilesRight, weapons.TilesTop);
-                    gear.Update(ac);
-                    nozzle.Update(ac);
-                    brake.Update(ac);
-                }
+                bool flight = gFlight.Show(HudShare.Runs(c.KeepFlightData));
+                if (flight) heli.Update(ac); // first: flight data (and NOWT-MouseFlight's crosshair, later) read HeliHud.Active
                 else heli.HideAll();
-                if (gWeapons.Show(HudShare.Runs(c.KeepWeapons)))
+                bool weaponsShown = gWeapons.Show(HudShare.Runs(c.KeepWeapons));
+                if (weaponsShown)
                 {
                     laserSight.Update();
                     bombSight.Update(ac);
                     rangeBar.Update(); // sets the can't-fire cue NOWT-MouseFlight's crosshair shows
-                    weapons.Update(ac);
+                    weapons.Update(ac); // before the cards below, which line up with its tiles
                 }
                 else { laserSight.Hide(); bombSight.Hide(); }
+                if (flight)
+                {
+                    // With the weapons panel handed to UI Plus its last tile bounds are stale: the cards go home.
+                    float tilesRight = weaponsShown ? weapons.TilesRight : 0f, tilesTop = weaponsShown ? weapons.TilesTop : 0f;
+                    throttle.Update(ac);
+                    flightData.Update(ac);
+                    capacitor.Update(ac, tilesRight, tilesTop);
+                    // Countermeasure row, then the nozzle card, then the gear card, left to right: each moves right
+                    // only when the one before it has grown into its spot (CNO-EVIL adds chaff and decoy tiles).
+                    nozzle.Update(ac, tilesRight);
+                    gear.Update(ac, Mathf.Max(tilesRight + NozzleCard.HudGap,
+                        nozzle.Right >= 0f ? nozzle.Right + NozzleCard.GapToGear : 0f));
+                    brake.Update(ac);
+                }
                 if (gObjectives.Show(HudShare.Runs(c.KeepObjectives))) objectives.Update(ac);
                 else { objectives.HideAll(); ObjectiveMarkers.Live.Clear(); }
                 if (!gMap.Show(HudShare.Runs(c.KeepMinimap)))

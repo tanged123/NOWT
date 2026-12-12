@@ -68,9 +68,11 @@ namespace NOWT.MouseFlight
         public ConfigEntry<bool> FreeLookReleaseAims;
         public ConfigEntry<bool> ZoomEnabled;
         public ConfigEntry<float> ZoomFactor, ZoomSpeed;
-        public ConfigEntry<bool> WheelThrottle, ShowThrottleReadout;
+        public ConfigEntry<bool> ShowThrottleReadout;
+        public ConfigEntry<string> ThrottleUpKey, ThrottleDownKey;
         public ConfigEntry<float> ThrottleStep;
         public ConfigEntry<float> PitchSpeedRef, PitchSpeedMaxGain;
+        public ConfigEntry<float> HoverAngle, HoverRollP, HoverRollD;
         public ConfigEntry<float> HoverYawRate, HoverYawGain, AimFeedForward, FineBankPerDegree, FineBankMax;
         public ConfigEntry<float> HeliBankStartSpeed, HeliBankFullSpeed, HeliMaxBank, HeliBankPerDegree;
         public ConfigEntry<bool> OscillationGuard;
@@ -116,9 +118,13 @@ namespace NOWT.MouseFlight
             ZoomSpeed = cfg.Bind(m, "Zoom Speed", 12f, "How quickly the zoom eases in and out (higher = snappier).");
 
             const string t = "7. Throttle";
-            WheelThrottle = cfg.Bind(t, "Mouse Wheel Throttle", true,
-                "Mouse wheel moves the throttle in steps from 0 to 100% (100% = full power without afterburner). On helicopters it moves the collective. Replaces the game's wheel zoom.");
-            ThrottleStep = cfg.Bind(t, "Step", 3f, "Throttle change per wheel notch, in percent.");
+            // The throttle binds: WheelUp, WheelDown, a key or mouse button name (KeyCode: PageUp, Mouse3...), or None.
+            ThrottleUpKey = cfg.Bind(t, "Throttle Up", InputBind.WheelUpText,
+                "Steps the throttle up (0-100%, 100% = full power without afterburner; on helicopters the collective; in auto-hover the climb rate). " +
+                "WheelUp, WheelDown, a key or mouse button name (PageUp, Mouse3...), or None. A held key keeps stepping. With both throttle binds None, the game's own throttle is used.");
+            ThrottleDownKey = cfg.Bind(t, "Throttle Down", InputBind.WheelDownText,
+                "Steps the throttle down. Same choices as Throttle Up. A wheel bind replaces the game's wheel zoom while flying.");
+            ThrottleStep = cfg.Bind(t, "Step", 3f, "Throttle change per step (wheel notch or key press), in percent.");
             AfterburnerKey = cfg.Bind(t, "Afterburner Key", KeyCode.LeftShift, "Hold for afterburner (aircraft that have one).");
             ShowThrottleReadout = cfg.Bind(t, "Show Throttle Readout", true, "Show 'THR xx%' / 'THR AB' on screen.");
 
@@ -151,7 +157,7 @@ namespace NOWT.MouseFlight
 
             Jet = new Gains(cfg, "4. Jet Tuning",
                 pitchP: 0.08f, pitchD: 0.012f, rollP: 0.035f, rollD: 0.004f,
-                yawP: 0.12f, yawD: 0.02f, yawMax: 0.6f,
+                yawP: 0.12f, yawD: 0.02f, yawMax: 1f,
                 levelAngle: 2f, aggressiveAngle: 10f, pushAngle: 12f, maxNeg: 0.35f, maxAoA: 22f, yawZone: 0f);
             Jet.BindFineAim(cfg, "4. Jet Tuning", zone: 3f, boost: 1.6f, i: 0.03f, iMax: 0.15f);
             FineBankPerDegree = cfg.Bind("4. Jet Tuning", "Fine Bank Per Degree", 6f,
@@ -161,7 +167,13 @@ namespace NOWT.MouseFlight
                 "Above this forward speed (m/s) the pitch gains (and the push limit) grow in proportion to speed, because the game's G limiter makes the same input turn the nose slower when fast. Lower = more pitch authority at speed.");
             PitchSpeedMaxGain = cfg.Bind("4. Jet Tuning", "Pitch Speed Max Gain", 3f,
                 "Largest multiplier the high-speed pitch scaling may apply. 1 = off. Lower if the nose bobs up and down at high speed.");
-            HoverYawRate = cfg.Bind("4. Jet Tuning", "VTOL Hover Yaw Rate", 25f,
+            HoverAngle = cfg.Bind("4. Jet Tuning", "VTOL Hover Angle", 45f,
+                "Nozzle / wing angle (degrees down) from which a VTOL is flown as hovering: wings held level, turns made with the yaw. Blends in over the 10 degrees before it.");
+            HoverRollP = cfg.Bind("4. Jet Tuning", "VTOL Hover Roll P", 0.03f,
+                "Hovering: roll input per degree away from wings level.");
+            HoverRollD = cfg.Bind("4. Jet Tuning", "VTOL Hover Roll D", 0.015f,
+                "Hovering: roll damping per deg/s of roll rate. Higher holds the wings steadier; lower if the roll feels sluggish.");
+            HoverYawRate = cfg.Bind("4. Jet Tuning", "VTOL Hover Yaw Rate", 35f,
                 "Fastest turn (deg/s) a hovering VTOL makes toward the aim.");
             HoverYawGain = cfg.Bind("4. Jet Tuning", "VTOL Hover Yaw Gain", 0.02f,
                 "Yaw input per deg/s of turn-rate error while hovering. Lower if it swings side to side; higher if it turns sluggishly.");
@@ -201,7 +213,7 @@ namespace NOWT.MouseFlight
             PushAngle = cfg.Bind(ff, "Push Angle", 12f,
                 "If the mark is less than this many degrees below the nose, bank toward it (or push, if it is straight below) instead of rolling inverted and pulling.");
             MaxPush = cfg.Bind(ff, "Max Push", 0.35f, "Largest nose-down stick the instructor uses (0-1); limits negative G.");
-            RudderMax = cfg.Bind(ff, "Rudder Max", 0.6f, "Largest rudder the instructor uses (0-1).");
+            RudderMax = cfg.Bind(ff, "Rudder Max", 1f, "Largest rudder the instructor uses (0-1).");
             SoftAoALimit = cfg.Bind(ff, "Soft AoA Limit", 0f,
                 "Angle of attack (deg) the instructor holds at most in a hard turn. 0 = automatic: Stall Margin under the main wing's stall angle (read from the game's lift curve; 18 if unreadable).");
             StallMargin = cfg.Bind(ff, "Stall Margin", 3f, "Automatic Soft AoA Limit: this many degrees under the wing's stall angle.");
@@ -216,7 +228,7 @@ namespace NOWT.MouseFlight
             const string a = "6. Advanced";
             PitchAngleGain = cfg.Bind(a, "Pitch Angle Gain", 3.7f, "Instructor: pitch rate (deg/s) per degree of error close to the mark.");
             RollAngleGain = cfg.Bind(a, "Roll Angle Gain", 4f, "Instructor: roll rate (deg/s) per degree of bank error close to the target bank.");
-            YawAngleGain = cfg.Bind(a, "Yaw Angle Gain", 1.5f, "Instructor: yaw rate (deg/s) per degree of error close to the mark.");
+            YawAngleGain = cfg.Bind(a, "Yaw Angle Gain", 3f, "Instructor: yaw rate (deg/s) per degree of error close to the mark.");
             PitchResponseTime = cfg.Bind(a, "Pitch Response Time", 0.25f, "Instructor: how fast (s) the pitch rate is driven to the wanted rate. Lower = tighter, too low = twitchy.");
             RollResponseTime = cfg.Bind(a, "Roll Response Time", 0.15f, "Instructor: same for roll. Raise if the wings rock.");
             YawResponseTime = cfg.Bind(a, "Yaw Response Time", 0.5f, "Instructor: same for yaw. Raise if the nose wags side to side.");

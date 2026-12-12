@@ -44,8 +44,7 @@ namespace NOWT.MouseFlight
 
         public static bool AppliesTo(Aircraft ac)
         {
-            var cfg = Plugin.Cfg;
-            if (!cfg.WheelThrottle.Value || !Plugin.AllowedHere() || ac == null) return false;
+            if (!Enabled || !Plugin.AllowedHere() || ac == null) return false;
             if (GroundControlCompat.CommanderActive) return false; // its RTS camera owns the wheel
             if (!GameManager.IsLocalAircraft(ac)) return false;
             // Helicopters: the game's collective is the same throttle input (0..1, already
@@ -54,15 +53,57 @@ namespace NOWT.MouseFlight
             return true;
         }
 
-        /// <summary>Collect wheel notches, every frame (the game's throttle code runs on physics ticks in auto-hover).</summary>
+        // --- The throttle binds (cfg text: WheelUp / WheelDown / a KeyCode name / None, see InputBind) ---
+        private static string upText, downText;
+        private static KeyCode upBind, downBind;
+
+        public static KeyCode UpBind { get { string s = Plugin.Cfg.ThrottleUpKey.Value; if (s != upText) { upText = s; upBind = InputBind.Parse(s); } return upBind; } }
+        public static KeyCode DownBind { get { string s = Plugin.Cfg.ThrottleDownKey.Value; if (s != downText) { downText = s; downBind = InputBind.Parse(s); } return downBind; } }
+
+        /// <summary>NOWT steps the throttle: at least one throttle bind is set. Both None = the game's own throttle.</summary>
+        public static bool Enabled => UpBind != KeyCode.None || DownBind != KeyCode.None;
+
+        /// <summary>A throttle bind is a wheel direction.</summary>
+        public static bool UsesWheel => InputBind.IsWheel(UpBind) || InputBind.IsWheel(DownBind);
+
+        /// <summary>True while the mouse wheel steps the throttle (the game's wheel zoom is then blocked).</summary>
+        public static bool WheelLive => IsLive && UsesWheel;
+
+        private const float RepeatDelay = 0.35f, RepeatEvery = 0.1f; // held throttle key: first repeat, then every
+        private static float upHeld, downHeld;
+
+        /// <summary>Collect wheel notches and throttle key steps, every frame (the game's throttle code runs on physics ticks).</summary>
         public static void ReadWheel()
         {
-            if (!IsLive) { pendingNotches = 0; wheelRemainder = 0f; return; }
-            if (Cursor.visible || !GameManager.flightControlsEnabled || DynamicMap.mapMaximized) return;
-            wheelRemainder += Input.mouseScrollDelta.y;
-            int notches = (int)wheelRemainder; // truncates toward zero; smooth-scroll mice add up
-            wheelRemainder -= notches;
-            pendingNotches += notches;
+            if (!IsLive) { pendingNotches = 0; wheelRemainder = 0f; upHeld = downHeld = 0f; return; }
+            if (Cursor.visible || !GameManager.flightControlsEnabled || DynamicMap.mapMaximized) { upHeld = downHeld = 0f; return; }
+            KeyCode up = UpBind, down = DownBind;
+            if (InputBind.IsWheel(up) || InputBind.IsWheel(down))
+            {
+                wheelRemainder += Input.mouseScrollDelta.y;
+                int notches = (int)wheelRemainder; // truncates toward zero; smooth-scroll mice add up
+                wheelRemainder -= notches;
+                pendingNotches += WheelSteps(up, notches) - WheelSteps(down, notches);
+            }
+            else wheelRemainder = 0f;
+            pendingNotches += KeySteps(up, ref upHeld) - KeySteps(down, ref downHeld);
+        }
+
+        /// <summary>Steps a wheel bind gives for this many notches (+ = up).</summary>
+        private static int WheelSteps(KeyCode bind, int notches) =>
+            bind == InputBind.WheelUp ? Mathf.Max(notches, 0) : bind == InputBind.WheelDown ? Mathf.Max(-notches, 0) : 0;
+
+        /// <summary>Steps from a throttle key this frame: one on press, then repeating while held.</summary>
+        private static int KeySteps(KeyCode key, ref float held)
+        {
+            if (key == KeyCode.None || InputBind.IsWheel(key) || !Input.GetKey(key)) { held = 0f; return 0; }
+            if (Input.GetKeyDown(key)) { held = 0f; return 1; }
+            float before = held;
+            held += Time.unscaledDeltaTime;
+            if (held < RepeatDelay) return 0;
+            int a = before < RepeatDelay ? 0 : Mathf.FloorToInt((before - RepeatDelay) / RepeatEvery) + 1;
+            int b = Mathf.FloorToInt((held - RepeatDelay) / RepeatEvery) + 1;
+            return b - a;
         }
 
         /// <summary>Before the game writes the throttle: what the engine got last tick (auto-hover's own setting).</summary>
@@ -152,7 +193,7 @@ namespace NOWT.MouseFlight
 
         public static void Draw()
         {
-            if (Event.current.type != EventType.Repaint || !IsLive || !Plugin.Cfg.ShowThrottleReadout.Value || Cursor.visible || UiPlusCompat.OwnsHud || UiPlusCompat.Shared) return;
+            if (Event.current.type != EventType.Repaint || !IsLive || !Plugin.Cfg.ShowThrottleReadout.Value || Cursor.visible || ModCompat.UiPlus.Split != UiPlusSplit.NowtRunsAll) return;
             if (style == null)
                 style = new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
             string text = Hovering
@@ -196,7 +237,7 @@ namespace NOWT.MouseFlight
     {
         private static void Postfix(string actionName, ref float __result)
         {
-            if (__result != 0f && actionName == "Zoom View" && WheelThrottle.IsLive && !DynamicMap.mapMaximized) __result = 0f;
+            if (__result != 0f && actionName == "Zoom View" && WheelThrottle.WheelLive && !DynamicMap.mapMaximized) __result = 0f;
         }
     }
 }

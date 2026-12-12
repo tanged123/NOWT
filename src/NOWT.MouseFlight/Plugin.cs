@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using BepInEx;
 using BepInEx.Logging;
@@ -22,11 +23,27 @@ namespace NOWT.MouseFlight
 
         internal static bool AllowedHere() => NowtCore.AllowedHere();
 
+        /// <summary>
+        /// 0.27 replaced the "Mouse Wheel Throttle" on/off with the Throttle Up / Down binds, which default to the
+        /// wheel. Someone who had turned the wheel throttle off keeps it off: both binds become None.
+        /// </summary>
+        private static void CarryOverWheelThrottle(ConfigUpdater upd)
+        {
+            const string t = "7. Throttle";
+            string wheel = upd.OldValue(t, "Mouse Wheel Throttle");
+            if (wheel == null || upd.OldValue(t, "Throttle Up") != null) return; // never had it, or already moved over
+            if (!string.Equals(wheel.Trim(), "false", StringComparison.OrdinalIgnoreCase)) return;
+            Cfg.ThrottleUpKey.Value = InputBind.NoneText;
+            Cfg.ThrottleDownKey.Value = InputBind.NoneText;
+            Log.LogInfo("Mouse Wheel Throttle was off: Throttle Up and Throttle Down set to None.");
+        }
+
         private void Awake()
         {
             Log = Logger;
             var upd = ConfigUpdater.Begin(Config, Name); // before binding: binding rewrites the file
             Cfg = new Settings(Config);
+            CarryOverWheelThrottle(upd);
             upd.Finish();
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
 
@@ -34,11 +51,12 @@ namespace NOWT.MouseFlight
             Bridge.MouseAimAircraft = () => MouseAim.Aircraft;
             Bridge.AimRingShown = () => MouseAim.IsLive && Cfg.ShowAimReticle.Value && !Cursor.visible;
 
-            BindFixer.Register(Name, Config, Keys, () => Cfg.WheelThrottle.Value,
-                Cfg.FreeLookKey, Cfg.AfterburnerKey, Cfg.WheelThrottle, Cfg.ZoomKey, Cfg.ZoomEnabled);
+            BindFixer.Register(Name, Config, Keys, () => WheelThrottle.UsesWheel,
+                Cfg.FreeLookKey, Cfg.AfterburnerKey, Cfg.ThrottleUpKey, Cfg.ThrottleDownKey, Cfg.ZoomKey, Cfg.ZoomEnabled);
 
             Hooks.OnUpdate(Name, 0, HotkeysTick);
             Hooks.OnUpdate("Wheel throttle", 1, WheelThrottle.ReadWheel);
+            Hooks.OnUpdate("Aircraft survey", 2, AircraftSurvey.Tick);
             Hooks.OnLateUpdate("Crosshair", 150, CrosshairLayer.LateUpdate); // after NOWT-UI's HUD (heli W, can't-fire state)
             Hooks.OnGUI("Flight debug overlay", 0, Telemetry.DrawOverlay);
             Hooks.OnGUI("Throttle readout", 10, () => { if (!Bridge.HudVisible()) WheelThrottle.Draw(); }); // the HUD has a throttle bar
@@ -50,7 +68,12 @@ namespace NOWT.MouseFlight
         private static IEnumerable<KeyCode> Keys()
         {
             yield return Cfg.FreeLookKey.Value;
-            if (Cfg.WheelThrottle.Value) yield return Cfg.AfterburnerKey.Value;
+            if (WheelThrottle.Enabled)
+            {
+                yield return Cfg.AfterburnerKey.Value;
+                if (!InputBind.IsWheel(WheelThrottle.UpBind)) yield return WheelThrottle.UpBind;
+                if (!InputBind.IsWheel(WheelThrottle.DownBind)) yield return WheelThrottle.DownBind;
+            }
             if (Cfg.ZoomEnabled.Value) yield return Cfg.ZoomKey.Value;
         }
 

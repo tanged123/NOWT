@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace NOWT
@@ -6,7 +7,7 @@ namespace NOWT
     /// <summary>
     /// What one module needs to know about another. Each module fills in the parts it owns when it loads;
     /// the defaults are what holds while that module isn't installed. Nothing here needs the other module's
-    /// DLL, so any combination of NOWT-UI, NOWT-MouseFlight and NOWT-Tweaks works.
+    /// DLL, so any combination of NOWT-UI, NOWT-MouseFlight, NOWT-Tweaks and NOWT-LockOverhaul works.
     /// </summary>
     internal static class Bridge
     {
@@ -20,6 +21,11 @@ namespace NOWT
 
         /// <summary>True while the mouse-aim ring is on screen (so HUD parts can keep clear of it).</summary>
         public static Func<bool> AimRingShown = () => false;
+
+        // --- From NOWT-LockOverhaul ---
+
+        /// <summary>Enemy units that have a radar missile locked on this aircraft right now (none without the lock overhaul).</summary>
+        public static Func<Aircraft, IList<Unit>> RadarLocksOnMe = _ => Array.Empty<Unit>();
 
         // --- From NOWT-UI ---
 

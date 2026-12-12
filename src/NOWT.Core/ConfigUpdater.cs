@@ -84,6 +84,16 @@ namespace NOWT
             return version;
         }
 
+        /// <summary>
+        /// A setting's value in the file as it was before binding, or null if it wasn't there. Use it to carry a
+        /// renamed or replaced setting's choice over, since Finish drops settings that are no longer bound.
+        /// </summary>
+        public string OldValue(string section, string key)
+        {
+            try { return old.TryGetValue(new ConfigDefinition(section, key), out OldEntry o) ? o.Value : null; }
+            catch (ArgumentException) { return null; }
+        }
+
         public void Finish()
         {
             if (oldText == null || oldVersion == NowtCore.Version) return;

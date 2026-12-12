@@ -19,6 +19,7 @@ namespace NOWT.UI
     internal class NozzleCard
     {
         private const float W = 128, H = 62;
+        internal const float HudGap = 16f; // space between the countermeasure row and the next card
         private static readonly Vector2 Pivot = new Vector2(39, -18); // needle pivot, from the card's top-left
         private const float ArcR = 27f, NeedleLen = 24f;
 
@@ -141,8 +142,18 @@ namespace NOWT.UI
             { "True", "AUTO" }, { "False", "MANUAL" },
         };
 
-        public void Update(Aircraft ac)
+        /// <summary>Design x of the card's left edge; it moves right past a long countermeasure row.</summary>
+        public const float HomeX = 216f;
+        /// <summary>Space between this card and the gear card at their home spots (381 - 216 - 128).</summary>
+        public const float GapToGear = 37f;
+        /// <summary>Right edge (canvas px from the left) while shown, else -1.</summary>
+        public float Right { get; private set; } = -1f;
+
+        /// <summary>tilesRight: where the countermeasure row ends (canvas px from the left). CNO-EVIL's chaff
+        /// and decoy tiles made the row run under this card.</summary>
+        public void Update(Aircraft ac, float tilesRight)
         {
+            Right = -1f;
             if (ac != forAc) Find(ac);
             bool has = system != null && (nozzle != null || wing != null);
 
@@ -167,6 +178,10 @@ namespace NOWT.UI
             bool show = has && (idleSince < 0f || t - idleSince < 3f);
             if (card.gameObject.activeSelf != show) card.gameObject.SetActive(show);
             if (!show) return;
+            float x = Mathf.Max(HomeX, tilesRight + HudGap);
+            RectTransform crt = card.rectTransform;
+            if (!Mathf.Approximately(crt.anchoredPosition.x, x)) crt.anchoredPosition = new Vector2(x, crt.anchoredPosition.y);
+            Right = x + W;
 
             float shown = Mathf.Clamp(a, -30f, 135f);
             bool vertical = shown >= 45f;
