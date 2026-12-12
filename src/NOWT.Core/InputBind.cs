@@ -11,7 +11,7 @@ namespace NOWT
     internal static class InputBind
     {
         public const KeyCode WheelUp = (KeyCode)100001, WheelDown = (KeyCode)100002;
-        public const string WheelUpText = "WheelUp", WheelDownText = "WheelDown";
+        public const string WheelUpText = "WheelUp", WheelDownText = "WheelDown", NoneText = "None";
 
         public static bool IsWheel(KeyCode k) => k == WheelUp || k == WheelDown;
 

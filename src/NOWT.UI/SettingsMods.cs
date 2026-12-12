@@ -107,7 +107,7 @@ namespace NOWT.UI
             Array values = null;
             if (acc != null && acc.GetType().IsGenericType && acc.GetType().GetGenericTypeDefinition() == typeof(AcceptableValueList<>))
                 values = acc.GetType().GetProperty("AcceptableValues")?.GetValue(acc, null) as Array;
-            else if (t.IsEnum && !t.IsDefined(typeof(FlagsAttribute), false))
+            else if (t.IsEnum && t != typeof(KeyCode) && !t.IsDefined(typeof(FlagsAttribute), false)) // keys: the key-capture control below
                 values = Enum.GetValues(t);
             if (values != null && values.Length > 0)
             {

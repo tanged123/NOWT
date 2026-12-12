@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using BepInEx;
 using BepInEx.Logging;
@@ -22,11 +23,27 @@ namespace NOWT.MouseFlight
 
         internal static bool AllowedHere() => NowtCore.AllowedHere();
 
+        /// <summary>
+        /// 0.27 replaced the "Mouse Wheel Throttle" on/off with the Throttle Up / Down binds, which default to the
+        /// wheel. Someone who had turned the wheel throttle off keeps it off: both binds become None.
+        /// </summary>
+        private static void CarryOverWheelThrottle(ConfigUpdater upd)
+        {
+            const string t = "7. Throttle";
+            string wheel = upd.OldValue(t, "Mouse Wheel Throttle");
+            if (wheel == null || upd.OldValue(t, "Throttle Up") != null) return; // never had it, or already moved over
+            if (!string.Equals(wheel.Trim(), "false", StringComparison.OrdinalIgnoreCase)) return;
+            Cfg.ThrottleUpKey.Value = InputBind.NoneText;
+            Cfg.ThrottleDownKey.Value = InputBind.NoneText;
+            Log.LogInfo("Mouse Wheel Throttle was off: Throttle Up and Throttle Down set to None.");
+        }
+
         private void Awake()
         {
             Log = Logger;
             var upd = ConfigUpdater.Begin(Config, Name); // before binding: binding rewrites the file
             Cfg = new Settings(Config);
+            CarryOverWheelThrottle(upd);
             upd.Finish();
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
 
