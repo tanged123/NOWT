@@ -11,7 +11,8 @@ namespace NOWT.UI
             HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight,
             HudMissileCam, MissileCamFollowNew;
         public ConfigEntry<float> MissileRadarRange, MinimapZoom, MissileCamFov, MissileCamRange;
-        public ConfigEntry<int> MissileCamResolution;
+        public ConfigEntry<int> MissileCamResolution, TargetCamResolution;
+        public ConfigEntry<CameraLook> TargetCamLook, MissileCamLook;
         public ConfigEntry<MissileCamView> MissileCamView;
         public ConfigEntry<KeyCode> MinimapZoomKey, ObjectiveMarkersKey, HudDumpKey, MissileCamKey;
         public ConfigEntry<bool> MainMenuWorld, ControlsScreen;
@@ -72,6 +73,8 @@ namespace NOWT.UI
                 "Shows your next missile in flight on the missile camera panel; after the last one it closes the panel. None = no key.");
             MissileCamFollowNew = cfg.Bind(h, "Missile Camera Follows New Launches", true,
                 "Open the missile camera on each missile you launch. Off: it opens only with the missile camera key.");
+            MissileCamLook = cfg.Bind(h, "Missile Camera Look", CameraLook.Hd,
+                "Hd: full-colour picture with NOWT's text. Mfd: the cockpit screen's look, rendered like the game's target camera (greyscale, IR) with grey boxed screen text.");
             MissileCamView = cfg.Bind(h, "Missile Camera View", NOWT.UI.MissileCamView.Seeker,
                 "Seeker: looks out of the missile's nose. Chase: behind and above the missile.");
             MissileCamFov = cfg.Bind(h, "Missile Camera Field Of View", 40f,
@@ -80,6 +83,10 @@ namespace NOWT.UI
                 new ConfigDescription("Height in pixels of the missile camera picture. Lower costs less.", new AcceptableValueRange<int>(180, 720)));
             MissileCamRange = cfg.Bind(h, "Missile Camera Draw Distance", 20000f,
                 new ConfigDescription("How far the missile camera draws, in metres. Lower costs less.", new AcceptableValueRange<float>(2000f, 80000f)));
+            TargetCamLook = cfg.Bind(h, "Target Camera Look", CameraLook.Mfd,
+                "Mfd: the game's own target camera picture, as on the cockpit screen (greyscale, IR, its own text). Hd: NOWT's full-colour camera from the same spot and zoom, with the target's name and range.");
+            TargetCamResolution = cfg.Bind(h, "Target Camera HD Resolution", 360,
+                new ConfigDescription("Height in pixels of the target camera picture in the Hd look. Lower costs less.", new AcceptableValueRange<int>(180, 720)));
             HudMoveMinimap = cfg.Bind(h, "Move Minimap Into Frame", true, "Move and resize the game's minimap to fill the new bottom-right frame.");
             HudHideGameWeapons = cfg.Bind(h, "Hide Game Weapon Readout", true,
                 "Hide the game's own weapon and countermeasure readouts while the new HUD shows them.");

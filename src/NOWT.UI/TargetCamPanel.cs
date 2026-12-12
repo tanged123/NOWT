@@ -6,9 +6,10 @@ using UnityEngine.UI;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Top-right target camera (design: 420x290, 32px in), third person only. Shows the picture the
-    /// game already renders for the cockpit's target screen (TargetCam's camera), the locked target's
-    /// name and range, and a HIT badge when your shots land on it.
+    /// Top-centre target camera (design: 420x290), third person only, with a HIT badge when your shots land
+    /// on the locked target. Two looks (Target Camera Look): MFD shows the picture the game already renders for
+    /// the cockpit's target screen (TargetCam's camera, greyscale with its own text); HD renders NOWT's own
+    /// full-colour camera from the same spot and zoom, with the target's name and range over it.
     /// </summary>
     internal class TargetCamPanel
     {
@@ -27,6 +28,8 @@ namespace NOWT.UI
         private readonly RectTransform panel;
         private readonly RawImage view;
         private readonly TextMeshProUGUI name, range, noFeed, hitText;
+        private readonly TextMeshProUGUI hdName, hdRange; // HD look: NOWT's text over the picture
+        private readonly PanelCamera hd = new PanelCamera("NOWT.TargetCamHD");
         private readonly RectTransform hitBadge;
         private static readonly string Dim = Ui.Hex(Ui.CDim);
         private bool warnedNoTexture;
@@ -79,6 +82,15 @@ namespace NOWT.UI
                 Ui.Place(Ui.Image(area, "BrV", Ui.Amber).rectTransform, c, c, p, new Vector2(3, 22));
             }
 
+            // HD look: target name top left, range top right (the MFD picture carries the game's own text).
+            hdName = Ui.Label(area, "HdName", 16, Ui.CText, TextAlignmentOptions.TopLeft, bold: true);
+            Ui.Fill(hdName.rectTransform, 40, 12, 150, 0);
+            Ui.Outline(hdName);
+            hdRange = Ui.Label(area, "HdRange", 18, Ui.CText, TextAlignmentOptions.TopRight, bold: true);
+            Ui.Fill(hdRange.rectTransform, 150, 10, 40, 0);
+            hdRange.overflowMode = TextOverflowModes.Overflow;
+            Ui.Outline(hdRange);
+
             // HIT badge, slanted orange, bottom-left of the picture.
             SlantCard badge = Ui.Slant(area, "Hit", Ui.Orange, Color.clear, 0f);
             badge.Slant = -badge.Slant;
@@ -97,8 +109,8 @@ namespace NOWT.UI
                 if (list.Count > 0) target = list[0];
             }
             bool show = target != null && !target.disabled;
-            if (panel.gameObject.activeSelf != show) panel.gameObject.SetActive(show);
-            if (!show) return;
+            if (!show) { Hide(); return; }
+            if (!panel.gameObject.activeSelf) panel.gameObject.SetActive(true);
 
             // Header
             string unitName = target.definition != null && !string.IsNullOrEmpty(target.definition.unitName)
@@ -108,16 +120,48 @@ namespace NOWT.UI
             Ui.SetText(range, (km >= 10f ? km.ToString("0") : km.ToString("0.0")) + $"<size=12><color={Dim}> km</color></size>");
 
             // Picture
-            Texture tex = FeedTexture(ac);
+            bool hdLook = Plugin.Cfg.TargetCamLook.Value == CameraLook.Hd;
+            if (hdName.gameObject.activeSelf != hdLook) { hdName.gameObject.SetActive(hdLook); hdRange.gameObject.SetActive(hdLook); }
+            if (hdLook)
+            {
+                Ui.SetText(hdName, name.text);
+                Ui.SetText(hdRange, range.text);
+            }
+            Texture tex = hdLook ? HdTexture(ac) : FeedTexture(ac);
+            if (!hdLook) hd.Render(false);
             view.texture = tex;
             view.enabled = tex != null;
             noFeed.enabled = tex == null;
-            if (tex != null) Crop(tex);
+            if (tex != null) PanelCamera.Crop(view, tex);
 
             // Hits
             bool hit = LastHitUnit == target && Time.time - LastHitTime < 1.5f;
             if (hitBadge.gameObject.activeSelf != hit) hitBadge.gameObject.SetActive(hit);
             if (hit) Ui.SetText(hitText, HitCount > 1 ? $"HIT  x{HitCount}" : "HIT");
+        }
+
+        /// <summary>Close the panel and stop the HD camera (no target, HUD hidden or panel handed to UI Plus).</summary>
+        public void Hide()
+        {
+            hd.Render(false);
+            if (panel.gameObject.activeSelf) panel.gameObject.SetActive(false);
+        }
+
+        /// <summary>HD look: NOWT's colour camera at the game's target camera's spot and zoom. Null while that camera is off.</summary>
+        private Texture HdTexture(Aircraft ac)
+        {
+            TargetCam tc = ac.targetCam;
+            Camera src = tc != null ? CamRef(tc) : null;
+            if (src == null || !src.enabled) { hd.Render(false); return null; }
+            Rect r = view.rectTransform.rect;
+            float aspect = r.height > 1f ? r.width / r.height : 408f / 226f;
+            if (!hd.Ensure(ac, Plugin.Cfg.TargetCamResolution.Value, aspect, CameraLook.Hd)) return null;
+            Camera c = hd.Cam;
+            c.transform.SetPositionAndRotation(src.transform.position, src.transform.rotation);
+            if (c.fieldOfView != src.fieldOfView) c.fieldOfView = src.fieldOfView;
+            if (c.farClipPlane != src.farClipPlane) c.farClipPlane = src.farClipPlane;
+            hd.Render(true);
+            return hd.Texture;
         }
 
         private Texture FeedTexture(Aircraft ac)
@@ -138,18 +182,6 @@ namespace NOWT.UI
                 Plugin.Log.LogWarning("HUD: the target camera has no render texture; the target panel will show NO FEED.");
             }
             return tex;
-        }
-
-        /// <summary>Fill the view without stretching: crop the texture to the view's shape.</summary>
-        private void Crop(Texture tex)
-        {
-            Rect r = view.rectTransform.rect;
-            if (r.height < 1f || tex.height < 1) return;
-            float viewAspect = r.width / r.height, texAspect = (float)tex.width / tex.height;
-            Rect uv = texAspect < viewAspect
-                ? new Rect(0f, (1f - texAspect / viewAspect) / 2f, 1f, texAspect / viewAspect)
-                : new Rect((1f - viewAspect / texAspect) / 2f, 0f, viewAspect / texAspect, 1f);
-            if (view.uvRect != uv) view.uvRect = uv;
         }
     }
 

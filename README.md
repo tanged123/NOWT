@@ -78,10 +78,15 @@ gone (SIGNAL LOST) the picture holds for 2 seconds, then shows your next missile
 | Missile Camera Panel | Turns the panel on or off. |
 | Missile Camera Key | Steps to your next missile in flight (default `.`). |
 | Missile Camera Follows New Launches | Off: the panel opens only with the key. |
+| Missile Camera Look | Hd: full colour with NOWT's text (default). Mfd: the cockpit screen's look, rendered like the game's target camera (greyscale, IR) with grey boxed screen text. |
 | Missile Camera View | Seeker (out of the nose) or Chase (behind and above). |
 | Missile Camera Field Of View / Resolution / Draw Distance | Picture zoom, size and how far it draws. Lower resolution and distance cost less. |
 
 The camera renders only while the panel shows a missile in flight.
+
+The target camera panel has the same choice in **Target Camera Look**: Mfd shows the game's own target camera
+picture as on the cockpit screen (default), Hd renders NOWT's own full-colour camera from the same spot and zoom,
+with the target's name and range (**Target Camera HD Resolution** sets its size).
 
 ## Screen shapes (ultrawide, 16:10, 4:3)
 
