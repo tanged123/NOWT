@@ -35,6 +35,7 @@ namespace NOWT.UI
         private CameraLook failedLook;
         private Aircraft failedFor;
         private bool hooked, savedFog;
+        private float nextFrame;
 
         public PanelCamera(string name) { this.name = name; }
 
@@ -78,7 +79,15 @@ namespace NOWT.UI
                     CopyPipelineSettings(targetCam, cam, renderer: true);
                     irSource = tc;
                 }
-                else CopyPipelineSettings(main != null ? main : like, cam, renderer: false);
+                else
+                {
+                    CopyPipelineSettings(main != null ? main : like, cam, renderer: false);
+                    // A small picture on the HUD doesn't need shadows, MSAA or HDR, and they cost the most.
+                    SetPipelineSetting(cam, "renderShadows", false);
+                    SetPipelineSetting(cam, "antialiasing", 0); // AntialiasingMode.None
+                    cam.allowMSAA = false;
+                    cam.allowHDR = false;
+                }
                 if (!hooked)
                 {
                     RenderPipelineManager.beginCameraRendering += OnBegin;
@@ -101,10 +110,22 @@ namespace NOWT.UI
             }
         }
 
-        /// <summary>Turn rendering on or off (off whenever the panel hides).</summary>
-        public void Render(bool on)
+        /// <summary>
+        /// Render this frame or not. On: renders at most <paramref name="fps"/> times a second (the picture holds in
+        /// between). Off whenever the panel hides. Returns true if it renders this frame (move it now).
+        /// </summary>
+        public bool Render(bool on, int fps = 0)
         {
-            if (cam != null && cam.enabled != on) cam.enabled = on;
+            if (cam == null) return false;
+            bool now = on;
+            if (on && fps > 0)
+            {
+                float t = Time.unscaledTime;
+                now = t >= nextFrame;
+                if (now) nextFrame = Mathf.Max(nextFrame + 1f / fps, t); // keep the pace, but don't burst after a pause
+            }
+            if (cam.enabled != now) cam.enabled = now;
+            return now;
         }
 
         /// <summary>Free the camera and its picture.</summary>
@@ -190,6 +211,25 @@ namespace NOWT.UI
             catch (System.Exception e)
             {
                 Plugin.Log.LogWarning($"HUD: a camera panel keeps the default look (render settings not copied: {e.Message}).");
+            }
+        }
+
+        /// <summary>Set one of the render pipeline's per-camera settings by name (enums from their number); ignored if missing.</summary>
+        private static void SetPipelineSetting(Camera to, string prop, object value)
+        {
+            try
+            {
+                System.Type type = AccessTools.TypeByName("UnityEngine.Rendering.Universal.UniversalAdditionalCameraData");
+                if (type == null) return;
+                Component dst = to.GetComponent(type);
+                if (dst == null) dst = to.gameObject.AddComponent(type);
+                var p = AccessTools.Property(type, prop);
+                if (p == null || !p.CanWrite) return;
+                p.SetValue(dst, p.PropertyType.IsEnum ? System.Enum.ToObject(p.PropertyType, value) : value, null);
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogWarning($"HUD: camera panel setting {prop} not applied: {e.Message}");
             }
         }
 

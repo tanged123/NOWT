@@ -13,7 +13,7 @@ namespace NOWT.UI
     /// the missile's target, the range and time to impact, and the missile's speed. The next-missile key steps
     /// through your missiles in flight. When the missile hits or is gone the picture holds for a moment with HIT or
     /// SIGNAL LOST, then moves on to your next missile or closes. Missile Camera Look picks the picture: HD
-    /// (full colour, NOWT's text) or MFD (rendered like the game's target camera, grey boxed screen text).
+    /// (full colour, NOWT's text) or MFD (rendered like the game's target camera, with its boxed screen text).
     ///
     /// Idea and approach from two Nuclear Option mods: Missile Cam by Talamander (MIT; finding your own missiles
     /// in flight by owner id, the hold after an impact) and Missile Screen by byt[0]rpilot (a camera on the missile
@@ -33,7 +33,7 @@ namespace NOWT.UI
         private readonly RectTransform panel, area, marker;
         private readonly RawImage view;
         private readonly TextMeshProUGUI title, range, speed, noFeed, statusText;
-        private readonly TextMeshProUGUI mfdTopLeft, mfdTopRight, mfdBottomLeft, mfdBottomRight; // MFD look readouts
+        private readonly MfdText mfdTopLeft, mfdTopRight, mfdBottomLeft, mfdBottomRight; // MFD look readouts
         private readonly Image[] markerParts;
         private readonly SlantCard status;
 
@@ -113,10 +113,10 @@ namespace NOWT.UI
             status.gameObject.SetActive(false);
 
             // MFD look: the cockpit screen's grey boxed text in the four corners instead.
-            mfdTopLeft = MfdLabel(area, "MfdTL", TextAlignmentOptions.TopLeft);
-            mfdTopRight = MfdLabel(area, "MfdTR", TextAlignmentOptions.TopRight);
-            mfdBottomLeft = MfdLabel(area, "MfdBL", TextAlignmentOptions.BottomLeft);
-            mfdBottomRight = MfdLabel(area, "MfdBR", TextAlignmentOptions.BottomRight);
+            mfdTopLeft = new MfdText(area, "MfdTL", new Vector2(0, 1), 3);
+            mfdTopRight = new MfdText(area, "MfdTR", new Vector2(1, 1), 2);
+            mfdBottomLeft = new MfdText(area, "MfdBL", new Vector2(0, 0), 1);
+            mfdBottomRight = new MfdText(area, "MfdBR", new Vector2(1, 0), 1);
             ApplyLook(Plugin.Cfg.MissileCamLook.Value);
 
             panel.gameObject.SetActive(false);
@@ -180,10 +180,12 @@ namespace NOWT.UI
             float aspect = r.height > 1f ? r.width / r.height : 368f / 226f;
             bool hasPicture = camera.Ensure(owner, Plugin.Cfg.MissileCamResolution.Value, aspect, look);
             Camera cam = camera.Cam;
+            bool rendering = false;
             if (hasPicture)
             {
-                PlaceCamera(cam, m);
-                camera.Render(true);
+                // The camera and the target marker move only on the frames it renders, so they match the held picture.
+                rendering = camera.Render(true, Plugin.Cfg.CameraPanelFps.Value);
+                if (rendering) PlaceCamera(cam, m);
                 view.texture = camera.Texture;
                 PanelCamera.Crop(view, camera.Texture);
             }
@@ -210,16 +212,16 @@ namespace NOWT.UI
 
             if (look == CameraLook.Mfd)
             {
-                Ui.SetText(mfdTopLeft, MissileCamMath.MfdBlock(
+                MfdStyle.ReadFrom(owner);
+                mfdTopLeft.Set(
                     "RNG " + (target != null ? MissileCamMath.FormatKm(dist) + "km" : "--"),
                     "ALT " + UnitConverter.AltitudeReading(m.transform.GlobalPosition().y),
-                    "SPD " + spd));
-                Ui.SetText(mfdTopRight, MissileCamMath.MfdBlock(
+                    "SPD " + spd);
+                mfdTopRight.Set(
                     "TTI " + MissileCamMath.FormatTime(tti),
-                    target != null ? "TGT " + UnitLabel(target).ToUpperInvariant() : "NO TGT"));
-                Ui.SetText(mfdBottomLeft, MissileCamMath.MfdBlock(count.Length > 0 ? name + " " + count : name));
-                Ui.SetText(mfdBottomRight, MissileCamMath.MfdBlock(
-                    "MODE: " + (Plugin.Cfg.MissileCamView.Value == MissileCamView.Chase ? "CHS" : "SKR")));
+                    target != null ? "TGT " + UnitLabel(target).ToUpperInvariant() : "NO TGT");
+                mfdBottomLeft.Set(count.Length > 0 ? name + " " + count : name);
+                mfdBottomRight.Set("MODE: " + (Plugin.Cfg.MissileCamView.Value == MissileCamView.Chase ? "CHS" : "SKR"));
             }
             else
             {
@@ -231,6 +233,7 @@ namespace NOWT.UI
             }
 
             if (target == null || !hasPicture) { SetMarker(false, 0f, 0f, false); return; }
+            if (!rendering && marker.gameObject.activeSelf) return; // keep the marker where the held picture has the target
             Vector3 vp = cam.WorldToViewportPoint(target.transform.position);
             bool inView = MissileCamMath.PlaceMarker(vp.x, vp.y, vp.z, MarkerMargin, out float u, out float v);
             SetMarker(true, u, v, inView);
@@ -244,8 +247,8 @@ namespace NOWT.UI
             {
                 lastFrameLive = false;
                 bool hit = lastTarget != null && TargetCamPanel.LastHitUnit == lastTarget && Time.time - TargetCamPanel.LastHitTime < 1f;
-                status.color = look == CameraLook.Mfd ? MfdBox : hit ? Ui.Orange : Ui.CCardStrong;
-                statusText.color = look == CameraLook.Mfd || !hit ? Ui.CText : Ui.CInk;
+                status.color = look == CameraLook.Mfd ? MfdStyle.Box : hit ? Ui.Orange : Ui.CCardStrong;
+                statusText.color = look == CameraLook.Mfd ? MfdStyle.Text : hit ? Ui.CInk : Ui.CText;
                 Ui.SetText(statusText, hit ? "HIT" : "SIGNAL LOST");
                 SetMarker(false, 0f, 0f, false);
             }
@@ -305,19 +308,6 @@ namespace NOWT.UI
 
         // ---- look ----
 
-        /// <summary>Grey of the cockpit screen's text boxes, used for the MFD look's badge.</summary>
-        internal static readonly Color MfdBox = new Color(0.5f, 0.5f, 0.5f, 0.8f);
-
-        /// <summary>White screen-style text for the MFD look; MissileCamMath.MfdBlock draws its grey boxes.</summary>
-        internal static TextMeshProUGUI MfdLabel(Transform parent, string name, TextAlignmentOptions align)
-        {
-            var t = Ui.Label(parent, name, 14, Color.white, align, bold: false);
-            Ui.Fill(t.rectTransform, 8, 8, 8, 8);
-            t.overflowMode = TextOverflowModes.Overflow;
-            t.richText = true;
-            return t;
-        }
-
         private void ApplyLook(CameraLook l)
         {
             look = l;
@@ -325,10 +315,10 @@ namespace NOWT.UI
             title.gameObject.SetActive(!mfd);
             range.gameObject.SetActive(!mfd);
             speed.gameObject.SetActive(!mfd);
-            mfdTopLeft.gameObject.SetActive(mfd);
-            mfdTopRight.gameObject.SetActive(mfd);
-            mfdBottomLeft.gameObject.SetActive(mfd);
-            mfdBottomRight.gameObject.SetActive(mfd);
+            mfdTopLeft.SetActive(mfd);
+            mfdTopRight.SetActive(mfd);
+            mfdBottomLeft.SetActive(mfd);
+            mfdBottomRight.SetActive(mfd);
             lastFrameLive = false;
         }
     }

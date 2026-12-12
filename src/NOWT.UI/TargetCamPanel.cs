@@ -102,6 +102,8 @@ namespace NOWT.UI
 
         public void Update(Aircraft ac, bool thirdPerson)
         {
+            // Before anything else: the game's target camera also feeds the cockpit screen.
+            OwnAircraftHider.Use(ac, ac.targetCam != null ? CamRef(ac.targetCam) : null, hd.Cam);
             Unit target = null;
             if (thirdPerson && Plugin.Cfg.HudTargetCam.Value && ac.weaponManager != null)
             {
@@ -156,11 +158,13 @@ namespace NOWT.UI
             Rect r = view.rectTransform.rect;
             float aspect = r.height > 1f ? r.width / r.height : 408f / 226f;
             if (!hd.Ensure(ac, Plugin.Cfg.TargetCamResolution.Value, aspect, CameraLook.Hd)) return null;
-            Camera c = hd.Cam;
-            c.transform.SetPositionAndRotation(src.transform.position, src.transform.rotation);
-            if (c.fieldOfView != src.fieldOfView) c.fieldOfView = src.fieldOfView;
-            if (c.farClipPlane != src.farClipPlane) c.farClipPlane = src.farClipPlane;
-            hd.Render(true);
+            if (hd.Render(true, Plugin.Cfg.CameraPanelFps.Value))
+            {
+                Camera c = hd.Cam;
+                c.transform.SetPositionAndRotation(src.transform.position, src.transform.rotation);
+                if (c.fieldOfView != src.fieldOfView) c.fieldOfView = src.fieldOfView;
+                if (c.farClipPlane != src.farClipPlane) c.farClipPlane = src.farClipPlane;
+            }
             return hd.Texture;
         }
 
