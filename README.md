@@ -32,10 +32,10 @@ you can notch a missile while you look around. Turn it off with "8. Crosshair > 
 | F9 | Write a HUD debug dump to the log |
 | . (period) | Show your next missile in flight on the missile camera (after the last one, close it) |
 
-When a missile comes at you, a warning above the crosshair names its seeker (IR, SARH, ARH ...) and type, how many
-more are coming, its distance, time to impact and clock position ("8 O'CLOCK LOW"), and an arrow points at it. It
-turns orange and blinks under 5 s to impact or once a radar missile's own seeker locks (**Missile Warning** in
-`nowt.ui.cfg`).
+When a missile comes at you, a small card just above the crosshair shows its seeker (IR, SARH, ARH ...) and type,
+distance, time to impact and clock position ("8 O'CLOCK LOW"), plus how many more are coming, and a small chevron
+by the crosshair points at it. The seeker chip turns orange and blinks under 5 s to impact or once a radar
+missile's own seeker locks (**Missile Warning** in `nowt.ui.cfg`).
 
 ### Weapons and menus (NOWT-Tweaks)
 | Control | Action |
@@ -127,7 +127,7 @@ Other mods NOWT works with (each can be switched off under **3. Mod Compatibilit
 |---|---|
 | Ground Control (RTS) | Stands down in its Commander view (no mouse aim, HUD, Esc, map or camera handling) and leaves its Toggle Commander key (F8) to it. Give NOWT's mouse-aim toggle another key if you use both. |
 | Ace Combat Reloads | The weapons panel shows reserves ("12+24") and reload progress bars. |
-| NO Aces High | NOWT's bottom panels rise above its squadron health bars (and its threat gauge, if you move it to the bottom), and the target camera drops below the gauge at the top centre, while they show. During its cinematic squadron intro, NOWT's HUD, crosshair and G effects stand down. Its plain threat gauge text stays on one line instead of wrapping over itself. Its **ACES** button appears in NOWT's main menu. |
+| NO Aces High | NOWT's bottom panels rise above its squadron health bars (and its threat gauge, if you move it to the bottom), and the target camera drops below the gauge at the top centre, while they show. During its cinematic squadron intro, NOWT's HUD, crosshair and G effects stand down. Its threat gauge and squadron health bars are drawn as NOWT cards at the spots set in its layout (**Restyle NO Aces High** in `nowt.ui.cfg`; off keeps its own look, with the gauge text kept on one line). Its **ACES** button appears in NOWT's main menu. |
 
 ## Building
 
