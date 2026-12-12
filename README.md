@@ -105,7 +105,7 @@ Other mods NOWT works with (each can be switched off under **3. Mod Compatibilit
 |---|---|
 | Ground Control (RTS) | Stands down in its Commander view (no mouse aim, HUD, Esc, map or camera handling) and leaves its Toggle Commander key (F8) to it. Give NOWT's mouse-aim toggle another key if you use both. |
 | Ace Combat Reloads | The weapons panel shows reserves ("12+24") and reload progress bars. |
-| NO Aces High | NOWT's bottom panels rise above its squadron health bars, and the target camera drops below its threat gauge, while they show. During its cinematic squadron intro, NOWT's HUD, crosshair and G effects stand down. Its **ACES** button appears in NOWT's main menu. |
+| NO Aces High | NOWT's bottom panels rise above its squadron health bars (and its threat gauge, if you move it to the bottom), and the target camera drops below the gauge at the top centre, while they show. During its cinematic squadron intro, NOWT's HUD, crosshair and G effects stand down. Its **ACES** button appears in NOWT's main menu. |
 
 ## Building
 

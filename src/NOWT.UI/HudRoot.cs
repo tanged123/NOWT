@@ -264,7 +264,7 @@ namespace NOWT.UI
         private static void UpdateDocks()
         {
             float canvasH = HudCanvas.Rect != null ? HudCanvas.Rect.rect.height : HudLayoutMath.RefHeight;
-            float wantBottom = ForeignHudMath.BottomInset(AcesHighCompat.HealthTop, AcesHighCompat.BottomBand, canvasH);
+            float wantBottom = ForeignHudMath.BottomInset(AcesHighCompat.BottomTop, AcesHighCompat.BottomBand, canvasH);
             float wantTop = ForeignHudMath.TopInset(AcesHighCompat.ThreatBottom, AcesHighCompat.TopBand, canvasH);
             float ease = 1f - Mathf.Exp(-10f * Time.unscaledDeltaTime);
             bottomInset = Ease(bottomInset, wantBottom, ease);

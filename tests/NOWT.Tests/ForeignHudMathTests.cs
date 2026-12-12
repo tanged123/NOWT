@@ -82,5 +82,21 @@ namespace NOWT.Tests
             Assert.False(ForeignHudMath.AcesIntroCovers(true, false, 1f, 5.1f)); // card over normal flight
             Assert.False(ForeignHudMath.AcesIntroCovers(false, true, 1f, 5.1f)); // waiting or finished
         }
+
+        [Fact]
+        public void AcesThreatTop_IsHalfTheGaugeAboveItsCentre()
+        {
+            Assert.Equal(0.05f + 19f / 1080f, ForeignHudMath.AcesThreatTop(0.05f, 1f), 5);
+            Assert.Equal(0.05f + 38f / 1080f, ForeignHudMath.AcesThreatTop(0.05f, 2f), 5);
+        }
+
+        [Fact]
+        public void AcesThreatAtBottomRight_RaisesTheBottomPanels()
+        {
+            // Eddie's config: gauge centred at (0.94, 0.052), over the minimap.
+            float top = ForeignHudMath.AcesThreatTop(0.0524f, 1f);
+            float inset = ForeignHudMath.BottomInset(top, 0.25f, 1080f);
+            Assert.True(inset > 0.0524f * 1080f + 19f, $"inset {inset} must clear the gauge's top");
+        }
     }
 }
