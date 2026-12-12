@@ -19,6 +19,8 @@ All keys can be changed in the settings (`BepInEx\config\nowt.*.cfg`, or F1 in g
 | F10 | Start / stop recording flight telemetry |
 | F11 | Show / hide the flight debug overlay |
 
+Flights start in the chase (third-person) view. To start in the cockpit as the game does, turn off "3. Camera > Start In Chase View".
+
 ### HUD (NOWT-UI)
 | Control | Action |
 |---|---|

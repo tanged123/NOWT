@@ -62,7 +62,7 @@ namespace NOWT.MouseFlight
         public ConfigEntry<float> MouseSensitivity, MaxAimPitch, KeyboardDeadzone;
         public ConfigEntry<bool> InvertMouseY, InvertPitchOutput, InvertRollOutput, InvertYawOutput;
         public ConfigEntry<float> CamDistance, CamHeight, CamStiffness, FovSpeedBoost, FovSpeedRef, MaxZoom;
-        public ConfigEntry<bool> CockpitMouseAim;
+        public ConfigEntry<bool> CockpitMouseAim, StartInChase;
         public ConfigEntry<float> CockpitStiffness;
         public ConfigEntry<KeyCode> FreeLookKey, AfterburnerKey, ZoomKey;
         public ConfigEntry<bool> FreeLookReleaseAims;
@@ -142,6 +142,8 @@ namespace NOWT.MouseFlight
                 new ConfigDescription("How solid the hit marker spikes are.", new AcceptableValueRange<float>(0.1f, 1f)));
 
             const string c = "3. Camera";
+            StartInChase = cfg.Bind(c, "Start In Chase View", true,
+                "Start each flight in the chase (third-person) view. Off = the game's cockpit view. The view key still switches as usual.");
             CamDistance = cfg.Bind(c, "Distance", 1.0f, "Camera distance as a multiple of the default chase distance. The scroll wheel zooms from half this out to Max Zoom Out.");
             CamHeight = cfg.Bind(c, "Height", 0.22f, "Camera height above the aircraft, as a fraction of the distance.");
             CamStiffness = cfg.Bind(c, "Stiffness", 18f, "How quickly the camera swings to follow the aim point. Higher is tighter.");
