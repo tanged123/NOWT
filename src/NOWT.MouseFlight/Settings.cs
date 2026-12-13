@@ -57,7 +57,7 @@ namespace NOWT.MouseFlight
     internal class Settings
     {
         public ConfigEntry<float> AimRingSize, CrosshairScale, HitMarkerOpacity;
-        public ConfigEntry<bool> Enabled, ShowHudInChase, ShowAimReticle, ShowNoseMarker, ShowLeadDashes, ShowHitMarkers, KeyboardOverride;
+        public ConfigEntry<bool> Enabled, ShowHudInChase, ShowAimReticle, ShowNoseMarker, ShowFlightPathMarker, ShowLeadDashes, ShowHitMarkers, KeyboardOverride;
         public ConfigEntry<KeyboardShortcut> ToggleKey;
         public ConfigEntry<float> MouseSensitivity, MaxAimPitch, KeyboardDeadzone;
         public ConfigEntry<bool> InvertMouseY, InvertPitchOutput, InvertRollOutput, InvertYawOutput;
@@ -131,6 +131,8 @@ namespace NOWT.MouseFlight
             const string x = "8. Crosshair";
             ShowAimReticle = cfg.Bind(x, "Show Aim Reticle", true, "Draw a circle where the mouse aim point is.");
             ShowNoseMarker = cfg.Bind(x, "Show Nose Marker", true, "Draw a small ring with a dot where the nose is pointing.");
+            ShowFlightPathMarker = cfg.Bind(x, "Show Flight Path Marker", true,
+                "Draw a green circle with wings where the aircraft is actually going (its velocity vector), in the cockpit and chase views. Handy for notching a missile while you look elsewhere.");
             AimRingSize = cfg.Bind(x, "Aim Ring Diameter", 50f,
                 new ConfigDescription("Diameter of the mouse-aim ring, in pixels at 1080p (scales with resolution).", new AcceptableValueRange<float>(20f, 300f)));
             CrosshairScale = cfg.Bind(x, "Crosshair Scale", 0.55f,

@@ -26,6 +26,10 @@ All keys can be changed in the settings (`BepInEx\config\nowt.*.cfg`, or F1 in g
 | N | Cycle minimap zoom (2 / 4 / 8 / 16 km) |
 | F9 | Write a HUD debug dump to the log |
 
+A green flight path marker (circle with wings) shows where the aircraft is actually going, in the chase view too, so
+you can notch a missile while you look around. NOWT hides the game's own velocity vector, so this puts it back. Turn it
+off with "8. Crosshair > Show Flight Path Marker" in `nowt.mouseflight.cfg`.
+
 ### Weapons and menus (NOWT-Tweaks)
 | Control | Action |
 |---|---|
