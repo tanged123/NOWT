@@ -77,6 +77,18 @@ namespace NOWT.UI
         private static Vector2 slideTarget;
         private static float slideEnd;
 
+        /// <summary>Right edge of the airbase list, in screen pixels; 0 when hidden.</summary>
+        internal static float ListRight
+        {
+            get
+            {
+                if (!Visible || listRoot == null) return 0f;
+                listRoot.GetWorldCorners(corners);
+                return corners[2].x; // overlay canvas: world units are screen pixels
+            }
+        }
+        private static readonly Vector3[] corners = new Vector3[4];
+
         /// <summary>True while a click or drag started on the list, so the map's mouse drag ignores it.</summary>
         internal static bool BlocksMapDrag => Visible && (hovered != null || pressOnList);
 
