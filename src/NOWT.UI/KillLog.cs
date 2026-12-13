@@ -46,6 +46,18 @@ namespace NOWT.UI
 
         public KillLog(Transform parent) : this(parent, new Vector2(32, -(32 + FlightDataPanel.H + 16))) { }
 
+        /// <summary>
+        /// Top edge in reference px below the screen top: under the flight block (Corners), or with the centre tapes
+        /// at the margin, under any radio subtitles in the corner (docs/hud-layout.md, zone L2).
+        /// </summary>
+        public void Follow(bool centreLayout, float commsHeight)
+        {
+            float top = centreLayout ? 32f + (commsHeight > 0f ? commsHeight + 16f : 0f) : 32f + FlightDataPanel.H + 16f;
+            Vector2 want = new Vector2(32f, -top);
+            if ((root.anchoredPosition - want).sqrMagnitude > 0.01f)
+                root.anchoredPosition = Vector2.Lerp(root.anchoredPosition, want, 1f - Mathf.Exp(-12f * Time.unscaledDeltaTime));
+        }
+
         /// <summary>topLeft: offset from the screen's top-left corner (the spawn screen puts it at the top).</summary>
         public KillLog(Transform parent, Vector2 topLeft)
         {
