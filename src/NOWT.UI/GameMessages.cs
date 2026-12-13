@@ -163,7 +163,7 @@ namespace NOWT.UI
 
             // Stand on the minimap that is showing.
             float mapH = Plugin.Cfg.HudMinimapV2.Value ? MinimapV2.H : MinimapFrame.H;
-            float baseY = MapBottom + mapH + AboveMap;
+            float baseY = HudRoot.BottomInset + MapBottom + mapH + AboveMap;
             if (root.anchoredPosition.y != baseY) root.anchoredPosition = new Vector2(root.anchoredPosition.x, baseY);
 
             Entry newest = shown.Count > 0 ? shown[0] : null;

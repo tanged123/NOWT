@@ -205,7 +205,7 @@ namespace NOWT.UI
             bool v2 = Plugin.Cfg.HudMinimapV2.Value;
             float mapW = v2 ? MinimapV2.W : MinimapFrame.W, mapH = v2 ? MinimapV2.H : MinimapFrame.H;
             float right = HudLayoutMath.TopRightInsetClearOf(
-                parent.rect.height, Top, H, Right, MapInset, mapH, MapInset, mapW, Gap);
+                parent.rect.height, Top, H, Right, MapInset + HudRoot.BottomInset, mapH, MapInset, mapW, Gap);
             if (!Mathf.Approximately(root.anchoredPosition.x, -right))
                 root.anchoredPosition = new Vector2(-right, -Top);
         }

@@ -81,7 +81,7 @@ namespace NOWT.MouseFlight
 
     /// <summary>
     /// Hosts the mouse-aim crosshair on NOWT's HUD canvas. It shows whenever mouse aim is flying and no menu
-    /// or big map is up, with or without NOWT-UI (and with UI Plus running the HUD).
+    /// or big map is up and no NO Aces High intro has the camera, with or without NOWT-UI (and with UI Plus running the HUD).
     /// </summary>
     internal static class CrosshairLayer
     {
@@ -96,7 +96,7 @@ namespace NOWT.MouseFlight
             {
                 Aircraft ac = MouseAim.Aircraft;
                 bool show = MouseAim.IsLive && ac != null && ac.cockpit != null
-                            && !DynamicMap.mapMaximized && !GameplayUI.GameIsPaused;
+                            && !DynamicMap.mapMaximized && !GameplayUI.GameIsPaused && !ModCompat.AcesHigh.IntroCinematic;
                 if (!show)
                 {
                     if (layer != null && layer.gameObject.activeSelf) layer.gameObject.SetActive(false);
