@@ -13,7 +13,7 @@ namespace NOWT.UI
     /// Style C game messages (design "C · Game messages (above minimap)"): replaces the game's grey
     /// top-left message box (airbase captures, nuclear launch warnings, donations, mission messages),
     /// which sits under the flight data, for the whole mission (drawn on the Feeds layer). Chat stays in the game's box.
-    /// The same plain ink row as the bottom-centre status messages, 14px text, every row the minimap's
+    /// The same open, shadowed row as the bottom-centre status messages, 14px text, every row the minimap's
     /// 300px width (docs/hud-layout.md, zone R3), stacked on top of it: newest at
     /// the bottom next to the map, older ones above, fading. Long lines wrap.
     /// Captures: the place in bold white, the capturing faction blue (your side) or red (enemy).
@@ -140,8 +140,8 @@ namespace NOWT.UI
             r.rt = Ui.Place(Ui.Rect("Row" + i, root), bc, bc, Vector2.zero, new Vector2(W, MinH));
             r.group = r.rt.gameObject.AddComponent<CanvasGroup>();
             r.group.blocksRaycasts = false;
-            // Plain ink row, like the status messages at the bottom centre.
-            r.card = Ui.Image(r.rt, "Card", Ui.HudInk);
+            // Open row (text on the world, shadowed), like the status messages at the bottom centre.
+            r.card = Ui.Image(r.rt, "Card", Ui.HudOpen);
             Ui.Fill(r.card.rectTransform);
             r.text = Ui.Label(r.card.rectTransform, "Text", 14, Ui.HudPaper, TextAlignmentOptions.Center);
             r.text.enableWordWrapping = true;

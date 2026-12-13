@@ -29,12 +29,17 @@ namespace NOWT
         public static readonly Color CKillEdge = new Color32(0xFF, 0xD2, 0xBE, 255);
         public static readonly Color CShadow = new Color(10 / 255f, 12 / 255f, 14 / 255f, 0.6f);
 
-        // HUD theme (docs/hud-layout.md, from the 2026-12-12 interface handoff): quiet navy panels, off-white
-        // values under small light-blue labels, amber only for cautions and focus, peach for names in the feed.
-        /// <summary>Panel fill for dense flight data.</summary>
-        public static readonly Color HudPanel = new Color(0x14 / 255f, 0x26 / 255f, 0x39 / 255f, 0.88f);
-        /// <summary>Darker backing for one-line notices (the rearm receipt, status messages).</summary>
-        public static readonly Color HudInk = new Color(0x0C / 255f, 0x15 / 255f, 0x1F / 255f, 0.90f);
+        // HUD theme (docs/hud-layout.md): open symbology on the world. No panel fills: off-white values under
+        // small light-blue labels, each with a soft dark shadow (see ShadowAll) so they read over bright cloud,
+        // thin light-blue rules, amber only for cautions and focus, orange for danger, peach for names in the feed.
+        /// <summary>Panels have no fill: the old navy card colour, now fully clear (kept so a panel's layout box still exists).</summary>
+        public static readonly Color HudOpen = new Color(0x14 / 255f, 0x26 / 255f, 0x39 / 255f, 0f);
+        /// <summary>Faint dark wash, only behind pictures that need a ground (the minimap's own drawing).</summary>
+        public static readonly Color HudScrim = new Color(0x06 / 255f, 0x0B / 255f, 0x10 / 255f, 0.45f);
+        /// <summary>Thin rules and frame lines (corner brackets, the accent rule beside a block).</summary>
+        public static readonly Color HudLine = new Color(0xC1 / 255f, 0xD2 / 255f, 0xE3 / 255f, 0.75f);
+        /// <summary>Dark ink, for text on a solid amber or orange tag.</summary>
+        public static readonly Color HudInk = new Color(0x0C / 255f, 0x15 / 255f, 0x1F / 255f, 1f);
         /// <summary>Values.</summary>
         public static readonly Color HudPaper = new Color32(0xF3, 0xF7, 0xFA, 255);
         /// <summary>Small labels above values, and units after them.</summary>
@@ -205,6 +210,7 @@ namespace NOWT
         /// </summary>
         public static void DropShadow(TextMeshProUGUI t)
         {
+            if (t == null || !shadowed.Add(t.GetInstanceID())) return; // one shadow per label
             try
             {
                 Transform parent = t.transform.parent;
@@ -224,6 +230,30 @@ namespace NOWT
                 go.AddComponent<ShadowSync>().Init(t, sh);
             }
             catch { t.outlineWidth = 0.15f; t.outlineColor = new Color32(0, 0, 0, 160); }
+        }
+
+        private static readonly System.Collections.Generic.HashSet<int> shadowed = new System.Collections.Generic.HashSet<int>();
+        private static readonly System.Collections.Generic.List<TextMeshProUGUI> scan = new System.Collections.Generic.List<TextMeshProUGUI>();
+
+        /// <summary>
+        /// Gives every label under root that has none yet a <see cref="DropShadow"/>, so text on the open HUD
+        /// reads over bright cloud. Cheap enough to call every second or so: labels made since (new rows) get
+        /// theirs on the next call. The shadow copies themselves are skipped.
+        /// </summary>
+        public static void ShadowAll(Transform root)
+        {
+            if (root == null) return;
+            scan.Clear();
+            root.GetComponentsInChildren(true, scan);
+            foreach (TextMeshProUGUI t in scan)
+            {
+                if (t == null || shadowed.Contains(t.GetInstanceID())) continue;
+                if (t.GetComponent<ShadowSync>() != null) continue; // a shadow copy
+                Color c = t.color;
+                if (c.r * 0.3f + c.g * 0.59f + c.b * 0.11f < 0.3f) continue; // dark text on a solid tag needs none
+                DropShadow(t);
+            }
+            scan.Clear();
         }
 
         /// <summary>

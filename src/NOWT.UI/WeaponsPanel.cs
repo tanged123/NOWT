@@ -78,7 +78,7 @@ namespace NOWT.UI
             root = Ui.Place(Ui.Rect("Weapons", parent), Vector2.zero, Vector2.zero, new Vector2(L.Margin, L.Margin), new Vector2(900, 400));
             Vector2 bl = Vector2.zero, tl = new Vector2(0, 1);
 
-            weaponsCard = Ui.Image(root, "WeaponsCard", Ui.HudPanel);
+            weaponsCard = Ui.Image(root, "WeaponsCard", Ui.HudOpen);
             Ui.Place(weaponsCard.rectTransform, bl, bl, Vector2.zero, new Vector2(L.CardW, L.WeaponsHeight(0)));
             RectTransform wc = weaponsCard.rectTransform;
 
@@ -100,7 +100,7 @@ namespace NOWT.UI
             rule = Ui.Image(wc, "Rule", new Color(1f, 1f, 1f, 0.10f));
             Ui.Place(rule.rectTransform, tl, tl, new Vector2(10, -(L.Pad + L.SelectedH)), new Vector2(L.CardW - 20, 1));
 
-            systemsCard = Ui.Image(root, "SystemsCard", Ui.HudPanel);
+            systemsCard = Ui.Image(root, "SystemsCard", Ui.HudOpen);
             Ui.Place(systemsCard.rectTransform, bl, bl, Vector2.zero, new Vector2(L.CardW, L.SystemsH));
             capCell = Ui.Place(Ui.Rect("Capacitor", systemsCard.rectTransform), tl, tl, Vector2.zero, new Vector2(CapCellW, L.SystemsH));
             capLabel = CellLabel(capCell, "CAPACITOR");

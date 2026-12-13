@@ -34,7 +34,7 @@ namespace NOWT.UI
             Vector2 mid = new Vector2(0.5f, 0.5f);
             root = Ui.Place(Ui.Rect("MissileAlert", parent), mid, mid, Vector2.zero, Vector2.zero);
 
-            card = Ui.Slant(root, "Card", Ui.CCard, Ui.CEdge, 0f);
+            card = Ui.Slant(root, "Card", Color.clear, Color.clear, 0f);
             card.Slant = 0f;
             Ui.Place(card.rectTransform, mid, mid, new Vector2(0, Above), new Vector2(200, CardH));
             Ui.Border(card.rectTransform, Ui.CEdge, 1f);

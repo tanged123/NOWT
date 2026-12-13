@@ -44,7 +44,7 @@ namespace NOWT.UI
             root = Ui.Place(Ui.Rect("RangeBar", parent), mid, tl, new Vector2(432, 126), new Vector2(150, 320)); // design: left 1392, top 414
 
             // Track with three zones.
-            Image track = Ui.Image(root, "Track", Ui.CCard);
+            Image track = Ui.Image(root, "Track", Ui.HudScrim);
             Ui.Place(track.rectTransform, tl, tl, new Vector2(TrackX, -TrackTop), new Vector2(TrackW, TrackH));
             Ui.Border(track.rectTransform, Ui.CEdge, 1f);
             zoneRange = Zone(track.rectTransform, "Range", new Color(0.95f, 0.96f, 0.97f, 0.38f));
@@ -79,7 +79,7 @@ namespace NOWT.UI
             Ui.Fill(caretFill.rectTransform);
 
             // State chip.
-            chip = Ui.Slant(root, "Chip", Ui.CCard, Ui.CEdge, 0f);
+            chip = Ui.Slant(root, "Chip", Color.clear, Color.clear, 0f);
             chip.Slant = 0f; // no tilt
             Ui.Place(chip.rectTransform, tl, new Vector2(0.5f, 1), new Vector2(TrackX + TrackW / 2f, 0), new Vector2(120, 26));
             chipText = Ui.Label(chip.rectTransform, "Text", 14, Ui.CText, TextAlignmentOptions.Midline, bold: true);
@@ -153,11 +153,11 @@ namespace NOWT.UI
             Color bg, edge, fg, subCol;
             switch (st)
             {
-                case State.Range: title = "IN RANGE"; bg = Ui.CCardStrong; edge = Ui.Amber; fg = Ui.Amber; subCol = Ui.CText; break;
+                case State.Range: title = "IN RANGE"; bg = Color.clear; edge = Color.clear; fg = Ui.Amber; subCol = Ui.CText; break;
                 case State.Nez: title = "NO ESCAPE"; bg = Ui.Amber; edge = Ui.AmberLight; fg = Ui.CInk; subCol = new Color(0.08f, 0.07f, 0.04f, 0.8f); break;
                 case State.Close: title = "TOO CLOSE"; bg = Ui.Orange; edge = Ui.CKillEdge; fg = Ui.CInk; subCol = new Color(0.08f, 0.07f, 0.04f, 0.8f); break;
-                case State.Other: title = string.IsNullOrEmpty(d.hint) ? "NO SHOT" : d.hint.Trim().ToUpperInvariant(); bg = Ui.CCard; edge = Ui.CEdge; fg = Ui.CDim; subCol = Ui.CDim; break;
-                default: title = "OUT OF RANGE"; bg = Ui.CCard; edge = Ui.CEdge; fg = Ui.CDim; subCol = Ui.CDim; break;
+                case State.Other: title = string.IsNullOrEmpty(d.hint) ? "NO SHOT" : d.hint.Trim().ToUpperInvariant(); bg = Color.clear; edge = Color.clear; fg = Ui.CDim; subCol = Ui.CDim; break;
+                default: title = "OUT OF RANGE"; bg = Color.clear; edge = Color.clear; fg = Ui.CDim; subCol = Ui.CDim; break;
             }
             sub = UnitConverter.DistanceReading(d.maxTargetDist);
             string text = $"{title}  <size=11><color={Ui.Hex(subCol)}>{sub}</color></size>";

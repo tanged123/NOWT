@@ -6,7 +6,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// Style C minimap, bottom-right (32px in): a square 300px box (6px dark border, no fill over the
-    /// map) with a navy heading tab above it and a small MAP chip. The map inside is the
+    /// map) with an open heading tab above it and a small MAP chip. The map inside is the
     /// game's own minimap: each frame its HUD anchor is moved and scaled so the map fills the box.
     /// The anchor's original position and scale are put back whenever the new HUD hides.
     /// Total height 350: the map stays square (the design's 300x280 box would squash it).
@@ -29,14 +29,14 @@ namespace NOWT.UI
 
             // Map box: border bars only, so the game's map (drawn underneath) shows through.
             RectTransform box = Ui.Place(Ui.Rect("Box", panel), Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(W, BoxH));
-            Bar(box, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -Border), Vector2.zero, Ui.HudPanel);              // top
-            Bar(box, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, Border), Ui.HudPanel);               // bottom
-            Bar(box, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, Border), new Vector2(Border, -Border), Ui.HudPanel);  // left
-            Bar(box, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-Border, Border), new Vector2(0, -Border), Ui.HudPanel); // right
+            Bar(box, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -Border), Vector2.zero, Ui.HudOpen);              // top
+            Bar(box, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, Border), Ui.HudOpen);               // bottom
+            Bar(box, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, Border), new Vector2(Border, -Border), Ui.HudOpen);  // left
+            Bar(box, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-Border, Border), new Vector2(0, -Border), Ui.HudOpen); // right
             mapArea = Ui.Fill(Ui.Rect("MapArea", box), Border, Border, Border, Border);
 
             // Heading tab, top-right.
-            Image tab = Ui.Image(panel, "HdgTab", Ui.HudPanel);
+            Image tab = Ui.Image(panel, "HdgTab", Ui.HudOpen);
             Ui.Place(tab.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(0, 0), new Vector2(150, 42));
             var hk = Ui.Label(tab.rectTransform, "Key", 12, Ui.HudLabel, TextAlignmentOptions.MidlineLeft, bold: true);
             Ui.Fill(hk.rectTransform, 14, 3, 12, 0);
@@ -46,7 +46,7 @@ namespace NOWT.UI
             Ui.Fill(heading.rectTransform, 14, 3, 12, 0);
 
             // MAP chip, top-left.
-            Image chip = Ui.Image(panel, "MapChip", Ui.HudPanel);
+            Image chip = Ui.Image(panel, "MapChip", Ui.HudOpen);
             Ui.Place(chip.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(6, -26), new Vector2(52, 18));
             var mk = Ui.Label(chip.rectTransform, "Text", 12, Ui.HudLabel, TextAlignmentOptions.Center, bold: true);
             Ui.Fill(mk.rectTransform);

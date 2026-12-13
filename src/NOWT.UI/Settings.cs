@@ -8,7 +8,7 @@ namespace NOWT.UI
     {
         public ConfigEntry<bool> NewHud, HudFunds, HudMarkerSync, HudMissileRadar, HudMissileAlert, HudRestyleAces, HudCnoTsd, HudMinimapV2, SpawnScreen, HangarScreen, ShowObjectiveMarkers;
         public ConfigEntry<bool> HudTargetCam, HudMoveMinimap, HudHideGameWeapons, HudHideGameFlight, HudHideBackdrops, HudMoveDamage, HudDamageAlwaysOn,
-            HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight,
+            HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudActionLog, HudGameMessages, HudComms, HudHeli, HudLaserSight, HudBombSight,
             HudMissileCam, MissileCamFollowNew, TargetCamHidesOwnAircraft;
         public ConfigEntry<float> MissileRadarRange, MinimapZoom, MissileCamFov, MissileCamRange;
         public ConfigEntry<int> MissileCamResolution, CameraPanelFps;
@@ -105,6 +105,8 @@ namespace NOWT.UI
                 "Move the game's top-centre status messages (Stability Assist, cleared to taxi, rearmed, failures ...) to style C cards at the bottom centre.");
             HudGameMessages = cfg.Bind(h, "Game Messages", true,
                 "Move the game's top-left message box (airbase captures, nuclear launch warnings, donations, mission messages) to style C cards stacked above the minimap. Chat stays in the game's box.");
+            HudComms = cfg.Bind(h, "Radio Subtitles", true,
+                "Show NO Aces High's radio chatter (AWACS and the aces) as subtitles at the bottom centre, instead of in the game's top-left message box where it ran into the flight data.");
             HudKillLog = cfg.Bind(h, "Kill Feed", true,
                 "Replace the game's top-left kill feed with the style C one below-right of the crosshair (still uses the game's kill feed filter settings).");
             HudRangeBar = cfg.Bind(h, "Missile Range Bar", true,

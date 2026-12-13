@@ -14,6 +14,7 @@ namespace NOWT.UI
     [BepInPlugin(Guid, Name, NowtCore.Version)]
     [BepInDependency(NowtCore.Guid)]
     [BepInDependency(ModCompat.UiPlus.Guid, BepInDependency.DependencyFlags.SoftDependency)] // load after UI Plus when present
+    [BepInDependency(AcesHighCompat.Guid, BepInDependency.DependencyFlags.SoftDependency)] // after NO Aces High, so its radio and HUD patches find it
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nowt.ui";

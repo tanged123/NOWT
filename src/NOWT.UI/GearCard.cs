@@ -27,7 +27,7 @@ namespace NOWT.UI
 
         public GearCard(Transform parent)
         {
-            card = Ui.Image(parent, "Gear", Ui.HudPanel);
+            card = Ui.Image(parent, "Gear", Ui.HudOpen);
             Ui.Place(card.rectTransform, Vector2.zero, Vector2.zero, new Vector2(BottomLeftLayout.Margin, BottomLeftLayout.Margin), new Vector2(W, H));
             RectTransform rt = card.rectTransform;
 

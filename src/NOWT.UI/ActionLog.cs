@@ -9,7 +9,7 @@ namespace NOWT.UI
     /// <summary>
     /// Aircraft status messages ("Stability Assist Enabled", "Cleared to taxi to Runway 23", "Rearmed 100%
     /// complete - cost: $415.0k ...", system failures ...), docs/hud-layout.md zone BC. Replaces the game's green
-    /// box at the top centre (AircraftActionsReport) while the new HUD shows: one-line dark notices at the
+    /// box at the top centre (AircraftActionsReport) while the new HUD shows: one-line shadowed notices at the
     /// bottom centre, newest at the bottom, each staying as long as the game asked. Failures (the game colours
     /// them as alerts) are orange.
     /// Receipts: with "Funds In Flight" = Receipt, a line that names money and arrives within a couple of
@@ -125,7 +125,7 @@ namespace NOWT.UI
             r.rt = Ui.Place(Ui.Rect("Row" + i, root), bc, bc, Vector2.zero, new Vector2(100, H));
             r.group = r.rt.gameObject.AddComponent<CanvasGroup>();
             r.group.blocksRaycasts = false;
-            r.card = Ui.Image(r.rt, "Card", Ui.HudInk);
+            r.card = Ui.Image(r.rt, "Card", Ui.HudOpen);
             Ui.Fill(r.card.rectTransform);
             r.text = Ui.Label(r.card.rectTransform, "Text", 15, Ui.HudPaper, TextAlignmentOptions.Midline, bold: true);
             r.text.overflowMode = TextOverflowModes.Overflow;
