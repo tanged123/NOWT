@@ -27,6 +27,24 @@ namespace NOWT.UI
         private static readonly MethodInfo updateReadouts = AccessTools.Method(typeof(AircraftSelectionMenu), "UpdateReadouts");
         public static bool Visible { get; private set; }
 
+        /// <summary>Right edge of the left column (aircraft list and description), in screen pixels; 0 when hidden.</summary>
+        internal static float LeftColumnRight
+        {
+            get
+            {
+                if (!Visible || rosterCard == null || aboutBox == null) return 0f;
+                rosterCard.GetWorldCorners(corners);
+                float r = corners[2].x;
+                aboutBox.GetWorldCorners(corners);
+                return Mathf.Max(r, corners[2].x); // overlay canvas: world units are screen pixels
+            }
+        }
+        private static readonly Vector3[] corners = new Vector3[4];
+
+        /// <summary>True while the hangar shows its livery or weapon list. The list is modal: a full-screen blocker
+        /// sits behind it, and it can open anywhere along the loadout row, the left column included.</summary>
+        internal static bool ListOpen => Visible && listRoot != null && listRoot.gameObject.activeInHierarchy;
+
         private static readonly Color Blue = new Color32(0x6C, 0xB8, 0xFF, 255);
         private static readonly Color Dim = new Color32(0x8D, 0x99, 0xA3, 255);
         private static readonly Color Body = new Color32(0xDC, 0xE2, 0xE7, 255);

@@ -35,7 +35,8 @@ namespace NOWT.UI
             try
             {
                 Active = Plugin.Cfg.NewHud.Value && !ModCompat.UiPlus.OwnsHud && Plugin.AllowedHere();
-                bool show = Active && !GameplayUI.GameIsPaused && !DynamicMap.mapMaximized && !SpawnScreen.Visible && !HangarScreen.Visible;
+                bool show = Active && !GameplayUI.GameIsPaused && !DynamicMap.mapMaximized && !SpawnScreen.Visible && !HangarScreen.Visible
+                    && !ModCompat.GroundControl.CommanderActive; // the RTS view has no flight HUD to sit over
                 if (Active && Plugin.Cfg.HudKillLog.Value) GameBox.MoveKillFeed();
 
                 if (!show)

@@ -111,6 +111,14 @@ In `nowt.core.cfg` (or the NOWT settings page, "HUD Layout"):
 | Limit HUD Width | On ultrawide screens, keep the HUD in a centred area so the corner panels stay near the centre of view. |
 | Max HUD Aspect | Widest shape of that area: 1.78 = 16:9, 2.39 = 21:9, 3.56 = 32:9. |
 
+## Other mods
+
+NOWT works alongside these mods. Each integration can be turned off under **3. Mod Compatibility** in `nowt.core.cfg`.
+
+| Mod | What NOWT does |
+|---|---|
+| Ground Control (RTS) | Stands down in its Commander view (no mouse aim, HUD, Esc, map or camera handling) and leaves its Toggle Commander key (F8) to it; give NOWT's mouse-aim toggle another key if you use both. Its CMD button moves just past NOWT's aircraft list in the hangar and the airbase list on the spawn map, and hides while the hangar's livery or weapon list is open. |
+
 ## Building
 
 The mod builds against the game's own DLLs, so it needs a Nuclear Option install with BepInEx 5:

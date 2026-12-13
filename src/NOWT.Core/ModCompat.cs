@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using BepInEx;
 using BepInEx.Bootstrap;
@@ -172,6 +173,137 @@ namespace NOWT
 
             /// <summary>True when UI Plus is loaded and "Defer To UI Plus" is on.</summary>
             public static bool OwnsHud => NowtCore.Cfg.DeferToUiPlus.Value && Installed;
+        }
+
+        // =====================================================================================================
+
+        /// <summary>
+        /// Ground Control (RTS) adds a Commander view: a free RTS camera over the battle, entered and left with its
+        /// Toggle Commander key (F8 by default) also while flying, with the player's aircraft holding its course
+        /// meanwhile. Two things collide with NOWT:
+        ///  - In the Commander view NOWT must not fly the aircraft, draw its HUD or take Esc, map or camera input.
+        ///    Every NOWT module checks <see cref="CommanderActive"/> and stands down while it is true.
+        ///  - Keys. Its Toggle Commander key works in flight and is F8 by default, the same as NOWT's mouse-aim
+        ///    toggle; <see cref="ClaimsKey"/> tells NOWT to leave such a key to Ground Control (and logs it once).
+        ///    Its in-RTS keys (H UI cycle, N night vision) only act in the Commander view, where NOWT stands down.
+        /// Its CommanderModeController.IsActive and CommanderSettings.ToggleCommander are read by reflection, so a
+        /// Ground Control update that renames one only turns the integration off (logged once).
+        /// Off with "Ground Control Integration" (nowt.core.cfg).
+        /// </summary>
+        internal static class GroundControl
+        {
+            public const string Guid = "com.groundcontrol.rts";
+
+            private static readonly Plugin plugin = new Plugin(Guid, "Ground Control (RTS)", "GroundControlRts", "Ground Control", () =>
+                "NOWT stands down in its Commander view and leaves its Toggle Commander key to it.");
+
+            private static bool looked, broken;
+            private static Type controllerType;
+            private static PropertyInfo isActiveProp, toggleKeyProp;
+            private static UnityEngine.Object controller;
+            private static float nextFind;
+            private static int activeFrame = -1;
+            private static bool active;
+            private static string lastClaimLogged;
+
+            /// <summary>Ground Control is loaded, readable, and the integration is on in settings.</summary>
+            public static bool Enabled
+            {
+                get
+                {
+                    if (!NowtCore.Cfg.GroundControlIntegration.Value || !plugin.Installed) return false;
+                    if (!looked) Look();
+                    return !broken;
+                }
+            }
+
+            /// <summary>True while Ground Control's Commander view is up (read once per frame).</summary>
+            public static bool CommanderActive
+            {
+                get
+                {
+                    if (!Enabled) return false;
+                    int f = Time.frameCount;
+                    if (f == activeFrame) return active;
+                    activeFrame = f;
+                    active = ReadActive();
+                    return active;
+                }
+            }
+
+            /// <summary>Ground Control's Toggle Commander shortcut, or Empty if it can't be read.</summary>
+            public static KeyboardShortcut ToggleCommanderKey
+            {
+                get
+                {
+                    if (!Enabled || toggleKeyProp == null) return KeyboardShortcut.Empty;
+                    try { return toggleKeyProp.GetValue(null) is KeyboardShortcut k ? k : KeyboardShortcut.Empty; }
+                    catch (Exception e) { Fail("reading its Toggle Commander key", e); return KeyboardShortcut.Empty; }
+                }
+            }
+
+            /// <summary>
+            /// True if this NOWT shortcut is also Ground Control's Toggle Commander key, which works in flight, so
+            /// NOWT should leave it to Ground Control. Logs a hint once per clashing key.
+            /// </summary>
+            public static bool ClaimsKey(KeyboardShortcut nowtKey, string nowtAction)
+            {
+                if (nowtKey.MainKey == KeyCode.None || !Enabled) return false;
+                KeyboardShortcut gc = ToggleCommanderKey;
+                if (!SameShortcut(nowtKey, gc)) return false;
+                string id = nowtAction + "|" + nowtKey;
+                if (lastClaimLogged != id)
+                {
+                    lastClaimLogged = id;
+                    NowtCore.Log.LogWarning($"{nowtKey} is Ground Control's Commander view key, so NOWT's {nowtAction} doesn't use it. " +
+                        $"Give {nowtAction} another key in the NOWT settings (or F1), or change Ground Control's Toggle Commander key.");
+                }
+                return true;
+            }
+
+            private static bool SameShortcut(KeyboardShortcut a, KeyboardShortcut b)
+            {
+                if (a.MainKey == KeyCode.None || a.MainKey != b.MainKey) return false;
+                return a.Modifiers.OrderBy(k => k).SequenceEqual(b.Modifiers.OrderBy(k => k));
+            }
+
+            private static void Look()
+            {
+                looked = true;
+                controllerType = AccessTools.TypeByName("GroundControlRts.CommanderModeController");
+                isActiveProp = controllerType != null ? AccessTools.Property(controllerType, "IsActive") : null;
+                Type settings = AccessTools.TypeByName("GroundControlRts.CommanderSettings");
+                toggleKeyProp = settings != null ? AccessTools.Property(settings, "ToggleCommander") : null;
+                if (controllerType == null || isActiveProp == null)
+                {
+                    broken = true;
+                    NowtCore.Log.LogWarning($"Ground Control {plugin.Info?.Metadata?.Version} found, but its Commander view can't be read (renamed in an update?): " +
+                        "NOWT won't stand down in the Commander view.");
+                }
+            }
+
+            private static bool ReadActive()
+            {
+                try
+                {
+                    if (controller == null)
+                    {
+                        if (Time.unscaledTime < nextFind) return false;
+                        nextFind = Time.unscaledTime + 1f; // it lives on its own object; look again at most once a second
+                        controller = UnityEngine.Object.FindObjectOfType(controllerType);
+                        if (controller == null) return false;
+                    }
+                    return isActiveProp.GetValue(controller) is bool b && b;
+                }
+                catch (Exception e) { Fail("reading whether its Commander view is up", e); return false; }
+            }
+
+            private static void Fail(string what, Exception e)
+            {
+                if (broken) return;
+                broken = true;
+                NowtCore.Log.LogWarning($"Ground Control integration off for this session: failed {what}: {e.Message}");
+            }
         }
 
         // =====================================================================================================
