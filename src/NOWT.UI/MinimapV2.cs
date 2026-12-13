@@ -90,6 +90,7 @@ namespace NOWT.UI
             Image water = Ui.Image(box.rectTransform, "Area", new Color32(0x1D, 0x2F, 0x3B, 255));
             area = Ui.Place(water.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(6, -6), new Vector2(MapW, MapH));
             area.gameObject.AddComponent<RectMask2D>();
+            Ui.Brackets(water.rectTransform, Ui.HudLine); // open frame; the brackets sit outside the clip
 
             // Rotating layer: terrain and grid, turned so your heading is up.
             rotor = Ui.Place(Ui.Rect("Rotor", area), new Vector2(0, 1), new Vector2(0.5f, 0.5f), Own, Vector2.zero);

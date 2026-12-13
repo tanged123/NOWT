@@ -167,6 +167,20 @@ namespace NOWT
             return bg.rectTransform;
         }
 
+        /// <summary>
+        /// Open corner brackets round rt (the open HUD's frame for pictures: cameras, minimap): an L of two thin
+        /// lines at each corner, <paramref name="arm"/> long, <paramref name="outset"/> px outside the rect.
+        /// </summary>
+        public static void Brackets(RectTransform rt, Color color, float arm = 18f, float w = 1.5f, float outset = 4f)
+        {
+            foreach (Vector2 c in new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) })
+            {
+                Vector2 p = new Vector2(c.x == 0 ? -outset : outset, c.y == 0 ? -outset : outset);
+                Place(Image(rt, "BracketH", color).rectTransform, c, c, p, new Vector2(arm, w));
+                Place(Image(rt, "BracketV", color).rectTransform, c, c, p, new Vector2(w, arm));
+            }
+        }
+
         public static void Border(RectTransform rt, Color color, float w)
         {
             Edge(rt, color, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -w), Vector2.zero); // top
