@@ -12,8 +12,8 @@ namespace NOWT.UI
 {
     /// <summary>
     /// Weapons and systems, bottom-left (docs/hud-layout.md, zones BL Weapons and BL Systems).
-    ///  - Weapons card (320 wide, on the margin): the selected weapon as the bright top row (a slim amber focus
-    ///    tick, name, "reloading" / "empty" in orange, ammo on the right), then a rule, then every other station
+    ///  - Weapons card (320 wide, on the margin): the selected weapon as the bright top row (a small amber
+    ///    caret, name, "reloading" / "empty" in orange, ammo on the right), then a rule, then every other station
     ///    as a dim plain row in the game's cycling order, so the top one is what "next weapon" picks.
     ///  - Systems card (above it): countermeasures (the active one's label in amber) and, on aircraft with an
     ///    energy weapon, the capacitor (charge in kJ, state, eight charge segments), split by thin rules.
@@ -27,7 +27,8 @@ namespace NOWT.UI
         private const int CapSegs = 8;
 
         private readonly RectTransform root;
-        private readonly Image weaponsCard, rule, focus, reloadLine;
+        private readonly Image weaponsCard, rule, reloadLine;
+        private readonly Graphic focus;
         private readonly TextMeshProUGUI selName, selStatus, selAmmo;
         private readonly List<Row> rows = new List<Row>();
         private readonly Image systemsCard;
@@ -82,8 +83,11 @@ namespace NOWT.UI
             Ui.Place(weaponsCard.rectTransform, bl, bl, Vector2.zero, new Vector2(L.CardW, L.WeaponsHeight(0)));
             RectTransform wc = weaponsCard.rectTransform;
 
-            focus = Ui.Image(wc, "Focus", Ui.HudCaution);
-            Ui.Place(focus.rectTransform, tl, new Vector2(0, 0.5f), new Vector2(0, -(L.Pad + L.SelectedH / 2f)), new Vector2(3, 22));
+            var caret = Ui.Rect("Focus", wc).gameObject.AddComponent<TriangleRight>(); // small amber caret, Ace Combat style
+            caret.color = Ui.HudCaution;
+            caret.raycastTarget = false;
+            focus = caret;
+            Ui.Place(focus.rectTransform, tl, new Vector2(0, 0.5f), new Vector2(2, -(L.Pad + L.SelectedH / 2f)), new Vector2(8, 10));
             selName = Ui.Label(wc, "SelectedName", 22, Ui.HudPaper, TextAlignmentOptions.MidlineLeft, bold: true);
             selName.enableWordWrapping = false;
             selName.overflowMode = TextOverflowModes.Ellipsis; // DrawSelected sizes it to leave room for status and ammo

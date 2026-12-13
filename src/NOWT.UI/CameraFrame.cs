@@ -6,7 +6,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// The frame both camera panels share (docs/hud-layout.md, zone TC Cameras): an open frame (no fill) with a 4 px border
-    /// round the picture, a "No feed" note under it and four thin light-blue corner marks.
+    /// round the picture (clear, so only the picture shows), a "No feed" note under it and open light-blue corner brackets.
     /// </summary>
     internal static class CameraFrame
     {
@@ -20,8 +20,11 @@ namespace NOWT.UI
         {
             Image box = Ui.Image(panel, "Box", Ui.HudOpen);
             Ui.Fill(box.rectTransform);
+            // Dark ground only under the picture (no visible border), framed by open corner brackets.
             Image inner = Ui.Image(box.rectTransform, "Inner", Ink);
-            RectTransform area = Ui.Fill(inner.rectTransform, Border, Border, Border, Border);
+            Ui.Fill(inner.rectTransform, Border, Border, Border, Border);
+            RectTransform area = Ui.Fill(Ui.Rect("Area", inner.rectTransform));
+            Ui.Brackets(inner.rectTransform, Ui.HudLine);
 
             view = Ui.Rect("View", area).gameObject.AddComponent<RawImage>();
             view.raycastTarget = false;
@@ -31,12 +34,6 @@ namespace NOWT.UI
             Ui.Fill(noFeed.rectTransform);
             noFeed.text = "No feed";
 
-            foreach (var c in new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) })
-            {
-                Vector2 p = new Vector2(c.x == 0 ? 8 : -8, c.y == 0 ? 8 : -8);
-                Ui.Place(Ui.Image(area, "MarkH", Ui.HudLine).rectTransform, c, c, p, new Vector2(16, 2));
-                Ui.Place(Ui.Image(area, "MarkV", Ui.HudLine).rectTransform, c, c, p, new Vector2(2, 16));
-            }
             return area;
         }
     }
