@@ -34,7 +34,7 @@ namespace NOWT.UI
 
         public NozzleCard(Transform parent)
         {
-            card = Ui.Image(parent, "Nozzle", Ui.HudPanel);
+            card = Ui.Image(parent, "Nozzle", Ui.HudOpen);
             Ui.Place(card.rectTransform, Vector2.zero, Vector2.zero, new Vector2(BottomLeftLayout.Margin, BottomLeftLayout.Margin), new Vector2(W, H));
             RectTransform rt = card.rectTransform;
 

@@ -5,7 +5,7 @@ using UnityEngine.UI;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Flight data, top-left (docs/hud-layout.md, zone L1): one navy panel with small uppercase labels over the
+    /// Flight data, top-left (docs/hud-layout.md, zone L1): one open block (no fill) with small uppercase labels over the
     /// values, in three rows:
     ///   SPEED / ALTITUDE (large), then MACH / G / AOA / FUEL, then THROTTLE as a slim line with an AB tag.
     /// Labels and values turn amber at caution limits and orange at danger limits (high G or AoA, low fuel).
@@ -38,7 +38,7 @@ namespace NOWT.UI
 
         public FlightDataPanel(Transform parent)
         {
-            Image panel = Ui.Image(parent, "FlightData", Ui.HudPanel);
+            Image panel = Ui.Image(parent, "FlightData", Ui.HudOpen);
             RectTransform root = Ui.Place(panel.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(32, -32), new Vector2(W, H));
 
             float colW = (W - 2 * PadX) / 2f;

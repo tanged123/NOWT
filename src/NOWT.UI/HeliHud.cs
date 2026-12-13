@@ -104,7 +104,7 @@ namespace NOWT.UI
             }
 
             // Height card: dark, white left edge, right of the ladder at its centre.
-            Image card = Ui.Image(altRoot, "AltCard", Ui.CCard);
+            Image card = Ui.Image(altRoot, "AltCard", Color.clear);
             altCard = Ui.Place(card.rectTransform, tl, new Vector2(0, 0.5f), new Vector2(152, -(LadderTop + Mid)), new Vector2(64, 26));
             Image edge = Ui.Image(altCard, "Edge", Ui.CText);
             Ui.Place(edge.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(2, 26));

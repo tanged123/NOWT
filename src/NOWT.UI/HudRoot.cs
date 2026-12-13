@@ -46,6 +46,7 @@ namespace NOWT.UI
         /// <summary>How far the bottom dock (minimap, weapons, ...) is currently raised to clear another mod's HUD.</summary>
         public static float BottomInset => bottomInset;
         private static bool failed;
+        private static float nextShadows;
 
         /// <summary>Called every frame after the cameras have moved (Runner.LateUpdate).</summary>
         public static void LateUpdate()
@@ -65,6 +66,8 @@ namespace NOWT.UI
                 Visible = true;
 
                 UpdateDocks();
+                // Open HUD: every label gets a soft shadow so it reads over bright cloud (new rows on the next pass).
+                if (Time.unscaledTime >= nextShadows) { nextShadows = Time.unscaledTime + 1f; Ui.ShadowAll(root.transform); }
                 var c = Plugin.Cfg;
                 bool sharing = HudShare.Sharing;
                 bool flight = gFlight.Show(HudShare.Runs(c.KeepFlightData));

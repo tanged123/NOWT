@@ -122,7 +122,7 @@ namespace NOWT.UI
             r.rt = Ui.Place(Ui.Rect("Row" + i, root), new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(100, H));
             r.group = r.rt.gameObject.AddComponent<CanvasGroup>();
             r.group.blocksRaycasts = false;
-            r.card = Ui.Slant(r.rt, "Card", Ui.CCard, Ui.CEdge, 2f);
+            r.card = Ui.Slant(r.rt, "Card", Color.clear, Color.clear, 0f);
             r.card.Slant = 0f; // straight rows (design: no tilt)
             Ui.Fill(r.card.rectTransform);
             r.text = Ui.Label(r.card.rectTransform, "Text", 18, Ui.HudPaper, TextAlignmentOptions.MidlineLeft, bold: true);

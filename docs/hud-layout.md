@@ -28,13 +28,19 @@ All sizes are reference pixels on NOWT's 1920x1080 HUD board; they scale with th
 | R3 Map | bottom-right | 300 | game message stack, then the minimap card with its map / heading header inside |
 | BC Status | bottom centre | fits text | status messages and receipts |
 | C Crosshair | screen centre | 400 x 500 | range bar, missile warning, hit feed |
+| Comms | bottom centre, bottom 180 up | 1000 | radio subtitles (NO Aces High's AWACS and aces): speaker label over the line, newest at the bottom |
 
 ## Panels
 
-- Dense data gets a backing; everything else sits on the world (kill feed, hit feed, aim symbols, the airframe outline).
-- One panel per group, never a row of tiles. Parts of a panel are split by spacing or a 1 px rule, not by boxes.
-- Square corners, no outline, no slant, **no coloured edge strips**.
+The HUD is open symbology on the world, not a set of cards: a combat flight sim, not a spreadsheet.
+
+- **No panel fills.** Values, labels and feeds sit straight on the scene. Every label gets a soft dark shadow
+  (`Ui.ShadowAll`, run over the HUD and feed layers once a second) so it reads over bright cloud.
+- The only fills left: a faint scrim behind the minimap's own drawing (`HudScrim`), and solid amber or orange tags
+  for real danger (a missile's seeker, NO ESCAPE / TOO CLOSE).
+- Parts of a group are split by spacing or a thin rule, never by boxes. Frames are thin light-blue lines (`HudLine`).
 - Selection is bright text and a small marker. Unselected items are dim plain rows. No selection fills.
+- No slants and no coloured edge strips.
 
 ## Type
 
@@ -47,12 +53,14 @@ All sizes are reference pixels on NOWT's 1920x1080 HUD board; they scale with th
 
 | Token | Value | Means |
 |---|---|---|
-| `HudPanel` | `#142639` at 88% | panel fill for dense data |
-| `HudInk` | `#0C151F` at 90% | one-line notices |
+| `HudOpen` | clear | panels: no fill |
+| `HudScrim` | `#060B10` at 45% | only behind the minimap's drawing |
+| `HudLine` | `#C1D2E3` at 75% | thin frame lines and corner marks |
+| `HudInk` | `#0C151F` | text on a solid amber or orange tag |
 | `HudPaper` | `#F3F7FA` | values |
 | `HudLabel` | `#C1D2E3` | labels and units |
-| `HudCaution` | `#EFBB69` | caution (AoA, G, fuel over their limits; afterburner) and focus |
-| `Orange` | `#FF7A45` | danger only: incoming missiles, failures, past a hard limit |
+| `HudCaution` | `#EFBB69` | caution (AoA, G, fuel over their limits; afterburner), focus, your side's speakers on the radio |
+| `Orange` | `#FF7A45` | danger only: incoming missiles, failures, past a hard limit, enemy speakers on the radio |
 | `HudRule` | `#465565` | rules, empty tracks |
 | `HudGauge` | `#A2C6DE` | filled part of a slim gauge; your side's names |
 | `HudPeach` | `#FFCD8B` | other names in the kill feed |

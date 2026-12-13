@@ -12,7 +12,7 @@ namespace NOWT
     /// </summary>
     internal class ShadowSync : MonoBehaviour
     {
-        private const float Alpha = 0.6f;
+        private const float Alpha = 0.75f; // the open HUD has no panels behind its text, so the shadow carries legibility
         private static readonly Vector2 Offset = new Vector2(1f, -2f);
         private static readonly List<ShadowSync> all = new List<ShadowSync>();
 

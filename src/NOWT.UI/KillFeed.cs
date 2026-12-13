@@ -140,7 +140,7 @@ namespace NOWT.UI
             r.rt = Ui.Place(Ui.Rect("Row" + i, root), new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(100, 30));
             r.group = r.rt.gameObject.AddComponent<CanvasGroup>();
             r.group.blocksRaycasts = false;
-            r.card = Ui.Trap(r.rt, "Card", Ui.CCard, Ui.CEdge, 2.5f);
+            r.card = Ui.Trap(r.rt, "Card", Color.clear, Color.clear, 0f);
             r.text = Ui.Label(r.card.rectTransform, "Text", 15, Ui.CText, TextAlignmentOptions.MidlineLeft, bold: true);
             r.text.overflowMode = TextOverflowModes.Overflow;
             Ui.Fill(r.text.rectTransform, 0, 2, 0, 0);

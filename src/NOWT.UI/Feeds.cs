@@ -27,6 +27,8 @@ namespace NOWT.UI
         private static GameObject root;
         private static KillLog killLog;
         private static GameMessages messages;
+        private static Comms comms;
+        private static float nextShadows;
         private static bool failed;
 
         public static void LateUpdate()
@@ -49,11 +51,14 @@ namespace NOWT.UI
                     root = HudCanvas.Layer("NOWT.Feeds", 1).gameObject; // over the flight HUD, under the crosshair
                     killLog = new KillLog(root.transform);
                     messages = new GameMessages(root.transform);
+                    comms = new Comms(root.transform);
                 }
                 if (!root.activeSelf) root.SetActive(true);
                 Visible = true;
                 killLog.Update();
                 messages.Update();
+                comms.Update();
+                if (Time.unscaledTime >= nextShadows) { nextShadows = Time.unscaledTime + 1f; Ui.ShadowAll(root.transform); }
             }
             catch (System.Exception e)
             {

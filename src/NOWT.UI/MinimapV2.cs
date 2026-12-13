@@ -8,7 +8,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// Style C minimap v2 (design artboard CMinimapV2), drawn by the mod instead of moving the
-    /// game's minimap into a frame. Bottom-right, 300x340: one navy card with its header row (MAP + zoom width, HDG) inside
+    /// game's minimap into a frame. Bottom-right, 300x340: one block on a faint scrim with its header row (MAP + zoom width, HDG) inside
     /// over a 288x282 map.
     ///
     /// Heading-up, you a little below centre. Terrain is the big map's own picture
@@ -75,7 +75,7 @@ namespace NOWT.UI
             zoomIndex = Mathf.Clamp(System.Array.IndexOf(Zooms, Plugin.Cfg.MinimapZoom.Value), 0, Zooms.Length - 1);
 
             // One card: the header row (MAP zoom, HDG) inside it, above the map.
-            Ui.Fill(Ui.Image(root, "Card", Ui.HudPanel).rectTransform);
+            Ui.Fill(Ui.Image(root, "Card", Ui.HudScrim).rectTransform);
             RectTransform h = Ui.Place(Ui.Rect("Header", root), new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 0), new Vector2(W, H - 294));
             Key(h, "MAP", new Vector2(14, 0), TextAlignmentOptions.MidlineLeft, new Vector2(0, 0));
             zoomText = Ui.Label(h, "Zoom", 20, Ui.HudPaper, TextAlignmentOptions.MidlineLeft, bold: true);
@@ -206,7 +206,7 @@ namespace NOWT.UI
             Image d = Ui.Image(o.Rt, "Diamond", Ui.HudCaution);
             Ui.Place(d.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(11, 11));
             d.rectTransform.localEulerAngles = new Vector3(0, 0, 45);
-            o.Card = Ui.Slant(o.Rt, "Card", Ui.HudInk, Color.clear, 0f);
+            o.Card = Ui.Slant(o.Rt, "Card", new Color(Ui.HudInk.r, Ui.HudInk.g, Ui.HudInk.b, 0.85f), Color.clear, 0f);
             Ui.Place(o.Card.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12, 0), new Vector2(90, 18));
             o.Label = Ui.Label(o.Card.rectTransform, "Label", 13, Ui.HudPaper, TextAlignmentOptions.MidlineLeft, bold: true);
             Ui.Fill(o.Label.rectTransform, 6, 0, 4, 0);

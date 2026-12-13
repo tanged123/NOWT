@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Threats card (docs/hud-layout.md, zone R1): one navy panel, 300 wide, in the top-right corner, always shown with
+    /// Threats card (docs/hud-layout.md, zone R1): one open block (no fill), 300 wide, in the top-right corner, always shown with
     /// the HUD. Missiles come from MissileThreats (the game's own warning list, MissileWarning.knownMissiles: locked on
     /// you and within 5 km with line of sight, or tracked by radar).
     ///  - Header, the threat type first: the most urgent missile's seeker in a solid orange tag (IR, SARH, ARH, OPT),
@@ -85,7 +85,7 @@ namespace NOWT.UI
             this.threats = threats;
             // Pinned to the top-right corner so it stays at the top on taller screens (16:10, 4:3) too.
             root = Ui.Place(Ui.Rect("MissileRadar", parent), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-Right, -Top), new Vector2(W, MaxH));
-            card = Ui.Image(root, "Card", Ui.HudPanel);
+            card = Ui.Image(root, "Card", Ui.HudOpen);
             Ui.Place(card.rectTransform, new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(W, HeaderH + ScopeH + PadB));
             Vector2 tl = new Vector2(0, 1);
 
@@ -97,8 +97,7 @@ namespace NOWT.UI
             tag = Ui.Image(root, "Tag", Ui.Orange);
             Ui.Place(tag.rectTransform, tl, new Vector2(0, 0.5f), new Vector2(PadX, -24), new Vector2(40, 22));
             tagText = Ui.Label(tag.rectTransform, "Seeker", 14, Ui.HudInk, TextAlignmentOptions.Center, bold: true);
-            tagText.color = new Color(Ui.HudInk.r, Ui.HudInk.g, Ui.HudInk.b, 1f);
-            Ui.Fill(tagText.rectTransform);
+                        Ui.Fill(tagText.rectTransform);
             threatName = Ui.Label(root, "Name", 20, Ui.HudPaper, TextAlignmentOptions.MidlineLeft, bold: true);
             threatName.enableWordWrapping = false;
             threatName.overflowMode = TextOverflowModes.Ellipsis;
@@ -115,7 +114,7 @@ namespace NOWT.UI
 
             // Scope.
             int first = root.childCount; // the scope's parts start here; they move into one holder below
-            Image disc = Ui.Image(root, "Disc", new Color(Ui.HudInk.r, Ui.HudInk.g, Ui.HudInk.b, 0.6f));
+            Image disc = Ui.Image(root, "Disc", new Color(Ui.HudInk.r, Ui.HudInk.g, Ui.HudInk.b, 0.25f));
             disc.sprite = Ui.BigDisc;
             Ui.Place(disc.rectTransform, new Vector2(0, 1), new Vector2(0.5f, 0.5f), Center, new Vector2(Disc, Disc));
             rim = Ring(root, "Rim", RMax * 2f, 2f, new Color(1f, 1f, 1f, 0.35f));
