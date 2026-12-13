@@ -6,15 +6,15 @@ using UnityEngine.UI;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Top-right target camera (design: 420x290, 32px in), third person only. Shows the picture the
-    /// game already renders for the cockpit's target screen (TargetCam's camera), the locked target's
-    /// name and range, and a HIT badge when your shots land on it.
+    /// Top-centre target camera (design: 420x290), third person only, with a HIT badge when your shots land
+    /// on the locked target. It shows the picture the game already renders for the cockpit's target screen
+    /// (TargetCam's camera, with the game's own text on it).
     /// </summary>
     internal class TargetCamPanel
     {
         private const float W = 420, H = 290, HeaderH = 44;
 
-        private static readonly AccessTools.FieldRef<TargetCam, Camera> CamRef =
+        internal static readonly AccessTools.FieldRef<TargetCam, Camera> CamRef =
             AccessTools.FieldRefAccess<TargetCam, Camera>("cam");
         private static readonly AccessTools.FieldRef<TargetCam, Renderer> ScreenRef =
             AccessTools.FieldRefAccess<TargetCam, Renderer>("targetScreenRenderer");
@@ -90,6 +90,8 @@ namespace NOWT.UI
 
         public void Update(Aircraft ac, bool thirdPerson)
         {
+            // Before anything else: the game's target camera also feeds the cockpit screen.
+            OwnAircraftHider.Use(ac, ac.targetCam != null ? CamRef(ac.targetCam) : null);
             Unit target = null;
             if (thirdPerson && Plugin.Cfg.HudTargetCam.Value && ac.weaponManager != null)
             {
@@ -97,8 +99,8 @@ namespace NOWT.UI
                 if (list.Count > 0) target = list[0];
             }
             bool show = target != null && !target.disabled;
-            if (panel.gameObject.activeSelf != show) panel.gameObject.SetActive(show);
-            if (!show) return;
+            if (!show) { Hide(); return; }
+            if (!panel.gameObject.activeSelf) panel.gameObject.SetActive(true);
 
             // Header
             string unitName = target.definition != null && !string.IsNullOrEmpty(target.definition.unitName)
@@ -112,12 +114,18 @@ namespace NOWT.UI
             view.texture = tex;
             view.enabled = tex != null;
             noFeed.enabled = tex == null;
-            if (tex != null) Crop(tex);
+            if (tex != null) PanelCamera.Crop(view, tex);
 
             // Hits
             bool hit = LastHitUnit == target && Time.time - LastHitTime < 1.5f;
             if (hitBadge.gameObject.activeSelf != hit) hitBadge.gameObject.SetActive(hit);
             if (hit) Ui.SetText(hitText, HitCount > 1 ? $"HIT  x{HitCount}" : "HIT");
+        }
+
+        /// <summary>Close the panel (no target, HUD hidden or panel handed to UI Plus).</summary>
+        public void Hide()
+        {
+            if (panel.gameObject.activeSelf) panel.gameObject.SetActive(false);
         }
 
         private Texture FeedTexture(Aircraft ac)
@@ -138,18 +146,6 @@ namespace NOWT.UI
                 Plugin.Log.LogWarning("HUD: the target camera has no render texture; the target panel will show NO FEED.");
             }
             return tex;
-        }
-
-        /// <summary>Fill the view without stretching: crop the texture to the view's shape.</summary>
-        private void Crop(Texture tex)
-        {
-            Rect r = view.rectTransform.rect;
-            if (r.height < 1f || tex.height < 1) return;
-            float viewAspect = r.width / r.height, texAspect = (float)tex.width / tex.height;
-            Rect uv = texAspect < viewAspect
-                ? new Rect(0f, (1f - texAspect / viewAspect) / 2f, 1f, texAspect / viewAspect)
-                : new Rect((1f - viewAspect / texAspect) / 2f, 0f, viewAspect / texAspect, 1f);
-            if (view.uvRect != uv) view.uvRect = uv;
         }
     }
 

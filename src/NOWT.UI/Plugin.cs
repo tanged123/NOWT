@@ -41,7 +41,7 @@ namespace NOWT.UI
             Bridge.SpawnScreenBlocksMapDrag = () => SpawnScreen.BlocksMapDrag;
 
             BindFixer.Register(Name, Config, Keys, null,
-                Cfg.ObjectiveMarkersKey, Cfg.MinimapZoomKey, Cfg.NewHud, Cfg.HudMinimapV2);
+                Cfg.ObjectiveMarkersKey, Cfg.MinimapZoomKey, Cfg.NewHud, Cfg.HudMinimapV2, Cfg.MissileCamKey, Cfg.HudMissileCam);
 
             Hooks.OnUpdate(Name, 0, HotkeysTick);
             Hooks.OnLateUpdate("HUD after-camera flush", 0, AfterCamera.Flush); // game HUD passes held back until the camera has moved
@@ -66,6 +66,7 @@ namespace NOWT.UI
         {
             yield return Cfg.ObjectiveMarkersKey.Value;
             if (Cfg.NewHud.Value && Cfg.HudMinimapV2.Value) yield return Cfg.MinimapZoomKey.Value;
+            if (Cfg.NewHud.Value && Cfg.HudMissileCam.Value) yield return Cfg.MissileCamKey.Value;
         }
 
         /// <summary>Hotkeys. Not named Update: Unity would also call that on this MonoBehaviour.</summary>

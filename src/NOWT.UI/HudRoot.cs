@@ -4,7 +4,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// The NOWT HUD: a layer on NOWT-Core's HUD canvas (1920x1080 reference, as designed) holding the
-    /// throttle, weapons, minimap frame and target camera. (The mouse-aim crosshair is NOWT-MouseFlight's.) Shown in the cockpit (first
+    /// throttle, weapons, minimap frame, target camera and missile camera. (The mouse-aim crosshair is NOWT-MouseFlight's.) Shown in the cockpit (first
     /// person) and chase (third person) views of your own aircraft; the target camera only in third
     /// person, since the cockpit's own screen shows it in first person.
     /// </summary>
@@ -18,6 +18,7 @@ namespace NOWT.UI
         private static WeaponsPanel weapons;
         private static MinimapFrame minimap;
         private static TargetCamPanel targetCam;
+        private static MissileCamPanel missileCam;
         private static FlightDataPanel flightData;
         private static FundsCounter funds;
         private static StatusDisplayMover damage;
@@ -87,6 +88,7 @@ namespace NOWT.UI
                 killFeed.Update();
                 actionLog.Update();
                 targetCam.Update(ac, thirdPerson: !firstPerson);
+                missileCam.Update(ac);
                 GameHudHider.Hide();
             }
             catch (System.Exception e)
@@ -109,6 +111,8 @@ namespace NOWT.UI
             laserSight?.Hide();
             bombSight?.Hide();
             damage?.Restore();
+            missileCam?.Hide(); // stops its camera
+            targetCam?.Hide();
             GameHudHider.Restore();
         }
 
@@ -168,6 +172,7 @@ namespace NOWT.UI
             killFeed = new KillFeed(t);
             actionLog = new ActionLog(t);
             targetCam = new TargetCamPanel(t);
+            missileCam = new MissileCamPanel(t); // left of the target camera
             Plugin.Log.LogInfo($"HUD built (font: {(Ui.Font != null ? Ui.Font.name : "none")}).");
         }
 
