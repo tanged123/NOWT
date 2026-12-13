@@ -95,8 +95,33 @@ namespace NOWT.MouseFlight
             return st;
         }
 
+        /// <summary>
+        /// The AoA (deg) the instructor holds at most: Soft AoA Limit if set, else Stall Margin under the main
+        /// wing's stall angle (18 if unreadable), and never deep into the game's fly-by-wire alpha limiter.
+        /// </summary>
+        public static float ComputeAoaLimit(Aircraft ac, Telemetry.FbwInfo fi)
+        {
+            var cfg = Plugin.Cfg;
+            if (cfg.SoftAoALimit.Value > 0f) return cfg.SoftAoALimit.Value;
+            float stall = StallAoA(ac);
+            float limit = stall > 0f ? stall - cfg.StallMargin.Value : 18f;
+            // Below corner speed the game's fly-by-wire cuts the pitch command by alphaLimiterStrength per
+            // degree past its alphaLimiter (the FS-12 from 27 deg, to nothing by 37). Pulling into that cut
+            // bobs the nose, so hold the AoA where the cut is still a quarter.
+            if (fi != null && fi.Enabled && fi.AlphaLimiter > 0f && fi.AlphaLimiterStrength > 0f)
+                limit = Mathf.Min(limit, fi.AlphaLimiter + 0.25f / fi.AlphaLimiterStrength);
+            return limit;
+        }
+
+        /// <summary>ComputeAoaLimit for an aircraft, reading its fly-by-wire (cached per type).</summary>
+        public static float AoaLimitFor(Aircraft ac)
+        {
+            ControlsFilter cf = ac.GetControlsFilter();
+            return ComputeAoaLimit(ac, Telemetry.Fbw(ac, cf, cf != null ? cf.GetFlyByWire() : null));
+        }
+
         public static void Compute(Aircraft ac, Transform t, Vector3 aim, float markNoseUp, float markYawRight,
-            bool ovPitch, bool ovRoll, bool ovYaw, float oscRollK, float oscYawK, out float pitchUp, out float rollRight, out float yawRight)
+            bool ovPitch, bool ovRoll, bool ovYaw, float oscPitchK, float oscRollK, float oscYawK, out float pitchUp, out float rollRight, out float yawRight)
         {
             var cfg = Plugin.Cfg;
             float dt = Time.fixedDeltaTime;
@@ -115,7 +140,9 @@ namespace NOWT.MouseFlight
             float wP = -w.x, wR = -w.z, wY = w.y;
             Vector3 lv = t.InverseTransformDirection(ac.rb.velocity);
             float speed = ac.speed;
-            float aoa = lv.z > 1f ? Mathf.Atan2(-lv.y, lv.z) * Mathf.Rad2Deg : 0f;
+            // Full-range AoA: it used to read 0 below 1 m/s of forward speed, i.e. in exactly the deep stall
+            // (AoA past ~70 deg at stall speed) where the limit below matters most.
+            float aoa = StallGuard.AngleOfAttack(lv.z, lv.y);
             float aos = lv.z > 1f ? Mathf.Atan2(lv.x, lv.z) * Mathf.Rad2Deg : 0f; // + = moving right of the nose
 
             // --- How the aircraft answers (A, B per axis) ---
@@ -166,7 +193,8 @@ namespace NOWT.MouseFlight
             // Slowing only the inner loop left the outer one outrunning it (damping 0.65 -> 0.3): the guard
             // turned a small rock into a steady side-to-side wobble, and kept it for ~40 s per aircraft type.
             float oscR = Mathf.Clamp(oscRollK, 0.1f, 1f), oscY = Mathf.Clamp(oscYawK, 0.1f, 1f);
-            kR *= oscR; kY *= oscY;
+            float oscP = Mathf.Clamp(oscPitchK, 0.1f, 1f);
+            kP *= oscP; kR *= oscR; kY *= oscY;
             // Angle gain x rate-loop time constant sets the damping (zeta = 1 / (2 sqrt(k tau))). Keep it at
             // least 0.6: yaw at gain 3 on its 0.5 s loop was 0.41 and swung the nose side to side.
             float tauY = Mathf.Max(cfg.YawResponseTime.Value, 0.02f) / oscY;
@@ -321,21 +349,13 @@ namespace NOWT.MouseFlight
             // Limits hold the AoA / G at the limit instead of cutting the pull to zero: in a turn the nose
             // must keep rotating with the flight path, or the AoA collapses and it pulls again (a 1.5 Hz
             // pitch bob). Cap = flight-path rate + a correction toward the limit.
-            if (havePrevAoa) aoaRate = Mathf.Lerp(aoaRate, (aoa - prevAoa) / dt, 1f - Mathf.Exp(-dt / 0.05f));
+            if (havePrevAoa) aoaRate = Mathf.Lerp(aoaRate, StallGuard.DeltaAngle(prevAoa, aoa) / dt, 1f - Mathf.Exp(-dt / 0.05f));
             prevAoa = aoa; havePrevAoa = true;
             PathRate = wP - aoaRate;
-            float stall = StallAoA(ac);
-            if (cfg.SoftAoALimit.Value > 0f) AoaLimit = cfg.SoftAoALimit.Value;
-            else
-            {
-                AoaLimit = stall > 0f ? stall - cfg.StallMargin.Value : 18f;
-                // Below corner speed the game's fly-by-wire cuts the pitch command by alphaLimiterStrength per
-                // degree past its alphaLimiter (the FS-12 from 27 deg, to nothing by 37). Pulling into that cut
-                // bobs the nose, so hold the AoA where the cut is still a quarter.
-                if (fi != null && fi.Enabled && fi.AlphaLimiter > 0f && fi.AlphaLimiterStrength > 0f)
-                    AoaLimit = Mathf.Min(AoaLimit, fi.AlphaLimiter + 0.25f / fi.AlphaLimiterStrength);
-            }
-            if (lv.z > 20f)
+            AoaLimit = ComputeAoaLimit(ac, fi);
+            // At any airspeed worth flying, not only with 20 m/s of forward speed: past ~70 deg of AoA at stall
+            // speed the forward part of the velocity falls under that, and the limit switched itself off.
+            if (speed > 15f)
                 dP = Mathf.Min(dP, PathRate + cfg.AoAHoldGain.Value * slowP * (AoaLimit - aoa));
             if (cfg.SoftGLimit.Value > 0f && speed > 20f)
             {
@@ -347,7 +367,7 @@ namespace NOWT.MouseFlight
             DesPitch = dP; DesRoll = dR; DesYaw = dY;
 
             // --- Inner loops (the oscillation guard, if it sees rocking, slows roll / yaw down) ---
-            pitchUp = RateLoop(dP, wP, AP, BP, TauP, ref iPitch, -maxPush, 1f, ovPitch, dt);
+            pitchUp = RateLoop(dP, wP, AP, BP, TauP / oscP, ref iPitch, -maxPush, 1f, ovPitch, dt);
             rollRight = RateLoop(dR, wR, AR, BR, TauR / Mathf.Max(oscRollK, 0.1f), ref iRoll, -1f, 1f, ovRoll, dt);
             // Yaw on fly-by-wire: the game's yaw input already IS a yaw-rate command (rad/s; its filter sets the
             // rudder and yaw vectoring to tightness x (input - yaw rate)). Our own rate loop on top multiplied its

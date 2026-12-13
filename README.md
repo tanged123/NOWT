@@ -19,6 +19,12 @@ All keys can be changed in the settings (`BepInEx\config\nowt.*.cfg`, or F1 in g
 | F10 | Start / stop recording flight telemetry |
 | F11 | Show / hide the flight debug overlay |
 
+If the plane ends up deep in a stall (angle of attack well past the controller's limit), mouse aim stops chasing the
+aim point, pushes the nose toward the flight path and stops any spin, then hands back once the wing flies again
+("4. Flight Feel > Stall Recovery": Auto, Release to let go of the stick instead, or Off). If an aircraft rocks or
+bobs its nose, the oscillation guard turns that axis down for that aircraft type ("6. Advanced > Oscillation Guard").
+After updating, setting "4. Flight Feel > Reset Learned Flight Data" once clears response data learned in stalls.
+
 ### HUD (NOWT-UI)
 | Control | Action |
 |---|---|

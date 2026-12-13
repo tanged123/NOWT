@@ -20,7 +20,8 @@ namespace NOWT.MouseFlight
         public static bool Heli, OnGround, Manual, Instr;
         public static float Hover, AngleOff, PitchErr, YawErr, BankErr;
         public static float NoseUpRate, RollRightRate, YawRightRate, MarkNoseUp, MarkYawRight;
-        public static float PitchScale, YawFade, PitchK, OscRollK, OscYawK, FinePitchI, FineYawI;
+        public static float PitchScale, YawFade, PitchK, OscPitchK, OscRollK, OscYawK, FinePitchI, FineYawI;
+        public static float StallWeight; // stall recovery: 0 = mouse aim flying, 1 = recovery owns the stick
         public static float KeyPitch, KeyRoll, KeyYaw;
         public static float OutPitch, OutRoll, OutYaw; // sent to the game (game signs: pitch + = nose down)
 
@@ -121,7 +122,7 @@ namespace NOWT.MouseFlight
             float q = 0.5f * rho * spd * spd;
             float sos = LevelInfo.GetSpeedOfSound(ac.GlobalPosition().y);
             float mach = sos > 1f ? spd / sos : 0f;
-            float aoa = lv.z > 1f ? Mathf.Atan2(-lv.y, lv.z) * Mathf.Rad2Deg : 0f;
+            float aoa = StallGuard.AngleOfAttack(lv.z, lv.y); // full range: a deep stall reads 94, not 0
             float aos = lv.z > 1f ? Mathf.Atan2(lv.x, lv.z) * Mathf.Rad2Deg : 0f;
             float nz = Vector3.Dot(ac.accel + Vector3.up, t.up);
             ControlInputs fin = ac.GetInputs();
@@ -330,6 +331,11 @@ namespace NOWT.MouseFlight
                         s.AppendLine(string.Format(Inv, "response P {0:0.00} s  R {1:0.00} s", Instructor.TauP, Instructor.TauR));
                     }
                     else s.AppendLine("classic controller");
+                    if (FlightDebug.StallWeight > 0f)
+                        s.AppendLine(string.Format(Inv, "STALL RECOVERY {0:0.00}", FlightDebug.StallWeight));
+                    if (FlightDebug.OscPitchK < 1f || FlightDebug.OscRollK < 1f || FlightDebug.OscYawK < 1f)
+                        s.AppendLine(string.Format(Inv, "oscillation guard  P x{0:0.00}  R x{1:0.00}  Y x{2:0.00}",
+                            FlightDebug.OscPitchK, FlightDebug.OscRollK, FlightDebug.OscYawK));
                     s.AppendLine(string.Format(Inv, "out  P {0,6:0.00}  R {1,6:0.00}  Y {2,6:0.00}", FlightDebug.OutPitch, FlightDebug.OutRoll, FlightDebug.OutYaw));
                 }
                 s.AppendLine(string.Format(Inv, "game P {0,6:0.00}  R {1,6:0.00}  Y {2,6:0.00}", oFP, oFR, oFY));
