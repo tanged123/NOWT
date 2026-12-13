@@ -14,6 +14,7 @@ namespace NOWT.UI
         public ConfigEntry<int> MissileCamResolution, CameraPanelFps;
         public ConfigEntry<MissileCamView> MissileCamView;
         public ConfigEntry<FundsDisplay> FundsInFlight;
+        public ConfigEntry<FlightLayout> FlightDataLayout;
         public ConfigEntry<KeyCode> MinimapZoomKey, ObjectiveMarkersKey, HudDumpKey, MissileCamKey;
         public ConfigEntry<bool> MainMenuWorld, ControlsScreen;
         public ConfigEntry<bool> KeepSpawnScreen, KeepHangarScreen, KeepFlightData, KeepWeapons, KeepMinimap, KeepTargetCam, KeepMissileCam, KeepFeeds, KeepMissileRadar, KeepObjectives;
@@ -68,6 +69,9 @@ namespace NOWT.UI
                 "New HUD in chase and cockpit views: flight data with throttle, weapons and countermeasures, minimap frame, target camera (chase only).");
             HudFunds = cfg.Bind(h, "Show Funds", true,
                 "Show your money in flight (how: Funds In Flight).");
+            FlightDataLayout = cfg.Bind(h, "Flight Data Layout", FlightLayout.CentreTapes,
+                "CentreTapes: speed and altitude in open boxes beside the crosshair with scrolling tapes, fuel and throttle bars and a heading tape; radio subtitles take the top-left. " +
+                "Corners: speed, altitude, Mach, G, AoA, fuel and throttle in one block at the top-left; radio subtitles at the bottom centre. Helicopters always use Corners (the heli HUD has its own altimeter).");
             FundsInFlight = cfg.Bind(h, "Funds In Flight", FundsDisplay.Receipt,
                 "Receipt: the balance stays hidden while you fly; when money changes (rearm, repair ...) the status message shows the cost with your new balance for a few seconds. " +
                 "Counter: the whole amount always shows at the top of the screen, and changes count into it.");
@@ -127,6 +131,15 @@ namespace NOWT.UI
             HudHideGameFlight = cfg.Bind(h, "Hide Game Flight HUD", true,
                 "Hide the game's centre flight readouts (speed, altitude, AoA, Mach, G, fuel/throttle arcs, heading tape, pitch ladder); the new HUD shows them in its top-left flight panel. Warnings, target markers and cockpit screens stay.");
         }
+    }
+
+    /// <summary>Where the flight data sits (docs/hud-layout.md).</summary>
+    internal enum FlightLayout
+    {
+        /// <summary>One block at the top-left.</summary>
+        Corners,
+        /// <summary>Open boxes and tapes beside the crosshair, heading tape under the cameras.</summary>
+        CentreTapes,
     }
 
     /// <summary>How the funds show while you fly.</summary>

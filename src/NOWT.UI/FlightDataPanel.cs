@@ -25,7 +25,7 @@ namespace NOWT.UI
 
         private readonly Cell speed, altitude;
         private readonly Cell[] minor = new Cell[4]; // Mach, G, AoA, fuel
-        private readonly RectTransform trackFill;
+        private readonly RectTransform root, trackFill;
         private readonly TextMeshProUGUI abTag;
         private bool heliLayout;
         private float lastFuelRead = -10f, fuel;
@@ -39,7 +39,7 @@ namespace NOWT.UI
         public FlightDataPanel(Transform parent)
         {
             Image panel = Ui.Image(parent, "FlightData", Ui.HudOpen);
-            RectTransform root = Ui.Place(panel.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(32, -32), new Vector2(W, H));
+            root = Ui.Place(panel.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(32, -32), new Vector2(W, H));
 
             float colW = (W - 2 * PadX) / 2f;
             speed = MakeCell(root, "SPEED", PadX, PadY, colW, MajorSize, MajorH);
@@ -96,6 +96,11 @@ namespace NOWT.UI
             float minorW = (W - 2 * PadX) / 4f;
             for (int i = 2; i < 4; i++)
                 minor[i].Root.anchoredPosition = new Vector2(PadX + (heli ? i - 2 : i) * minorW, -Row2Y);
+        }
+
+        public void SetVisible(bool on)
+        {
+            if (root.gameObject.activeSelf != on) root.gameObject.SetActive(on);
         }
 
         public void Update(Aircraft ac)

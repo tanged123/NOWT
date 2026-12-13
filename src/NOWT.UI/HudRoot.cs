@@ -22,6 +22,7 @@ namespace NOWT.UI
         private static TargetCamPanel targetCam;
         private static MissileCamPanel missileCam;
         private static FlightDataPanel flightData;
+        private static CentreTapes tapes;
         private static FundsCounter funds;
         private static StatusDisplayMover damage;
         private static KillFeed killFeed;
@@ -45,6 +46,9 @@ namespace NOWT.UI
 
         /// <summary>How far the bottom dock (minimap, weapons, ...) is currently raised to clear another mod's HUD.</summary>
         public static float BottomInset => bottomInset;
+
+        /// <summary>True while the flight data shows as centre tapes (the top-left is then free for radio subtitles).</summary>
+        public static bool CentreLayout { get; private set; }
         private static bool failed;
         private static float nextShadows;
 
@@ -83,9 +87,13 @@ namespace NOWT.UI
                     WeaponsArea = weapons.Content(CanvasRect);
                 }
                 else { laserSight.Hide(); bombSight.Hide(); WeaponsArea = default; }
+                CentreLayout = flight && c.FlightDataLayout.Value == FlightLayout.CentreTapes && !HeliHud.Active;
+                flightData.SetVisible(flight && !CentreLayout);
+                if (CentreLayout) tapes.Update(ac);
+                else tapes.Hide();
                 if (flight)
                 {
-                    flightData.Update(ac);
+                    if (!CentreLayout) flightData.Update(ac);
                     // Systems row (docs/hud-layout.md, zone BL Systems): the weapons panel's systems card, then the
                     // nozzle, gear and brake panels, left to right, each one gap after the last one showing. With the
                     // weapons panel handed to UI Plus its bounds are stale, so the row starts on the margin corner.
@@ -155,6 +163,7 @@ namespace NOWT.UI
         private static void Hide()
         {
             Visible = false;
+            CentreLayout = false;
             if (root != null) root.SetActive(false);
             objectives?.HideAll();
             ObjectiveMarkers.Live.Clear();
@@ -236,6 +245,7 @@ namespace NOWT.UI
             // (NO Aces High's threat gauge).
             topDock = Dock(t, "TopDock");
             targetCam = new TargetCamPanel(gTargetCam.In(topDock));
+            tapes = new CentreTapes(gFlight.In(t), gFlight.In(topDock));
             missileCam = new MissileCamPanel(gMissileCam.In(topDock)); // left of the target camera
             Plugin.Log.LogInfo($"HUD built (font: {(Ui.Font != null ? Ui.Font.name : "none")}).");
         }

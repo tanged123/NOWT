@@ -55,9 +55,10 @@ namespace NOWT.UI
                 }
                 if (!root.activeSelf) root.SetActive(true);
                 Visible = true;
+                comms.Update();
+                killLog.Follow(HudRoot.Visible && HudRoot.CentreLayout, Comms.TopLeftHeight);
                 killLog.Update();
                 messages.Update();
-                comms.Update();
                 if (Time.unscaledTime >= nextShadows) { nextShadows = Time.unscaledTime + 1f; Ui.ShadowAll(root.transform); }
             }
             catch (System.Exception e)

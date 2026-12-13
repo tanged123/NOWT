@@ -28,7 +28,22 @@ All sizes are reference pixels on NOWT's 1920x1080 HUD board; they scale with th
 | R3 Map | bottom-right | 300 | game message stack, then the minimap card with its map / heading header inside |
 | BC Status | bottom centre | fits text | status messages and receipts |
 | C Crosshair | screen centre | 400 x 500 | range bar, missile warning, hit feed |
-| Comms | bottom centre, bottom 180 up | 1000 | radio subtitles (NO Aces High's AWACS and aces): speaker label over the line, newest at the bottom |
+| Comms | bottom centre, bottom 180 up (Corners); top-left (Centre tapes) | 1000 / 500 | radio subtitles (NO Aces High's AWACS and aces): speaker label over the line, newest at the bottom |
+
+## Flight data layouts
+
+Setting **Flight Data Layout** picks one of two layouts. Everything else stays in its zone.
+
+- **CentreTapes** (default): zone L1 is replaced by line work round the crosshair (`CentreTapes`). Speed and height
+  above ground sit in open 150 x 46 boxes 214 either side of the centre, Mach / G / AoA under the speed, climb rate
+  and height above sea under the height. Each box has a 240-high scrolling tape on its inner side (ticks every
+  10 km/h or kt, 50 m or 100 ft; every fifth long) with a caret at the current value, and a slim bar beside it:
+  fuel on the left, throttle on the right (amber past the afterburner detent at 85%). A 400-wide heading tape
+  hangs 300 below the top, under the camera pair. The free top-left corner takes the radio subtitles, and the
+  kill feed sits under them.
+- **Corners**: the flight block at the top-left (zone L1), radio subtitles at the bottom centre.
+
+Helicopters always use Corners, since the heli HUD has its own centre altimeter.
 
 ## Panels
 
