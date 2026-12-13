@@ -7,9 +7,10 @@ namespace NOWT.UI
 {
     /// <summary>
     /// Ground Control (RTS) draws its "CMD" launcher button (IMGUI) at the left edge of the screen, halfway down,
-    /// whenever its Commander view is closed. On NOWT's hangar screen that spot is the aircraft list, so the
-    /// button covered aircraft tiles. While the hangar screen shows, this shifts Ground Control's launcher
-    /// (and the banners it draws with it) right, just past the hangar's left column. It translates GUI.matrix
+    /// whenever its Commander view is closed. That spot is NOWT's hangar aircraft list on the hangar screen and
+    /// NOWT's airbase list on the spawn map, so the button covered tiles or rows. While either screen shows, this
+    /// shifts Ground Control's launcher (and the banners it draws with it) right, just past NOWT's left column
+    /// (the hangar's aircraft list and description, or the spawn map's airbase list). It translates GUI.matrix
     /// around the call, which moves the button's drawing and its clicks together. While the hangar's livery or
     /// weapon list is open the launcher isn't drawn at all: that list is modal and can open over any spot the
     /// button could take. Elsewhere nothing changes.
@@ -36,7 +37,7 @@ namespace NOWT.UI
             __state = null;
             if (!NowtCore.Cfg.GroundControlIntegration.Value) return true;
             if (HangarScreen.ListOpen) return false; // skip the launcher while the modal list is up
-            float right = HangarScreen.LeftColumnRight;
+            float right = Mathf.Max(HangarScreen.LeftColumnRight, SpawnScreen.ListRight);
             if (right <= 0f) return true;
             __state = GUI.matrix;
             GUI.matrix = Matrix4x4.Translate(new Vector3(right + Gap, 0f, 0f)) * GUI.matrix;
