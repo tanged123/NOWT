@@ -31,7 +31,7 @@ namespace NOWT.LockOverhaul
             upd.Finish();
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
 
-            BindFixer.Register(Name, Config, NarrowKeys, null, Cfg.Enabled, Cfg.NarrowKey); // frees a clashing game bind
+            BindFixer.Register(Name, Config, Keys, null, Cfg.Enabled, Cfg.NarrowKey, Cfg.ToggleKey); // frees a clashing game bind
             Hooks.OnLateUpdate("Lock overhaul", 160, Seeker.Tick); // after the crosshair (150): same camera state
             Hooks.OnUpdate("Lock overhaul AI flares", 0, AiFlares.Tick);
             Bridge.RadarLocksOnMe = LockWarning.Get;
@@ -40,9 +40,10 @@ namespace NOWT.LockOverhaul
             Log.LogInfo($"{Name} {NowtCore.Version} loaded.");
         }
 
-        private static System.Collections.Generic.IEnumerable<UnityEngine.KeyCode> NarrowKeys()
+        private static System.Collections.Generic.IEnumerable<UnityEngine.KeyCode> Keys()
         {
             if (Cfg.Enabled.Value && Cfg.NarrowKey.Value != UnityEngine.KeyCode.None) yield return Cfg.NarrowKey.Value;
+            if (Cfg.ToggleKey.Value != UnityEngine.KeyCode.None) yield return Cfg.ToggleKey.Value; // works while off too
         }
     }
 }

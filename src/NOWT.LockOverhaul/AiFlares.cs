@@ -13,45 +13,47 @@ namespace NOWT.LockOverhaul
     /// </summary>
     internal static class AiFlares
     {
-        private static Aircraft victim;
-        private static byte flareIndex;
-        private static float startAt, endAt;
+        /// <summary>One AI plane answering a lock: when its flare burst starts and ends.</summary>
+        private sealed class Burst
+        {
+            public Aircraft Plane;
+            public byte FlareIndex;
+            public float StartAt, EndAt;
+        }
+
+        // One per plane answering, so several locks started together (multi-target) each get their own answer.
+        private static readonly System.Collections.Generic.List<Burst> bursts = new System.Collections.Generic.List<Burst>();
 
         /// <summary>A lock has just begun on this unit.</summary>
         public static void OnLockStart(Unit u)
         {
             if (!(u is Aircraft a) || a.disabled || a.Player != null || !a.IsServer) return; // AI planes we host only
-            if (a == victim) return; // already answering
+            foreach (Burst b in bursts) if (b.Plane == a) return; // already answering
             if (Random.value >= Plugin.Cfg.AiFlareChance.Value) return; // decided not to
             int idx = FlareIndex(a);
             if (idx < 0) return; // no flares on board (or none left)
 
-            StopBurst();
-            victim = a;
-            flareIndex = (byte)idx;
-            startAt = Time.time + Random.Range(0.15f, 0.4f); // reaction time
-            endAt = startAt + Random.Range(0.5f, 1f);
+            float start = Time.time + Random.Range(0.15f, 0.4f); // reaction time
+            bursts.Add(new Burst { Plane = a, FlareIndex = (byte)idx, StartAt = start, EndAt = start + Random.Range(0.5f, 1f) });
         }
 
         public static void Tick()
         {
-            if (victim == null) return;
-            if (victim.disabled) { victim = null; return; }
-            if (Time.time < startAt) return;
-            if (Time.time < endAt)
+            for (int i = bursts.Count - 1; i >= 0; i--)
             {
-                // Held on for the burst (the AI's own evade logic may switch it off).
-                if (!victim.countermeasureTrigger || victim.countermeasureManager.activeIndex != flareIndex)
-                    victim.Countermeasures(true, flareIndex);
-                return;
+                Burst b = bursts[i];
+                if (b.Plane == null || b.Plane.disabled) { bursts.RemoveAt(i); continue; }
+                if (Time.time < b.StartAt) continue;
+                if (Time.time < b.EndAt)
+                {
+                    // Held on for the burst (the AI's own evade logic may switch it off).
+                    if (!b.Plane.countermeasureTrigger || b.Plane.countermeasureManager.activeIndex != b.FlareIndex)
+                        b.Plane.Countermeasures(true, b.FlareIndex);
+                    continue;
+                }
+                if (b.Plane.countermeasureTrigger) b.Plane.Countermeasures(false, b.FlareIndex);
+                bursts.RemoveAt(i);
             }
-            StopBurst();
-        }
-
-        private static void StopBurst()
-        {
-            if (victim != null && !victim.disabled && victim.countermeasureTrigger) victim.Countermeasures(false, flareIndex);
-            victim = null;
         }
 
         /// <summary>Index of the plane's countermeasure station that answers IR missiles and has ammo, or -1.</summary>

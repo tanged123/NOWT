@@ -31,7 +31,7 @@ namespace NOWT.Tweaks
             upd.Finish();
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
 
-            BindFixer.Register(Name, Config, Keys, null, Cfg.LockRules, Cfg.MultiLockKey);
+            BindFixer.Register(Name, Config, Keys, null, Cfg.LockRules, Cfg.OneLock, Cfg.MultiLockKey);
             Hooks.OnLateUpdate("Esc closes menus", 200, EscBack.LateUpdate); // after the game's own Update-time Esc handlers
 
             Log.LogInfo($"{Name} {NowtCore.Version} loaded.");
@@ -39,7 +39,7 @@ namespace NOWT.Tweaks
 
         private static IEnumerable<KeyCode> Keys()
         {
-            if (Cfg.LockRules.Value) yield return Cfg.MultiLockKey.Value;
+            if (Cfg.LockRules.Value && Cfg.OneLock.Value) yield return Cfg.MultiLockKey.Value;
         }
     }
 }

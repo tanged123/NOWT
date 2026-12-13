@@ -8,7 +8,7 @@ namespace NOWT.Tweaks
     /// long-press Cancel. A click still locks as normal. The hold time is always longer than the
     /// game's click window, so letting go after the hold doesn't lock again. While this is on, the
     /// game's own hold-to-paint (lock every target near the cursor) is turned off, as it uses the
-    /// same hold and the lock rules allow one lock anyway.
+    /// same hold. Off by default, so the game's hold-to-paint works as it always did.
     /// </summary>
     internal static class HoldUnlock
     {
