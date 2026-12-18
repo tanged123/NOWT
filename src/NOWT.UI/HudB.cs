@@ -13,12 +13,17 @@ namespace NOWT.UI
     /// </summary>
     internal static class HudB
     {
-        public static readonly Color Ink = Ui.HudInk;
-        public static readonly Color InkDim = new Color(0xCF / 255f, 1f, 0xD9 / 255f, 0.45f);
-        public static readonly Color InkFaint = new Color(0xCF / 255f, 1f, 0xD9 / 255f, 0.3f);
-        public static readonly Color Dark = new Color32(0x0B, 0x1A, 0x10, 255);
-        public static readonly Color Tint = new Color(6 / 255f, 20 / 255f, 12 / 255f, 0.45f);
-        private static readonly Color GlowColor = new Color(120 / 255f, 1f, 160 / 255f, 0.45f);
+        // Fork: every shade comes from the game's HUD green (Ui.HudInk, the theme's "All Clear"), so the whole HUD
+        // retints with it. Dark (inverse text) and Tint (backing) are the same hue near black.
+        public static Color Ink => Ui.HudInk;
+        public static Color InkDim => WithAlpha(Ink, 0.45f);
+        public static Color InkFaint => WithAlpha(Ink, 0.3f);
+        public static Color Dark => Shade(Ink, 0.09f, 1f);
+        public static Color Tint => Shade(Ink, 0.07f, 0.45f);
+        private static Color GlowColor => WithAlpha(Ink, 0.45f);
+
+        private static Color WithAlpha(Color c, float a) { c.a = a; return c; }
+        private static Color Shade(Color c, float k, float a) => new Color(c.r * k, c.g * k, c.b * k, a);
 
         public static TMP_FontAsset Font => SortieKit.FontFor(SortieKit.Face.Mono);
 
@@ -135,7 +140,7 @@ namespace NOWT.UI
                 Text.SetMaterialDirty();
             }
 
-            private bool dim;
+            private bool dim, stale;
 
             /// <summary>Text, inverse and dim (empty / off: faded ink) at once; refits when the text changes. Returns the width.</summary>
             public float Set(string text, bool inverse, bool faded = false, float padX = 6f)
@@ -151,7 +156,7 @@ namespace NOWT.UI
                     if (faded && !inverse) c.a = InkDim.a;
                     Text.color = c;
                 }
-                return refit || Rect.sizeDelta.x <= 0f ? Fit(padX) : Rect.sizeDelta.x;
+                return refit || stale || Rect.sizeDelta.x <= 0f ? Fit(padX) : Rect.sizeDelta.x;
             }
 
             /// <summary>Size the block to the text plus padding (call after setting the text).</summary>
@@ -159,6 +164,9 @@ namespace NOWT.UI
             {
                 float w = Text.GetPreferredValues(Text.text).x + padX * 2f;
                 Rect.sizeDelta = new Vector2(w, Rect.sizeDelta.y);
+                // Measured while hidden (parts are built inactive), TMP can come out too narrow: the inverse block
+                // was thinner than "CAP". Measure again on the next Set once it shows.
+                stale = !Text.isActiveAndEnabled;
                 return w;
             }
         }
