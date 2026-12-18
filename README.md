@@ -41,7 +41,9 @@ aircraft ("Gun Lead Pip" in `nowt.ui.cfg`).
 
 When a radar missile is aimed at you, the chase view shows the game's notch cue: a tall box where to put the flight
 path marker to beam the missile's radar (the launching radar for a semi-active missile). The one whose radar is on you
-is bright, with its seeker and distance; up to two more show dim ("Notch Cue" in `nowt.ui.cfg`). Beaming makes chaff
+is bright, with its seeker and distance; up to two more show dim. Like the game's, the box pulses yellow and red
+(green and yellow while the missile is still searching) until your flight path is lined up with it. Lined up it holds
+steady yellow, and turns steady green once your jammer (ECM) is firing too ("Notch Cue" in `nowt.ui.cfg`). Beaming makes chaff
 and jamming far more effective but doesn't break a lock by itself.
 
 The missile radar at the top right is also the radar warning receiver. Each radar sweeping you shows as a strobe on
