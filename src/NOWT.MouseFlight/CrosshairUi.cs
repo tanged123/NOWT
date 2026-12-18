@@ -11,6 +11,7 @@ namespace NOWT.MouseFlight
     ///   (also in free look: it marks where the camera looks, which is where the game picks lock targets).
     /// • Nose marker (Style C, design canvas "C · Crosshair + nose marker"): a thin white ring a little
     ///   smaller than the aim ring (0.78x its radius, 2.5px line, faint dark outline) with a 5px dot in it.
+    ///   It marks the nose 2 km out, or with the chase-view gun pip up (NOWT-UI), the gun line at the target's range.
     /// • Lead dashes: three short arcs, curved like the ring, on the line from the ring towards the
     ///   nose. They start at a mask circle of twice the ring's radius and fill outward, nearest
     ///   first, as the nose moves out: a dash shows once it fits before the nose marker. Their
@@ -29,6 +30,9 @@ namespace NOWT.MouseFlight
     /// </summary>
     internal class CrosshairUi
     {
+        /// <summary>True while the nose marker is on screen (last frame).</summary>
+        public static bool NoseShown { get; private set; }
+
         // Sizes from the design canvas.
         private const float RingLine = 3f;
         private const float DotSize = 5f;
@@ -197,11 +201,15 @@ namespace NOWT.MouseFlight
 
             Transform t = ac.cockpit.transform;
             Vector2 n = default;
-            bool onScreen = live && HudCanvas.WorldToCanvas(cam, t.position + t.forward * 2000f, out n);
+            // The nose 2 km out; while the chase-view gun pip shows, the gun's axis at the target's range instead
+            // (NOWT-UI's GunPip), so the marker and the pip line up exactly despite the chase camera's offset.
+            Vector3 nosePoint = Bridge.GunBoresight() ?? t.position + t.forward * 2000f;
+            bool onScreen = live && HudCanvas.WorldToCanvas(cam, nosePoint, out n);
             n /= scale; // into the container's unscaled units
             bool showNose = onScreen && Plugin.Cfg.ShowNoseMarker.Value && !Bridge.HeliNoseShown(); // heli: the W marks the nose
             if (showNose) nose.anchoredPosition = n;
             SetActive(nose, showNose);
+            NoseShown = showNose;
 
             UpdateFlightPath(ac, cam, live, scale);
 

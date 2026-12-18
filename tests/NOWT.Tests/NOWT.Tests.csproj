@@ -11,6 +11,7 @@
   <ItemGroup>
     <Compile Include="../../src/NOWT.Core/Ui/HudLayoutMath.cs" Link="Linked/HudLayoutMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/AmmoText.cs" Link="Linked/AmmoText.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/GunLeadMath.cs" Link="Linked/GunLeadMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/MissileThreatMath.cs" Link="Linked/MissileThreatMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/ForeignHudMath.cs" Link="Linked/ForeignHudMath.cs" />
     <Compile Include="../../src/NOWT.Tweaks/GForceVisionMath.cs" Link="Linked/GForceVisionMath.cs" />
