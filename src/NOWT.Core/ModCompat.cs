@@ -200,7 +200,7 @@ namespace NOWT
             private static bool looked, broken;
             private static Type controllerType;
             private static PropertyInfo isActiveProp, toggleKeyProp;
-            private static Component controller;
+            private static UnityEngine.Object controller;
             private static float nextFind;
             private static int activeFrame = -1;
             private static bool active;

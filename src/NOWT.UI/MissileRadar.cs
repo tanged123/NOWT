@@ -195,7 +195,7 @@ namespace NOWT.UI
             Ui.Place(s.Bar.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1f), new Vector2(0, RMax - 1f), new Vector2(5, 22));
             s.Tag = HudB.Label(s.Pivot, "Tag", 10, TextAlignmentOptions.Center); // the emitter's label, on its threat ring
             s.Tag.overflowMode = TextOverflowModes.Overflow;
-            s.Tag.enableWordWrapping = false;
+            s.Tag.textWrappingMode = TextWrappingModes.NoWrap;
             Ui.Place(s.Tag.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, RMax * RwrMath.TierRadius(RwrMath.Tier.Aware)), new Vector2(44, 14));
             s.Pivot.gameObject.SetActive(false);
             return s;
