@@ -173,7 +173,30 @@ namespace NOWT.UI
             float w = v.Tag.Set(Label(e.Seeker, e.Tti), e.Critical);
             bool left = p.x > MinimapV2.MapW / 2f;
             bool below = p.y > -24f;
-            v.Tag.Rect.anchoredPosition = p + new Vector2(left ? -10f - w : 10f, below ? -12f : 0f);
+            v.Tag.Rect.anchoredPosition = InsideCircle(p + new Vector2(left ? -10f - w : 10f, below ? -12f : 0f), w);
+        }
+
+        /// <summary>
+        /// Moves a tag (left-middle at pos, w wide) towards the map's centre until all of it is inside the round
+        /// map, so the mask never clips the countdown of a missile pinned to the rim (behind you, say).
+        /// </summary>
+        private static Vector2 InsideCircle(Vector2 pos, float w)
+        {
+            float r = MinimapV2.Radius - 2f;
+            for (int i = 0; i < 40; i++)
+            {
+                float far = 0f;
+                for (int c = 0; c < 4; c++)
+                {
+                    Vector2 corner = pos + new Vector2(c % 2 == 0 ? 0f : w, c < 2 ? -TagH / 2f : TagH / 2f);
+                    far = Mathf.Max(far, (corner - MinimapV2.MapMid).magnitude);
+                }
+                if (far <= r) break;
+                Vector2 toMid = MinimapV2.MapMid - (pos + new Vector2(w / 2f, 0f));
+                if (toMid.sqrMagnitude < 1f) break;
+                pos += toMid.normalized * Mathf.Min(far - r + 1f, 6f);
+            }
+            return pos;
         }
 
         /// <summary>How far from your marker, along dir, the dart reaches the rim (less the padding).</summary>
