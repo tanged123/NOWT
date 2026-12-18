@@ -21,13 +21,13 @@ namespace NOWT.Tweaks
 
         private static readonly System.Reflection.FieldInfo MapChanged = AccessTools.Field(typeof(DynamicMap), "onMapChanged");
 
-        private static bool loggedZoom, loggedPan;
+        private static bool loggedZoom, loggedPan, broken;
 
         private static void Postfix(DynamicMap __instance)
         {
             try
             {
-                if (!Plugin.Cfg.MapMouseFallback.Value || !DynamicMap.mapMaximized || GameManager.playerInput == null) return;
+                if (broken || !Plugin.Cfg.MapMouseFallback.Value || !DynamicMap.mapMaximized || GameManager.playerInput == null) return;
                 if (GameManager.gameState == GameState.Editor) return;
                 if (ModCompat.GroundControl.CommanderActive) return; // its tactical map has its own mouse controls
                 var player = GameManager.playerInput;
@@ -48,15 +48,16 @@ namespace NOWT.Tweaks
                         // Same direction as the game's drag: the map follows the mouse.
                         float k = Plugin.Cfg.MapDragSpeed.Value / Mathf.Max(__instance.GetZoomLevel(), 0.01f);
                         PositionOffset(__instance) += new Vector2(-d.x * k, -d.y * k);
-                        (MapChanged?.GetValue(null) as Action)?.Invoke();
+                        // 0.35 made the event per map (it was static): read it from this map.
+                        (MapChanged?.GetValue(MapChanged.IsStatic ? null : __instance) as Action)?.Invoke();
                         if (!loggedPan) { loggedPan = true; Plugin.Log.LogInfo("Map: 'Pan View'/'Tilt View' have no mouse bind; dragging the map from the mouse directly."); }
                     }
                 }
             }
             catch (Exception e)
             {
-                Plugin.Cfg.MapMouseFallback.Value = false;
-                Plugin.Log.LogError($"Map mouse fallback failed and was turned off: {e}");
+                broken = true; // off for this session only: saving it off left it off for good
+                Plugin.Log.LogError($"Map mouse fallback failed and is off until the game restarts: {e}");
             }
         }
     }

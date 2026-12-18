@@ -95,7 +95,7 @@ namespace NOWT.Tweaks
         }
 
         /// <summary>Anything flying: aircraft (incl. helicopters/drones) and missiles in flight.</summary>
-        private static bool IsAirTarget(Unit u) => u is Aircraft || u is Missile;
+        internal static bool IsAirTarget(Unit u) => u is Aircraft || u is Missile;
 
         private static void ClearMarker(Unit u)
         {

@@ -22,7 +22,7 @@ namespace NOWT.UI
         private const float X0 = 1662, Y0 = 350, W = 150, H = 320;
         private const float SpineX = 74, TrackTop = 40, TrackH = 260, BracketX = 70, BracketW = 10;
 
-        private enum State { Out, Range, Nez, Close, Other }
+        private enum State { None, Out, Range, Nez, Close, Other }
 
         private readonly RectTransform root;
         private readonly HudB.Tag chip;
@@ -57,6 +57,7 @@ namespace NOWT.UI
 
         public void Update()
         {
+            if (Plugin.Cfg.HudRangeBar.Value) PhysicalTaps.DriveOutsideCockpit();
             MissileTap.Data d = MissileTap.Current;
             bool show = Plugin.Cfg.HudRangeBar.Value && d.valid;
             if (root.gameObject.activeSelf != show) root.gameObject.SetActive(show);
@@ -70,12 +71,13 @@ namespace NOWT.UI
 
             // State, same order as the game's own checks.
             State st;
-            if (d.maxTargetDist > max) st = State.Out;
+            if (!d.hasTarget) st = State.None;
+            else if (d.maxTargetDist > max) st = State.Out;
             else if (d.minTargetDist < min) st = State.Close;
             else if (!d.requirementsMet) st = State.Other;
             else if (nezValid && d.maxTargetDist < nez) st = State.Nez;
             else st = State.Range;
-            CantFire = st != State.Nez && st != State.Range;
+            CantFire = d.hasTarget && st != State.Nez && st != State.Range;
 
             float yMax = Mathf.Round(Y(max)), yNez = Y(nez), yMin = Mathf.Round(Y(min)), yEnd = TrackTop + TrackH;
 
@@ -106,6 +108,8 @@ namespace NOWT.UI
             Mark(minL, "MIN", min, yMin, min > 0f);
 
             // caret at the target, its distance left of it
+            if (caret.gameObject.activeSelf != d.hasTarget) caret.gameObject.SetActive(d.hasTarget);
+            if (dist.gameObject.activeSelf != d.hasTarget) dist.gameObject.SetActive(d.hasTarget);
             float yT = Mathf.Clamp(Y(d.maxTargetDist), TrackTop, yEnd);
             caret.anchoredPosition = new Vector2(56, -(yT - 7));
             dist.rectTransform.anchoredPosition = new Vector2(0, -(yT - 9));
@@ -116,6 +120,7 @@ namespace NOWT.UI
             bool inverse;
             switch (st)
             {
+                case State.None: title = "NO TARGET"; inverse = false; break;
                 case State.Range: title = "IN RANGE"; inverse = true; break;
                 case State.Nez: title = "NO ESCAPE"; inverse = true; break;
                 case State.Close: title = "TOO CLOSE"; inverse = true; break;
@@ -156,7 +161,7 @@ namespace NOWT.UI
     {
         internal struct Data
         {
-            public bool valid, requirementsMet;
+            public bool valid, hasTarget, requirementsMet;
             public float maxTargetDist, minTargetDist, minRange, maxRange, noEscapeRange;
             public string hint;
         }
@@ -171,6 +176,23 @@ namespace NOWT.UI
         private static readonly AccessTools.FieldRef<HUDMissileState, TextMeshProUGUI> HintRef = AccessTools.FieldRefAccess<HUDMissileState, TextMeshProUGUI>("hint");
 
         private static Data data;
+        private static readonly AccessTools.FieldRef<HUDWeaponState, WeaponInfo> InfoRef = AccessTools.FieldRefAccess<HUDWeaponState, WeaponInfo>("weaponInfo");
+
+        /// <summary>The weapon's own max and min range (shown while nothing is targeted).</summary>
+        internal static void WeaponRange(HUDWeaponState s, ref float max, ref float min)
+        {
+            WeaponInfo info = InfoRef(s);
+            if (info == null) return;
+            max = info.targetRequirements.maxRange;
+            min = info.targetRequirements.minRange;
+        }
+
+        /// <summary>A selected missile with nothing targeted: the bar still shows the weapon's ranges.</summary>
+        internal static Data NoTarget(HUDWeaponState s, float max, float min)
+        {
+            WeaponRange(s, ref max, ref min);
+            return new Data { valid = max > 0f, maxRange = max, minRange = min, noEscapeRange = max };
+        }
         private static int frame = -10;
 
         /// <summary>This frame's numbers; invalid when no missile is selected or nothing is targeted.</summary>
@@ -195,10 +217,12 @@ namespace NOWT.UI
             }
 
             frame = Time.frameCount;
+            if (HiddenRef(__instance)) { data = NoTarget(__instance, MaxRangeRef(__instance), MinRangeRef(__instance)); return; }
             TextMeshProUGUI hint = HintRef(__instance);
             data = new Data
             {
-                valid = !HiddenRef(__instance),
+                valid = true,
+                hasTarget = true,
                 requirementsMet = MetRef(__instance),
                 maxTargetDist = MaxDistRef(__instance),
                 minTargetDist = MinDistRef(__instance),
@@ -231,10 +255,12 @@ namespace NOWT.UI
         {
             if (!__runOriginal) return; // held back by Hud.AfterCamera; runs again after the camera
             float max = MaxRangeRef(__instance), dist = DistRef(__instance);
+            if (HiddenRef(__instance) || max <= 0f || dist <= 0f) { MissileTap.Feed(MissileTap.NoTarget(__instance, max, MinRangeRef(__instance))); return; }
             TextMeshProUGUI hint = HintRef(__instance);
             MissileTap.Feed(new MissileTap.Data
             {
-                valid = !HiddenRef(__instance) && max > 0f && dist > 0f,
+                valid = true,
+                hasTarget = true,
                 requirementsMet = MetRef(__instance),
                 maxTargetDist = dist,
                 minTargetDist = dist,
@@ -243,6 +269,123 @@ namespace NOWT.UI
                 noEscapeRange = max,
                 hint = hint != null ? hint.text : null
             });
+        }
+    }
+
+    /// <summary>
+    /// With the game's 3D HUD on, the physical copies of the missile and laser states run instead of the
+    /// flat ones: same numbers, read here for the range bar. Their own meshes stop drawing while the bar shows.
+    /// </summary>
+    internal static class PhysicalTaps
+    {
+        private static readonly System.Collections.Generic.Dictionary<Component, Renderer[]> Meshes =
+            new System.Collections.Generic.Dictionary<Component, Renderer[]>();
+
+        private static readonly AccessTools.FieldRef<CombatHUD, HUDWeaponState> StateRef =
+            AccessTools.FieldRefAccess<CombatHUD, HUDWeaponState>("weaponState");
+        private static int drivenFrame = -1;
+        private static bool warned;
+
+        /// <summary>
+        /// The game updates the 3D HUD's weapon state only in the cockpit view (PhysicalHUDRoot.LateUpdate), so
+        /// outside it (chase camera, map) the range numbers would stop. Runs it here then (its meshes don't draw there).
+        /// </summary>
+        internal static void DriveOutsideCockpit()
+        {
+            if (drivenFrame == Time.frameCount) return;
+            drivenFrame = Time.frameCount;
+            CombatHUD hud = SceneSingleton<CombatHUD>.i;
+            HUDWeaponState st = hud != null ? StateRef(hud) : null;
+            bool outside = CameraStateManager.cameraMode != CameraMode.cockpit || DynamicMap.mapMaximized;
+            if (outside && (st is NuclearOption.PhysicalHUD.PhysicalHUDMissileState || st is NuclearOption.PhysicalHUD.PhysicalHUDLaserGuidedState))
+            {
+                try { hud.UpdatePhysicalWeaponState(); }
+                catch (System.Exception e) { if (!warned) { warned = true; Plugin.Log.LogWarning($"RangeBar: game range update failed outside the cockpit: {e.Message}"); } }
+            }
+        }
+
+        /// <summary>Hides (or shows) a state's meshes, but never the shared designator or flight path marker.</summary>
+        internal static void Hide(Component state, bool hide)
+        {
+            if (!Meshes.TryGetValue(state, out Renderer[] rs) || rs == null)
+            {
+                var shared = new System.Collections.Generic.List<Renderer>();
+                try
+                {
+                    shared.Add(Traverse.Create(state).Field("targetDesignator").GetValue<MeshRenderer>());
+                    var center = SceneSingleton<NuclearOption.PhysicalHUD.PhysicalHUDCenter>.i;
+                    if (center != null) shared.Add(center.FlightPathRenderer);
+                    if (center != null) shared.Add(center.WaterlineRenderer);
+                }
+                catch { }
+                rs = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Where(
+                    state.GetComponentsInChildren<Renderer>(true), r => !shared.Contains(r)));
+                Meshes[state] = rs;
+            }
+            foreach (Renderer r in rs)
+                if (r != null && r.forceRenderingOff != hide) r.forceRenderingOff = hide;
+        }
+
+        [HarmonyPatch(typeof(NuclearOption.PhysicalHUD.PhysicalHUDMissileState), nameof(NuclearOption.PhysicalHUD.PhysicalHUDMissileState.UpdateWeaponDisplay))]
+        internal static class Missile
+        {
+            private static readonly AccessTools.FieldRef<NuclearOption.PhysicalHUD.PhysicalHUDMissileState, bool> HiddenRef = AccessTools.FieldRefAccess<NuclearOption.PhysicalHUD.PhysicalHUDMissileState, bool>("hidden");
+            private static readonly AccessTools.FieldRef<NuclearOption.PhysicalHUD.PhysicalHUDMissileState, bool> MetRef = AccessTools.FieldRefAccess<NuclearOption.PhysicalHUD.PhysicalHUDMissileState, bool>("allRequirementsMet");
+            private static readonly AccessTools.FieldRef<NuclearOption.PhysicalHUD.PhysicalHUDMissileState, float> MaxDistRef = AccessTools.FieldRefAccess<NuclearOption.PhysicalHUD.PhysicalHUDMissileState, float>("maxTargetDist");
+            private static readonly AccessTools.FieldRef<NuclearOption.PhysicalHUD.PhysicalHUDMissileState, float> MinDistRef = AccessTools.FieldRefAccess<NuclearOption.PhysicalHUD.PhysicalHUDMissileState, float>("minTargetDist");
+            private static readonly AccessTools.FieldRef<NuclearOption.PhysicalHUD.PhysicalHUDMissileState, float> MinRangeRef = AccessTools.FieldRefAccess<NuclearOption.PhysicalHUD.PhysicalHUDMissileState, float>("minRange");
+            private static readonly AccessTools.FieldRef<NuclearOption.PhysicalHUD.PhysicalHUDMissileState, float> MaxRangeRef = AccessTools.FieldRefAccess<NuclearOption.PhysicalHUD.PhysicalHUDMissileState, float>("maxRange");
+            private static readonly AccessTools.FieldRef<NuclearOption.PhysicalHUD.PhysicalHUDMissileState, float> NezRef = AccessTools.FieldRefAccess<NuclearOption.PhysicalHUD.PhysicalHUDMissileState, float>("noEscapeRange");
+            private static readonly AccessTools.FieldRef<NuclearOption.PhysicalHUD.PhysicalHUDMissileState, TextMeshPro> HintRef = AccessTools.FieldRefAccess<NuclearOption.PhysicalHUD.PhysicalHUDMissileState, TextMeshPro>("hint");
+
+            private static void Postfix(NuclearOption.PhysicalHUD.PhysicalHUDMissileState __instance)
+            {
+                Hide(__instance, HudRoot.Visible && Plugin.Cfg.HudRangeBar.Value);
+                if (HiddenRef(__instance)) { MissileTap.Feed(MissileTap.NoTarget(__instance, MaxRangeRef(__instance), MinRangeRef(__instance))); return; }
+                TextMeshPro hint = HintRef(__instance);
+                MissileTap.Feed(new MissileTap.Data
+                {
+                    valid = true,
+                    hasTarget = true,
+                    requirementsMet = MetRef(__instance),
+                    maxTargetDist = MaxDistRef(__instance),
+                    minTargetDist = MinDistRef(__instance),
+                    minRange = MinRangeRef(__instance),
+                    maxRange = MaxRangeRef(__instance),
+                    noEscapeRange = NezRef(__instance),
+                    hint = hint != null ? hint.text : null
+                });
+            }
+        }
+
+        [HarmonyPatch(typeof(NuclearOption.PhysicalHUD.PhysicalHUDLaserGuidedState), nameof(NuclearOption.PhysicalHUD.PhysicalHUDLaserGuidedState.UpdateWeaponDisplay))]
+        internal static class Laser
+        {
+            private static readonly AccessTools.FieldRef<NuclearOption.PhysicalHUD.PhysicalHUDLaserGuidedState, bool> HiddenRef = AccessTools.FieldRefAccess<NuclearOption.PhysicalHUD.PhysicalHUDLaserGuidedState, bool>("hidden");
+            private static readonly AccessTools.FieldRef<NuclearOption.PhysicalHUD.PhysicalHUDLaserGuidedState, bool> MetRef = AccessTools.FieldRefAccess<NuclearOption.PhysicalHUD.PhysicalHUDLaserGuidedState, bool>("allRequirementsMet");
+            private static readonly AccessTools.FieldRef<NuclearOption.PhysicalHUD.PhysicalHUDLaserGuidedState, float> DistRef = AccessTools.FieldRefAccess<NuclearOption.PhysicalHUD.PhysicalHUDLaserGuidedState, float>("targetDist");
+            private static readonly AccessTools.FieldRef<NuclearOption.PhysicalHUD.PhysicalHUDLaserGuidedState, float> MinRangeRef = AccessTools.FieldRefAccess<NuclearOption.PhysicalHUD.PhysicalHUDLaserGuidedState, float>("minRange");
+            private static readonly AccessTools.FieldRef<NuclearOption.PhysicalHUD.PhysicalHUDLaserGuidedState, float> MaxRangeRef = AccessTools.FieldRefAccess<NuclearOption.PhysicalHUD.PhysicalHUDLaserGuidedState, float>("maxRangeSmoothed");
+            private static readonly AccessTools.FieldRef<NuclearOption.PhysicalHUD.PhysicalHUDLaserGuidedState, TextMeshPro> HintRef = AccessTools.FieldRefAccess<NuclearOption.PhysicalHUD.PhysicalHUDLaserGuidedState, TextMeshPro>("hint");
+
+            private static void Postfix(NuclearOption.PhysicalHUD.PhysicalHUDLaserGuidedState __instance)
+            {
+                float max = MaxRangeRef(__instance), dist = DistRef(__instance);
+                if (HiddenRef(__instance) || max <= 0f || dist <= 0f) { MissileTap.Feed(MissileTap.NoTarget(__instance, max, MinRangeRef(__instance))); return; }
+                TextMeshPro hint = HintRef(__instance);
+                MissileTap.Feed(new MissileTap.Data
+                {
+                    valid = true,
+                hasTarget = true,
+                    requirementsMet = MetRef(__instance),
+                    maxTargetDist = dist,
+                    minTargetDist = dist,
+                    minRange = MinRangeRef(__instance),
+                    maxRange = max,
+                    noEscapeRange = max,
+                    hint = hint != null ? hint.text : null
+                });
+            }
         }
     }
 }

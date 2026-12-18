@@ -43,6 +43,15 @@ namespace NOWT.MouseFlight
         private static float iPitch, iRoll, iYaw;
         private static int rollDir = 1;
 
+        // Per aircraft type: how much of our pitch rate feedback to keep on fly-by-wire (1 = all). Some
+        // fly-by-wires ring: the Q-4D (UCAV1) flew 90 deg/s for a 34 deg/s command and swung back as far.
+        // Our rate loop fed that back at full gain, slammed the stick both ways, and the pull side (push is
+        // capped) ratcheted the AoA up into a stall. Where the rate runs well past the command, back off.
+        private static readonly Dictionary<string, float> fbwRing = new Dictionary<string, float>();
+        private static readonly HashSet<string> fbwRingLogged = new HashSet<string>();
+        private static float fbwCmdLag, pitchOutF;
+        public static float FbwRingK = 1f;
+
         public static void Reset() { iPitch = iRoll = iYaw = 0f; havePrevAoa = false; aoaRate = 0f; havePrevMarkEl = false; markElRate = 0f; havePrevBankFlat = false; liftBelly = false; }
 
         private static readonly Dictionary<string, float> stallCache = new Dictionary<string, float>();
@@ -151,6 +160,7 @@ namespace NOWT.MouseFlight
             Telemetry.FbwInfo fi = Telemetry.Fbw(ac, cf, cf != null ? cf.GetFlyByWire() : null);
             bool fbw = fi != null && fi.Enabled && speed >= fi.MinSpeed && ac.radarAlt >= fi.MinAlt;
             Learner.Lookup(key, Learner.Pitch, speed, out float laP, out float lbP, out bool pitchLearned);
+            float fbwK = 1f;
             if (fbw)
             {
                 // Pitch stick is a rate command: the fly-by-wire flies stick * K deg/s with a lag. The lag grows
@@ -164,6 +174,7 @@ namespace NOWT.MouseFlight
                 if (pitchLearned && lbP > 0f) lag = Mathf.Max(lag, 1f / lbP);
                 BP = 1f / Mathf.Min(lag, MaxPitchLag);
                 AP = k * BP;
+                fbwK = k;
             }
             else { AP = laP; BP = lbP; }
             PitchFromFbw = fbw;
@@ -195,6 +206,9 @@ namespace NOWT.MouseFlight
             float oscR = Mathf.Clamp(oscRollK, 0.1f, 1f), oscY = Mathf.Clamp(oscYawK, 0.1f, 1f);
             float oscP = Mathf.Clamp(oscPitchK, 0.1f, 1f);
             kP *= oscP; kR *= oscR; kY *= oscY;
+            // A ringing fly-by-wire (see fbwRing) gets a slower pitch angle loop too.
+            FbwRingK = fbw && fbwRing.TryGetValue(key, out float rk) ? rk : 1f;
+            kP *= Mathf.Max(FbwRingK, 0.35f);
             // Angle gain x rate-loop time constant sets the damping (zeta = 1 / (2 sqrt(k tau))). Keep it at
             // least 0.6: yaw at gain 3 on its 0.5 s loop was 0.41 and swung the nose side to side.
             float tauY = Mathf.Max(cfg.YawResponseTime.Value, 0.02f) / oscY;
@@ -367,7 +381,28 @@ namespace NOWT.MouseFlight
             DesPitch = dP; DesRoll = dR; DesYaw = dY;
 
             // --- Inner loops (the oscillation guard, if it sees rocking, slows roll / yaw down) ---
-            pitchUp = RateLoop(dP, wP, AP, BP, TauP / oscP, ref iPitch, -maxPush, 1f, ovPitch, dt);
+            // Past the AoA limit the push cap gives way: on the Q-4D 0.35 of push couldn't stop a 120 deg/s pitch-up
+            // and it went to 42 deg AoA.
+            float pushLo = speed > 15f ? Mathf.Lerp(maxPush, 1f, Mathf.InverseLerp(AoaLimit - 2f, AoaLimit + 4f, aoa)) : maxPush;
+            pitchUp = RateLoop(dP, wP, AP, BP, TauP / oscP / FbwRingK, ref iPitch, -pushLo, 1f, ovPitch, dt);
+            // A ringing fly-by-wire (rate-limited elevator, the airframe keeps rotating long after the stick
+            // reverses) is set swinging by stick steps: smooth the stick on those, more the worse it rings.
+            float smooth = fbw && !ovPitch ? 0.3f * Mathf.InverseLerp(1f, 0.3f, FbwRingK) : 0f;
+            pitchOutF = smooth > 0.005f ? Mathf.Lerp(pitchOutF, pitchUp, 1f - Mathf.Exp(-dt / smooth)) : pitchUp;
+            pitchUp = pitchOutF;
+            if (fbw && !ovPitch)
+            {
+                // The rate the fly-by-wire should be flying by now (the command through its lag).
+                float cmd = pitchUp * fbwK;
+                fbwCmdLag = Mathf.Lerp(fbwCmdLag, cmd, 1f - Mathf.Exp(-dt * BP));
+                if (Mathf.Abs(wP) > 1.6f * Mathf.Abs(fbwCmdLag) + 10f) FbwRingK = Mathf.Max(0.1f, FbwRingK - 3f * dt);
+                else FbwRingK = Mathf.Min(1f, FbwRingK + dt / 60f);
+                if (fbwRing.Count > 64) fbwRing.Clear();
+                fbwRing[key] = FbwRingK;
+                if (FbwRingK < 0.6f && fbwRingLogged.Add(key))
+                    Plugin.Log.LogInfo($"Flight: {key} fly-by-wire overshoots pitch; pitch rate feedback x{FbwRingK:0.00}.");
+            }
+            else fbwCmdLag = wP;
             rollRight = RateLoop(dR, wR, AR, BR, TauR / Mathf.Max(oscRollK, 0.1f), ref iRoll, -1f, 1f, ovRoll, dt);
             // Yaw on fly-by-wire: the game's yaw input already IS a yaw-rate command (rad/s; its filter sets the
             // rudder and yaw vectoring to tightness x (input - yaw rate)). Our own rate loop on top multiplied its

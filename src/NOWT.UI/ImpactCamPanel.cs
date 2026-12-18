@@ -60,6 +60,7 @@ namespace NOWT.UI
         private Vector3 wreckDir;       // world direction from the wreck to the camera, kept from the impact
         private float wreckStartDist;
         private bool holdIsGun;         // the hold is the kill cam's (a new gun hit may take it; a missile shot's is kept)
+        private bool firstRender;       // the camera has rendered since it was made (telemetry)
 
         // Kill cam: your gun hits on an aircraft.
         private Aircraft gunTarget;     // non-null while the kill cam follows it
@@ -175,7 +176,7 @@ namespace NOWT.UI
             bool missileHold = holdUntil >= 0f && !holdIsGun;
             if (hitAc != null && !missileHold && Plugin.Cfg.HudKillCam.Value)
             {
-                if (hitAc != gunTarget) { gunTarget = hitAc; gunDir = Vector3.zero; }
+                if (hitAc != gunTarget) { gunTarget = hitAc; gunDir = Vector3.zero; UiPerf.ImpactOpened($"kill cam on {Label(hitAc)}"); }
                 gunLastHit = now;
                 holdUntil = -1f;
                 wreck = null;
@@ -239,6 +240,7 @@ namespace NOWT.UI
         /// <summary>Put the camera on this missile.</summary>
         private void Take(Missile m, Unit target, float dist)
         {
+            if (m != shown) UiPerf.ImpactOpened($"impact cam on {Label(m)} > {Label(target)}");
             shown = m;
             following = true;
             gunTarget = null;
@@ -356,15 +358,20 @@ namespace NOWT.UI
         /// <summary>Open the panel with the camera rendering. False if the camera can't be made.</summary>
         private bool Show()
         {
+            long te = UiPerf.Mark();
+            bool made = cam == null || texture == null;
             if (!Ensure()) { Close(); return false; }
+            if (made) { UiPerf.Add("impactCamBuild", te); UiPerf.Note("impact camera built"); }
             wanted = true;
             if (!panel.gameObject.activeSelf)
             {
                 slide = 0f;
                 panel.anchoredPosition = new Vector2(0f, H * Scale + 12f);
+                long ta = UiPerf.Mark();
                 panel.gameObject.SetActive(true);
+                UiPerf.Add("impactPanelOn", ta);
             }
-            if (!cam.enabled) cam.enabled = true;
+            if (!cam.enabled) { cam.enabled = true; UiPerf.Note(firstRender ? "impact camera on" : "impact camera on (first time this match)"); firstRender = true; }
             view.texture = texture;
             return true;
         }
@@ -409,6 +416,7 @@ namespace NOWT.UI
                 float aspect = r.height > 1f ? r.width / r.height : (W - 2 * Border) / (H - 2 * Border);
                 texture = new RenderTexture(Mathf.RoundToInt(PictureHeight * aspect), PictureHeight, 24) { name = "NOWT.ImpactCam" };
                 texture.Create();
+                firstRender = false;
 
                 var csm = SceneSingleton<CameraStateManager>.i;
                 Camera main = csm != null ? csm.mainCamera : Camera.main;

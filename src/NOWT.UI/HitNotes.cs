@@ -13,9 +13,16 @@ namespace NOWT.UI
     }
 
     /// <summary>Note hits on units (the game only draws hit markers in the cockpit).</summary>
-    [HarmonyPatch(typeof(CombatHUD), nameof(CombatHUD.DisplayHit))]
+    [HarmonyPatch]
     internal static class DisplayHitPatch
     {
+        // 0.35: with the 3D HUD on the game reports hits to PhysicalHMDCenter instead of CombatHUD.
+        private static System.Collections.Generic.IEnumerable<System.Reflection.MethodBase> TargetMethods()
+        {
+            yield return AccessTools.Method(typeof(CombatHUD), nameof(CombatHUD.DisplayHit));
+            yield return AccessTools.Method(typeof(NuclearOption.PhysicalHUD.PhysicalHMDCenter), nameof(NuclearOption.PhysicalHUD.PhysicalHMDCenter.DisplayHit));
+        }
+
         private static void Prefix(Unit hitUnit)
         {
             if (hitUnit == null) return;

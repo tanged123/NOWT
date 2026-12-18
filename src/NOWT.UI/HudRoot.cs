@@ -25,7 +25,6 @@ namespace NOWT.UI
         private static StatusDisplayMover damage;
         private static KillFeed killFeed;
         private static RangeBar rangeBar;
-        private static readonly ChaseRanges chaseRanges = new ChaseRanges();
         private static ActionLog actionLog;
         private static CapacitorCard capacitor;
         private static SystemsLine systems;
@@ -49,10 +48,11 @@ namespace NOWT.UI
         /// <summary>Called every frame after the cameras have moved (Runner.LateUpdate).</summary>
         public static void LateUpdate()
         {
+            UiPerf.FrameStart();
             if (failed) return;
             try
             {
-                UpdateImpactCam();
+                { long t0 = UiPerf.Mark(); UpdateImpactCam(); UiPerf.Add("impactCam", t0); }
                 bool show = ShouldShow(out Aircraft ac, out bool firstPerson);
                 ActionLog.SyncGameBox(show);
                 if (!show)
@@ -65,40 +65,39 @@ namespace NOWT.UI
                 Visible = true;
 
                 UpdateDocks();
-                heli.Update(ac);    // first: flight data (and NOWT-MouseFlight's crosshair, later) read HeliHud.Active
-                laserSight.Update();
-                bombSight.Update(ac);
-                gunPip.Update(ac);
-                notchCue.Update(ac);
-                chaseRanges.Update(ac); // the range bar's numbers in the chase view (the game's run only in the cockpit)
-                rangeBar.Update(); // sets the can't-fire cue NOWT-MouseFlight's crosshair shows
-                throttle.Update(ac);
-                headingTape.Update(ac);
-                flightData.Update(ac);
-                funds.Update();
-                weapons.Update(ac);
-                capacitor.Update(ac);
-                nozzle.Update(ac);
-                systems.Update(ac);
-                objectives.Update(ac);
+                { long t0 = UiPerf.Mark(); heli.Update(ac); UiPerf.Add("heli", t0); }    // first: flight data (and NOWT-MouseFlight's crosshair, later) read HeliHud.Active
+                { long t0 = UiPerf.Mark(); laserSight.Update(); UiPerf.Add("laserSight", t0); }
+                { long t0 = UiPerf.Mark(); bombSight.Update(ac); UiPerf.Add("bombSight", t0); }
+                { long t0 = UiPerf.Mark(); gunPip.Update(ac); UiPerf.Add("gunPip", t0); }
+                { long t0 = UiPerf.Mark(); notchCue.Update(ac); UiPerf.Add("notchCue", t0); }
+                { long t0 = UiPerf.Mark(); rangeBar.Update(); UiPerf.Add("rangeBar", t0); } // sets the can't-fire cue NOWT-MouseFlight's crosshair shows
+                { long t0 = UiPerf.Mark(); throttle.Update(ac); UiPerf.Add("throttle", t0); }
+                { long t0 = UiPerf.Mark(); headingTape.Update(ac); UiPerf.Add("headingTape", t0); }
+                { long t0 = UiPerf.Mark(); flightData.Update(ac); UiPerf.Add("flightData", t0); }
+                { long t0 = UiPerf.Mark(); funds.Update(); UiPerf.Add("funds", t0); }
+                { long t0 = UiPerf.Mark(); weapons.Update(ac); UiPerf.Add("weapons", t0); }
+                { long t0 = UiPerf.Mark(); capacitor.Update(ac); UiPerf.Add("capacitor", t0); }
+                { long t0 = UiPerf.Mark(); nozzle.Update(ac); UiPerf.Add("nozzle", t0); }
+                { long t0 = UiPerf.Mark(); systems.Update(ac); UiPerf.Add("systems", t0); }
+                { long t0 = UiPerf.Mark(); objectives.Update(ac); UiPerf.Add("objectives", t0); }
                 if (Plugin.Cfg.HudMinimapV2.Value)
                 {
                     minimap.SetVisible(false);
                     minimap.Restore();
-                    minimapV2.Update(ac);
+                    { long t0 = UiPerf.Mark(); minimapV2.Update(ac); UiPerf.Add("minimapV2", t0); }
                 }
                 else
                 {
                     minimapV2.Hide();
                     minimap.SetVisible(true);
-                    minimap.Update(ac);
+                    { long t0 = UiPerf.Mark(); minimap.Update(ac); UiPerf.Add("minimap", t0); }
                 }
-                missileRadar.Update(ac);
-                damage.Update(ac);
-                killFeed.Update();
-                actionLog.Update();
-                aces.Update(); // NO Aces High's gauge and health bars, restyled
-                GameHudHider.Hide();
+                { long t0 = UiPerf.Mark(); missileRadar.Update(ac); UiPerf.Add("missileRadar", t0); }
+                { long t0 = UiPerf.Mark(); damage.Update(ac); UiPerf.Add("damage", t0); }
+                { long t0 = UiPerf.Mark(); killFeed.Update(); UiPerf.Add("killFeed", t0); }
+                { long t0 = UiPerf.Mark(); actionLog.Update(); UiPerf.Add("actionLog", t0); }
+                { long t0 = UiPerf.Mark(); aces.Update(); UiPerf.Add("aces", t0); } // NO Aces High's gauge and health bars, restyled
+                { long t0 = UiPerf.Mark(); GameHudHider.Hide(); UiPerf.Add("gameHudHider", t0); }
                 KaceyRwrHider.Update(); // KaceyTronic RWR's display: the missile radar shows the same threats
             }
             catch (System.Exception e)
@@ -122,7 +121,6 @@ namespace NOWT.UI
             bombSight?.Hide();
             gunPip?.Hide();
             notchCue?.Hide();
-            chaseRanges.Reset();
             damage?.Restore();
             GameHudHider.Restore();
         }
