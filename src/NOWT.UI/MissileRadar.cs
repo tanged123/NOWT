@@ -21,6 +21,9 @@ namespace NOWT.UI
     /// Header: count, nearest distance, time to impact (distance / closing speed). Critical (solid
     /// orange header, orange rim): impact in under 5 s, or a radar missile's own seeker has locked
     /// (seekerMode activeLock, shown as ACT).
+    ///
+    /// The scope gives its place to CNO-EVIL's TSD (CnoTsdPanel) or, failing that, KaceyTronic RWR's scope
+    /// (KaceyRwrSlot); with the RWR the header line stays.
     /// </summary>
     internal class MissileRadar
     {
@@ -32,6 +35,7 @@ namespace NOWT.UI
         private readonly RectTransform root;
         private readonly RectTransform scope; // our radar; hidden while CNO-EVIL's TSD shows
         private readonly CnoTsdPanel cnoTsd;
+        private readonly KaceyRwrSlot kaceyRwr;
         private readonly SlantCard header;
         private readonly TextMeshProUGUI line;
         private readonly Image rim;
@@ -132,7 +136,9 @@ namespace NOWT.UI
             scope = Ui.Rect("Scope", root);
             Ui.Fill(scope);
             while (root.childCount > 1) root.GetChild(0).SetParent(scope, false);
+            header.rectTransform.SetParent(root, false); // the header line stays when KaceyTronic RWR takes the scope's place
             cnoTsd = new CnoTsdPanel(root);
+            kaceyRwr = new KaceyRwrSlot(root, W);
             root.gameObject.SetActive(false);
         }
 
@@ -188,7 +194,11 @@ namespace NOWT.UI
             if (!show) return;
             KeepClearOfMinimap();
             bool tsd = cnoTsd.Update(ac);
-            if (scope.gameObject.activeSelf == tsd) scope.gameObject.SetActive(!tsd);
+            // KaceyTronic RWR takes the scope's place when CNO-EVIL's TSD doesn't; the header line keeps running.
+            bool rwr = !tsd && kaceyRwr.Update();
+            bool ours = !tsd && !rwr;
+            if (scope.gameObject.activeSelf != ours) scope.gameObject.SetActive(ours);
+            if (header.gameObject.activeSelf == tsd) header.gameObject.SetActive(!tsd); // CNO-EVIL's TSD has its own
             if (tsd) return;
             radarLocks = Bridge.RadarLocksOnMe(ac);
             DrawPings(ac);

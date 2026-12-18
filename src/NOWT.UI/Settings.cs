@@ -6,7 +6,7 @@ namespace NOWT.UI
     /// <summary>NOWT-UI settings (BepInEx/config/nowt.ui.cfg).</summary>
     internal class Settings
     {
-        public ConfigEntry<bool> NewHud, HudFunds, HudMarkerSync, HudMissileRadar, HudRestyleAces, HudCnoTsd, HudMinimapV2, MinimapMissiles, SpawnScreen, HangarScreen, ShowObjectiveMarkers;
+        public ConfigEntry<bool> NewHud, HudFunds, HudMarkerSync, HudMissileRadar, HudRestyleAces, HudCnoTsd, HudKaceyRwr, HudMinimapV2, MinimapMissiles, SpawnScreen, HangarScreen, ShowObjectiveMarkers;
         public ConfigEntry<bool> HudMoveMinimap, HudHideGameWeapons, HudHideGameFlight, HudHideBackdrops, HudMoveDamage, HudDamageAlwaysOn,
             HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight, HudGunPip, HudNotchCue, HudImpactCam, HudKillCam;
         public ConfigEntry<float> MissileRadarRange, MinimapZoom, ImpactCamRange;
@@ -44,6 +44,9 @@ namespace NOWT.UI
                 "With NO Aces High: draw its threat gauge and squadron health bars as NOWT cards, at the spots set in its own layout. Off: they keep NO Aces High's look.");
             HudCnoTsd = cfg.Bind(h, "CNO-EVIL TSD", true,
                 "With CNO-EVIL on and its cockpit screens set to PortalMFD: its tactical display (TSD) shows in the missile radar's place, with its own tracks and threat data. It follows the range of a cockpit screen showing the TSD.");
+            HudKaceyRwr = cfg.Bind(h, "KaceyTronic RWR In Radar Slot", true,
+                "With KaceyTronic RWR installed: its scope shows in the missile radar's place at the top right (the MSL / impact line stays above it) and its billboard sits left of it, " +
+                "under the altitude. Off: it stays where its own position settings put it. Its look, ranks and sounds are still set in its own settings.");
             MissileRadarRange = cfg.Bind(h, "Missile Radar Range", 6f,
                 new ConfigDescription("Missile radar scale in km (outer ring). Missiles further out sit on the rim.", new AcceptableValueRange<float>(2f, 30f)));
             HudMarkerSync = cfg.Bind(h, "Fix Marker Wobble", true,
