@@ -1,4 +1,5 @@
 using HarmonyLib;
+using NuclearOption.UIStyleSystem;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -16,8 +17,30 @@ namespace NOWT
         public static readonly Color Amber = new Color32(0xFF, 0xB5, 0x47, 255);
         public static readonly Color AmberLight = new Color32(0xFF, 0xD0, 0x8A, 255);
         public static readonly Color Orange = new Color32(0xFF, 0x7A, 0x45, 255);
-        /// <summary>HUD style B (Collimated) ink: every flight HUD line and text, crosshair included.</summary>
-        public static readonly Color HudInk = new Color32(0xCF, 0xFF, 0xD9, 255);
+        /// <summary>
+        /// HUD style B (Collimated) ink: every flight HUD line and text, crosshair included. Fork: the game's own
+        /// HUD green, the active Accessibility theme's "All Clear" colour (#80FF83 in the vanilla theme), so NOWT
+        /// matches the 3D HUD and follows a custom theme. Read when each HUD part is built; a theme change shows
+        /// after a restart.
+        /// </summary>
+        public static Color HudInk
+        {
+            get
+            {
+                Color c = VanillaHudGreen;
+                try
+                {
+                    ThemeGroup t = ThemeManager.Active;
+                    if (t != null) c = t.ColorTheme.AllClear;
+                }
+                catch (System.Exception) { /* themes not loaded yet: the vanilla green */ }
+                c.a = 1f;
+                return c;
+            }
+        }
+
+        /// <summary>The vanilla theme's HUD green (ThemeManager "All Clear").</summary>
+        public static readonly Color VanillaHudGreen = new Color32(0x80, 0xFF, 0x83, 255);
         public static readonly Color SelectedBg = new Color(0x8F / 255f, 0xF0 / 255f, 0xA4 / 255f, 0.16f);
 
         // Style C ("weapon cards")

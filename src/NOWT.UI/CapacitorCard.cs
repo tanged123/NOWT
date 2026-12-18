@@ -26,8 +26,6 @@ namespace NOWT.UI
             cap = new HudB.Tag(root, "Cap", Size, TextAlignmentOptions.Midline);
             HudB.At(cap.Rect, -6, 0, CapW, H);
             cap.Set("CAP", false, false, 6);
-            // Fixed width: measured here, before the font is ready, the block came out narrower than "CAP".
-            cap.Rect.sizeDelta = new Vector2(CapW, H);
 
             HudB.LinesAt(root, "Bar", 0, 0, W, H, 1f).Add(true,
                 new Vector2(BarX, (H - BarH) / 2f), new Vector2(BarX + BarW, (H - BarH) / 2f),

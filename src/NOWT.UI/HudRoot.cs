@@ -25,6 +25,7 @@ namespace NOWT.UI
         private static StatusDisplayMover damage;
         private static KillFeed killFeed;
         private static RangeBar rangeBar;
+        private static readonly ChaseRanges chaseRanges = new ChaseRanges();
         private static ActionLog actionLog;
         private static CapacitorCard capacitor;
         private static SystemsLine systems;
@@ -67,6 +68,7 @@ namespace NOWT.UI
                 laserSight.Update();
                 bombSight.Update(ac);
                 gunPip.Update(ac);
+                chaseRanges.Update(ac); // the range bar's numbers in the chase view (the game's run only in the cockpit)
                 rangeBar.Update(); // sets the can't-fire cue NOWT-MouseFlight's crosshair shows
                 throttle.Update(ac);
                 headingTape.Update(ac);
@@ -116,6 +118,7 @@ namespace NOWT.UI
             laserSight?.Hide();
             bombSight?.Hide();
             gunPip?.Hide();
+            chaseRanges.Reset();
             damage?.Restore();
             GameHudHider.Restore();
         }
