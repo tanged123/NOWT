@@ -32,6 +32,18 @@ After updating, setting "4. Flight Feel > Reset Learned Flight Data" once clears
 | N | Cycle minimap zoom (2 / 4 / 8 / 16 km) |
 | F9 | Write a HUD debug dump to the log |
 
+With guns selected and a target locked, the chase view shows a gun lead pip like the game's cockpit one: a ring where
+to point the gun so the rounds meet the target. Put the nose marker on it and fire; its dot fills in when the shot is
+good. While it shows, the nose marker sits on the gun line at the target's range so the two line up from behind the
+aircraft ("Gun Lead Pip" in `nowt.ui.cfg`).
+
+When a radar missile is aimed at you, the chase view shows the game's notch cue: a tall box where to put the flight
+path marker to beam the missile's radar (the launching radar for a semi-active missile). The one whose radar is on you
+is bright, with its seeker and distance; up to two more show dim. Like the game's, the box pulses yellow and red
+(green and yellow while the missile is still searching) until your flight path is lined up with it. Lined up it holds
+steady yellow, and turns steady green once your jammer (ECM) is firing too ("Notch Cue" in `nowt.ui.cfg`). Beaming
+makes chaff and jamming far more effective but doesn't break a lock by itself.
+
 A green flight path marker (circle with wings) shows where the aircraft is actually going, in the chase view too, so
 you can notch a missile while you look around. NOWT hides the game's own velocity vector, so this puts it back. Turn it
 off with "8. Crosshair > Show Flight Path Marker" in `nowt.mouseflight.cfg`.

@@ -1,4 +1,5 @@
 using HarmonyLib;
+using NuclearOption.UIStyleSystem;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -18,6 +19,26 @@ namespace NOWT
         public static readonly Color Orange = new Color32(0xFF, 0x7A, 0x45, 255);
         /// <summary>HUD style B (Collimated) ink: every flight HUD line and text, crosshair included.</summary>
         public static readonly Color HudInk = new Color32(0xCF, 0xFF, 0xD9, 255);
+
+        /// <summary>The game theme's warning (yellow) and alert (red) colours, as its HUD flashes them.</summary>
+        public static Color HudWarning => ThemeColor(t => t.ColorTheme.Warning, VanillaWarning);
+        public static Color HudAlert => ThemeColor(t => t.ColorTheme.Alert, VanillaAlert);
+        public static readonly Color VanillaWarning = new Color32(0xFD, 0xFF, 0x29, 255);
+        public static readonly Color VanillaAlert = new Color32(0xFF, 0x29, 0x2A, 255);
+
+        private static Color ThemeColor(System.Func<ThemeGroup, Color> pick, Color fallback)
+        {
+            Color c = fallback;
+            try
+            {
+                ThemeGroup t = ThemeManager.Active;
+                if (t != null) c = pick(t);
+            }
+            catch (System.Exception) { /* themes not loaded yet */ }
+            c.a = 1f;
+            return c;
+        }
+
         public static readonly Color SelectedBg = new Color(0x8F / 255f, 0xF0 / 255f, 0xA4 / 255f, 0.16f);
 
         // Style C ("weapon cards")
