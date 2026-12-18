@@ -1,3 +1,4 @@
+using System;
 using static NOWT.GunLeadMath;
 
 namespace NOWT
@@ -24,6 +25,21 @@ namespace NOWT
             dir = beam.Normalized;
             if (Vec.Dot(dir, forward) < 0) dir = dir * -1.0;
             return true;
+        }
+
+        /// <summary>Degrees in either direction from the beam the game's cue reads as lined up (NOWT's choice).</summary>
+        public const double BeamTolerance = 8.0;
+
+        /// <summary>
+        /// True when your velocity is within <paramref name="toleranceDeg"/> of 90 degrees to the line to the threat
+        /// (the flight path marker is in the notch box). False when too slow to tell.
+        /// </summary>
+        public static bool IsBeaming(Vec velocity, Vec toThreat, double toleranceDeg = BeamTolerance)
+        {
+            double speed = velocity.Length;
+            if (speed < 1.0 || toThreat.Length < 1e-6) return false;
+            double sin = RadialSpeed(velocity, toThreat) / speed;
+            return sin <= Math.Sin(toleranceDeg * Math.PI / 180.0);
         }
 
         /// <summary>Your speed along the line to the threat in m/s (toward or away): 0 when perfectly beaming.</summary>

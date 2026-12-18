@@ -15,7 +15,11 @@ namespace NOWT.UI
     /// (MissileWarning.knownMissiles), up to three. The box sits 90 degrees from the line to the radar that guides
     /// the missile: the missile itself for ARH, the launching radar for SARH when known (Missile.GetEvasionPoint,
     /// as the game). Put the flight path marker in the box. The most dangerous missile (the one whose radar is
-    /// on you, then the nearest) is bright with an inverse label; the rest are dim. Nothing blinks.
+    /// on you, then the nearest) is bright with an inverse label; the rest are dim.
+    ///
+    /// Until you're lined up (flight path within NotchMath.BeamTolerance of the beam) the box flashes like the
+    /// game's: yellow and red while the missile's radar is locked on you, green and yellow while it's still
+    /// searching. Lined up, it turns steady green. Colours come from the game's theme.
     ///
     /// Beaming cuts the radar's Doppler return a lot, which makes chaff and your jammer far more effective. It
     /// doesn't break a lock by itself, so the cue never claims you're safe.
@@ -26,6 +30,7 @@ namespace NOWT.UI
         private const float HeightDeg = 14f, WidthDeg = 2.3f; // the game's box at its 50 degree reference view
         private const float MinW = 16f, MinH = 90f, MaxH = 320f;
         private const float AimDistance = 2000f;              // the box is drawn at a point this far along the beam
+        private const float FlashPeriod = 0.5f;               // seconds for one colour pair cycle
 
         private sealed class View
         {
@@ -44,7 +49,7 @@ namespace NOWT.UI
             public Vector3 Guide;
             public float Dist;
             public string Seeker;
-            public bool Locked;
+            public bool Locked, Searching, Beaming;
         }
 
         private readonly View[] views = new View[MaxShown];
@@ -99,6 +104,7 @@ namespace NOWT.UI
                 Entry e = entries[i];
                 if (v.Owner != e.M) { v.Owner = e.M; v.HasDir = false; }
                 if (NotchMath.BeamDirection(V(vel), V(e.Guide - own), V(fwd), out Vec d)) { v.Dir = U(d); v.HasDir = true; }
+                e.Beaming = NotchMath.IsBeaming(V(vel), V(e.Guide - own));
                 // Along the line (no direction): keep the last one, as the game does.
                 if (!v.HasDir || !HudCanvas.WorldToCanvas(cam, ac.transform.position + v.Dir * AimDistance, out Vector2 p))
                 {
@@ -135,7 +141,8 @@ namespace NOWT.UI
                     Guide = guide,
                     Dist = (m.GlobalPosition().AsVector3() - own).magnitude,
                     Seeker = seeker,
-                    Locked = MissileThreatMath.Critical(seeker, mode, float.PositiveInfinity)
+                    Locked = MissileThreatMath.Critical(seeker, mode, float.PositiveInfinity),
+                    Searching = mode == MissileThreatMath.SeekerMode.ActiveSearch
                 });
             }
             // The one whose radar is on you first, then the nearest (as the game's threat list).
@@ -154,13 +161,23 @@ namespace NOWT.UI
                 v.Box.Clear();
                 v.Box.Add(true, new Vector2(0, 0), new Vector2(w, 0), new Vector2(w, h), new Vector2(0, h));
             }
-            Color c = primary ? HudB.Ink : HudB.InkDim;
+            // Steady green once lined up; until then flash like the game (green/yellow searching, yellow/red locked).
+            Color c;
+            if (e.Beaming) c = HudB.Ink;
+            else
+            {
+                bool second = Mathf.Repeat(Time.time, FlashPeriod) >= FlashPeriod / 2f;
+                c = e.Searching ? (second ? Ui.HudWarning : HudB.Ink) : (second ? Ui.HudAlert : Ui.HudWarning);
+            }
+            if (!primary) c.a = HudB.InkDim.a;
             if (v.Box.color != c) v.Box.color = c;
 
             string km = (PlayerSettings.unitSystem == PlayerSettings.UnitSystem.Metric ? e.Dist * 0.001f : e.Dist * 0.000539957f).ToString("F1");
             float tw = v.Tag.Set(MissileThreatMath.ShortSeeker(e.Seeker) + " " + km, primary, faded: !primary);
             v.Tag.Rect.anchoredPosition = new Vector2(0f, -4f);
             v.Tag.Rect.sizeDelta = new Vector2(tw, 16f);
+            if (primary) { if (v.Tag.Back.color != c) v.Tag.Back.color = c; }
+            else if (v.Tag.Text.color != c) v.Tag.Text.color = c;
         }
     }
 }

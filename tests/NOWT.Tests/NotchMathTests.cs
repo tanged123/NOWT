@@ -53,6 +53,22 @@ namespace NOWT.Tests
         public void NoDirectionAlongTheLine(double x, double y, double z)
             => Assert.False(BeamDirection(new Vec(x, y, z), new Vec(0, 0, 9000), North, out _));
 
+        [Theory]
+        [InlineData(0, true)]    // perfect beam
+        [InlineData(7, true)]    // inside the tolerance
+        [InlineData(9, false)]   // just outside
+        [InlineData(90, false)]  // head on
+        public void BeamingWithinTolerance(double offBeamDeg, bool expected)
+        {
+            double a = offBeamDeg * Math.PI / 180;
+            // Threat to the east; flying north, turned offBeamDeg toward it.
+            var v = new Vec(250 * Math.Sin(a), 0, 250 * Math.Cos(a));
+            Assert.Equal(expected, IsBeaming(v, new Vec(9000, 0, 0)));
+        }
+
+        [Fact]
+        public void TooSlowIsNotBeaming() => Assert.False(IsBeaming(new Vec(0, 0, 0.5), new Vec(9000, 0, 0)));
+
         [Fact]
         public void RadialSpeedIsSpeedAlongTheLine()
             => Assert.Equal(250 * Math.Cos(Math.PI / 3), RadialSpeed(new Vec(250 * Math.Sin(Math.PI / 3), 0, 250 * Math.Cos(Math.PI / 3)), new Vec(0, 0, 5000)), 6);

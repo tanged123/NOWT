@@ -23,20 +23,25 @@ namespace NOWT
         /// matches the 3D HUD and follows a custom theme. Read when each HUD part is built; a theme change shows
         /// after a restart.
         /// </summary>
-        public static Color HudInk
+        public static Color HudInk => ThemeColor(t => t.ColorTheme.AllClear, VanillaHudGreen);
+
+        /// <summary>The game theme's warning (yellow) and alert (red) colours, as its HUD flashes them.</summary>
+        public static Color HudWarning => ThemeColor(t => t.ColorTheme.Warning, VanillaWarning);
+        public static Color HudAlert => ThemeColor(t => t.ColorTheme.Alert, VanillaAlert);
+        public static readonly Color VanillaWarning = new Color32(0xFD, 0xFF, 0x29, 255);
+        public static readonly Color VanillaAlert = new Color32(0xFF, 0x29, 0x2A, 255);
+
+        private static Color ThemeColor(System.Func<ThemeGroup, Color> pick, Color fallback)
         {
-            get
+            Color c = fallback;
+            try
             {
-                Color c = VanillaHudGreen;
-                try
-                {
-                    ThemeGroup t = ThemeManager.Active;
-                    if (t != null) c = t.ColorTheme.AllClear;
-                }
-                catch (System.Exception) { /* themes not loaded yet: the vanilla green */ }
-                c.a = 1f;
-                return c;
+                ThemeGroup t = ThemeManager.Active;
+                if (t != null) c = pick(t);
             }
+            catch (System.Exception) { /* themes not loaded yet */ }
+            c.a = 1f;
+            return c;
         }
 
         /// <summary>The vanilla theme's HUD green (ThemeManager "All Clear").</summary>
