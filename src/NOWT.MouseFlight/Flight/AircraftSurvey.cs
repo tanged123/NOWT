@@ -39,6 +39,10 @@ namespace NOWT.MouseFlight
         public static void Tick()
         {
             if (done || failed) return;
+            // Encyclopedia.i logs "Encyclopedia was not preloaded by menu" each time it's read before the game has
+            // loaded it: once a frame from launch, enough for Blueprinter's error-flood warning. Lookup is filled as
+            // part of that load and reads silently, so wait for it first.
+            if (Encyclopedia.Lookup == null) return;
             Encyclopedia enc;
             try { enc = Encyclopedia.i; } catch { return; }
             if (enc == null || enc.aircraft == null || enc.aircraft.Count == 0) return;
