@@ -39,11 +39,14 @@ to point the gun so the rounds meet the target. Put the nose marker on it and fi
 good. While it shows, the nose marker sits on the gun line at the target's range so the two line up from behind the
 aircraft ("Gun Lead Pip" in `nowt.ui.cfg`).
 
-Incoming missiles show on the minimap once the game warns you about them: a dart pointing the way each one flies,
-a line from you to it, and its seeker and seconds to impact ("ARH 7"). Missiles beyond the map's range ride its rim.
-One that guides on you by itself (an active radar seeker that has gone active, a semi-active one being painted) or is
-under 5 s out gets a solid line and an inverse tag. Nothing flashes on the screen ("Minimap Missile Warnings" in
-`nowt.ui.cfg`).
+When a radar missile is aimed at you, the chase view shows the game's notch cue: a tall box where to put the flight
+path marker to beam the missile's radar (the launching radar for a semi-active missile). The one whose radar is on you
+is bright, with its seeker and distance; up to two more show dim ("Notch Cue" in `nowt.ui.cfg`). Beaming makes chaff
+and jamming far more effective but doesn't break a lock by itself.
+
+Incoming missiles can also show on the minimap, off by default since the missile radar already lists them: a dart
+pointing the way each one flies, a line from you to it, and its seeker and seconds to impact ("Minimap Missile Tracks"
+in `nowt.ui.cfg`).
 
 A green flight path marker (circle with wings) shows where the aircraft is actually going, in the chase view too, so
 you can notch a missile while you look around. NOWT hides the game's own velocity vector, so this puts it back. Turn it

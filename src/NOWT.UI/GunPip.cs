@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using static NOWT.GunLeadMath;
+using static NOWT.UI.VecConvert;
 
 namespace NOWT.UI
 {
@@ -171,7 +172,5 @@ namespace NOWT.UI
             return accel;
         }
 
-        private static Vec V(Vector3 v) => new Vec(v.x, v.y, v.z);
-        private static Vector3 U(Vec v) => new Vector3((float)v.X, (float)v.Y, (float)v.Z);
     }
 }
