@@ -37,6 +37,7 @@ namespace NOWT.UI
         private static LaserSight laserSight;
         private static BombSight bombSight;
         private static GunPip gunPip;
+        private static NotchCue notchCue;
         private static AcesHud aces;
         private static RectTransform bottomDock, topDock;
         private static float bottomInset, topInset;
@@ -68,6 +69,7 @@ namespace NOWT.UI
                 laserSight.Update();
                 bombSight.Update(ac);
                 gunPip.Update(ac);
+                notchCue.Update(ac);
                 chaseRanges.Update(ac); // the range bar's numbers in the chase view (the game's run only in the cockpit)
                 rangeBar.Update(); // sets the can't-fire cue NOWT-MouseFlight's crosshair shows
                 throttle.Update(ac);
@@ -118,6 +120,7 @@ namespace NOWT.UI
             laserSight?.Hide();
             bombSight?.Hide();
             gunPip?.Hide();
+            notchCue?.Hide();
             chaseRanges.Reset();
             damage?.Restore();
             GameHudHider.Restore();
@@ -165,6 +168,7 @@ namespace NOWT.UI
             laserSight = new LaserSight(t);
             bombSight = new BombSight(t);
             gunPip = new GunPip(t);
+            notchCue = new NotchCue(t);
             throttle = new ThrottleBar(t);
             flightData = new FlightDataPanel(t);
             nozzle = new NozzleCard(flightData.SpeedBlock);

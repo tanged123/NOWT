@@ -31,7 +31,7 @@ namespace NOWT.UI
 
         private const int Max = 4;
         private const float X = 1567f, Y = 742f, W = 340f, H = 20f, Fade = 0.5f, Faint = 0.75f, MaxLife = 12f;
-        private static readonly Regex ColorTag = new Regex(@"</?color[^>]*>");
+        private static readonly Regex AnyTag = new Regex(@"<[^>]*>"); // every rich-text tag (0.35 sends <b> too)
         private static readonly List<Entry> entries = new List<Entry>();
         private static bool dirty;
 
@@ -72,7 +72,7 @@ namespace NOWT.UI
         {
             if (string.IsNullOrEmpty(report)) return;
             bool warn = report.Contains("<color");
-            string text = ColorTag.Replace(report, "").Trim();
+            string text = AnyTag.Replace(report, "").Trim();
             foreach (string line in text.Split('\n'))
             {
                 string l = line.Trim();
