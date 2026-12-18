@@ -354,7 +354,8 @@ namespace NOWT.UI
                 Vector3 g;
                 try { g = e.M.GetEvasionPoint().AsVector3(); } catch { continue; }
                 guides.Add(g);
-                bool locked = e.Active || e.Seeker == "SARH";
+                // Its radar on you now (as NotchCue): ARH seeker searching or locked, SARH being painted.
+                bool locked = MissileThreatMath.Critical(e.Seeker, (MissileThreatMath.SeekerMode)(int)e.M.seekerMode, float.PositiveInfinity);
                 if (hasBeam && (bestLocked && !locked || bestLocked == locked && e.Dist >= bestDist)) continue;
                 Vector3 rel = g - ac.GlobalPosition().AsVector3();
                 beamBearing = Mathf.DeltaAngle(noseYaw, Mathf.Atan2(rel.x, rel.z) * Mathf.Rad2Deg);
