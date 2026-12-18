@@ -20,14 +20,16 @@ namespace NOWT.UI
     /// radar unit (SAM). Airbases: square + runway bar. Mission objectives: amber diamond and label,
     /// pinned to the edge when off the map. Your locks get amber corner brackets. White wedge = where
     /// the camera looks; ring + scale bar = a quarter of the zoom width; amber N chip rides the edge.
+    /// Incoming missiles the game has warned you about: dart, line to you, seeker and time-to-impact tag (MinimapMissiles).
     /// The game's minimap is hidden (CanvasGroup alpha 0 on its HUD anchor) while this shows.
     /// </summary>
     internal class MinimapV2
     {
         public const float W = 300, H = 340;
-        private const float MapW = 282, MapH = 282, MaxIcons = 60, Radius = MapW / 2f;
-        private static readonly Vector2 Own = new Vector2(MapW / 2f, -176f);       // your position in the map area
-        private static readonly Vector2 MapMid = new Vector2(MapW / 2f, -MapH / 2f);
+        internal const float MapW = 282, MapH = 282, Radius = MapW / 2f;
+        private const float MaxIcons = 60;
+        internal static readonly Vector2 Own = new Vector2(MapW / 2f, -176f);       // your position in the map area
+        internal static readonly Vector2 MapMid = new Vector2(MapW / 2f, -MapH / 2f);
         private static readonly float[] Zooms = { 2f, 4f, 8f, 16f };
         private static readonly Color Ink = HudB.Dark; // icon edges
 
@@ -47,6 +49,7 @@ namespace NOWT.UI
         private readonly List<Image> bases = new List<Image>(), runways = new List<Image>();
         private readonly List<ObjView> objectives = new List<ObjView>();
         private readonly List<RectTransform> brackets = new List<RectTransform>();
+        private readonly MinimapMissiles missiles;
 
         private int zoomIndex;
         private CanvasGroup hiddenGameMap;
@@ -112,9 +115,14 @@ namespace NOWT.UI
                 runways.Add(Ui.Image(area, "Runway", HudB.InkDim));
                 bases.Add(Ui.Image(area, "Base", HudB.InkDim));
             }
+            RectTransform missileLines = Ui.Rect("MissileLines", area); // under the units
+            Ui.Fill(missileLines);
             for (int i = 0; i < MaxIcons; i++) views.Add(MakeView(area));
             for (int i = 0; i < 4; i++) brackets.Add(MakeBracket(area));
             for (int i = 0; i < 4; i++) objectives.Add(MakeObjective(area));
+            RectTransform missileIcons = Ui.Rect("MissileIcons", area); // over the units and objectives
+            Ui.Fill(missileIcons);
+            missiles = new MinimapMissiles(missileLines, missileIcons);
 
             Chevron own = Chevron.Make(area, "Own", HudB.Ink, HudB.Dark);
             Ui.Place(own.rectTransform, new Vector2(0, 1), new Vector2(0.5f, 0.5f), Own, new Vector2(20, 20));
@@ -251,11 +259,14 @@ namespace NOWT.UI
             Units(ac, me, mpp, hdg);
             Airbases(me, mpp, hdg);
             Objectives(me, mpp, hdg);
+            if (Plugin.Cfg.MinimapMissiles.Value) missiles.Update(ac, me, mpp, hdg);
+            else missiles.Hide();
         }
 
         public void Hide()
         {
             if (root.gameObject.activeSelf) root.gameObject.SetActive(false);
+            missiles.Hide();
             HideGameMinimap(false);
         }
 
@@ -280,14 +291,14 @@ namespace NOWT.UI
         }
 
         /// <summary>Point a world position (metres) at the map area, heading-up, you at Own.</summary>
-        private static Vector2 ToMap(Vector3 world, Vector3 me, float mpp, float hdg)
+        internal static Vector2 ToMap(Vector3 world, Vector3 me, float mpp, float hdg)
         {
             float dx = (world.x - me.x) / mpp, dy = (world.z - me.z) / mpp;
             float a = hdg * Mathf.Deg2Rad, c = Mathf.Cos(a), s = Mathf.Sin(a);
             return Own + new Vector2(dx * c - dy * s, dx * s + dy * c);
         }
 
-        private static bool Inside(Vector2 p, float pad) => (p - MapMid).magnitude < Radius + pad;
+        internal static bool Inside(Vector2 p, float pad) => (p - MapMid).magnitude < Radius + pad;
 
         private void Terrain(Vector3 me, float mpp)
         {

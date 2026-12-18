@@ -6,7 +6,7 @@ namespace NOWT.UI
     /// <summary>NOWT-UI settings (BepInEx/config/nowt.ui.cfg).</summary>
     internal class Settings
     {
-        public ConfigEntry<bool> NewHud, HudFunds, HudMarkerSync, HudMissileRadar, HudRestyleAces, HudCnoTsd, HudMinimapV2, SpawnScreen, HangarScreen, ShowObjectiveMarkers;
+        public ConfigEntry<bool> NewHud, HudFunds, HudMarkerSync, HudMissileRadar, HudRestyleAces, HudCnoTsd, HudMinimapV2, MinimapMissiles, SpawnScreen, HangarScreen, ShowObjectiveMarkers;
         public ConfigEntry<bool> HudMoveMinimap, HudHideGameWeapons, HudHideGameFlight, HudHideBackdrops, HudMoveDamage, HudDamageAlwaysOn,
             HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight, HudImpactCam, HudKillCam;
         public ConfigEntry<float> MissileRadarRange, MinimapZoom, ImpactCamRange;
@@ -27,6 +27,10 @@ namespace NOWT.UI
             ObjectiveMarkersKey = cfg.Bind(h, "Objective Markers Key", KeyCode.H, "Turns the in-world objective markers on and off. None = no key.");
             HudMinimapV2 = cfg.Bind(h, "New Minimap", true,
                 "Style C minimap drawn by the mod: heading-up, map picture darkened, HUD-coloured icons (blue friendly, orange enemy; chevron aircraft, square ground, triangle radar/SAM), airbases, objectives, lock brackets, camera wedge. Off: the game's minimap moved into a frame.");
+            MinimapMissiles = cfg.Bind(h, "Minimap Missile Warnings", true,
+                "New minimap: incoming missiles the game has warned you about, each as a dart pointing the way it flies with a line to you and its seeker and seconds to impact " +
+                "(\"ARH 7\"). Missiles beyond the map's range ride its rim. A missile guiding on you by itself (active radar seeker up, semi-active being painted) or under 5 s " +
+                "to impact gets a solid line and an inverse tag. Nothing flashes on the screen.");
             MinimapZoom = cfg.Bind(h, "Minimap Zoom", 4f, "Width of the new minimap in km (2, 4, 8 or 16). The zoom key cycles it.");
             HudDumpKey = cfg.Bind(h, "HUD Debug Dump Key", KeyCode.F9, "Writes a HUD debug dump to the log. None = no key.");
             MinimapZoomKey = cfg.Bind(h, "Minimap Zoom Key", KeyCode.N, "Cycles the new minimap's zoom 2 / 4 / 8 / 16 km. None = no key.");
