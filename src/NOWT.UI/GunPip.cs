@@ -75,8 +75,7 @@ namespace NOWT.UI
             }
 
             Camera cam = SceneSingleton<CameraStateManager>.i?.mainCamera;
-            bool pipOn = cam != null && HudCanvas.WorldToCanvas(cam, aim, out Vector2 p);
-            if (!pipOn) { Hide(); return; }
+            if (cam == null || !HudCanvas.WorldToCanvas(cam, aim, out Vector2 p)) { Hide(); return; }
             Boresight = bore;
             if (!pip.gameObject.activeSelf) pip.gameObject.SetActive(true);
             pip.anchoredPosition = p;
@@ -85,7 +84,8 @@ namespace NOWT.UI
             Color c = shoot ? HudB.Ink : HudB.InkDim;
             if (ring.color != c) ring.color = c;
 
-            bool crossOn = !Bridge.NoseMarkerShown() && HudCanvas.WorldToCanvas(cam, bore, out Vector2 b);
+            Vector2 b = default;
+            bool crossOn = !Bridge.NoseMarkerShown() && HudCanvas.WorldToCanvas(cam, bore, out b);
             if (cross.gameObject.activeSelf != crossOn) cross.gameObject.SetActive(crossOn);
             if (crossOn) cross.anchoredPosition = b;
         }
@@ -108,7 +108,7 @@ namespace NOWT.UI
             if (!GunAxis(st, out Vector3 gun, out Vector3 gunDir)) return false;
             Vector3 tPos = target.transform.position;
             Vector3 toTarget = tPos - gun;
-            float maxRange = info.targetRequirements != null ? info.targetRequirements.maxRange : 0f;
+            float maxRange = info.targetRequirements.maxRange;
             if (maxRange > 0f && toTarget.magnitude > maxRange) return false;
             if (Vector3.Angle(gunDir, toTarget) > MaxOffAxis) return false;
 
