@@ -25,6 +25,9 @@ namespace NOWT.UI
         public static Color WithAlpha(Color c, float a) { c.a = a; return c; }
         private static Color Shade(Color c, float k, float a) => new Color(c.r * k, c.g * k, c.b * k, a);
 
+        /// <summary>The colour with another alpha.</summary>
+        public static Color WithAlpha(Color c, float a) { c.a = a; return c; }
+
         public static TMP_FontAsset Font => SortieKit.FontFor(SortieKit.Face.Mono);
 
         /// <summary>Place a rect by its top-left corner in board pixels.</summary>

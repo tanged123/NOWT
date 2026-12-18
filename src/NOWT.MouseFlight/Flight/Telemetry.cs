@@ -54,7 +54,7 @@ namespace NOWT.MouseFlight
             "off,ePitch,eYaw,eBank,wPitch,wRoll,wYaw,mPitch,mYaw," +
             "pScale,yFade,pitchK,oscR,oscY,iPitch,iYaw," +
             "kPitch,kRoll,kYaw,uPitch,uRoll,uYaw,fPitch,fRoll,fYaw,fbwRate,fbwK," +
-            "instr,wDirect,dPitch,dRoll,dYaw,aP,bP,aR,bR,aY,bY,aoaLim,tauP,tauR";
+            "instr,wDirect,dPitch,dRoll,dYaw,aP,bP,aR,bR,aY,bY,aoaLim,tauP,tauR,ring";
 
         // Live values for the overlay (updated every tick while the overlay or recording is on).
         private static Aircraft lastAc;
@@ -170,9 +170,9 @@ namespace NOWT.MouseFlight
             {
                 B(true); F(Instructor.WDirect, 3); F(Instructor.DesPitch, 2); F(Instructor.DesRoll, 2); F(Instructor.DesYaw, 2);
                 F(Instructor.AP, 1); F(Instructor.BP, 2); F(Instructor.AR, 1); F(Instructor.BR, 2); F(Instructor.AY, 1); F(Instructor.BY, 2);
-                F(Instructor.AoaLimit, 1); F(Instructor.TauP, 3); F(Instructor.TauR, 3);
+                F(Instructor.AoaLimit, 1); F(Instructor.TauP, 3); F(Instructor.TauR, 3); F(Instructor.FbwRingK, 2);
             }
-            else { B(false); sb.Append(",,,,,,,,,,,,,"); } // 13 instructor columns
+            else { B(false); sb.Append(",,,,,,,,,,,,,,"); } // 14 instructor columns
             sb.Length--; // trailing comma
             writer.WriteLine(sb.ToString());
 

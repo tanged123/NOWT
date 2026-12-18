@@ -8,7 +8,7 @@ namespace NOWT.UI
     {
         public ConfigEntry<bool> NewHud, HudFunds, HudMarkerSync, HudMissileRadar, HudRestyleAces, HudCnoTsd, HudHideKaceyRwr, HudMinimapV2, MinimapMissiles, SpawnScreen, HangarScreen, ShowObjectiveMarkers;
         public ConfigEntry<bool> HudMoveMinimap, HudHideGameWeapons, HudHideGameFlight, HudHideBackdrops, HudMoveDamage, HudDamageAlwaysOn,
-            HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight, HudGunPip, HudNotchCue, HudImpactCam, HudKillCam;
+            HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight, HudGunPip, HudNotchCue, HudImpactCam, HudKillCam, HudStutterLog;
         public ConfigEntry<float> MissileRadarRange, MinimapZoom, ImpactCamRange;
         public ConfigEntry<KeyCode> MinimapZoomKey, ObjectiveMarkersKey, HudDumpKey;
         public ConfigEntry<bool> MainMenuWorld, ControlsScreen;
@@ -61,6 +61,8 @@ namespace NOWT.UI
                 "When one of your missiles closes on an aircraft, a panel at the top centre shows the last moments from just behind the missile, then the hit (or miss).");
             HudKillCam = cfg.Bind(h, "Gun Kill Camera", true,
                 "When your guns hit an aircraft, the impact camera shows it from just short of it on your line of fire while the hits keep coming, and follows it down if it goes down.");
+            HudStutterLog = cfg.Bind(h, "UI Stutter Log", true,
+                "Writes a line to the log for each frame that takes much longer than usual (NOWT's HUD time in it, garbage collections, the impact camera's render) and sums up the frames after the impact camera opens.");
             ImpactCamRange = cfg.Bind(h, "Missile Impact Camera Range", 500f,
                 new ConfigDescription("How close (metres) your missile must be to the aircraft it chases before the impact camera opens.", new AcceptableValueRange<float>(100f, 3000f)));
             HudMoveMinimap = cfg.Bind(h, "Move Minimap Into Frame", true, "Move and resize the game's minimap to fill the new bottom-right frame.");
