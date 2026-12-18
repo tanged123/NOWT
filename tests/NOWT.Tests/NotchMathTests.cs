@@ -54,20 +54,24 @@ namespace NOWT.Tests
             => Assert.False(BeamDirection(new Vec(x, y, z), new Vec(0, 0, 9000), North, out _));
 
         [Theory]
-        [InlineData(0, true)]    // perfect beam
-        [InlineData(7, true)]    // inside the tolerance
-        [InlineData(9, false)]   // just outside
-        [InlineData(90, false)]  // head on
-        public void BeamingWithinTolerance(double offBeamDeg, bool expected)
-        {
-            double a = offBeamDeg * Math.PI / 180;
-            // Threat to the east; flying north, turned offBeamDeg toward it.
-            var v = new Vec(250 * Math.Sin(a), 0, 250 * Math.Cos(a));
-            Assert.Equal(expected, IsBeaming(v, new Vec(9000, 0, 0)));
-        }
+        [InlineData(0, false, true)]    // perfect beam
+        [InlineData(1.5, false, true)]  // inside the entry tolerance
+        [InlineData(2.5, false, false)] // not in yet...
+        [InlineData(2.5, true, true)]   // ...but stays in once in (hysteresis)
+        [InlineData(3.5, true, false)]  // out past the exit tolerance
+        [InlineData(90, true, false)]   // head on
+        public void BeamingWithHysteresis(double offBeamDeg, bool was, bool expected)
+            => Assert.Equal(expected, StillBeaming(was, Heading(offBeamDeg), new Vec(9000, 0, 0)));
 
         [Fact]
-        public void TooSlowIsNotBeaming() => Assert.False(IsBeaming(new Vec(0, 0, 0.5), new Vec(9000, 0, 0)));
+        public void TooSlowIsNotBeaming() => Assert.False(IsBeaming(new Vec(0, 0, 0.5), new Vec(9000, 0, 0), BeamExit));
+
+        // Threat to the east; flying north, turned offBeamDeg toward it.
+        private static Vec Heading(double offBeamDeg)
+        {
+            double a = offBeamDeg * Math.PI / 180;
+            return new Vec(250 * Math.Sin(a), 0, 250 * Math.Cos(a));
+        }
 
         [Fact]
         public void RadialSpeedIsSpeedAlongTheLine()
