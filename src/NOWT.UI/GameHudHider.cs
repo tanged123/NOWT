@@ -33,47 +33,29 @@ namespace NOWT.UI
             "MachIndicator", "GIndicators", "FuelGauge", "ThrottleGauge", "Bearing", "ArtificialHorizon",
             "StatusGauges", "CountermeasureIndicator", "WeaponIndicator", "PylonIndicator",
             "NozzleGauge", "RPMGauge", "PropGauge", "CustomAxis1Gauge", "WingAngleGauge",
-            "GearIndicator", // replaced by GearCard; its voice warnings keep playing
+            "GearIndicator", // replaced by SystemsLine; its voice warnings keep playing
         };
 
         private static readonly FieldInfo AppTypeField = AccessTools.Field(typeof(HUDApp), "type");
 
         private static readonly List<CanvasGroup> weaponGroups = new List<CanvasGroup>();
         private static readonly List<CanvasGroup> flightGroups = new List<CanvasGroup>();
+        private static readonly List<CanvasGroup> cursorGroups = new List<CanvasGroup>();
+
+        /// <summary>The game's cursors (velocity vector, waterline, designator, boresight) go only while NOWT-MouseFlight's crosshair replaces them.</summary>
+        public static bool HideCursors => Plugin.Cfg.HudHideGameCursors.Value && NowtCore.MouseFlightActive;
         private static readonly List<Graphic> backdrops = new List<Graphic>();
         private static readonly List<CanvasGroup> threatGroups = new List<CanvasGroup>();
+        private static readonly List<Renderer> physicalRenderers = new List<Renderer>();
+        private static UnityEngine.Object forPhysical;
+        private static float nextPhysicalScan;
+        private static bool physicalHidden;
         private static CombatHUD forHud;
         private static UnityEngine.Object forApps;
-        private static Aircraft forAircraft;
         private static bool hidden;
-
-        /// <summary>Set when the game (or a mod) rebuilds the local player's HUD: collect everything again.</summary>
-        internal static bool Dirty;
-
-        private const float ScanEvery = 2f;
-        private static float nextScan;
-        private static int lastAppCount = -1;
 
         public static void Hide()
         {
-            // The game builds HUD parts per aircraft, and mods swap them (RAH-72 Pushout replaces HUD apps on
-            // spawn), so looking only when the HUD singletons change let a respawned or swapped HUD show through
-            // NOWT's. Collect again when the aircraft changes, the HUD is rebuilt, or the set of HUD apps changes.
-            GameManager.GetLocalAircraft(out Aircraft ac);
-            bool again = Dirty || ac != forAircraft || Stale(weaponGroups) || Stale(flightGroups);
-            if (!again && Time.unscaledTime >= nextScan)
-            {
-                nextScan = Time.unscaledTime + ScanEvery;
-                again = AppCountChanged();
-            }
-            if (again)
-            {
-                Dirty = false;
-                forAircraft = ac;
-                forHud = null;
-                forApps = null;
-            }
-
             var hud = SceneSingleton<CombatHUD>.i;
             if (hud != null && hud != forHud)
             {
@@ -81,42 +63,23 @@ namespace NOWT.UI
                 CollectWeapons(hud);
                 CollectBackdrops(hud);
                 CollectThreats(hud);
+                if (hud.iconLayer != null)
+                    Plugin.Log.LogInfo($"HUD: marker layer '{Path(hud.iconLayer)}', active {hud.iconLayer.gameObject.activeInHierarchy}, {hud.iconLayer.childCount} icon(s).");
             }
             UnityEngine.Object apps = (UnityEngine.Object)SceneSingleton<HUDAppManager>.i ?? SceneSingleton<FlightHud>.i;
             if (apps != null && apps != forApps)
             {
                 forApps = apps;
                 CollectFlight();
-                lastAppCount = CountApps();
             }
 
             SetAlpha(weaponGroups, Plugin.Cfg.HudHideGameWeapons.Value ? 0f : 1f);
             SetAlpha(flightGroups, Plugin.Cfg.HudHideGameFlight.Value ? 0f : 1f);
+            SetAlpha(cursorGroups, HideCursors ? 0f : 1f);
+            HidePhysical(Plugin.Cfg.HudHideGameFlight.Value);
             SetEnabled(backdrops, !Plugin.Cfg.HudHideBackdrops.Value);
-            SetAlpha(threatGroups, Plugin.Cfg.HudHideGameThreats.Value && (Plugin.Cfg.HudMissileRadar.Value || Plugin.Cfg.HudMissileAlert.Value) ? 0f : 1f);
+            SetAlpha(threatGroups, Plugin.Cfg.HudHideGameThreats.Value && Plugin.Cfg.HudMissileRadar.Value ? 0f : 1f);
             hidden = true;
-        }
-
-        /// <summary>True if something collected has since been destroyed (its HUD was rebuilt).</summary>
-        private static bool Stale(List<CanvasGroup> groups)
-        {
-            foreach (CanvasGroup g in groups) if (g == null) return true;
-            return false;
-        }
-
-        private static int CountApps()
-        {
-            try { return UnityEngine.Object.FindObjectsOfType<HUDApp>(true).Length; }
-            catch { return -1; }
-        }
-
-        private static bool AppCountChanged()
-        {
-            int n = CountApps();
-            if (n == lastAppCount) return false;
-            if (lastAppCount >= 0) Plugin.Log.LogInfo($"HUD: the game's HUD apps changed ({lastAppCount} → {n}); hiding the replaced ones again.");
-            lastAppCount = n;
-            return true;
         }
 
         public static void Restore()
@@ -125,8 +88,62 @@ namespace NOWT.UI
             hidden = false;
             SetAlpha(weaponGroups, 1f);
             SetAlpha(flightGroups, 1f);
+            SetAlpha(cursorGroups, 1f);
+            HidePhysical(false);
             SetEnabled(backdrops, true);
             SetAlpha(threatGroups, 1f);
+        }
+
+        /// <summary>
+        /// 0.35's 3D HUD (the cockpit glass) has its own copy of each gauge (PhysicalSpeedGauge for SpeedGauge, ...):
+        /// world-space text and meshes, so no CanvasGroup. The ones whose flat gauge the new HUD replaces stop drawing
+        /// (forceRenderingOff, which the game never touches); their scripts keep running. Rescanned every second for parts made later.
+        /// </summary>
+        private static void HidePhysical(bool hide)
+        {
+            if (hide)
+            {
+                var mgr = SceneSingleton<NuclearOption.PhysicalHUD.PhysicalHUDAppManager>.i;
+                if (mgr != forPhysical || Time.unscaledTime >= nextPhysicalScan)
+                {
+                    forPhysical = mgr;
+                    nextPhysicalScan = Time.unscaledTime + 1f;
+                    int before = physicalRenderers.Count;
+                    CollectPhysical(mgr);
+                    if (physicalRenderers.Count != before)
+                        Plugin.Log.LogInfo($"HUD: hiding {physicalRenderers.Count} renderer(s) of the game's 3D HUD gauges.");
+                }
+            }
+            if (!hide && !physicalHidden) return;
+            physicalHidden = hide;
+            for (int i = physicalRenderers.Count - 1; i >= 0; i--)
+            {
+                Renderer r = physicalRenderers[i];
+                if (r == null) { physicalRenderers.RemoveAt(i); continue; }
+                if (r.forceRenderingOff != hide) r.forceRenderingOff = hide;
+            }
+        }
+
+        private static void CollectPhysical(NuclearOption.PhysicalHUD.PhysicalHUDAppManager mgr)
+        {
+            foreach (Renderer r in physicalRenderers) if (r != null) r.forceRenderingOff = false;
+            physicalRenderers.Clear();
+            physicalHidden = false;
+            if (mgr == null || mgr.Apps == null) return;
+            try
+            {
+                foreach (var app in mgr.Apps)
+                {
+                    if (app == null) continue;
+                    Type legacy = app.LegacyAppType;
+                    if (legacy == null || !ReplacedApps.Contains(legacy.Name)) continue;
+                    physicalRenderers.AddRange(app.GetComponentsInChildren<Renderer>(true));
+                }
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning($"HUD: couldn't collect the game's 3D HUD gauges: {e.Message}");
+            }
         }
 
         private static void SetEnabled(List<Graphic> images, bool on)
@@ -192,7 +209,7 @@ namespace NOWT.UI
                 Add(weaponGroups, WeaponPanelRef(ws)); // may live outside the WeaponStatus object
             }
             Add(weaponGroups, CmBackgroundRef(hud));
-            // The top-right capacitor bar, replaced by the capacitor cell in WeaponsPanel.
+            // The top-right capacitor bar, replaced by CapacitorCard.
             var charge = UnityEngine.Object.FindObjectOfType<ChargeIndicator>(true);
             if (charge != null) Add(weaponGroups, charge.gameObject);
             foreach (string f in CmParts)
@@ -223,6 +240,8 @@ namespace NOWT.UI
         {
             SetAlpha(flightGroups, 1f);
             flightGroups.Clear();
+            SetAlpha(cursorGroups, 1f);
+            cursorGroups.Clear();
             try
             {
                 foreach (HUDApp app in UnityEngine.Object.FindObjectsOfType<HUDApp>(true))
@@ -232,14 +251,14 @@ namespace NOWT.UI
                     Add(flightGroups, app.gameObject);
                 }
                 FlightHud fh = SceneSingleton<FlightHud>.i;
-                if (fh != null && Plugin.Cfg.HudHideGameCursors.Value)
+                if (fh != null)
                 {
-                    Add(flightGroups, fh.velocityVector != null ? fh.velocityVector.gameObject : null);
-                    Add(flightGroups, fh.waterline != null ? fh.waterline.gameObject : null);
+                    Add(cursorGroups, fh.velocityVector != null ? fh.velocityVector.gameObject : null);
+                    Add(cursorGroups, fh.waterline != null ? fh.waterline.gameObject : null);
                 }
                 CombatHUD ch = SceneSingleton<CombatHUD>.i;
-                if (ch != null && ch.targetDesignator != null && Plugin.Cfg.HudHideGameCursors.Value)
-                    Add(flightGroups, ch.targetDesignator.gameObject);
+                if (ch != null && ch.targetDesignator != null)
+                    Add(cursorGroups, ch.targetDesignator.gameObject);
                 if (fh != null)
                 {
                     foreach (string f in FlightHudParts)
@@ -254,11 +273,19 @@ namespace NOWT.UI
                 Plugin.Log.LogWarning($"HUD: couldn't collect the game's flight HUD parts: {e.Message}");
             }
             Log("flight", flightGroups);
+            Log("cursor", cursorGroups);
         }
 
         private static void Add(List<CanvasGroup> list, GameObject go)
         {
             if (go == null) return;
+            // 0.35 can reparent the world markers' layer (enemy and missile icons): never fade a parent of it.
+            Transform icons = SceneSingleton<CombatHUD>.i?.iconLayer;
+            if (icons != null && icons.IsChildOf(go.transform))
+            {
+                Plugin.Log.LogWarning($"HUD: not hiding '{Path(go.transform)}': it holds the marker layer '{Path(icons)}'.");
+                return;
+            }
             var g = go.GetComponent<CanvasGroup>();
             if (g == null) g = go.AddComponent<CanvasGroup>();
             if (!list.Contains(g)) list.Add(g);
@@ -271,17 +298,6 @@ namespace NOWT.UI
 
 namespace NOWT.UI
 {
-    /// <summary>
-    /// The game (and mods such as RAH-72 Pushout, which swaps HUD apps here) set up the local player's HUD in
-    /// Aircraft.SetupLocalPlayerAndUI. Runs last, so NOWT hides whatever HUD the others left behind.
-    /// </summary>
-    [HarmonyLib.HarmonyPatch(typeof(Aircraft), "SetupLocalPlayerAndUI")]
-    internal static class HudRebuiltPatch
-    {
-        [HarmonyLib.HarmonyPriority(HarmonyLib.Priority.Last)]
-        private static void Postfix() => GameHudHider.Dirty = true;
-    }
-
     /// <summary>
     /// Gun sight: the game re-enables its grey boresight cross (where the gun points) every frame,
     /// right where the new HUD's nose cross sits. Switch that cross off afterwards, and the green line
@@ -301,7 +317,7 @@ namespace NOWT.UI
         private static void Postfix(HUDBoresightState __instance, bool __runOriginal)
         {
             if (!__runOriginal) return; // deferred: the real call comes after the camera
-            bool hide = HudRoot.Visible && Plugin.Cfg.HudHideGameCursors.Value && HudShare.Runs(Plugin.Cfg.KeepWeapons);
+            bool hide = HudRoot.Visible && GameHudHider.HideCursors;
             var hint = HintRef(__instance);
             if (hint != null && hint.enabled == hide) hint.enabled = !hide;
             if (!hide) return;
@@ -309,6 +325,63 @@ namespace NOWT.UI
             if (img != null && img.enabled) img.enabled = false;
             var line = LineRef(__instance);
             if (line != null && line.enabled) line.enabled = false;
+        }
+    }
+}
+
+namespace NOWT.UI
+{
+    /// <summary>
+    /// 0.35's 3D HUD (HUDModeManager, Physical3D by default) turns the game's flat unit markers (enemies,
+    /// missiles) off and draws them on the cockpit's HUD glass, which only shows in first person. Outside the
+    /// cockpit, turn the flat markers back on so third person keeps them.
+    /// </summary>
+    [HarmonyLib.HarmonyPatch(typeof(CombatHUD), "UpdateMarkers")]
+    internal static class ChaseMarkersPatch
+    {
+        /// <summary>True while the 3D HUD is on but the camera is outside the cockpit (its glass can't be seen).</summary>
+        public static bool FlatOverride
+        {
+            get
+            {
+                var mode = SceneSingleton<NuclearOption.PhysicalHUD.HUDModeManager>.i;
+                var csm = SceneSingleton<CameraStateManager>.i;
+                return mode != null && mode.IsPhysical3D && !(csm != null && csm.currentState == csm.cockpitState);
+            }
+        }
+
+        private static void Prefix(CombatHUD __instance)
+        {
+            var mode = SceneSingleton<NuclearOption.PhysicalHUD.HUDModeManager>.i;
+            bool want = mode == null || !mode.IsPhysical3D || FlatOverride;
+            if (__instance.drawUnitMarkers != want) __instance.drawUnitMarkers = want;
+        }
+    }
+
+    /// <summary>
+    /// Same for the selected target's name and distance text (targetInfo): with the 3D HUD on, the game
+    /// fills it in but keeps it hidden. Outside the cockpit, show it when the game has something to show.
+    /// </summary>
+    [HarmonyLib.HarmonyPatch(typeof(CombatHUD), "ShowTargetInfo")]
+    internal static class ChaseTargetInfoPatch
+    {
+        internal static bool lastShown;
+        private static void Postfix(bool __result) => lastShown = __result;
+    }
+
+    [HarmonyLib.HarmonyPatch(typeof(CombatHUD), "LateUpdate")]
+    internal static class ChaseTargetInfoShowPatch
+    {
+        private static readonly HarmonyLib.AccessTools.FieldRef<CombatHUD, TMPro.TextMeshProUGUI> InfoRef =
+            HarmonyLib.AccessTools.FieldRefAccess<CombatHUD, TMPro.TextMeshProUGUI>("targetInfo");
+
+        private static void Prefix() => ChaseTargetInfoPatch.lastShown = false;
+
+        private static void Postfix(CombatHUD __instance)
+        {
+            if (!ChaseTargetInfoPatch.lastShown || !ChaseMarkersPatch.FlatOverride) return;
+            var info = InfoRef(__instance);
+            if (info != null && !info.enabled) info.enabled = true;
         }
     }
 }

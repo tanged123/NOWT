@@ -6,26 +6,23 @@ using UnityEngine;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Funds, GTA style (design artboard CFunds, placed on "C · Full HUD"): the whole amount with commas,
-    /// "$ 12,040,000", no card behind it, soft drop shadows. Top of the screen, right of the target camera.
-    /// A change shows as a tag under it (green "+$360,000" in, orange "-$180,000" out): it fades in, holds,
-    /// then slides up into the counter and fades; the number pops (a quick zoom from its left edge; the $
-    /// stays still) and counts to the new total in the tag's colour, then settles white.
+    /// Funds in style B (board "Flight HUD · B Collimated"): "$12,040,000", right-aligned, 18px, at (1387, 30), right of
+    /// the kill camera. A change shows as a line under it ("+$360,000" in, "-$180,000" out, inverse): it fades in,
+    /// holds, then slides up into the counter and fades; the number pops (a quick zoom from its right edge) and
+    /// counts to the new total.
     /// Changes that land while a tag is still waiting add up into it.
-    /// Shown only with "Funds In Flight" = Counter. With Receipt (the default) it stays hidden and hands each
-    /// change, with the game's confirmed new balance, to the status messages (<see cref="ActionLog.NoteFunds"/>).
     /// </summary>
     internal class FundsCounter
     {
-        // Design positions, 1920x1080 reference px: counter line 190x48 at (1387, 20), tag 56px below its top.
-        private const float X = 1387, Y = 20, W = 190, H = 48, TagTop = 56, TagH = 32, Pad = 14;
-        private const float FadeIn = 0.15f, RiseAt = 0.9f, Rise = 0.35f, RiseBy = 44f;
+        // Board positions, 1920x1080 reference px: counter line 200x26 at (1387, 30), change line 28px below its top.
+        private const float X = 1387, Y = 30, W = 200, H = 26, TagTop = 28, TagH = 22;
+        private const float FadeIn = 0.15f, RiseAt = 0.9f, Rise = 0.35f, RiseBy = 24f;
         private const float PopUp = 0.12f, PopDown = 0.22f, PopScale = 1.12f, CountTime = 0.6f;
 
-        private static readonly Color DollarColor = Ui.Green; // the same green as money coming in
-
         private readonly RectTransform root;
-        private readonly TextMeshProUGUI dollar, value, tag;
+        private readonly TextMeshProUGUI value;
+        private readonly HudB.Tag tag;
+        private readonly CanvasGroup tagGroup;
         private readonly RectTransform tagRt;
 
         private bool have;
@@ -35,28 +32,21 @@ namespace NOWT.UI
 
         public FundsCounter(Transform parent)
         {
-            Vector2 tl = new Vector2(0, 1);
-            // Right of the top-centre target camera: pinned to the top centre so it stays beside it on any screen width.
-            root = Ui.PlaceDesign(Ui.Rect("Funds", parent), new Vector2(0.5f, 1), new Vector2(0, 1), X, Y, W, H + TagTop + TagH);
+            Vector2 tr = new Vector2(1, 1);
+            // Right of the top-centre kill camera: pinned to the top centre so it stays beside it on any screen width.
+            root = HudB.ScreenBox(parent, "Funds", X, Y, W, H + TagTop + TagH);
 
-            // Tag first, so it slides up under the counter.
-            tag = Ui.Label(root, "Change", 22, Ui.Green, TextAlignmentOptions.MidlineLeft, bold: true);
-            tag.overflowMode = TextOverflowModes.Overflow;
-            tagRt = Ui.Place(tag.rectTransform, tl, tl, new Vector2(Pad, -TagTop), new Vector2(W - Pad, TagH));
-            Ui.DropShadow(tag);
+            // Change line first, so it slides up under the counter.
+            tag = new HudB.Tag(root, "Change", 16, TextAlignmentOptions.Midline);
+            tagRt = Ui.Place(tag.Rect, tr, tr, new Vector2(6, -TagTop), new Vector2(10, TagH)); // text's right edge on the counter's
+            tagGroup = tag.Back.gameObject.AddComponent<CanvasGroup>();
 
-            dollar = Ui.Label(root, "Dollar", 26, DollarColor, TextAlignmentOptions.MidlineLeft, bold: true);
-            dollar.overflowMode = TextOverflowModes.Overflow;
-            dollar.text = "$";
-            Ui.Place(dollar.rectTransform, tl, tl, new Vector2(Pad, 0), new Vector2(18, H));
-            Ui.DropShadow(dollar);
+            value = HudB.Label(root, "Value", 18, TextAlignmentOptions.MidlineRight);
+            Ui.Place(value.rectTransform, tr, tr, Vector2.zero, new Vector2(W, H));
+            value.rectTransform.pivot = new Vector2(1f, 0.5f); // pops from its right edge
+            value.rectTransform.anchoredPosition = new Vector2(0f, -H / 2f);
 
-            value = Ui.Label(root, "Value", 30, Ui.CText, TextAlignmentOptions.MidlineLeft, bold: true);
-            value.overflowMode = TextOverflowModes.Overflow;
-            Ui.Place(value.rectTransform, tl, new Vector2(0, 0.5f), new Vector2(Pad + 19, -H / 2f), new Vector2(W - Pad - 19, H)); // pops from its left edge
-            Ui.DropShadow(value);
-
-            tag.gameObject.SetActive(false);
+            tag.Rect.gameObject.SetActive(false);
             root.gameObject.SetActive(false);
         }
 
@@ -66,14 +56,11 @@ namespace NOWT.UI
         {
             NuclearOption.Networking.Player player = null;
             bool on = Plugin.Cfg.HudFunds.Value && GameManager.GetLocalPlayer(out player) && player != null;
-            bool counter = on && Plugin.Cfg.FundsInFlight.Value == FundsDisplay.Counter;
-            if (root.gameObject.activeSelf != counter) root.gameObject.SetActive(counter);
+            if (root.gameObject.activeSelf != on) root.gameObject.SetActive(on);
             if (!on) { have = false; return; }
 
             float now = Time.time;
             double actual = Math.Round((double)player.Allocation * 1e6); // the game keeps money in millions
-            if (have && Math.Abs(actual - last) >= 1.0) ActionLog.NoteFunds(actual);
-            if (!counter) { have = true; last = shown = actual; tagCounted = true; tagStart = countStart = -100f; return; }
             if (!have)
             {
                 have = true;
@@ -104,11 +91,10 @@ namespace NOWT.UI
             // Tag: fade in, hold, slide up into the counter.
             float tAge = now - tagStart;
             bool tagOn = !tagCounted || tAge < RiseAt + Rise;
-            if (tag.gameObject.activeSelf != tagOn) tag.gameObject.SetActive(tagOn);
-            Color tc = tagSum >= 0 ? Ui.Green : Ui.Orange;
+            if (tag.Rect.gameObject.activeSelf != tagOn) tag.Rect.gameObject.SetActive(tagOn);
             if (tagOn)
             {
-                Ui.SetText(tag, (tagSum >= 0 ? "+$" : "-$") + Fmt(tagSum));
+                tag.Set((tagSum >= 0 ? "+$" : "-$") + Fmt(tagSum), tagSum < 0);
                 float a = Mathf.Clamp01(tAge / FadeIn), y = 0f;
                 if (tAge > RiseAt)
                 {
@@ -116,9 +102,8 @@ namespace NOWT.UI
                     y = RiseBy * p * p;
                     a = 1f - p;
                 }
-                tc.a = a;
-                tag.color = tc;
-                tagRt.anchoredPosition = new Vector2(Pad, -TagTop + y);
+                tagGroup.alpha = a;
+                tagRt.anchoredPosition = new Vector2(6, -TagTop + y);
             }
 
             // Once the tag has risen in: pop and count.
@@ -131,7 +116,6 @@ namespace NOWT.UI
             }
 
             float scale = 1f;
-            Color vc = Ui.CText;
             if (countStart > 0f)
             {
                 float c = now - countStart;
@@ -141,12 +125,10 @@ namespace NOWT.UI
                 float eased = 1f - (1f - k) * (1f - k) * (1f - k);
                 shown = countFrom + (countTo - countFrom) * eased;
                 if (k >= 1f && c >= PopUp + PopDown) { shown = countTo; countStart = -100f; }
-                else vc = countTo >= countFrom ? Ui.Green : Ui.Orange;
             }
             else if (tagCounted) shown = last; // idle: always the real amount
 
-            Ui.SetText(value, (shown < 0 ? "-" : "") + Fmt(shown));
-            if (value.color != vc) value.color = vc;
+            Ui.SetText(value, (shown < 0 ? "-$" : "$") + Fmt(shown));
             Vector3 s = new Vector3(scale, scale, 1f);
             if (value.rectTransform.localScale != s) value.rectTransform.localScale = s;
         }

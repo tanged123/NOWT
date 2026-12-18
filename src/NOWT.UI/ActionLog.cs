@@ -7,19 +7,17 @@ using UnityEngine;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Aircraft status messages ("Stability Assist Enabled", "Cleared to taxi to Runway 23", "Rearmed 100%
-    /// complete - cost: $415.0k ...", system failures ...), docs/hud-layout.md zone BC. Replaces the game's green
-    /// box at the top centre (AircraftActionsReport) while the new HUD shows: one-line shadowed notices at the
-    /// bottom centre, newest at the bottom, each staying as long as the game asked. Failures (the game colours
-    /// them as alerts) are orange.
-    /// Receipts: with "Funds In Flight" = Receipt, a line that names money and arrives within a couple of
-    /// seconds of a funds change gets the game's confirmed new balance added, and stays at least 4 s.
+    /// Aircraft status messages in style B (board "Flight HUD · B Collimated"): "Stability Assist Enabled",
+    /// "Cleared to taxi to Runway 23", "Flares rearmed by ...", system failures ... Replaces the game's green box at
+    /// the top centre (AircraftActionsReport) while the new HUD shows: 13px capitals centred over the minimap (board
+    /// 1567..1907, bottom line at 742), newest at the bottom, at 75%, each staying as long as the game asked.
+    /// Failures (the game colours them as alerts) show inverse at full strength. Lives in the bottom dock.
     /// </summary>
     internal class ActionLog
     {
         private class Entry
         {
-            public string text, baseText;
+            public string text;
             public bool warn;
             public float time, life;
         }
@@ -28,12 +26,11 @@ namespace NOWT.UI
         {
             public RectTransform rt;
             public CanvasGroup group;
-            public UnityEngine.UI.Image card;
-            public TextMeshProUGUI text;
+            public HudB.Tag tag;
         }
 
         private const int Max = 4;
-        private const float H = 30f, Gap = 4f, Fade = 0.5f, Bottom = 32f, ReceiptLife = 4f;
+        private const float X = 1567f, Y = 742f, W = 340f, H = 20f, Fade = 0.5f, Faint = 0.75f, MaxLife = 12f;
         private static readonly Regex ColorTag = new Regex(@"</?color[^>]*>");
         private static readonly List<Entry> entries = new List<Entry>();
         private static bool dirty;
@@ -43,11 +40,10 @@ namespace NOWT.UI
 
         public ActionLog(Transform parent)
         {
-            Vector2 bc = new Vector2(0.5f, 0);
-            root = Ui.Place(Ui.Rect("ActionLog", parent), bc, bc, new Vector2(0, Bottom), new Vector2(900, 200));
+            root = HudB.ScreenBox(parent, "ActionLog", X, Y, W, H, bottom: true);
         }
 
-        internal static bool Enabled => Plugin.Cfg.HudActionLog.Value && Plugin.Cfg.NewHud.Value && HudShare.Runs(Plugin.Cfg.KeepFeeds);
+        internal static bool Enabled => Plugin.Cfg.HudActionLog.Value && Plugin.Cfg.NewHud.Value && !ModCompat.UiPlus.OwnsHud;
 
         private static AircraftActionsReport box;
         private static CanvasGroup boxGroup;
@@ -81,56 +77,30 @@ namespace NOWT.UI
             {
                 string l = line.Trim();
                 if (l.Length == 0) continue;
-                // Same message again: refresh it instead of stacking a copy.
-                entries.RemoveAll(e => e.baseText == l);
-                var e = new Entry { text = l, baseText = l, warn = warn, time = Time.time, life = Mathf.Max(seconds, 1.5f) };
-                entries.Add(e);
-                if (Receipts && HudText.IsReceipt(l, Time.time - fundsTime)) AttachBalance(e);
+                // Same message again while it still shows: keep the one on screen (and its clock), so a
+                // message the game keeps re-sending can't stay up forever.
+                if (entries.Exists(e => e.text == l)) continue;
+                entries.Add(new Entry { text = l, warn = warn, time = Time.time, life = Mathf.Clamp(seconds, 1.5f, MaxLife) });
             }
             while (entries.Count > Max) entries.RemoveAt(0);
             dirty = true;
         }
 
-        private static float fundsTime = -100f;
-        private static double fundsBalance;
-
-        private static bool Receipts => Plugin.Cfg.HudFunds.Value && Plugin.Cfg.FundsInFlight.Value == FundsDisplay.Receipt;
-
-        /// <summary>
-        /// The player's money just changed to balance (whole dollars, the game's own value). The newest status
-        /// line about money, if it came in within the receipt window, shows the balance; a line that comes in
-        /// shortly after gets it in <see cref="Add"/>.
-        /// </summary>
-        internal static void NoteFunds(double balance)
+        /// <summary>A new aircraft (respawn): drop what the last one was told.</summary>
+        internal static void Reset()
         {
-            fundsTime = Time.time;
-            fundsBalance = balance;
-            if (!Receipts) return;
-            for (int i = entries.Count - 1; i >= 0; i--)
-                if (HudText.IsReceipt(entries[i].baseText, Time.time - entries[i].time)) { AttachBalance(entries[i]); break; }
-        }
-
-        private static void AttachBalance(Entry e)
-        {
-            e.text = HudText.WithBalance(e.baseText, fundsBalance);
-            float left = e.life - (Time.time - e.time);
-            if (left < ReceiptLife) e.life += ReceiptLife - left;
+            entries.Clear();
             dirty = true;
         }
 
         private Row MakeRow(int i)
         {
             var r = new Row();
-            Vector2 bc = new Vector2(0.5f, 0);
-            r.rt = Ui.Place(Ui.Rect("Row" + i, root), bc, bc, Vector2.zero, new Vector2(100, H));
+            r.tag = new HudB.Tag(root, "Row" + i, 13, TextAlignmentOptions.Midline);
+            r.tag.Text.richText = false;
+            r.rt = HudB.At(r.tag.Rect, 0, 0, 10, H);
             r.group = r.rt.gameObject.AddComponent<CanvasGroup>();
             r.group.blocksRaycasts = false;
-            r.card = Ui.Image(r.rt, "Card", Ui.HudOpen);
-            Ui.Fill(r.card.rectTransform);
-            r.text = Ui.Label(r.card.rectTransform, "Text", 15, Ui.HudPaper, TextAlignmentOptions.Midline, bold: true);
-            r.text.overflowMode = TextOverflowModes.Overflow;
-            r.text.richText = true;
-            Ui.Fill(r.text.rectTransform, 0, 2.5f, 0, 0);
             return r;
         }
 
@@ -146,7 +116,7 @@ namespace NOWT.UI
             for (int i = 0; i < entries.Count && i < rows.Count; i++)
             {
                 Entry e = entries[entries.Count - 1 - i];
-                rows[i].group.alpha = Mathf.Clamp01((e.life - (now - e.time)) / Fade);
+                rows[i].group.alpha = Mathf.Clamp01((e.life - (now - e.time)) / Fade) * (e.warn ? 1f : Faint);
             }
         }
 
@@ -160,12 +130,10 @@ namespace NOWT.UI
                 Row r = rows[i];
                 Entry e = entries[entries.Count - 1 - i];
                 if (!r.rt.gameObject.activeSelf) r.rt.gameObject.SetActive(true);
-                r.text.color = e.warn ? Ui.Orange : Ui.HudPaper;
-                r.text.text = e.text;
-                float w = r.text.GetPreferredValues(e.text).x + 28f;
-                r.rt.sizeDelta = new Vector2(w, H);
-                r.rt.anchoredPosition = new Vector2(0, y);
-                y += H + Gap;
+                float w = r.tag.Set(e.text.ToUpperInvariant(), e.warn);
+                // Centred over the map; a line longer than the map ends at its right edge, short of the screen's.
+                r.rt.anchoredPosition = new Vector2(Mathf.Min((W - w) / 2f, W - w), y);
+                y += H;
             }
             for (int i = entries.Count; i < rows.Count; i++)
                 if (rows[i].rt.gameObject.activeSelf) rows[i].rt.gameObject.SetActive(false);
@@ -180,5 +148,12 @@ namespace NOWT.UI
         {
             if (ActionLog.Enabled) ActionLog.Add(report, displayTime);
         }
+    }
+
+    /// <summary>The game empties its box for each new aircraft; empty ours too.</summary>
+    [HarmonyPatch(typeof(AircraftActionsReport), nameof(AircraftActionsReport.Initialize))]
+    internal static class ActionsReportReset
+    {
+        private static void Prefix() => ActionLog.Reset();
     }
 }

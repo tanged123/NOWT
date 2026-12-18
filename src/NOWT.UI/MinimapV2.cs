@@ -8,7 +8,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// Style C minimap v2 (design artboard CMinimapV2), drawn by the mod instead of moving the
-    /// game's minimap into a frame. Bottom-right, 300x340: one block on a faint scrim with its header row (MAP + zoom width, HDG) inside
+    /// game's minimap into a frame. Bottom-right, 300x340: slanted header (MAP + zoom width, HDG)
     /// over a 288x282 map.
     ///
     /// Heading-up, you a little below centre. Terrain is the big map's own picture
@@ -25,13 +25,11 @@ namespace NOWT.UI
     internal class MinimapV2
     {
         public const float W = 300, H = 340;
-        private const float MapW = 288, MapH = 282, MaxIcons = 60;
+        private const float MapW = 282, MapH = 282, MaxIcons = 60, Radius = MapW / 2f;
         private static readonly Vector2 Own = new Vector2(MapW / 2f, -176f);       // your position in the map area
         private static readonly Vector2 MapMid = new Vector2(MapW / 2f, -MapH / 2f);
         private static readonly float[] Zooms = { 2f, 4f, 8f, 16f };
-        private static readonly Color Blue = new Color32(0x6C, 0xB8, 0xFF, 255);
-        private static readonly Color Neutral = new Color32(0xB8, 0xC3, 0xCC, 255);
-        private static readonly Color Ink = new Color(0.05f, 0.06f, 0.08f, 1f);
+        private static readonly Color Ink = HudB.Dark; // icon edges
 
         private static readonly AccessTools.FieldRef<DynamicMap, Dictionary<Unit, UnitMapIcon>> IconsRef =
             AccessTools.FieldRefAccess<DynamicMap, Dictionary<Unit, UnitMapIcon>>("iconLookup");
@@ -39,7 +37,7 @@ namespace NOWT.UI
             AccessTools.FieldRefAccess<DynamicMap, Dictionary<Airbase, AirbaseMapIcon>>("airbaseIconLookup");
 
         private readonly RectTransform root, area, rotor;
-        private readonly TextMeshProUGUI zoomText, heading, ringLabel, scaleLabel;
+        private readonly TextMeshProUGUI zoomText, ringLabel, scaleLabel;
         private readonly RawImage terrain;
         private readonly Image ring, scaleBar;
         private readonly Wedge wedge;
@@ -65,7 +63,7 @@ namespace NOWT.UI
         private class ObjView
         {
             public RectTransform Rt;
-            public SlantCard Card;
+            public RectTransform Card;
             public TextMeshProUGUI Label;
         }
 
@@ -74,25 +72,15 @@ namespace NOWT.UI
             root = Ui.Place(Ui.Rect("MinimapV2", parent), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-32, 32), new Vector2(W, H));
             zoomIndex = Mathf.Clamp(System.Array.IndexOf(Zooms, Plugin.Cfg.MinimapZoom.Value), 0, Zooms.Length - 1);
 
-            // One card: the header row (MAP zoom, HDG) inside it, above the map.
-            Ui.Fill(Ui.Image(root, "Card", Ui.HudScrim).rectTransform);
-            RectTransform h = Ui.Place(Ui.Rect("Header", root), new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 0), new Vector2(W, H - 294));
-            Key(h, "MAP", new Vector2(14, 0), TextAlignmentOptions.MidlineLeft, new Vector2(0, 0));
-            zoomText = Ui.Label(h, "Zoom", 20, Ui.HudPaper, TextAlignmentOptions.MidlineLeft, bold: true);
-            Ui.Place(zoomText.rectTransform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(52, 2), new Vector2(80, 34));
-            Key(h, "HDG", new Vector2(-62, 0), TextAlignmentOptions.MidlineRight, new Vector2(1, 0));
-            heading = Ui.Label(h, "Hdg", 24, Ui.HudPaper, TextAlignmentOptions.MidlineRight, bold: true);
-            Ui.Place(heading.rectTransform, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-14, 2), new Vector2(50, 34));
+            // Header: one glowing line above the scope.
+            zoomText = HudB.LabelAt(root, "Zoom", 12, (W - MapW) / 2f - 30f, H - MapH - 8f, 160f, TextAlignmentOptions.BottomLeft, 0.85f);
+            zoomText.characterSpacing = 6;
 
-            // Box + map area (clips everything inside it).
-            Image box = Ui.Image(root, "Box", Color.clear);
-            Ui.Place(box.rectTransform, new Vector2(0, 0), new Vector2(0, 0), Vector2.zero, new Vector2(W, 294));
-            Image water = Ui.Image(box.rectTransform, "Area", new Color32(0x1D, 0x2F, 0x3B, 255));
-            area = Ui.Place(water.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(6, -6), new Vector2(MapW, MapH));
-            area.gameObject.AddComponent<RectMask2D>();
-            // Open frame on an unmasked sibling over the map area: children of the masked area would be clipped away.
-            RectTransform frame = Ui.Place(Ui.Rect("Frame", box.rectTransform), new Vector2(0, 1), new Vector2(0, 1), new Vector2(6, -6), new Vector2(MapW, MapH));
-            Ui.Brackets(frame, Ui.HudLine);
+            // Round scope (clips everything inside it), tinted, thin ink rim.
+            Image disc = Ui.Image(root, "Area", new Color(4 / 255f, 14 / 255f, 8 / 255f, 0.72f));
+            disc.sprite = Ui.BigDisc;
+            area = Ui.Place(disc.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 6), new Vector2(MapW, MapH));
+            area.gameObject.AddComponent<Mask>().showMaskGraphic = true;
 
             // Rotating layer: terrain and grid, turned so your heading is up.
             rotor = Ui.Place(Ui.Rect("Rotor", area), new Vector2(0, 1), new Vector2(0.5f, 0.5f), Own, Vector2.zero);
@@ -100,9 +88,9 @@ namespace NOWT.UI
             terrain.raycastTarget = false;
             float s = 2f * 240f;
             Ui.Place(terrain.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(s, s));
-            Image dark = Ui.Image(rotor, "Darken", new Color(8 / 255f, 12 / 255f, 16 / 255f, 0.30f));
+            Image dark = Ui.Image(rotor, "Darken", new Color(4 / 255f, 14 / 255f, 8 / 255f, 0.45f));
             Ui.Place(dark.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(s, s));
-            Color grid = new Color(0.95f, 0.96f, 0.97f, 0.10f);
+            Color grid = new Color(HudB.Ink.r, HudB.Ink.g, HudB.Ink.b, 0.12f);
             for (int i = 0; i < 14; i++)
             {
                 gridV.Add(Line(rotor, grid, new Vector2(1, s)));
@@ -113,46 +101,41 @@ namespace NOWT.UI
             wedge = Ui.Rect("Wedge", area).gameObject.AddComponent<Wedge>();
             wedge.raycastTarget = false;
             Ui.Place(wedge.rectTransform, new Vector2(0, 1), new Vector2(0.5f, 0f), Own, new Vector2(200, 140));
-            ring = Ui.Image(area, "Ring", new Color(1f, 1f, 1f, 0.35f));
+            ring = Ui.Image(area, "Ring", HudB.InkDim);
             ring.sprite = MissileRadar.ThinRing(144f, 1f);
             Ui.Place(ring.rectTransform, new Vector2(0, 1), new Vector2(0.5f, 0.5f), Own, new Vector2(144, 144));
-            ringLabel = Ui.Label(area, "RingLabel", 9, new Color(1f, 1f, 1f, 0.7f), TextAlignmentOptions.BottomLeft, bold: true);
+            ringLabel = HudB.Label(area, "RingLabel", 10, TextAlignmentOptions.BottomLeft, 0.7f);
             Ui.Place(ringLabel.rectTransform, new Vector2(0, 1), new Vector2(0, 0), Own, new Vector2(30, 12));
 
             for (int i = 0; i < 6; i++)
             {
-                runways.Add(Ui.Image(area, "Runway", Blue));
-                bases.Add(Ui.Image(area, "Base", Blue));
+                runways.Add(Ui.Image(area, "Runway", HudB.InkDim));
+                bases.Add(Ui.Image(area, "Base", HudB.InkDim));
             }
             for (int i = 0; i < MaxIcons; i++) views.Add(MakeView(area));
             for (int i = 0; i < 4; i++) brackets.Add(MakeBracket(area));
             for (int i = 0; i < 4; i++) objectives.Add(MakeObjective(area));
 
-            Chevron own = Chevron.Make(area, "Own", Color.white, Ink);
-            Ui.Place(own.rectTransform, new Vector2(0, 1), new Vector2(0.5f, 0.5f), Own, new Vector2(22, 22));
+            Chevron own = Chevron.Make(area, "Own", HudB.Ink, HudB.Dark);
+            Ui.Place(own.rectTransform, new Vector2(0, 1), new Vector2(0.5f, 0.5f), Own, new Vector2(20, 20));
 
-            // North chip.
-            Image n = Ui.Image(area, "North", Ui.HudCaution);
-            north = Ui.Place(n.rectTransform, new Vector2(0, 1), new Vector2(0.5f, 0.5f), MapMid, new Vector2(20, 20));
-            var nt = Ui.Label(north, "N", 14, Ink, TextAlignmentOptions.Center, bold: true);
-            Ui.Fill(nt.rectTransform);
+            // North: a plain glowing N riding just inside the rim.
+            var nt = HudB.Label(area, "North", 13, TextAlignmentOptions.Center);
+            north = Ui.Place(nt.rectTransform, new Vector2(0, 1), new Vector2(0.5f, 0.5f), MapMid, new Vector2(20, 20));
             nt.text = "N";
 
-            // Scale bar, bottom-left.
-            scaleBar = Ui.Image(area, "ScaleBar", Ui.HudPaper);
-            Ui.Place(scaleBar.rectTransform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(10, 10), new Vector2(72, 2));
-            scaleLabel = Ui.Label(area, "Scale", 10, Ui.HudPaper, TextAlignmentOptions.BottomLeft, bold: true, outline: true);
-            Ui.Place(scaleLabel.rectTransform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(88, 6), new Vector2(60, 14));
+            // Scale bar, under the scope's centre.
+            scaleBar = Ui.Image(area, "ScaleBar", HudB.Ink);
+            Ui.Place(scaleBar.rectTransform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(MapW / 2f - 60f, 22), new Vector2(72, 1.5f));
+            scaleLabel = HudB.Label(area, "Scale", 10, TextAlignmentOptions.BottomLeft, 0.85f);
+            Ui.Place(scaleLabel.rectTransform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(MapW / 2f, 17), new Vector2(60, 14));
+
+            // Rim on top of everything, outside the mask.
+            Image rim = Ui.Image(root, "Rim", HudB.Ink);
+            rim.sprite = MissileRadar.ThinRing(MapW + 2f, 1.5f);
+            Ui.Place(rim.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 5), new Vector2(MapW + 2f, MapH + 2f));
 
             root.gameObject.SetActive(false);
-        }
-
-        private static void Key(RectTransform parent, string text, Vector2 pos, TextAlignmentOptions align, Vector2 anchor)
-        {
-            var k = Ui.Label(parent, text, 12, Ui.HudLabel, align, bold: true);
-            k.characterSpacing = 9;
-            k.text = text;
-            Ui.Place(k.rectTransform, anchor, anchor, pos + new Vector2(0, 2), new Vector2(44, 34));
         }
 
         private static Image Line(RectTransform parent, Color c, Vector2 size)
@@ -165,11 +148,11 @@ namespace NOWT.UI
         private static UnitView MakeView(RectTransform parent)
         {
             var v = new UnitView { Rt = Ui.Place(Ui.Rect("Unit", parent), new Vector2(0, 1), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(18, 18)) };
-            v.Chevron = Chevron.Make(v.Rt, "Chevron", Ui.Orange, Ink);
+            v.Chevron = Chevron.Make(v.Rt, "Chevron", HudB.Ink, Ink);
             Ui.Fill(v.Chevron.rectTransform);
             v.BoxEdge = Ui.Image(v.Rt, "BoxEdge", Ink);
             Ui.Place(v.BoxEdge.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(12, 12));
-            v.Box = Ui.Image(v.Rt, "Box", Ui.Orange);
+            v.Box = Ui.Image(v.Rt, "Box", HudB.Ink);
             Ui.Place(v.Box.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(9, 9));
             v.TriEdge = Ui.Rect("TriEdge", v.Rt).gameObject.AddComponent<TriangleUp>();
             v.TriEdge.color = Ink; v.TriEdge.raycastTarget = false;
@@ -189,7 +172,7 @@ namespace NOWT.UI
                 var corner = new Vector2(i % 2, i / 2);
                 foreach (bool horiz in new[] { true, false })
                 {
-                    Image img = Ui.Image(b, "Corner", Ui.HudCaution);
+                    Image img = Ui.Image(b, "Corner", HudB.Ink);
                     RectTransform rt = img.rectTransform;
                     rt.anchorMin = rt.anchorMax = rt.pivot = corner;
                     rt.anchoredPosition = Vector2.zero;
@@ -206,13 +189,12 @@ namespace NOWT.UI
             Image edge = Ui.Image(o.Rt, "DiamondEdge", Ink);
             Ui.Place(edge.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(14, 14));
             edge.rectTransform.localEulerAngles = new Vector3(0, 0, 45);
-            Image d = Ui.Image(o.Rt, "Diamond", Ui.HudCaution);
+            Image d = Ui.Image(o.Rt, "Diamond", HudB.Ink);
             Ui.Place(d.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(11, 11));
             d.rectTransform.localEulerAngles = new Vector3(0, 0, 45);
-            o.Card = Ui.Slant(o.Rt, "Card", new Color(Ui.HudInk.r, Ui.HudInk.g, Ui.HudInk.b, 0.85f), Color.clear, 0f);
-            Ui.Place(o.Card.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12, 0), new Vector2(90, 18));
-            o.Label = Ui.Label(o.Card.rectTransform, "Label", 13, Ui.HudPaper, TextAlignmentOptions.MidlineLeft, bold: true);
-            Ui.Fill(o.Label.rectTransform, 6, 0, 4, 0);
+            o.Card = Ui.Place(Ui.Rect("Card", o.Rt), new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12, 0), new Vector2(90, 18));
+            o.Label = HudB.Label(o.Card, "Label", 12);
+            Ui.Fill(o.Label.rectTransform);
             o.Rt.gameObject.SetActive(false);
             return o;
         }
@@ -235,8 +217,7 @@ namespace NOWT.UI
 
             Vector3 f = ac.transform.forward;
             float hdg = Mathf.Repeat(Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg, 360f);
-            Ui.SetText(heading, (Mathf.RoundToInt(hdg) % 360).ToString("000"));
-            Ui.SetText(zoomText, $"{zoomKm:0} KM");
+            Ui.SetText(zoomText, $"MAP  {zoomKm:0} KM");
 
             Vector3 me = ac.GlobalPosition().AsVector3();
             rotor.localEulerAngles = new Vector3(0, 0, hdg);
@@ -258,13 +239,14 @@ namespace NOWT.UI
             ring.rectTransform.sizeDelta = new Vector2(ringPx * 2f, ringPx * 2f);
             ringLabel.rectTransform.anchoredPosition = Own + new Vector2(4, ringPx);
             Ui.SetText(ringLabel, Km(quarterKm));
-            scaleBar.rectTransform.sizeDelta = new Vector2(ringPx, 2);
-            scaleLabel.rectTransform.anchoredPosition = new Vector2(16 + ringPx, 6);
+            scaleBar.rectTransform.sizeDelta = new Vector2(ringPx, 1.5f);
+            scaleBar.rectTransform.anchoredPosition = new Vector2(MapW / 2f - (ringPx + 50f) / 2f, 22f);
+            scaleLabel.rectTransform.anchoredPosition = new Vector2(MapW / 2f - (ringPx + 50f) / 2f + ringPx + 6f, 17f);
             Ui.SetText(scaleLabel, Km(quarterKm) + " KM");
 
             float a = hdg * Mathf.Deg2Rad;
             Vector2 nDir = new Vector2(-Mathf.Sin(a), Mathf.Cos(a));
-            north.anchoredPosition = MapMid + nDir * (128f / Mathf.Max(Mathf.Abs(nDir.x), Mathf.Abs(nDir.y)));
+            north.anchoredPosition = MapMid + nDir * (Radius - 13f);
 
             Units(ac, me, mpp, hdg);
             Airbases(me, mpp, hdg);
@@ -305,8 +287,7 @@ namespace NOWT.UI
             return Own + new Vector2(dx * c - dy * s, dx * s + dy * c);
         }
 
-        private static bool Inside(Vector2 p, float pad) =>
-            p.x > -pad && p.x < MapW + pad && p.y < pad && p.y > -MapH - pad;
+        private static bool Inside(Vector2 p, float pad) => (p - MapMid).magnitude < Radius + pad;
 
         private void Terrain(Vector3 me, float mpp)
         {
@@ -325,7 +306,7 @@ namespace NOWT.UI
                 if (sp.texture != null) sp.texture.wrapMode = TextureWrapMode.Clamp;
             }
             terrain.enabled = true;
-            terrain.color = src.color;
+            terrain.color = new Color(0.55f, 1f, 0.7f, 0.55f) * new Color(1f, 1f, 1f, src.color.a);
 
             // World metres → the map image's local units (as GetCursorCoordinates, reversed) → 0..1 across the image.
             Rect r = ((RectTransform)map.mapImage.transform).rect;
@@ -431,9 +412,9 @@ namespace NOWT.UI
         {
             switch (DynamicMap.GetFactionMode(hq))
             {
-                case FactionMode.Friendly: return Blue;
-                case FactionMode.Enemy: return Ui.Orange;
-                default: return Neutral;
+                case FactionMode.Friendly: return HudB.InkDim;
+                case FactionMode.Enemy: return HudB.Ink;
+                default: return HudB.InkFaint;
             }
         }
 
@@ -479,6 +460,16 @@ namespace NOWT.UI
             }
         }
 
+        private const float LabelStep = 18f;
+        private readonly List<Rect> placed = new List<Rect>();
+
+        private bool LabelHits(float x, float w, float y)
+        {
+            var r = new Rect(x, y - LabelStep / 2f + 1f, w, LabelStep - 2f);
+            foreach (Rect o in placed) if (o.Overlaps(r)) return true;
+            return false;
+        }
+
         private void Objectives(Vector3 me, float mpp, float hdg)
         {
             int used = 0;
@@ -490,21 +481,28 @@ namespace NOWT.UI
                 if (!Inside(p, 0f))
                 {
                     // Off the map: pin to the edge, toward it.
-                    Vector2 dir = p - MapMid;
-                    float t = Mathf.Min((MapW / 2f - 10f) / Mathf.Max(Mathf.Abs(dir.x), 0.01f), (MapH / 2f - 10f) / Mathf.Max(Mathf.Abs(dir.y), 0.01f));
-                    p = MapMid + dir * t;
+                    p = MapMid + (p - MapMid).normalized * (Radius - 12f);
                 }
                 ObjView o = objectives[used++];
                 if (!o.Rt.gameObject.activeSelf) o.Rt.gameObject.SetActive(true);
                 o.Rt.anchoredPosition = p;
                 string text = (d.Target.Length > 0 ? d.Target : d.Verb) + (d.Dist.Length > 0 ? " · " + d.Dist : "");
                 Ui.SetText(o.Label, text.ToUpperInvariant());
-                float w = Mathf.Min(o.Label.preferredWidth + 12f, 150f);
+                float w = Mathf.Min(o.Label.preferredWidth + 4f, 150f);
                 bool left = p.x > MapW - w - 20f; // label on the left when near the right edge
-                o.Card.rectTransform.pivot = new Vector2(left ? 1f : 0f, 0.5f);
-                o.Card.rectTransform.anchoredPosition = new Vector2(left ? -12f : 12f, 0f);
-                o.Card.rectTransform.sizeDelta = new Vector2(w, 18f);
+                o.Card.pivot = new Vector2(left ? 1f : 0f, 0.5f);
+                // Labels pinned to the same stretch of edge pile up: step this one up or down until it clears the others.
+                float x0 = left ? p.x - 12f - w : p.x + 12f, dy = 0f;
+                for (int k = 0; k < 7; k++)
+                {
+                    dy = (k + 1) / 2 * LabelStep * (k % 2 == 1 ? 1f : -1f);
+                    if (!LabelHits(x0, w, p.y + dy)) break;
+                }
+                placed.Add(new Rect(x0, p.y + dy - LabelStep / 2f, w, LabelStep));
+                o.Card.anchoredPosition = new Vector2(left ? -12f : 12f, dy);
+                o.Card.sizeDelta = new Vector2(w, 18f);
             }
+            placed.Clear();
             for (int i = used; i < objectives.Count; i++)
                 if (objectives[i].Rt.gameObject.activeSelf) objectives[i].Rt.gameObject.SetActive(false);
         }
@@ -524,7 +522,7 @@ namespace NOWT.UI
             Rect r = GetPixelAdjustedRect();
             float len = r.height, spread = Mathf.Tan(halfAngle * Mathf.Deg2Rad) * len;
             var apex = new Vector2(r.center.x, r.yMin);
-            Color near = new Color(0.95f, 0.96f, 0.97f, 0.16f), far = new Color(0.95f, 0.96f, 0.97f, 0f);
+            Color near = new Color(HudB.Ink.r, HudB.Ink.g, HudB.Ink.b, 0.14f), far = new Color(HudB.Ink.r, HudB.Ink.g, HudB.Ink.b, 0f);
             vh.AddVert(apex, near, Vector2.zero);
             vh.AddVert(apex + new Vector2(-spread, len), far, Vector2.zero);
             vh.AddVert(apex + new Vector2(spread, len), far, Vector2.zero);

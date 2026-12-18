@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace NOWT.MouseFlight
 {
     /// <summary>
-    /// Mouse-aim crosshair (design canvas: "C · crosshair (white)"), all white:
+    /// Mouse-aim crosshair (design canvas: "C · crosshair (white)"), drawn in the HUD ink (style B green):
     /// • Aim ring: plain ring ("Aim Ring Diameter", default 50px), 3px line, faint dark halo, no dot. Fixed at screen centre
     ///   (also in free look: it marks where the camera looks, which is where the game picks lock targets).
     /// • Nose marker (Style C, design canvas "C · Crosshair + nose marker"): a thin white ring a little
@@ -19,7 +19,7 @@ namespace NOWT.MouseFlight
     /// • Flight path marker ("Show Flight Path Marker"): a green circle with wings and a tail where the
     ///   aircraft is actually going (its velocity), kept level with the horizon. It works in the chase view
     ///   too, so you can see where the jet is heading while you look elsewhere, for notching a missile.
-    /// • An orange X around the ring = the selected missile has a target but can't be fired yet.
+    /// • An X around the ring (HUD ink, like the rest) = the selected missile has a target but can't be fired yet.
     /// • Hit markers: spikes around the ring for gun hits (HitMarkers).
     /// Sizes are in 1920x1080 reference pixels.
     /// Anti-aliasing: every shape is a baked sprite (NOWT-Core's SpriteBaker), re-baked when the
@@ -67,20 +67,20 @@ namespace NOWT.MouseFlight
             root = Ui.Place(Ui.Rect("Crosshair", parent), mid, mid, Vector2.zero, Vector2.zero);
             parent = root;
 
-            // No-shoot cue: an orange X just outside the ring while the selected missile can't be fired.
+            // No-shoot cue: an X just outside the ring while the selected missile can't be fired.
             cue = Ui.Place(Ui.Rect("ShootCue", parent), mid, mid, Vector2.zero, Vector2.zero);
             for (int i = 0; i < 4; i++)
             {
                 RectTransform arm = Ui.Place(Ui.Rect("Arm" + i, cue), mid, new Vector2(0, 0.5f), Vector2.zero, new Vector2(ArmLen, 4));
                 arm.localRotation = Quaternion.Euler(0, 0, 45f + 90f * i);
-                arms[i] = Ui.Image(arm, "Bar", Ui.Orange);
+                arms[i] = Ui.Image(arm, "Bar", Ui.HudInk);
                 armRects[i] = arm;
             }
             cue.gameObject.SetActive(false);
 
             // Aim ring (sprite baked in SetRingSize, again whenever the setting changes).
             aim = Ui.Place(Ui.Rect("Aim", parent), mid, mid, Vector2.zero, Vector2.zero);
-            ring = Ui.Image(aim, "Ring", Color.white);
+            ring = Ui.Image(aim, "Ring", Ui.HudInk);
             Ui.Fill(ring.rectTransform);
             hitMarkers = new HitMarkers(aim); // hides with the ring
 
@@ -91,23 +91,23 @@ namespace NOWT.MouseFlight
             trailGroup.interactable = trailGroup.blocksRaycasts = false;
             for (int i = 0; i < 3; i++)
             {
-                arcs[i] = Ui.Image(trail, "Arc" + i, Color.white);
+                arcs[i] = Ui.Image(trail, "Arc" + i, Ui.HudInk);
                 Ui.Place(arcs[i].rectTransform, mid, mid, Vector2.zero, Vector2.zero);
             }
             trail.gameObject.SetActive(false);
 
             // Flight path marker, under the nose marker and aim ring (sprite baked in Rebake).
             fpm = Ui.Place(Ui.Rect("FlightPath", parent), mid, mid, Vector2.zero, Vector2.zero);
-            fpmImage = Ui.Image(fpm, "Marker", Ui.Green);
+            fpmImage = Ui.Image(fpm, "Marker", Ui.HudInk);
             Ui.Fill(fpmImage.rectTransform);
             fpm.SetAsFirstSibling();
             fpm.gameObject.SetActive(false);
 
             // Nose marker: thin ring (sized with the aim ring in SetRingSize) + centre dot.
             nose = Ui.Place(Ui.Rect("Nose", parent), mid, mid, Vector2.zero, Vector2.zero);
-            noseRing = Ui.Image(nose, "NoseRing", Color.white);
+            noseRing = Ui.Image(nose, "NoseRing", Ui.HudInk);
             Ui.Fill(noseRing.rectTransform);
-            dot = Ui.Image(nose, "Dot", Color.white);
+            dot = Ui.Image(nose, "Dot", Ui.HudInk);
             float dotBox = DotSize + 4f;
             Ui.Place(dot.rectTransform, mid, mid, Vector2.zero, new Vector2(dotBox, dotBox));
             Rebake(SpriteBaker.ScreenPxPerRef(Mathf.Clamp(Plugin.Cfg.CrosshairScale.Value, 0.1f, 3f)));

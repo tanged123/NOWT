@@ -10,7 +10,7 @@
     <RootNamespace>$(MSBuildProjectName)</RootNamespace>
     <AssemblyName>$(MSBuildProjectName)</AssemblyName>
     <!-- Release version, stamped into every DLL (mod managers read it). Keep in step with NowtCore.Version. -->
-    <Version>0.32.0</Version>
+    <Version>0.33.1</Version>
     <!-- Every module's output lands in one folder: bin/<Configuration>/ -->
     <OutputPath>$(MSBuildThisFileDirectory)bin\$(Configuration)\</OutputPath>
     <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
@@ -24,8 +24,18 @@
     <DeployDir>$(BepInExDir)plugins\NOWT\</DeployDir>
   </PropertyGroup>
 
+  <!-- Compile against the game's own runtime libraries (Unity 6 Mono), not the .NET 4.8 reference pack:
+       Unity 6 APIs take ReadOnlySpan<T>, which only the game's mscorlib defines. -->
+  <PropertyGroup>
+    <NoStdLib>true</NoStdLib>
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+    <ImplicitlyExpandDesignTimeFacades>false</ImplicitlyExpandDesignTimeFacades>
+    <FrameworkPathOverride>$(ManagedDir)</FrameworkPathOverride>
+  </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="mscorlib"><HintPath>$(ManagedDir)mscorlib.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System"><HintPath>$(ManagedDir)System.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Core"><HintPath>$(ManagedDir)System.Core.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 
   <ItemGroup>

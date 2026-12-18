@@ -10,7 +10,7 @@ namespace NOWT
     /// Ace Combat Reloads (plugin AceCombatReloads) reloads weapons and countermeasures in flight from a reserve.
     /// It shows the reserve ("+24") and the reload progress by writing into the game's own weapon and
     /// countermeasure readouts, which NOWT's HUD hides and replaces, so under NOWT they were never seen. NOWT
-    /// reads the same numbers here and its weapons panel shows them itself.
+    /// reads the same numbers here and its weapons line shows them itself.
     ///
     /// Read by reflection only (ReloadState.ForLocalHud → AircraftState.Stations / Countermeasures →
     /// StationTracker.Reserve / NextProgress), so NOWT needs nothing from it to build or run; a renamed member
@@ -22,6 +22,9 @@ namespace NOWT
 
         /// <summary>No reload under way (see Station's progress).</summary>
         public const float NoReload = -1f;
+
+        private static readonly ModCompat.Plugin plugin = new ModCompat.Plugin(Guid, "Ace Combat Reloads", "AceCombatReloads", "Ace Combat Reloads", () =>
+            "NOWT's weapons line shows its reserves and reloads.");
 
         private static bool looked, installed, broken;
         private static MethodInfo forLocalHud;
@@ -120,7 +123,7 @@ namespace NOWT
         private static void Look()
         {
             looked = true;
-            var info = Mods.Find(Guid, "Ace Combat Reloads");
+            var info = plugin.Info;
             installed = info != null;
             if (!installed) return;
 
@@ -137,10 +140,8 @@ namespace NOWT
             {
                 broken = true;
                 NowtCore.Log.LogWarning($"Ace Combat Reloads {info.Metadata?.Version} found, but its reload state can't be read (renamed in an update?): " +
-                    "NOWT's weapons panel won't show reserves.");
-                return;
+                    "NOWT's weapons line won't show reserves.");
             }
-            NowtCore.Log.LogInfo($"Ace Combat Reloads {info.Metadata?.Version} found: NOWT's weapons panel shows its reserves and reload progress.");
         }
 
         private static void Fail(string what, Exception e)

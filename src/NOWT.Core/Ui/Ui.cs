@@ -16,6 +16,8 @@ namespace NOWT
         public static readonly Color Amber = new Color32(0xFF, 0xB5, 0x47, 255);
         public static readonly Color AmberLight = new Color32(0xFF, 0xD0, 0x8A, 255);
         public static readonly Color Orange = new Color32(0xFF, 0x7A, 0x45, 255);
+        /// <summary>HUD style B (Collimated) ink: every flight HUD line and text, crosshair included.</summary>
+        public static readonly Color HudInk = new Color32(0xCF, 0xFF, 0xD9, 255);
         public static readonly Color SelectedBg = new Color(0x8F / 255f, 0xF0 / 255f, 0xA4 / 255f, 0.16f);
 
         // Style C ("weapon cards")
@@ -28,30 +30,6 @@ namespace NOWT
         public static readonly Color CCash = new Color32(0x7B, 0xE4, 0x95, 255);
         public static readonly Color CKillEdge = new Color32(0xFF, 0xD2, 0xBE, 255);
         public static readonly Color CShadow = new Color(10 / 255f, 12 / 255f, 14 / 255f, 0.6f);
-
-        // HUD theme (docs/hud-layout.md): open symbology on the world. No panel fills: off-white values under
-        // small light-blue labels, each with a soft dark shadow (see ShadowAll) so they read over bright cloud,
-        // thin light-blue rules, amber only for cautions and focus, orange for danger, peach for names in the feed.
-        /// <summary>Panels have no fill: the old navy card colour, now fully clear (kept so a panel's layout box still exists).</summary>
-        public static readonly Color HudOpen = new Color(0x14 / 255f, 0x26 / 255f, 0x39 / 255f, 0f);
-        /// <summary>Faint dark wash, only behind pictures that need a ground (the minimap's own drawing).</summary>
-        public static readonly Color HudScrim = new Color(0x06 / 255f, 0x0B / 255f, 0x10 / 255f, 0.45f);
-        /// <summary>Thin rules and frame lines (corner brackets, the accent rule beside a block).</summary>
-        public static readonly Color HudLine = new Color(0xC1 / 255f, 0xD2 / 255f, 0xE3 / 255f, 0.75f);
-        /// <summary>Dark ink, for text on a solid amber or orange tag.</summary>
-        public static readonly Color HudInk = new Color(0x0C / 255f, 0x15 / 255f, 0x1F / 255f, 1f);
-        /// <summary>Values.</summary>
-        public static readonly Color HudPaper = new Color32(0xF3, 0xF7, 0xFA, 255);
-        /// <summary>Small labels above values, and units after them.</summary>
-        public static readonly Color HudLabel = new Color32(0xC1, 0xD2, 0xE3, 255);
-        /// <summary>Cautions (high AoA, afterburner) and focus.</summary>
-        public static readonly Color HudCaution = new Color32(0xEF, 0xBB, 0x69, 255);
-        /// <summary>Thin rules and empty tracks.</summary>
-        public static readonly Color HudRule = new Color32(0x46, 0x55, 0x65, 255);
-        /// <summary>Filled part of a slim gauge (throttle).</summary>
-        public static readonly Color HudGauge = new Color32(0xA2, 0xC6, 0xDE, 255);
-        /// <summary>Unit names in the kill feed.</summary>
-        public static readonly Color HudPeach = new Color32(0xFF, 0xCD, 0x8B, 255);
 
         public static string Hex(Color c) => "#" + ColorUtility.ToHtmlStringRGBA(c);
 
@@ -167,20 +145,6 @@ namespace NOWT
             return bg.rectTransform;
         }
 
-        /// <summary>
-        /// Open corner brackets round rt (the open HUD's frame for pictures: cameras, minimap): an L of two thin
-        /// lines at each corner, <paramref name="arm"/> long, <paramref name="outset"/> px outside the rect.
-        /// </summary>
-        public static void Brackets(RectTransform rt, Color color, float arm = 18f, float w = 1.5f, float outset = 4f)
-        {
-            foreach (Vector2 c in new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) })
-            {
-                Vector2 p = new Vector2(c.x == 0 ? -outset : outset, c.y == 0 ? -outset : outset);
-                Place(Image(rt, "BracketH", color).rectTransform, c, c, p, new Vector2(arm, w));
-                Place(Image(rt, "BracketV", color).rectTransform, c, c, p, new Vector2(w, arm));
-            }
-        }
-
         public static void Border(RectTransform rt, Color color, float w)
         {
             Edge(rt, color, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -w), Vector2.zero); // top
@@ -224,7 +188,6 @@ namespace NOWT
         /// </summary>
         public static void DropShadow(TextMeshProUGUI t)
         {
-            if (t == null || !shadowed.Add(t.GetInstanceID())) return; // one shadow per label
             try
             {
                 Transform parent = t.transform.parent;
@@ -244,30 +207,6 @@ namespace NOWT
                 go.AddComponent<ShadowSync>().Init(t, sh);
             }
             catch { t.outlineWidth = 0.15f; t.outlineColor = new Color32(0, 0, 0, 160); }
-        }
-
-        private static readonly System.Collections.Generic.HashSet<int> shadowed = new System.Collections.Generic.HashSet<int>();
-        private static readonly System.Collections.Generic.List<TextMeshProUGUI> scan = new System.Collections.Generic.List<TextMeshProUGUI>();
-
-        /// <summary>
-        /// Gives every label under root that has none yet a <see cref="DropShadow"/>, so text on the open HUD
-        /// reads over bright cloud. Cheap enough to call every second or so: labels made since (new rows) get
-        /// theirs on the next call. The shadow copies themselves are skipped.
-        /// </summary>
-        public static void ShadowAll(Transform root)
-        {
-            if (root == null) return;
-            scan.Clear();
-            root.GetComponentsInChildren(true, scan);
-            foreach (TextMeshProUGUI t in scan)
-            {
-                if (t == null || shadowed.Contains(t.GetInstanceID())) continue;
-                if (t.GetComponent<ShadowSync>() != null) continue; // a shadow copy
-                Color c = t.color;
-                if (c.r * 0.3f + c.g * 0.59f + c.b * 0.11f < 0.3f) continue; // dark text on a solid tag needs none
-                DropShadow(t);
-            }
-            scan.Clear();
         }
 
         /// <summary>

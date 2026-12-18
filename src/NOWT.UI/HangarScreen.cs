@@ -225,7 +225,7 @@ namespace NOWT.UI
         private static bool ShouldShow()
         {
             if (!Plugin.Cfg.HangarScreen.Value || !Plugin.Cfg.NewHud.Value) return false;
-            if (!HudShare.Runs(Plugin.Cfg.KeepHangarScreen) || !Plugin.AllowedHere()) return false;
+            if (ModCompat.UiPlus.OwnsHud || !Plugin.AllowedHere()) return false;
             if (menu == null || !menu.isActiveAndEnabled || GameplayUI.GameIsPaused) return false;
             return CameraStateManager.cameraMode == CameraMode.selection;
         }
@@ -353,11 +353,11 @@ namespace NOWT.UI
             var selected = F<AircraftDefinition>(inv, "selectedType");
             DrawRoster(inv, player, selected);
 
-            // description: grows to fit, down to the loadout slots; a long one shrinks its text to stay above them
+            // description, grows to fit
             Ui.SetText(about, Txt(menu, "info"));
-            float aboutTop = rosterCard.sizeDelta.y + RosterY + 16f;
-            LayoutAbout(SlotsY - SlotGap - aboutTop);
-            aboutBox.anchoredPosition = new Vector2(ColX, -aboutTop);
+            float aboutH = Mathf.Max(180f, about.GetPreferredValues(about.text, 292f, 0f).y + 24f);
+            aboutBox.anchoredPosition = new Vector2(ColX, -(rosterCard.sizeDelta.y + RosterY + 16f));
+            aboutBox.sizeDelta = new Vector2(ColW, aboutH);
 
             // faction
             Ui.SetText(factionName, $"<cspace=0.1em>{Txt(menu, "factionName").ToUpperInvariant()}</cspace>");
@@ -1226,35 +1226,6 @@ namespace NOWT.UI
             Box(lk, "Top", 2.2f, 0.5f, 5.6f, 1.5f, Dim);
             tile.lockIcon = lk.gameObject;
             return tile;
-        }
-
-        private const float AboutFont = 17f, AboutMinFont = 12f, AboutTextW = 292f, AboutPadH = 24f, AboutMinH = 180f;
-        private static string aboutFor;
-        private static float aboutRoom = -1f;
-
-        /// <summary>
-        /// Sizes the description box for its text and the room above the loadout slots. It keeps its usual
-        /// height (at least AboutMinH) when that fits. A text too long for the room is drawn smaller, down to
-        /// AboutMinFont, and past that it is cut with an ellipsis, so it never runs over the slots.
-        /// Recomputed only when the text or the room changes.
-        /// </summary>
-        private static void LayoutAbout(float room)
-        {
-            if (about.text == aboutFor && Mathf.Abs(room - aboutRoom) < 0.5f) return;
-            aboutFor = about.text;
-            aboutRoom = room;
-            float size = AboutFont, need = 0f;
-            for (; size >= AboutMinFont; size -= 1f)
-            {
-                about.fontSize = size;
-                need = about.GetPreferredValues(about.text, AboutTextW, 0f).y + AboutPadH;
-                if (need <= room) break;
-            }
-            if (size < AboutMinFont) size = AboutMinFont;
-            about.fontSize = size;
-            about.overflowMode = need > room ? TextOverflowModes.Ellipsis : TextOverflowModes.Overflow;
-            float h = Mathf.Max(AboutMinH, need);
-            aboutBox.sizeDelta = new Vector2(ColW, Mathf.Max(0f, Mathf.Min(h, room)));
         }
 
         private static void BuildAbout(Transform t)

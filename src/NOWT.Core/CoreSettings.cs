@@ -5,8 +5,8 @@ namespace NOWT
     /// <summary>Settings shared by every module (BepInEx/config/nowt.core.cfg).</summary>
     internal class CoreSettings
     {
-        public ConfigEntry<bool> AllowInMultiplayer, DeferToUiPlus, FixBindConflicts, LimitHudWidth, GroundControlIntegration,
-            AceCombatReloadsIntegration, AcesHighIntegration, ShareHudWithUiPlus;
+        public ConfigEntry<bool> AllowInMultiplayer, DeferToUiPlus, FixBindConflicts, LimitHudWidth, GroundControlIntegration, AcesHighIntegration, AceCombatReloadsIntegration,
+            MouseFlightModule, LockOverhaulModule;
         public ConfigEntry<float> HudScale, MaxHudAspect;
 
         public CoreSettings(ConfigFile cfg)
@@ -35,17 +35,24 @@ namespace NOWT
 
             const string m = "3. Mod Compatibility";
             GroundControlIntegration = cfg.Bind(m, "Ground Control Integration", true,
-                "With Ground Control (RTS) installed: NOWT stands down in its Commander view (no mouse aim, HUD, Esc, map or camera handling) " +
-                "and leaves Ground Control's Toggle Commander key to it when a NOWT key is the same (F8 by default for both).");
+                "With Ground Control (RTS) installed: NOWT stands down in its Commander view (no mouse aim, HUD, Esc, map or camera handling), " +
+                "leaves its Toggle Commander key to it when a NOWT key is the same (F8 by default for both), and moves its CMD button off NOWT's hangar and spawn lists.");
             AceCombatReloadsIntegration = cfg.Bind(m, "Ace Combat Reloads Integration", true,
-                "With Ace Combat Reloads installed: NOWT's weapons panel shows each weapon's and countermeasure's reload reserve (\"12+24\") " +
-                "and a reload progress bar, which the mod otherwise draws only on the game's own HUD that NOWT replaces.");
-            ShareHudWithUiPlus = cfg.Bind(m, "Share HUD With UI Plus", false,
-                "With UI Plus installed and Defer To UI Plus on: instead of turning NOWT's HUD and screens off entirely, UI Plus styles the game's HUD and NOWT keeps " +
-                "only the parts ticked under '4. With UI Plus' in nowt.ui.cfg (by default its spawn and hangar screens). Hide whatever you keep from NOWT in UI Plus's layout editor so it isn't drawn twice.");
+                "With Ace Combat Reloads installed: NOWT's weapons and countermeasure line shows each reserve (\"12+24\") and RLD while one reloads, " +
+                "which the mod otherwise draws only on the game's own HUD that NOWT replaces.");
             AcesHighIntegration = cfg.Bind(m, "NO Aces High Integration", true,
                 "With NO Aces High installed: while its squadron health bars show along the bottom, NOWT's bottom panels (weapons, minimap, action log...) rise above them, " +
-                "and while its threat gauge shows at the top centre, NOWT's target camera moves below it. While its cinematic squadron intro has the camera, NOWT's HUD, crosshair and G effects stand down. NO Aces High's own settings are not changed.");
+                "and while its threat gauge shows at the top centre, NOWT's target camera moves below it. While its cinematic squadron intro has the camera, NOWT's HUD, crosshair and throttle readout stand down. " +
+                "Its plain threat gauge text stays on one line. NO Aces High's own settings are not changed.");
+
+            const string mo = "4. Modules";
+            MouseFlightModule = cfg.Bind(mo, "Mouse Flight", true,
+                "NOWT-MouseFlight: mouse aim, the wheel throttle and afterburner key, hold-to-zoom, free look and the crosshair. " +
+                "Off: the module does nothing and the game's own controls work as unmodded (for flight sticks). " +
+                "Changes apply straight away in menus, or once you leave your aircraft. No restart needed.");
+            LockOverhaulModule = cfg.Bind(mo, "Lock Overhaul", true,
+                "NOWT-LockOverhaul: missiles need a lock before they fire, flares and ground cover, and the radar lock warning. " +
+                "Off: the game's own missile firing. Changes apply straight away in menus, or once you leave your aircraft. No restart needed.");
         }
     }
 }

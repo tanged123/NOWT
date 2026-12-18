@@ -97,7 +97,6 @@ namespace NOWT.UI
         private static readonly List<GroupData> groupData = new List<GroupData>();
         private static readonly List<MissionTag> filterTags = new List<MissionTag>();
         private static readonly HashSet<string> onTags = new HashSet<string>();
-        private static MapLoader mapLoader;
         private static int groupIndex = -1;
         private static string query = "";
         private static bool needScan, dirty;
@@ -107,23 +106,15 @@ namespace NOWT.UI
 
         private static string Id(MissionKey k) => (k.Group?.Name ?? "") + "|" + k.Key;
 
-        private static MapLoader FindMapLoader()
-        {
-            if (mapLoader != null) return mapLoader;
-            try { mapLoader = Traverse.Create(NetworkManagerNuclearOption.i).Field("mapLoader").GetValue<MapLoader>(); } catch { }
-            if (mapLoader == null) mapLoader = Resources.FindObjectsOfTypeAll<MapLoader>().FirstOrDefault();
-            return mapLoader;
-        }
+        private static MapLoader FindMapLoader() => GameScenes.Loader;
 
         /// <summary>Read every group again, as the game does on each group change: new user folders and Workshop subscriptions show up.</summary>
         private static void Scan()
         {
             needScan = false;
-            loadErrors.Clear(); // a mission fixed on disk or updated through the Workshop gets checked again
-            loadChecked = false;
             MissionGroup.Init();
             MapLoader ml = FindMapLoader();
-            if (ml != null) MissionTag.SetupMapTags(ml); // the game's map tags join the filter list (it does this in MissionSelectPanel.Awake)
+            if (ml != null) MissionTag.SetupMapTags(); // the game's map tags join the filter list (it does this in MissionSelectPanel.Awake)
 
             var cache = new Dictionary<string, Entry>();
             groupData.Clear();
@@ -167,7 +158,7 @@ namespace NOWT.UI
         private static Entry Read(MissionKey k, MapLoader ml)
         {
             if (!MissionSaveLoad.QuickLoadOne(k, out MissionQuickLoad q, out string _)) return null;
-            try { MissionTag.AddAutoTags(q, ml); }
+            try { MissionTag.AddAutoTags(q); }
             catch (Exception e) { Plugin.Log.LogInfo($"Missions: auto tags failed for {k}: {e.Message}"); }
             List<MissionTag> tags = q.missionSettings?.Tags ?? new List<MissionTag>();
             var en = new Entry
@@ -807,12 +798,12 @@ namespace NOWT.UI
             if (handStep == 1) // Start pressed: hold the curtain until the mission's map is loading in
             {
                 bool net = NetworkManagerNuclearOption.i != null && (NetworkManagerNuclearOption.i.Server.Active || NetworkManagerNuclearOption.i.Client.Active);
-                if (scene != MapLoader.MissionsMenu && scene != MapLoader.MainMenu) { handKey = null; return; }
+                if (scene != GameScenes.MissionsMenu && scene != GameScenes.MainMenu) { handKey = null; return; }
                 if (!net && now - startedHostAt > 4f) { Plugin.Log.LogWarning("Missions: the mission did not start"); handKey = null; }
                 return;
             }
 
-            if (scene != MapLoader.MissionsMenu) return;
+            if (scene != GameScenes.MissionsMenu) return;
             MissionPicker picker = SceneSingleton<MissionPicker>.i;
             if (picker == null || !picker.isActiveAndEnabled) return;
             if (pickerSince < 0f) { pickerSince = now; return; }

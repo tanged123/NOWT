@@ -4,5 +4,12 @@
     <!-- Settings › Social: block lists (Steam IDs) and the text to speech test. -->
     <Reference Include="com.rlabrecque.steamworks.net"><HintPath>$(ManagedDir)com.rlabrecque.steamworks.net.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UniTask"><HintPath>$(ManagedDir)UniTask.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.JSONSerializeModule"><HintPath>$(ManagedDir)UnityEngine.JSONSerializeModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.TextCoreFontEngineModule"><HintPath>$(ManagedDir)UnityEngine.TextCoreFontEngineModule.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Sortie fonts (SIL Open Font License 1.1, licences beside them), written to BepInEx/cache at run time. -->
+    <EmbeddedResource Include="Fonts\*.ttf" LogicalName="NOWT.UI.Fonts.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Fonts\*.txt" LogicalName="NOWT.UI.Fonts.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

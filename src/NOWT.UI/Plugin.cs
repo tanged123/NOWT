@@ -14,7 +14,6 @@ namespace NOWT.UI
     [BepInPlugin(Guid, Name, NowtCore.Version)]
     [BepInDependency(NowtCore.Guid)]
     [BepInDependency(ModCompat.UiPlus.Guid, BepInDependency.DependencyFlags.SoftDependency)] // load after UI Plus when present
-    [BepInDependency(AcesHighCompat.Guid, BepInDependency.DependencyFlags.SoftDependency)] // after NO Aces High, so its radio and HUD patches find it
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nowt.ui";
@@ -38,11 +37,11 @@ namespace NOWT.UI
             Bridge.HudVisible = () => HudRoot.Visible;
             Bridge.HeliNoseShown = () => HudRoot.Visible && HeliHud.Active;
             Bridge.HeliNoseReach = HeliHud.ReachToward;
-            Bridge.CantFire = () => HudRoot.Visible && HudShare.Runs(Cfg.KeepWeapons) && RangeBar.CantFire;
+            Bridge.CantFire = () => HudRoot.Visible && RangeBar.CantFire;
             Bridge.SpawnScreenBlocksMapDrag = () => SpawnScreen.BlocksMapDrag;
 
             BindFixer.Register(Name, Config, Keys, null,
-                Cfg.ObjectiveMarkersKey, Cfg.MinimapZoomKey, Cfg.NewHud, Cfg.HudMinimapV2, Cfg.MissileCamKey, Cfg.HudMissileCam);
+                Cfg.ObjectiveMarkersKey, Cfg.MinimapZoomKey, Cfg.NewHud, Cfg.HudMinimapV2);
 
             Hooks.OnUpdate(Name, 0, HotkeysTick);
             Hooks.OnLateUpdate("HUD after-camera flush", 0, AfterCamera.Flush); // game HUD passes held back until the camera has moved
@@ -67,7 +66,6 @@ namespace NOWT.UI
         {
             yield return Cfg.ObjectiveMarkersKey.Value;
             if (Cfg.NewHud.Value && Cfg.HudMinimapV2.Value) yield return Cfg.MinimapZoomKey.Value;
-            if (Cfg.NewHud.Value && Cfg.HudMissileCam.Value) yield return Cfg.MissileCamKey.Value;
         }
 
         /// <summary>Hotkeys. Not named Update: Unity would also call that on this MonoBehaviour.</summary>
@@ -76,7 +74,7 @@ namespace NOWT.UI
             var cfg = Cfg;
             if (cfg.HudDumpKey.Value != KeyCode.None && Input.GetKeyDown(cfg.HudDumpKey.Value) && !SettingsScreen.IsOpen) CornerDump.Run();
             if (cfg.ObjectiveMarkersKey.Value != KeyCode.None && Input.GetKeyDown(cfg.ObjectiveMarkersKey.Value)
-                && !Cursor.visible && !GroundControlCompat.CommanderActive && (GameManager.gameState == GameState.SinglePlayer || GameManager.gameState == GameState.Multiplayer))
+                && !Cursor.visible && !ModCompat.GroundControl.CommanderActive && (GameManager.gameState == GameState.SinglePlayer || GameManager.gameState == GameState.Multiplayer))
             {
                 cfg.ShowObjectiveMarkers.Value = !cfg.ShowObjectiveMarkers.Value;
                 string msg = cfg.ShowObjectiveMarkers.Value ? "Objective markers on" : "Objective markers off";

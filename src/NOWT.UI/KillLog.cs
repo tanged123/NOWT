@@ -8,10 +8,9 @@ using UnityEngine;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Kill feed (docs/hud-layout.md, zone L2): replaces the game's top-left kill feed while the new HUD shows.
-    /// Plain text on the world under the flight data panel, left-aligned, newest on top, fading out after a
-    /// few seconds. Names keep the game's case: your side in light blue, others in peach; the words between
-    /// them are off-white (amber when you made the kill, orange when you were the one killed).
+    /// Kill feed in style B (board "Flight HUD · B Collimated"): replaces the game's top-left kill feed while the
+    /// new HUD shows. Top-left at (32, 32), 15px lines, newest on top, fading out after a few seconds. One colour:
+    /// names in capitals, the words between them fainter; lines without you in them at 60%.
     /// Everything the game sends to its kill feed (kills, captures, repairs) shows here, filtered by
     /// the game's own kill feed settings.
     /// </summary>
@@ -28,13 +27,11 @@ namespace NOWT.UI
         {
             public RectTransform rt;
             public CanvasGroup group;
-            public SlantCard card;
             public TextMeshProUGUI text;
         }
 
         private const int Max = 7;
-        private const float Life = 8f, Fade = 1f, H = 26f, Gap = 2f;
-        private static readonly Color Blue = Ui.HudGauge, Other = Ui.HudPeach;
+        private const float Life = 8f, Fade = 1f, H = 25.5f, Gap = 0f; // 15px at line-height 1.7
         private static readonly float[] StackFade = { 1f, 1f, 1f, 0.92f, 0.8f, 0.65f, 0.5f };
         private static readonly Regex ColorTag = new Regex(@"<color=#?([0-9A-Fa-f]{6,8})>(.*?)</color>");
 
@@ -44,19 +41,7 @@ namespace NOWT.UI
         private readonly RectTransform root;
         private readonly List<Row> rows = new List<Row>();
 
-        public KillLog(Transform parent) : this(parent, new Vector2(32, -(32 + FlightDataPanel.H + 16))) { }
-
-        /// <summary>
-        /// Top edge in reference px below the screen top: under the flight block (Corners), or with the centre tapes
-        /// at the margin, under any radio subtitles in the corner (docs/hud-layout.md, zone L2).
-        /// </summary>
-        public void Follow(bool centreLayout, float commsHeight)
-        {
-            float top = centreLayout ? 32f + (commsHeight > 0f ? commsHeight + 16f : 0f) : 32f + FlightDataPanel.H + 16f;
-            Vector2 want = new Vector2(32f, -top);
-            if ((root.anchoredPosition - want).sqrMagnitude > 0.01f)
-                root.anchoredPosition = Vector2.Lerp(root.anchoredPosition, want, 1f - Mathf.Exp(-12f * Time.unscaledDeltaTime));
-        }
+        public KillLog(Transform parent) : this(parent, new Vector2(32, -32)) { }
 
         /// <summary>topLeft: offset from the screen's top-left corner (the spawn screen puts it at the top).</summary>
         public KillLog(Transform parent, Vector2 topLeft)
@@ -73,34 +58,27 @@ namespace NOWT.UI
         internal static void Add(string message, bool youKiller, bool youVictim)
         {
             if (string.IsNullOrEmpty(message)) return;
-            string friendly = FriendlyHex();
-            string verbHex = Ui.Hex(youKiller ? Ui.HudCaution : youVictim ? Ui.Orange : Ui.HudPaper);
-
             var sb = new StringBuilder();
             int last = 0;
             foreach (Match m in ColorTag.Matches(message))
             {
-                Plain(sb, message.Substring(last, m.Index - last), verbHex);
-                string hex = m.Groups[1].Value.ToUpperInvariant();
-                Color c;
-                if (friendly != null) c = hex.StartsWith(friendly.Substring(0, 6)) ? Blue : Other;
-                else if (!ColorUtility.TryParseHtmlString("#" + hex, out c)) c = Ui.HudPaper;
-                sb.Append($"<color={Ui.Hex(c)}>{StripTags(m.Groups[2].Value)}</color>");
+                Plain(sb, message.Substring(last, m.Index - last));
+                sb.Append("<noparse>").Append(StripTags(m.Groups[2].Value).ToUpperInvariant()).Append("</noparse>");
                 last = m.Index + m.Length;
             }
-            Plain(sb, message.Substring(last), verbHex);
+            Plain(sb, message.Substring(last));
 
             entries.Insert(0, new Entry { text = sb.ToString().Trim(), youKiller = youKiller, youVictim = youVictim, time = Time.time });
             while (entries.Count > Max) entries.RemoveAt(entries.Count - 1);
             dirty = true;
         }
 
-        /// <summary>Text between unit names ("shot down", "was rescued by"), as the game wrote it.</summary>
-        private static void Plain(StringBuilder sb, string s, string hex)
+        /// <summary>Text between unit names ("shot down", "was rescued by"), fainter.</summary>
+        private static void Plain(StringBuilder sb, string s)
         {
             s = StripTags(s).Trim();
             if (s.Length == 0) { sb.Append(' '); return; }
-            sb.Append($" <color={hex}>{s}</color> ");
+            sb.Append(" <alpha=#8C><noparse>").Append(s.ToUpperInvariant()).Append("</noparse><alpha=#FF> ");
         }
 
         private static string StripTags(string s) => Regex.Replace(s, "<[^>]*>", "");
@@ -134,15 +112,9 @@ namespace NOWT.UI
             r.rt = Ui.Place(Ui.Rect("Row" + i, root), new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(100, H));
             r.group = r.rt.gameObject.AddComponent<CanvasGroup>();
             r.group.blocksRaycasts = false;
-            r.card = Ui.Slant(r.rt, "Card", Color.clear, Color.clear, 0f);
-            r.card.Slant = 0f; // straight rows (design: no tilt)
-            Ui.Fill(r.card.rectTransform);
-            r.text = Ui.Label(r.card.rectTransform, "Text", 18, Ui.HudPaper, TextAlignmentOptions.MidlineLeft, bold: true);
-            r.text.overflowMode = TextOverflowModes.Overflow;
+            r.text = HudB.Label(r.rt, "Text", 15, TextAlignmentOptions.MidlineLeft);
             r.text.richText = true;
-            Ui.Fill(r.text.rectTransform, 0, 2, 0, 0);
-            Ui.OutlineOutside(r.text, 0.2f);
-            Ui.DropShadow(r.text);
+            Ui.Fill(r.text.rectTransform);
             return r;
         }
 
@@ -157,7 +129,8 @@ namespace NOWT.UI
             for (int i = 0; i < entries.Count && i < rows.Count; i++)
             {
                 float fade = Mathf.Clamp01((Life - (now - entries[i].time)) / Fade);
-                rows[i].group.alpha = fade * StackFade[Mathf.Min(i, StackFade.Length - 1)];
+                bool you = entries[i].youKiller || entries[i].youVictim;
+                rows[i].group.alpha = fade * StackFade[Mathf.Min(i, StackFade.Length - 1)] * (you ? 1f : 0.6f);
             }
         }
 
@@ -171,9 +144,6 @@ namespace NOWT.UI
                 Row r = rows[i];
                 Entry e = entries[i];
                 if (!r.rt.gameObject.activeSelf) r.rt.gameObject.SetActive(true);
-                // text only, no frame (design 2026-12-04); the shadow keeps it readable
-                r.card.color = Color.clear;
-                r.card.Edge = Color.clear;
                 r.text.text = e.text;
                 float w = r.text.GetPreferredValues(e.text).x + 8f;
                 r.rt.sizeDelta = new Vector2(w, H);
@@ -204,10 +174,14 @@ namespace NOWT.UI
     }
 
     /// <summary>Notes whether the local player is the killer or the victim of the kill being reported.</summary>
-    [HarmonyPatch(typeof(MessageManager), "UserCode_RpcKillMessage_635947223")]
+    [HarmonyPatch]
     internal static class KillRpcContext
     {
         internal static bool YouKiller, YouVictim;
+
+        private static System.Reflection.MethodBase TargetMethod() => MirageRpc.UserCode(typeof(MessageManager), "RpcKillMessage");
+
+        private static bool Prepare() => TargetMethod() != null;
 
         private static void Prefix(PersistentID killerID, PersistentID killedID)
         {

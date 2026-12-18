@@ -6,11 +6,11 @@ using UnityEngine;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Style C hit and kill notifications, stacked at the top centre of the screen, newest on top.
-    /// Text only, no frames (design 2026-12-04): white with a soft drop shadow; kills are the largest.
-    ///  - HIT (your gun hits; repeats on the same target stack as "x3"),
+    /// Hit and kill notifications in style B (board "Flight HUD · B Collimated"): 16px lines right of the sight
+    /// at (1247, 518), newest on top, older lines fainter.
+    ///  - HIT (your gun hits; repeats on the same target stack as "HIT x3"),
     ///  - CRITICAL HIT (a part breaks off a target you just hit; shows the part),
-    ///  - AIRCRAFT DESTROYED / TARGET DESTROYED (the game's kill credit, with the cash reward),
+    ///  - DESTROYED (inverse) with the target and the cash reward (the game's kill credit),
     ///  - other rewards the game pays for (recon, jamming, resupply ...), with their cash.
     /// The game's own kill text is hidden while this shows; its sounds still play.
     /// </summary>
@@ -31,12 +31,13 @@ namespace NOWT.UI
         {
             public RectTransform rt;
             public CanvasGroup group;
-            public TrapCard card, cashCard;
-            public TextMeshProUGUI text, cashText;
+            public HudB.Tag title;
+            public TextMeshProUGUI rest;
         }
 
         private const int Max = 4;
-        private const float Life = 4.5f, Fade = 1f, Gap = 4f;
+        private const float Life = 4.5f, Fade = 1f;
+        private const float X = 1247, Y = 518, W = 360, Size = 16, LineH = 27.2f; // 16px at line-height 1.7
         private static readonly List<Entry> entries = new List<Entry>();
         private static bool dirty;
 
@@ -45,14 +46,13 @@ namespace NOWT.UI
 
         public KillFeed(Transform parent)
         {
-            // Right of the crosshair, rows pinned left (design: text left edge at 1087, first row 496 down).
-            // Pinned to the centre so it stays beside the crosshair on any screen shape.
-            root = Ui.PlaceDesign(Ui.Rect("KillFeed", parent), new Vector2(0.5f, 0.5f), new Vector2(0, 1), 1087, 496, 900, 200);
+            // Right of the sight, rows pinned left. Pinned to the centre so it stays beside the sight on any screen width.
+            root = HudB.ScreenBox(parent, "KillFeed", X, Y, W, Max * LineH, anchorX: 0.5f);
         }
 
         // ---------- events ----------
 
-        internal static bool Enabled => Plugin.Cfg.HudKillFeed.Value && HudRoot.Visible && HudShare.Runs(Plugin.Cfg.KeepFeeds);
+        internal static bool Enabled => Plugin.Cfg.HudKillFeed.Value && HudRoot.Visible;
 
         public static void OnHit(Unit unit)
         {
@@ -87,7 +87,7 @@ namespace NOWT.UI
                 Add(new Entry
                 {
                     kind = air ? Kind.Kill : Kind.Ground,
-                    title = air ? "AIRCRAFT DESTROYED" : "TARGET DESTROYED",
+                    title = "DESTROYED",
                     target = (name ?? "").ToUpperInvariant(),
                     cash = cash,
                     unit = killed.unit
@@ -120,40 +120,16 @@ namespace NOWT.UI
 
         // ---------- drawing ----------
 
-        private static void Style(Kind k, out Color bg, out Color edge, out Color fg, out Color sub, out float size, out float h)
-        {
-            switch (k)
-            {
-                case Kind.Kill: size = 19; h = 31; break;
-                case Kind.Ground: size = 16; h = 28; break;
-                case Kind.Crit: size = 15; h = 25; break;
-                default: size = 12.5f; h = 21; break;
-            }
-            bg = edge = Color.clear;
-            fg = Color.white;
-            sub = Color.white;
-        }
-
         private Row MakeRow(int i)
         {
             var r = new Row();
-            r.rt = Ui.Place(Ui.Rect("Row" + i, root), new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(100, 30));
+            r.rt = HudB.Box(root, "Row" + i, 0, 0, W, LineH);
             r.group = r.rt.gameObject.AddComponent<CanvasGroup>();
             r.group.blocksRaycasts = false;
-            r.card = Ui.Trap(r.rt, "Card", Color.clear, Color.clear, 0f);
-            r.text = Ui.Label(r.card.rectTransform, "Text", 15, Ui.CText, TextAlignmentOptions.MidlineLeft, bold: true);
-            r.text.overflowMode = TextOverflowModes.Overflow;
-            Ui.Fill(r.text.rectTransform, 0, 2, 0, 0);
-            Ui.OutlineOutside(r.text, 0.2f);
-            Ui.Smooth(r.text);
-            Ui.DropShadow(r.text);
-            r.cashCard = Ui.Trap(r.rt, "Cash", Color.clear, Color.clear, 0f);
-            r.cashText = Ui.Label(r.cashCard.rectTransform, "Text", 13, Color.white, TextAlignmentOptions.Midline, bold: true);
-            r.cashText.overflowMode = TextOverflowModes.Overflow;
-            Ui.Fill(r.cashText.rectTransform, 0, 2, 0, 0);
-            Ui.OutlineOutside(r.cashText, 0.2f);
-            Ui.Smooth(r.cashText);
-            Ui.DropShadow(r.cashText);
+            r.title = new HudB.Tag(r.rt, "Title", Size, TextAlignmentOptions.Midline);
+            HudB.At(r.title.Rect, -6, 1, 10, LineH - 2);
+            r.rest = HudB.LabelAt(r.rt, "Rest", Size, 0, 0, W, TextAlignmentOptions.MidlineLeft);
+            r.rest.rectTransform.sizeDelta = new Vector2(W, LineH);
             return r;
         }
 
@@ -169,7 +145,7 @@ namespace NOWT.UI
             {
                 float age = now - entries[i].time;
                 float fade = Mathf.Clamp01((Life - age) / Fade);
-                float stackFade = i == 0 ? 1f : i == 1 ? 0.92f : i == 2 ? 0.8f : 0.6f;
+                float stackFade = i == 0 ? 1f : i == 1 ? 0.9f : i == 2 ? 0.75f : 0.6f;
                 rows[i].group.alpha = fade * stackFade;
             }
         }
@@ -177,41 +153,20 @@ namespace NOWT.UI
         private void Rebuild()
         {
             dirty = false;
-            float y = 0f;
             for (int i = 0; i < entries.Count; i++)
             {
                 if (i >= rows.Count) rows.Add(MakeRow(i));
                 Row r = rows[i];
                 Entry e = entries[i];
                 if (!r.rt.gameObject.activeSelf) r.rt.gameObject.SetActive(true);
-                Style(e.kind, out Color bg, out Color edge, out Color fg, out Color sub, out float size, out float h);
+                r.rt.anchoredPosition = new Vector2(0, -i * LineH);
 
-                r.card.color = bg;
-                r.card.Edge = edge;
-                r.text.color = fg;
-                r.text.fontSize = size;
-                string text = string.IsNullOrEmpty(e.target)
-                    ? e.title
-                    : $"{e.title}  <size={Mathf.Max(13f, size * 0.68f):0.#}><color={Ui.Hex(sub)}>{e.target}</color></size>";
-                r.text.text = text;
-                float tw = r.text.GetPreferredValues(text).x + 12f;
-
-                bool hasCash = !string.IsNullOrEmpty(e.cash);
-                float cw = 0f;
-                r.cashCard.gameObject.SetActive(hasCash);
-                if (hasCash)
-                {
-                    r.cashText.text = e.cash;
-                    cw = r.cashText.GetPreferredValues(e.cash).x + 8f;
-                }
-
-
-                float total = tw + (hasCash ? 3f + cw : 0f);
-                r.rt.sizeDelta = new Vector2(total, h);
-                r.rt.anchoredPosition = new Vector2(0, -y);
-                Ui.Place(r.card.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(tw, h));
-                if (hasCash) Ui.Place(r.cashCard.rectTransform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), Vector2.zero, new Vector2(cw, h));
-                y += h + Gap;
+                bool kill = e.kind == Kind.Kill || e.kind == Kind.Ground;
+                float tw = r.title.Set(e.title, kill);
+                string rest = e.target;
+                if (!string.IsNullOrEmpty(e.cash)) rest = string.IsNullOrEmpty(rest) ? e.cash : rest + " " + e.cash;
+                Ui.SetText(r.rest, rest);
+                r.rest.rectTransform.anchoredPosition = new Vector2(kill ? tw + 4f : tw - 12f + 9.6f, 0f); // after the block, or one space after the text
             }
             for (int i = entries.Count; i < rows.Count; i++)
                 if (rows[i].rt.gameObject.activeSelf) rows[i].rt.gameObject.SetActive(false);
@@ -243,14 +198,24 @@ namespace NOWT.UI
     }
 
     /// <summary>A part breaking off a unit you hit in the last 2 s counts as a critical hit.</summary>
-    [HarmonyPatch(typeof(UnitPart), nameof(UnitPart.Detach))]
+    // 0.35: parts break off through UnitPart.Break (AeroPart/ShipPart overrides call base), which
+    // returns early for a part that already broke; __state skips those repeat calls.
+    [HarmonyPatch(typeof(UnitPart), nameof(UnitPart.Break))]
     internal static class PartDetachPatch
     {
-        private static void Postfix(UnitPart __instance)
+        // UnitPart.attachInfo and its struct type are protected: read AttachInfo.Broken by reflection.
+        private static readonly System.Reflection.FieldInfo AttachF = AccessTools.Field(typeof(UnitPart), "attachInfo");
+        private static readonly System.Reflection.FieldInfo BrokenF = AttachF == null ? null : AccessTools.Field(AttachF.FieldType, "Broken");
+
+        private static bool Broken(UnitPart p) => BrokenF != null && p != null && (bool)BrokenF.GetValue(AttachF.GetValue(p));
+
+        private static void Prefix(UnitPart __instance, out bool __state) => __state = Broken(__instance);
+
+        private static void Postfix(UnitPart __instance, bool __state)
         {
-            if (!KillFeed.Enabled || __instance == null) return;
+            if (!KillFeed.Enabled || __instance == null || __state || !Broken(__instance)) return;
             Unit u = __instance.parentUnit;
-            if (u == null || u != TargetCamPanel.LastHitUnit || Time.time - TargetCamPanel.LastHitTime > 2f) return;
+            if (u == null || u != HitNotes.LastHitUnit || Time.time - HitNotes.LastHitTime > 2f) return;
             KillFeed.OnCrit(u, KillFeed.PartName(__instance.name));
         }
     }

@@ -233,20 +233,6 @@ namespace NOWT.UI
                 NowtSlider(NowtCfg.Core, "2. HUD Layout", "HUD Scale", HudLayoutMath.MinHudScale, HudLayoutMath.MaxHudScale, 0.05f, 2, "x", "HUD scale", "Size of the NOWT HUD. 1 = as designed."),
                 NowtToggle(NowtCfg.Core, "2. HUD Layout", "Limit HUD Width", "Limit HUD width", "Ultrawide: keep the HUD in a centred area instead of spreading to the screen edges."),
                 NowtSlider(NowtCfg.Core, "2. HUD Layout", "Max HUD Aspect", HudLayoutMath.RefAspect, 4f, 0.05f, 2, ":1", "Max HUD width", "Widest HUD shape when the width is limited: 1.78 = 16:9, 2.39 = 21:9, 3.56 = 32:9."));
-            string ui = Plugin.Guid, w = "4. With UI Plus";
-            AddGroup(list, "NOWT HUD Style", "NOWT's HUD, the game's own (vanilla), or shared with UI Plus",
-                NowtToggle(ui, "1. HUD", "New HUD", "NOWT HUD", "Off: the game's own HUD (vanilla look). Mouse aim's crosshair stays either way."),
-                NowtToggle(NowtCfg.Core, "3. Mod Compatibility", "Share HUD With UI Plus", "Share HUD with UI Plus", "With UI Plus installed: UI Plus styles the HUD and NOWT keeps the parts ticked below."),
-                NowtToggle(ui, w, "Keep Spawn Screen", "Keep NOWT spawn screen", "While sharing with UI Plus."),
-                NowtToggle(ui, w, "Keep Hangar Screen", "Keep NOWT hangar screen", "While sharing with UI Plus."),
-                NowtToggle(ui, w, "Keep Flight Data", "Keep NOWT flight data", "Speed / altitude cards, throttle, gear, nozzle, brake, capacitor."),
-                NowtToggle(ui, w, "Keep Weapons Panel", "Keep NOWT weapons panel", "Weapons, countermeasures, range bar, laser and bomb sights."),
-                NowtToggle(ui, w, "Keep Minimap", "Keep NOWT minimap", "While sharing with UI Plus."),
-                NowtToggle(ui, w, "Keep Target Camera", "Keep NOWT target camera", "While sharing with UI Plus."),
-                NowtToggle(ui, w, "Keep Missile Camera", "Keep NOWT missile camera", "While sharing with UI Plus."),
-                NowtToggle(ui, w, "Keep Kill Feed And Messages", "Keep NOWT kill feed", "Kill feed, action log, funds, messages."),
-                NowtToggle(ui, w, "Keep Missile Radar", "Keep NOWT missile radar", "While sharing with UI Plus."),
-                NowtToggle(ui, w, "Keep Objective Markers", "Keep NOWT objective markers", "While sharing with UI Plus."));
 
             float hudT = R("HUDTextSizeSlider", 20, 60, out float hudT1);
             float hmdT = R("HMDTextSizeSlider", 20, 60, out float hmdT1);
@@ -266,14 +252,17 @@ namespace NOWT.UI
             float sd = R("HMDSideDistSlider", 100, 960, out float sd1);
             float sa = R("HMDSideAngleSlider", 0, 90, out float sa1);
             float th = R("HMDTopHeightSlider", -540, 540, out float th1);
-            float hd = R("HMDHideDistSlider", 0.2f, 1f, out float hd1);
+            // 0.35 replaced "Distance to hide HMD" with these two angles (HUDSettings)
+            float ba = R("HMDBearingAngleSlider", 0f, 45f, out float ba1);
+            float da = R("HMDDockThresholdSlider", 0f, 30f, out float da1);
             AddGroup(list, "HMD", "The helmet display's layout",
                 PF("HMDWidth", 1920f, w0, Mathf.Max(w0 + 10, aspect * 1080f), 10f, v => $"{v:F0}px", "Width", "How wide the helmet display is.", after),
                 PF("HMDHeight", 1080f, h0, 1080f, 10f, v => $"{v:F0}px", "Height", "How tall the helmet display is.", after),
                 PF("HMDSideDist", 350f, sd, sd1, 5f, v => $"{v:F0}px", "Side panels position", "How far out the side panels sit. At most half the width.", after),
                 new PrefOpt { Key = "HMDSideAngle", Def = 45f, Min = sa, Max = sa1, Step = 1f, Fmt = v => $"{v:F0}°", Label = "Side panels angle", Desc = "How far the side panels turn in.", Kind = Kind.Slider, After = after, Indent = true },
                 PF("HMDTopHeight", 300f, th, th1, 5f, v => $"{v:F0}px", "Top panel position", "How high the top panel sits.", after),
-                PF("HMDHideDist", 0.33f, Mathf.Max(0.2f, hd), hd1, 0.01f, v => $"{v * 100f:F0}%", "Distance to hide HMD", "Looking this close to the HUD hides the helmet display.", after));
+                PF("HMDBearingAngle", 24f, ba, ba1, 1f, v => $"{v:F0}°", "HMD hide angle", "Looking this close to the nose hides the helmet display's centre.", after),
+                PF("HMDDockAngle", 12f, da, da1, 1f, v => $"{v:F0}°", "HMD dock angle", "Markers this close to the HUD snap onto it.", after));
         }
 
         private static void HudAfter()
@@ -311,10 +300,8 @@ namespace NOWT.UI
                 PB("SteamRichPresenceEnabled", true, "Steam rich presence", "Show your mission and server on Steam.", names),
                 PB("DiscordRichPresenceEnabled", true, "Discord rich presence", "Show your mission and server on Discord.", names));
             string[] scope = DropLabels(m, "playerIndexDisplayDropdown", "Off", "In Chat & Leaderboard", "Everywhere");
-            string[] scope2 = DropLabels(m, "serverTagDisplayDropdown", "Off", "In Chat & Leaderboard", "Everywhere");
             AddGroup(list, "Player Names", "How other players' names show",
-                PS("PlayerIndexDisplay", 0, scope, "Show player index", "The number before each name.", names),
-                PS("ServerTagDisplay", 0, scope2, "Show server tag", "The server's tag on each name.", names));
+                PS("PlayerIndexDisplay", 0, scope, "Show player index", "The number before each name.", names)); // 0.35 dropped the server tag option
 
             AllowBanListTabs tabs = Comp<AllowBanListTabs>(prefab);
             BlockGroup(list, "Muted", Field<string>(tabs, "muteDescription"), () => (GameManager.MutedList, null));

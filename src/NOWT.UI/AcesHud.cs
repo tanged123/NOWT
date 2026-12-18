@@ -182,6 +182,9 @@ namespace NOWT.UI
             Vector2 mid = new Vector2(0.5f, 0.5f);
 
             gauge = Ui.Place(Ui.Rect("Gauge", holder), Vector2.zero, mid, Vector2.zero, new Vector2(GaugeW, 30f));
+            Image card = Ui.Image(gauge, "Card", Ui.CCard);
+            Ui.Fill(card.rectTransform);
+            Ui.Border(card.rectTransform, Ui.CEdge, 1f);
             gaugeKey = Ui.Label(gauge, "Key", 11, Ui.CDim, TextAlignmentOptions.MidlineLeft, bold: true);
             gaugeKey.overflowMode = TextOverflowModes.Overflow;
             gaugeText = Ui.Label(gauge, "Text", 14, Ui.CText, TextAlignmentOptions.MidlineLeft, bold: true);
@@ -288,9 +291,9 @@ namespace NOWT.UI
         private static (RectTransform, Image) MakeBar(RectTransform parent)
         {
             RectTransform slot = Ui.Rect("Ace", parent);
-            Image outline = Ui.Image(slot, "Outline", new Color(0.04f, 0.05f, 0.06f, 0.45f));
+            Image outline = Ui.Image(slot, "Outline", new Color(0.04f, 0.05f, 0.06f, 0.8f));
             Ui.Fill(outline.rectTransform, -1, -1, -1, -1);
-            Image track = Ui.Image(slot, "Track", new Color(1f, 1f, 1f, 0.15f));
+            Image track = Ui.Image(slot, "Track", Ui.CCard);
             Ui.Fill(track.rectTransform);
             Image fill = Ui.Image(slot, "Fill", Ui.Orange);
             Ui.Fill(fill.rectTransform);

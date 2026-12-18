@@ -21,7 +21,7 @@ namespace NOWT.LockOverhaul
         internal static ManualLogSource Log;
         internal static Settings Cfg;
 
-        internal static bool AllowedHere() => NowtCore.AllowedHere();
+        internal static bool AllowedHere() => NowtCore.LockOverhaul.On && NowtCore.AllowedHere();
 
         private void Awake()
         {
@@ -42,8 +42,8 @@ namespace NOWT.LockOverhaul
 
         private static System.Collections.Generic.IEnumerable<UnityEngine.KeyCode> Keys()
         {
-            if (Cfg.Enabled.Value && Cfg.NarrowKey.Value != UnityEngine.KeyCode.None) yield return Cfg.NarrowKey.Value;
-            if (Cfg.ToggleKey.Value != UnityEngine.KeyCode.None) yield return Cfg.ToggleKey.Value; // works while off too
+            if (NowtCore.LockOverhaul.On && Cfg.Enabled.Value && Cfg.NarrowKey.Value != UnityEngine.KeyCode.None) yield return Cfg.NarrowKey.Value;
+            if (NowtCore.LockOverhaul.On && Cfg.ToggleKey.Value != UnityEngine.KeyCode.None) yield return Cfg.ToggleKey.Value; // works while off too
         }
     }
 }

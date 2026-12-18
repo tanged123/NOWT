@@ -119,7 +119,8 @@ namespace NOWT.MouseFlight
                     // Orbit view would bounce straight back here, so "Center" re-centres the aim instead.
                     MouseAim.Activate(aircraft, MouseAim.ViewMode.Chase, resetAim: true);
                 }
-                else if (GameManager.playerInput.GetButtonTimedPressUp("Switch View", 0f, PlayerSettings.clickDelay))
+                // A tap switches view; holding 1 s opens the game's camera menu (CameraStateManager, 0.35).
+                else if (GameManager.playerInput.GetButtonTimedPressUp("Switch View", 0f, 1f))
                 {
                     cam.SwitchState(cam.TVState);
                 }

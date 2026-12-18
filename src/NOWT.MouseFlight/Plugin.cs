@@ -21,7 +21,10 @@ namespace NOWT.MouseFlight
         internal static ManualLogSource Log;
         internal static Settings Cfg;
 
-        internal static bool AllowedHere() => NowtCore.AllowedHere();
+        /// <summary>False while the module is switched off on the Mods tab.</summary>
+        internal static bool On => NowtCore.MouseFlight.On;
+
+        internal static bool AllowedHere() => On && NowtCore.AllowedHere();
 
         /// <summary>
         /// 0.27 replaced the "Mouse Wheel Throttle" on/off with the Throttle Up / Down binds, which default to the
@@ -56,10 +59,10 @@ namespace NOWT.MouseFlight
 
             Hooks.OnUpdate(Name, 0, HotkeysTick);
             Hooks.OnUpdate("Wheel throttle", 1, WheelThrottle.ReadWheel);
-            Hooks.OnUpdate("Aircraft survey", 2, AircraftSurvey.Tick);
-            Hooks.OnUpdate("Start in chase view", 3, SpawnViewPatch.Tick);
+            Hooks.OnUpdate("Aircraft survey", 2, () => { if (On) AircraftSurvey.Tick(); });
+            Hooks.OnUpdate("Start in chase view", 3, () => { if (On) SpawnViewPatch.Tick(); });
             Hooks.OnLateUpdate("Crosshair", 150, CrosshairLayer.LateUpdate); // after NOWT-UI's HUD (heli W, can't-fire state)
-            Hooks.OnGUI("Flight debug overlay", 0, Telemetry.DrawOverlay);
+            Hooks.OnGUI("Flight debug overlay", 0, () => { if (On) Telemetry.DrawOverlay(); });
             Hooks.OnGUI("Throttle readout", 10, () => { if (!Bridge.HudVisible()) WheelThrottle.Draw(); }); // the HUD has a throttle bar
             Hooks.OnQuit(Name, 0, () => { Telemetry.Stop("stopped (game closing)"); Learner.Save(); });
 
@@ -68,6 +71,7 @@ namespace NOWT.MouseFlight
 
         private static IEnumerable<KeyCode> Keys()
         {
+            if (!On) yield break;
             yield return Cfg.FreeLookKey.Value;
             if (WheelThrottle.Enabled)
             {
@@ -81,8 +85,9 @@ namespace NOWT.MouseFlight
         /// <summary>Hotkeys. Not named Update: Unity would also call that on this MonoBehaviour.</summary>
         private static void HotkeysTick()
         {
+            if (!On) return;
             var cfg = Cfg;
-            if (cfg.ToggleKey.Value.IsDown() && !GroundControlCompat.ClaimsKey(cfg.ToggleKey.Value, "mouse aim toggle"))
+            if (cfg.ToggleKey.Value.IsDown() && !ModCompat.GroundControl.ClaimsKey(cfg.ToggleKey.Value, "mouse aim toggle"))
             {
                 cfg.Enabled.Value = !cfg.Enabled.Value;
                 Log.LogInfo($"Mouse aim {(cfg.Enabled.Value ? "enabled" : "disabled")}");
@@ -114,7 +119,7 @@ namespace NOWT.MouseFlight
             {
                 Aircraft ac = MouseAim.Aircraft;
                 bool show = MouseAim.IsLive && ac != null && ac.cockpit != null
-                            && !DynamicMap.mapMaximized && !GameplayUI.GameIsPaused && !AcesHighCompat.IntroCinematic;
+                            && !DynamicMap.mapMaximized && !GameplayUI.GameIsPaused && !ModCompat.AcesHigh.IntroCinematic;
                 if (!show)
                 {
                     if (layer != null && layer.gameObject.activeSelf) layer.gameObject.SetActive(false);
