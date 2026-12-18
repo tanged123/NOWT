@@ -52,7 +52,11 @@ namespace NOWT.UI
                     object station = list[s];
                     if (station == null) continue;
                     int ammo = CmReflect.Ammo(station);
-                    Add(ShortCm(CmReflect.Name(station)) + " " + ammo, s == cm.activeIndex, ammo <= 0);
+                    string name = CmReflect.Name(station);
+                    // Ace Combat Reloads: reserve after the count, RLD while a reload runs.
+                    bool tracked = AceCombatReloadsCompat.Countermeasure(ac, name, out int reserve, out float progress);
+                    string count = AmmoText.Format(ammo, tracked, reserve) + (tracked && progress >= 0f ? " RLD" : "");
+                    Add(ShortCm(name) + " " + count, s == cm.activeIndex, ammo <= 0 && !(tracked && reserve > 0));
                 }
 
             Gear(ac);

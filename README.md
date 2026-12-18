@@ -103,6 +103,7 @@ NOWT works alongside these mods. Each integration can be turned off under **3. M
 | Mod | What NOWT does |
 |---|---|
 | Ground Control (RTS) | Stands down in its Commander view (no mouse aim, HUD, Esc, map or camera handling) and leaves its Toggle Commander key (F8) to it; give NOWT's mouse-aim toggle another key if you use both. Its CMD button moves just past NOWT's aircraft list in the hangar and the airbase list on the spawn map, and hides while the hangar's livery or weapon list is open. |
+| Ace Combat Reloads | The weapons and countermeasure line shows each reserve ("12+24") and RLD while one reloads. |
 | NO Aces High | NOWT's bottom panels rise above its squadron health bars (and its threat gauge, if you move it to the bottom), and the target camera drops below the gauge at the top centre, while they show. During its cinematic squadron intro, NOWT's HUD, crosshair and throttle readout stand down. Its threat gauge and health bars are drawn as NOWT cards at the spots set in its own layout (**Restyle NO Aces High** in `nowt.ui.cfg`), and its plain threat gauge text stays on one line instead of wrapping over itself. |
 | KaceyTronic RWR | Its scope and billboard hide while NOWT's HUD is up, since the missile radar shows the same threats (see above); its warning sound packs keep playing. Turn off with **Hide KaceyTronic RWR Display** in `nowt.ui.cfg`. |
 

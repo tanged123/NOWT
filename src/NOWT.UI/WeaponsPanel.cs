@@ -8,6 +8,7 @@ namespace NOWT.UI
     /// Weapons in style B (board "Flight HUD · B Collimated"): one centred line low on the screen (top 975),
     /// "NAME AMMO" per station in the aircraft's station order, 18px, 28px apart. The selected weapon is
     /// inverse (green block, dark text); a station with no ammo left is faded. Lives in the bottom dock.
+    /// With Ace Combat Reloads, each count also shows its reserve and RLD while reloading (AceCombatReloadsCompat).
     /// Countermeasures, gear and brake: SystemsLine.
     /// </summary>
     internal class WeaponsPanel
@@ -38,7 +39,7 @@ namespace NOWT.UI
                 }
                 HudB.Tag tag = tags[n];
                 if (!tag.Rect.gameObject.activeSelf) tag.Rect.gameObject.SetActive(true);
-                total += tag.Set(WeaponName(st.WeaponInfo) + " " + st.Ammo, st == current, st.Ammo <= 0, Pad);
+                total += tag.Set(WeaponName(st.WeaponInfo) + " " + AmmoCount(ac, st), st == current, st.Ammo <= 0, Pad);
                 n++;
             }
             for (int k = n; k < tags.Count; k++)
@@ -53,6 +54,13 @@ namespace NOWT.UI
                 if (!Mathf.Approximately(rt.anchoredPosition.x, x)) rt.anchoredPosition = new Vector2(x, 0f);
                 x += rt.sizeDelta.x + Gap;
             }
+        }
+
+        /// <summary>"12", or with Ace Combat Reloads "12+24" (reserve smaller) and RLD while it reloads the station.</summary>
+        private static string AmmoCount(Aircraft ac, WeaponStation st)
+        {
+            bool tracked = AceCombatReloadsCompat.Station(ac, st, out int reserve, out float progress);
+            return AmmoText.Format(st.Ammo, tracked, reserve) + (tracked && progress >= 0f ? " RLD" : "");
         }
 
         private static string WeaponName(WeaponInfo info)
