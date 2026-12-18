@@ -1,4 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Run on a newer .NET too when 8 is not installed (CI pins 8). -->
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
   <!--
     Unit tests for NOWT's game-free logic. Only source files that use no Unity, BepInEx or game types are linked
     in here; keep such logic in its own file (for example src/NOWT.Core/Ui/HudLayoutMath.cs) so it can be tested.
