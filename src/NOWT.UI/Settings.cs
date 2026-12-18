@@ -8,7 +8,7 @@ namespace NOWT.UI
     {
         public ConfigEntry<bool> NewHud, HudFunds, HudMarkerSync, HudMissileRadar, HudRestyleAces, HudCnoTsd, HudMinimapV2, SpawnScreen, HangarScreen, ShowObjectiveMarkers;
         public ConfigEntry<bool> HudMoveMinimap, HudHideGameWeapons, HudHideGameFlight, HudHideBackdrops, HudMoveDamage, HudDamageAlwaysOn,
-            HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight, HudImpactCam, HudKillCam;
+            HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight, HudGunPip, HudImpactCam, HudKillCam;
         public ConfigEntry<float> MissileRadarRange, MinimapZoom, ImpactCamRange;
         public ConfigEntry<KeyCode> MinimapZoomKey, ObjectiveMarkersKey, HudDumpKey;
         public ConfigEntry<bool> MainMenuWorld, ControlsScreen;
@@ -75,6 +75,10 @@ namespace NOWT.UI
                 "In a helicopter: a W at the nose that rolls with the heli (level bars either side), a square gun sight where the gun points (replaces the game's turret crosshairs; planes with a turret weapon get this sight too), and an altimeter with climb rate left of the crosshair. Flight data shows speed, AoA and fuel only.");
             HudLaserSight = cfg.Bind(h, "Laser Guided Sight", true,
                 "Laser-guided missiles (AGR ...): replace the game's big launch ring, range ring, centre cross and the big X it shows while you can't fire with a square of corner brackets over the launch arc; it turns amber when you can fire. The game's hint and MAX range text stay.");
+            HudGunPip = cfg.Bind(h, "Gun Lead Pip", true,
+                "Guns in the chase view: a ring where to point the gun so its rounds meet the selected target, like the game's cockpit gun pip " +
+                "(the game shows that one only on the cockpit's 3D HUD). Put the nose marker on it and fire; its dot fills in when the shot is good. " +
+                "While it shows, the nose marker sits on the gun's line at the target's range so the two line up exactly from behind the aircraft.");
             HudBombSight = cfg.Bind(h, "Bomb Sight", true,
                 "Bombs: replace the game's round impact pipper with a flat white ring and cross lying on the ground where the bomb will hit (seen in perspective, tilted to the slope), time of fall beside it. The locked release indicator (line and closing brackets) stays as it is, only white.");
             HideJoinMessages = cfg.Bind(h, "Hide Join Messages", true,

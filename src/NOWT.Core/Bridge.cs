@@ -22,6 +22,9 @@ namespace NOWT
         /// <summary>True while the mouse-aim ring is on screen (so HUD parts can keep clear of it).</summary>
         public static Func<bool> AimRingShown = () => false;
 
+        /// <summary>True while the crosshair's nose marker is on screen (the gun pip then needs no cross of its own).</summary>
+        public static Func<bool> NoseMarkerShown = () => false;
+
         // --- From NOWT-LockOverhaul ---
 
         /// <summary>Enemy units that have a radar missile locked on this aircraft right now (none without the lock overhaul).</summary>
@@ -37,6 +40,12 @@ namespace NOWT
 
         /// <summary>How far the helicopter nose symbol reaches from the nose point along a unit direction (reference px).</summary>
         public static Func<Vector2, float> HeliNoseReach = _ => 0f;
+
+        /// <summary>
+        /// While the chase-view gun pip shows: the gun's axis at the target's range (world). The nose marker goes
+        /// there instead of 2 km out, so it lines up with the pip exactly from the chase camera. Else null.
+        /// </summary>
+        public static Func<Vector3?> GunBoresight = () => null;
 
         /// <summary>True while the selected missile has a target but can't be fired yet (the crosshair shows an X).</summary>
         public static Func<bool> CantFire = () => false;

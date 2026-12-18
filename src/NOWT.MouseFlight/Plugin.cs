@@ -36,6 +36,7 @@ namespace NOWT.MouseFlight
             Bridge.MouseAimLive = () => MouseAim.IsLive;
             Bridge.MouseAimAircraft = () => MouseAim.Aircraft;
             Bridge.AimRingShown = () => MouseAim.IsLive && Cfg.ShowAimReticle.Value && !Cursor.visible;
+            Bridge.NoseMarkerShown = () => MouseAim.IsLive && !Cursor.visible && CrosshairLayer.Visible && CrosshairUi.NoseShown;
 
             BindFixer.Register(Name, Config, Keys, () => WheelThrottle.UsesWheel,
                 Cfg.FreeLookKey, Cfg.AfterburnerKey, Cfg.ThrottleUpKey, Cfg.ThrottleDownKey, Cfg.ZoomKey, Cfg.ZoomEnabled);
@@ -93,6 +94,9 @@ namespace NOWT.MouseFlight
         private static RectTransform layer;
         private static CrosshairUi crosshair;
         private static bool failed;
+
+        /// <summary>True while the crosshair layer is up (not hidden, and not turned off after an error).</summary>
+        public static bool Visible => !failed && layer != null && layer.gameObject.activeInHierarchy;
 
         public static void LateUpdate()
         {

@@ -37,6 +37,7 @@ namespace NOWT.UI
             Bridge.HudVisible = () => HudRoot.Visible;
             Bridge.HeliNoseShown = () => HudRoot.Visible && HeliHud.Active;
             Bridge.HeliNoseReach = HeliHud.ReachToward;
+            Bridge.GunBoresight = () => HudRoot.Visible ? GunPip.Boresight : null;
             Bridge.CantFire = () => HudRoot.Visible && RangeBar.CantFire;
             Bridge.SpawnScreenBlocksMapDrag = () => SpawnScreen.BlocksMapDrag;
 

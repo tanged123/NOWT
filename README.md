@@ -32,6 +32,11 @@ After updating, setting "4. Flight Feel > Reset Learned Flight Data" once clears
 | N | Cycle minimap zoom (2 / 4 / 8 / 16 km) |
 | F9 | Write a HUD debug dump to the log |
 
+With guns selected and a target locked, the chase view shows a gun lead pip like the game's cockpit one: a ring where
+to point the gun so the rounds meet the target. Put the nose marker on it and fire; its dot fills in when the shot is
+good. While it shows, the nose marker sits on the gun line at the target's range so the two line up from behind the
+aircraft ("Gun Lead Pip" in `nowt.ui.cfg`).
+
 A green flight path marker (circle with wings) shows where the aircraft is actually going, in the chase view too, so
 you can notch a missile while you look around. NOWT hides the game's own velocity vector, so this puts it back. Turn it
 off with "8. Crosshair > Show Flight Path Marker" in `nowt.mouseflight.cfg`.
