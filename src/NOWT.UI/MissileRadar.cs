@@ -136,6 +136,7 @@ namespace NOWT.UI
             scope = Ui.Rect("Scope", root);
             Ui.Fill(scope);
             while (root.childCount > 1) root.GetChild(0).SetParent(scope, false);
+            header.rectTransform.SetParent(root, false); // the header line stays when KaceyTronic RWR takes the scope's place
             cnoTsd = new CnoTsdPanel(root);
             kaceyRwr = new KaceyRwrSlot(root, W);
             root.gameObject.SetActive(false);
@@ -197,6 +198,7 @@ namespace NOWT.UI
             bool rwr = !tsd && kaceyRwr.Update();
             bool ours = !tsd && !rwr;
             if (scope.gameObject.activeSelf != ours) scope.gameObject.SetActive(ours);
+            if (header.gameObject.activeSelf == tsd) header.gameObject.SetActive(!tsd); // CNO-EVIL's TSD has its own
             if (tsd) return;
             radarLocks = Bridge.RadarLocksOnMe(ac);
             DrawPings(ac);
