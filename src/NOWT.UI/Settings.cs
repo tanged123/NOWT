@@ -41,7 +41,7 @@ namespace NOWT.UI
             HudMissileRadar = cfg.Bind(h, "Missile Radar", true,
                 "Small top-down radar warning scope at the top right, always on with the HUD: incoming missiles (direction, distance, seeker type, time to impact) and each radar sweeping you " +
                 "(a strobe on the rim toward it and its label, AIR type code / SAM / RDR / EW / SHP, on a ring by threat: outer = sweeping you, middle = has you targeted or locked, inner = guiding a missile at you). " +
-                "Beam lines through you for the radar guiding a missile, and SEEN / TGT / MSL / HI-LO lights under the scope.");
+                "Beam lines through you for the radar guiding a missile, and SEEN / TGT / MSL / HI-LO lights under the scope. Heat-seeking (IR) missiles are amber with a pulsing arc on the rim toward each.");
             HudRestyleAces = cfg.Bind(h, "Restyle NO Aces High", true,
                 "With NO Aces High: draw its threat gauge and squadron health bars as NOWT cards, at the spots set in its own layout. Off: they keep NO Aces High's look.");
             HudCnoTsd = cfg.Bind(h, "CNO-EVIL TSD", true,

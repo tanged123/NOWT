@@ -50,7 +50,9 @@ label sits on a ring by how dangerous that radar is right now, not by its range:
 it has you targeted or locked; inner, it is guiding a missile at you. The radar guiding the most urgent radar missile
 also gets dashed beam lines through you, 90 degrees to it. Under the scope, four lights: SEEN (a radar has detected
 you), TGT (one targets or locks you), MSL (a missile is coming) and HI / LO (the most urgent threat is well above or
-below you). The threat rings and lights follow KaceyTronic RWR's scope, redrawn in NOWT's style.
+below you). Heat-seeking (IR) missiles are amber, with a pulsing amber arc on the rim toward each one, so they never
+look like radar missiles; the header names the nearest missile's seeker. The threat rings and lights follow
+KaceyTronic RWR's scope, redrawn in NOWT's style.
 
 Incoming missiles can also show on the minimap, off by default since the missile radar already lists them: a dart
 pointing the way each one flies, a line from you to it, and its seeker and seconds to impact ("Minimap Missile Tracks"

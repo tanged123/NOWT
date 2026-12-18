@@ -49,5 +49,18 @@ namespace NOWT.Tests
             Assert.Equal("IR 0", Label("IR", -1f));
             Assert.Equal("SAR", Label("SARH", float.PositiveInfinity));
         }
-    }
+    
+
+        [Theory]
+        [InlineData("ARH", 0)]
+        [InlineData(" SARH ", 0)]
+        [InlineData("IR", 1)]
+        [InlineData("Optical", 2)]
+        [InlineData("", 2)]
+        [InlineData(null, 2)]
+        public void GuidanceOf_SplitsRadarFromHeatSeekers(string seeker, int expected)
+        {
+            Assert.Equal((MissileThreatMath.Guidance)expected, MissileThreatMath.GuidanceOf(seeker));
+        }
+}
 }
