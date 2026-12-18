@@ -86,7 +86,7 @@ namespace NOWT.UI
 
             float arc = laser ? EngagementMath.LaserArc(req.minAlignment, far, req.minRange) : req.minAlignment;
             bool inArc = arc <= 0f || offNose <= arc;
-            bool fast = ac.speed >= req.minOwnerSpeed;
+            bool fast = laser || ac.speed >= req.minOwnerSpeed; // the game checks speed for missiles only
             bool lased = !laser || hq.IsTargetLased(first);
             string blocker = EngagementMath.Blocker(inArc, fast, lased);
 

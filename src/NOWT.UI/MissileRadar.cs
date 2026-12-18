@@ -350,7 +350,11 @@ namespace NOWT.UI
             }
         }
 
-        private static readonly string TextHex = Ui.Hex(HudB.Ink), OrangeHex = Ui.Hex(HudB.Ink), LabelHex = Ui.Hex(HudB.InkDim);
+        // Worked out on first use (in flight, once the game's theme is loaded), not when the class loads.
+        private static string textHex, labelHex;
+        private static string TextHex => textHex ?? (textHex = Ui.Hex(HudB.Ink));
+        private static string OrangeHex => TextHex;
+        private static string LabelHex => labelHex ?? (labelHex = Ui.Hex(HudB.InkDim));
 
         /// <summary>One header line: small "MSL", big count, big distance/state, small trailing word.</summary>
         private static string Line(string keyCol, string count, string countCol, string main, string mainCol, string tail, string tailCol)

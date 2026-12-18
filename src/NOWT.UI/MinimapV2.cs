@@ -31,7 +31,7 @@ namespace NOWT.UI
         internal static readonly Vector2 Own = new Vector2(MapW / 2f, -176f);       // your position in the map area
         internal static readonly Vector2 MapMid = new Vector2(MapW / 2f, -MapH / 2f);
         private static readonly float[] Zooms = { 2f, 4f, 8f, 16f };
-        private static readonly Color Ink = HudB.Dark; // icon edges
+        private static Color Ink => HudB.Dark; // icon edges
 
         private static readonly AccessTools.FieldRef<DynamicMap, Dictionary<Unit, UnitMapIcon>> IconsRef =
             AccessTools.FieldRefAccess<DynamicMap, Dictionary<Unit, UnitMapIcon>>("iconLookup");

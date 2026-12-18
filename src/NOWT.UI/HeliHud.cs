@@ -60,7 +60,9 @@ namespace NOWT.UI
         private const float TriHalf = 7f, TriLine = 2.5f;
         private const float AltX = 416f, AltY = 380f;                    // altimeter top-left on the board
         private const float LadderX = 111f, LadderTop = 40f, LadderH = 260f, Mid = 130f, PxPerStep = 13f;
-        private static readonly Color BoxOn = HudB.Ink, BoxIdle = new Color(HudB.Ink.r, HudB.Ink.g, HudB.Ink.b, 0.7f), BoxReload = HudB.InkFaint;
+        private static Color BoxOn => HudB.Ink;
+        private static Color BoxIdle => new Color(HudB.Ink.r, HudB.Ink.g, HudB.Ink.b, 0.7f);
+        private static Color BoxReload => HudB.InkFaint;
 
         private readonly RectTransform root, nose, wPivot, altRoot, ladder, triRt;
         private readonly Image wImg, barsImg;
