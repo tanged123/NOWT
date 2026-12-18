@@ -54,6 +54,28 @@ namespace NOWT
             }
         }
 
+        /// <summary>How a missile finds you, which decides how you beat it.</summary>
+        public enum Guidance
+        {
+            /// <summary>Radar (ARH, SARH): notch it, chaff and jam.</summary>
+            Radar,
+            /// <summary>Heat (IR): flares, and cut the throttle.</summary>
+            Heat,
+            /// <summary>Anything else (optical, laser, anti-radiation, unknown).</summary>
+            Other
+        }
+
+        public static Guidance GuidanceOf(string seeker)
+        {
+            switch ((seeker ?? "").Trim())
+            {
+                case "ARH":
+                case "SARH": return Guidance.Radar;
+                case "IR": return Guidance.Heat;
+                default: return Guidance.Other;
+            }
+        }
+
         /// <summary>"ARH 7" (seeker and whole seconds to impact), or just the seeker when not closing.</summary>
         public static string Label(string seeker, float timeToImpact)
         {

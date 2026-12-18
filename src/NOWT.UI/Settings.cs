@@ -6,7 +6,7 @@ namespace NOWT.UI
     /// <summary>NOWT-UI settings (BepInEx/config/nowt.ui.cfg).</summary>
     internal class Settings
     {
-        public ConfigEntry<bool> NewHud, HudFunds, HudMarkerSync, HudMissileRadar, HudRestyleAces, HudCnoTsd, HudKaceyRwr, HudMinimapV2, MinimapMissiles, SpawnScreen, HangarScreen, ShowObjectiveMarkers;
+        public ConfigEntry<bool> NewHud, HudFunds, HudMarkerSync, HudMissileRadar, HudRestyleAces, HudCnoTsd, HudHideKaceyRwr, HudMinimapV2, MinimapMissiles, SpawnScreen, HangarScreen, ShowObjectiveMarkers;
         public ConfigEntry<bool> HudMoveMinimap, HudHideGameWeapons, HudHideGameFlight, HudHideBackdrops, HudMoveDamage, HudDamageAlwaysOn,
             HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight, HudGunPip, HudNotchCue, HudImpactCam, HudKillCam;
         public ConfigEntry<float> MissileRadarRange, MinimapZoom, ImpactCamRange;
@@ -39,14 +39,16 @@ namespace NOWT.UI
             HangarScreen = cfg.Bind(h, "Hangar Screen", true,
                 "Style C aircraft selection / loadout screen (hangar). Replaces the game's panels; every button still uses the game's own buy, sell, requisition, loadout and fly logic.");
             HudMissileRadar = cfg.Bind(h, "Missile Radar", true,
-                "Small top-down radar beside the minimap, always on with the HUD: incoming missiles (direction, distance, seeker type, time to impact) and radar pings (strobes on the rim toward each radar sweeping you).");
+                "Small top-down radar warning scope at the top right, always on with the HUD: incoming missiles (direction, distance, seeker type, time to impact) and each radar sweeping you " +
+                "(a strobe on the rim toward it and its label, AIR type code / SAM / RDR / EW / SHP, on a ring by threat: outer = sweeping you, middle = has you targeted or locked, inner = guiding a missile at you). " +
+                "Beam lines through you for the radar guiding a missile, and SEEN / TGT / MSL / HI-LO lights under the scope. Heat-seeking (IR) missiles are amber with a pulsing arc on the rim toward each.");
             HudRestyleAces = cfg.Bind(h, "Restyle NO Aces High", true,
                 "With NO Aces High: draw its threat gauge and squadron health bars as NOWT cards, at the spots set in its own layout. Off: they keep NO Aces High's look.");
             HudCnoTsd = cfg.Bind(h, "CNO-EVIL TSD", true,
                 "With CNO-EVIL on and its cockpit screens set to PortalMFD: its tactical display (TSD) shows in the missile radar's place, with its own tracks and threat data. It follows the range of a cockpit screen showing the TSD.");
-            HudKaceyRwr = cfg.Bind(h, "KaceyTronic RWR In Radar Slot", true,
-                "With KaceyTronic RWR installed: its scope shows in the missile radar's place at the top right (the MSL / impact line stays above it) and its billboard sits left of it, " +
-                "under the altitude. Off: it stays where its own position settings put it. Its look, ranks and sounds are still set in its own settings.");
+            HudHideKaceyRwr = cfg.Bind(h, "Hide KaceyTronic RWR Display", true,
+                "With KaceyTronic RWR installed: hide its scope and billboard while NOWT's HUD is up, since the missile radar shows the same threats in NOWT's style " +
+                "(emitter labels on threat rings, beam lines, SEEN / TGT / MSL / HI-LO lights). Its warning sounds keep playing. Off: both show.");
             MissileRadarRange = cfg.Bind(h, "Missile Radar Range", 6f,
                 new ConfigDescription("Missile radar scale in km (outer ring). Missiles further out sit on the rim.", new AcceptableValueRange<float>(2f, 30f)));
             HudMarkerSync = cfg.Bind(h, "Fix Marker Wobble", true,

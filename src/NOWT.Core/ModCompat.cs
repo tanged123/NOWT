@@ -680,14 +680,14 @@ namespace NOWT
 
         /// <summary>
         /// KaceyTronic RWR (github.com/KcTries/KaceyTronic-RWR) is a radar warning receiver: a round scope with
-        /// emitter symbols by type and threat, notch lines and missile warnings, plus a "billboard" of TGT / MSL /
-        /// SEEN / HI-LO lights. It builds them on the game's HUD canvas at its own configured screen spot.
-        /// While it is there, NOWT's missile radar hands it its top-right slot: NOWT's own scope hides and the
-        /// RWR scope is drawn there instead, with its billboard beside it (UI: KaceyRwrSlot). Its scope controller
-        /// (TraditionalRWR.RwrScopeController, a MonoBehaviour) and the three roots it builds (_scopeRoot,
-        /// _warningPanelRoot, _compactBillboardRoot) are read by reflection, so an update that renames them only
-        /// turns the integration off (logged once) and the RWR stays where its own settings put it.
-        /// Off with "KaceyTronic RWR In Radar Slot" (nowt.ui.cfg).
+        /// emitter symbols by type and threat, plus a "billboard" of TGT / MSL / SEEN / HI-LO lights, and its own
+        /// warning sound packs. NOWT's missile radar already is an RWR and carries the same ideas in NOWT's style
+        /// (emitter labels on threat rings, beam lines, the light row), so while NOWT's HUD is up the RWR's
+        /// display is hidden and its sounds keep playing (UI: KaceyRwrHider). Its scope controller
+        /// (TraditionalRWR.RwrScopeController, a component on its plugin object) and the three panels it builds
+        /// (_scopeRoot, _warningPanelRoot, _compactBillboardRoot) are read by reflection, so an update that renames
+        /// them only turns the integration off (logged once) and its display shows again.
+        /// Off with "Hide KaceyTronic RWR Display" (nowt.ui.cfg).
         /// </summary>
         internal static class KaceyTronic
         {
@@ -695,12 +695,12 @@ namespace NOWT
 
             // The DLL name carries the version (KaceyTronic-RWR-1.6.0), so match on the GUID and plugin name.
             private static readonly Plugin plugin = new Plugin(Guid, "KaceyTronic-RWR", null, "KaceyTronic RWR", () =>
-                "NOWT's missile radar hands it its top-right slot (setting 'KaceyTronic RWR In Radar Slot').");
+                "its display hides while NOWT's HUD is up (NOWT's missile radar shows the same threats); its sounds stay (setting 'Hide KaceyTronic RWR Display').");
 
             private static bool looked, broken;
             private static Type controllerType;
             private static FieldInfo fScope, fBillboard, fCompact;
-            private static UnityEngine.Object controller;
+            private static Component controller;
             private static float nextFind;
 
             public static bool Installed => plugin.Installed;
@@ -718,10 +718,10 @@ namespace NOWT
                 if (!Installed || !FindApi()) return false;
                 if (controller == null)
                 {
-                    // Its controller lives on a GameObject it makes at start-up; look again at most once a second.
+                    // It adds its controller to its own plugin object at start-up; look again at most once a second.
                     if (Time.unscaledTime < nextFind) return false;
                     nextFind = Time.unscaledTime + 1f;
-                    controller = UnityEngine.Object.FindObjectOfType(controllerType);
+                    controller = (plugin.Info?.Instance as Component)?.GetComponent(controllerType);
                     if (controller == null) return false;
                 }
                 try
@@ -733,7 +733,7 @@ namespace NOWT
                 catch (Exception e)
                 {
                     broken = true;
-                    NowtCore.Log.LogWarning($"KaceyTronic RWR: reading its panels failed, leaving it where its settings put it: {e.Message}");
+                    NowtCore.Log.LogWarning($"KaceyTronic RWR: reading its panels failed, its display stays on: {e.Message}");
                     return false;
                 }
                 return panels.Scope != null;
@@ -744,7 +744,7 @@ namespace NOWT
                 if (looked) return !broken;
                 looked = true;
                 controllerType = plugin.GetType("TraditionalRWR.RwrScopeController");
-                if (controllerType != null && typeof(UnityEngine.Object).IsAssignableFrom(controllerType))
+                if (controllerType != null && typeof(Component).IsAssignableFrom(controllerType))
                 {
                     fScope = AccessTools.Field(controllerType, "_scopeRoot");
                     fBillboard = AccessTools.Field(controllerType, "_warningPanelRoot");
@@ -752,7 +752,7 @@ namespace NOWT
                 }
                 broken = fScope == null || fScope.FieldType != typeof(RectTransform);
                 if (broken)
-                    NowtCore.Log.LogWarning("KaceyTronic RWR: its scope (RwrScopeController._scopeRoot) wasn't found; it stays where its own settings put it.");
+                    NowtCore.Log.LogWarning("KaceyTronic RWR: its scope (RwrScopeController._scopeRoot) wasn't found; its display stays on.");
                 return !broken;
             }
         }
