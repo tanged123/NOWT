@@ -20,6 +20,9 @@ namespace NOWT.UI
         public static readonly Color Tint = new Color(6 / 255f, 20 / 255f, 12 / 255f, 0.45f);
         private static readonly Color GlowColor = new Color(120 / 255f, 1f, 160 / 255f, 0.45f);
 
+        /// <summary>The colour with another alpha.</summary>
+        public static Color WithAlpha(Color c, float a) { c.a = a; return c; }
+
         public static TMP_FontAsset Font => SortieKit.FontFor(SortieKit.Face.Mono);
 
         /// <summary>Place a rect by its top-left corner in board pixels.</summary>

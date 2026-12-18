@@ -74,6 +74,16 @@ Heat-seeking and radar missiles need a lock before they fire. Delete `NOWT.LockO
 Flares throw a heat lock off for a moment (firing then wastes the missile), low targets are harder to lock, and
 enemy radar locks on you show on the missile radar.
 
+The missile radar at the top right is also the radar warning receiver. Each radar sweeping you shows as a strobe on
+the rim toward it plus a label: an aircraft's type code (FS-12), SAM, RDR or EW for ground radars, SHP for ships. The
+label sits on a ring by how dangerous that radar is right now, not by its range: outer ring, it is sweeping you; middle,
+it has you targeted or locked; inner, it is guiding a missile at you. The radar guiding the most urgent radar missile
+also gets dashed beam lines through you, 90 degrees to it. Under the scope, four lights: SEEN (a radar has detected
+you), TGT (one targets or locks you), MSL (a missile is coming) and HI / LO (the most urgent threat is well above or
+below you). Heat-seeking (IR) missiles are amber, with a pulsing amber arc on the rim toward each one, so they never
+look like radar missiles; the header names the nearest missile's seeker. The threat rings and lights follow
+KaceyTronic RWR's scope, redrawn in NOWT's style.
+
 ## Screen shapes (ultrawide, 16:10, 4:3)
 
 The HUD is laid out on a 1920x1080 board and scaled so the whole board fits any screen: wider screens get extra
@@ -94,6 +104,7 @@ NOWT works alongside these mods. Each integration can be turned off under **3. M
 |---|---|
 | Ground Control (RTS) | Stands down in its Commander view (no mouse aim, HUD, Esc, map or camera handling) and leaves its Toggle Commander key (F8) to it; give NOWT's mouse-aim toggle another key if you use both. Its CMD button moves just past NOWT's aircraft list in the hangar and the airbase list on the spawn map, and hides while the hangar's livery or weapon list is open. |
 | NO Aces High | NOWT's bottom panels rise above its squadron health bars (and its threat gauge, if you move it to the bottom), and the target camera drops below the gauge at the top centre, while they show. During its cinematic squadron intro, NOWT's HUD, crosshair and throttle readout stand down. Its threat gauge and health bars are drawn as NOWT cards at the spots set in its own layout (**Restyle NO Aces High** in `nowt.ui.cfg`), and its plain threat gauge text stays on one line instead of wrapping over itself. |
+| KaceyTronic RWR | Its scope and billboard hide while NOWT's HUD is up, since the missile radar shows the same threats (see above); its warning sound packs keep playing. Turn off with **Hide KaceyTronic RWR Display** in `nowt.ui.cfg`. |
 
 ## Building
 

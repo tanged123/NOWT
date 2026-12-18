@@ -21,10 +21,24 @@ namespace NOWT.UI
     /// Header: count, nearest distance, time to impact (distance / closing speed). Critical (solid
     /// orange header, orange rim): impact in under 5 s, or a radar missile's own seeker has locked
     /// (seekerMode activeLock, shown as ACT).
+    ///
+    /// Radar warning (ideas from KaceyTronic RWR's threat-tier scope, drawn in NOWT's style; RwrMath): each radar
+    /// sweeping you gets its strobe on the rim plus a label (an aircraft's type code, SAM / RDR / EW for ground
+    /// radars, SHP) on a ring by threat, not range: outer = sweeping you, middle = has you targeted or locked,
+    /// inner = guiding a missile at you. The radar guiding the most urgent radar missile also gets beam lines
+    /// through you, 90 degrees to it (fly along one to notch it). Under the scope, four lights: SEEN (a radar
+    /// detected you), TGT (one targets or locks you), MSL (a missile is coming), and HI / LO for the most urgent
+    /// threat's height against yours. With NOWT's HUD up, KaceyTronic RWR's own display hides (KaceyRwrHider).
+    ///
+    /// Heat seekers (IR) look different from radar missiles at a glance: their chevron, seeker chip and distance
+    /// are amber, the rim gets a pulsing amber arc toward each one (they set off no radar warning), the header
+    /// names the nearest's seeker ("IR 2.1 KM", amber), and the MSL light turns amber while the nearest is IR.
+    ///
+    /// The scope gives its place to CNO-EVIL's TSD (CnoTsdPanel) while that shows.
     /// </summary>
     internal class MissileRadar
     {
-        private const float W = 220, H = 260, Disc = 200, RMax = 96, MaxShown = 6;
+        private const float W = 220, H = 286, Disc = 200, RMax = 96, MaxShown = 6;
         private const float Right = 73f, Top = 16f, Gap = 16f;
         private const float MapInset = 32f; // both minimaps sit 32 from the bottom-right corner
         private static readonly Vector2 Center = new Vector2(W / 2f, -(54 + Disc / 2f)); // from the card's top-left
@@ -32,6 +46,11 @@ namespace NOWT.UI
         private readonly RectTransform root;
         private readonly RectTransform scope; // our radar; hidden while CNO-EVIL's TSD shows
         private readonly CnoTsdPanel cnoTsd;
+        private readonly HudB.Tag[] lights = new HudB.Tag[4]; // SEEN, TGT, MSL, HI/LO
+        private readonly Image[] beam = new Image[2 * BeamDashes];
+        private readonly Image[] heatArcs = new Image[4]; // rim arcs toward heat-seeking missiles (no radar to warn of them)
+        private const float HeatArcDeg = 36f;
+        private const int BeamDashes = 9;
         private readonly SlantCard header;
         private readonly TextMeshProUGUI line;
         private readonly Image rim;
@@ -52,7 +71,24 @@ namespace NOWT.UI
         private Aircraft subscribed;
         private IList<Unit> radarLocks = System.Array.Empty<Unit>(); // enemy radar locks on us (lock overhaul), this frame
 
-        private class Ping { public float Time; public bool Detected, IsTarget, Air; }
+        private class Ping { public float Time; public bool Detected, IsTarget; public string Label; }
+
+        /// <summary>One emitter drawn this frame.</summary>
+        private struct Threat
+        {
+            public Unit Unit;
+            public string Label;
+            public RwrMath.Tier Tier;
+            public bool Detected;
+            public float Alpha;
+        }
+
+        private readonly List<Threat> threats = new List<Threat>();
+
+        // This frame's threat summary, for the lights and the beam lines.
+        private readonly List<Vector3> guides = new List<Vector3>(); // where the radar steering each radar missile at you is
+        private bool hasBeam, anySeen, anyTarget;
+        private float beamBearing, priorityHeight = float.NaN;
 
         private class Strobe
         {
@@ -69,6 +105,7 @@ namespace NOWT.UI
             public float Dist, Bearing, Heading, Closing;
             public string Seeker;
             public bool Active;
+            public bool Heat; // IR: drawn amber, with an arc on the rim toward it
         }
 
         private class Blip
@@ -121,6 +158,29 @@ namespace NOWT.UI
                 Ui.Place(dashes[i].rectTransform, new Vector2(0, 1), new Vector2(0.5f, 0.5f), Center, new Vector2(1.5f, 4f));
             }
 
+            // Beam lines: dashes either side of you, 90 degrees to the radar guiding the most urgent radar missile.
+            for (int i = 0; i < beam.Length; i++)
+            {
+                beam[i] = Ui.Image(root, "Beam", HudB.InkDim);
+                Ui.Place(beam[i].rectTransform, new Vector2(0, 1), new Vector2(0.5f, 0.5f), Center, new Vector2(1.5f, 5f));
+                beam[i].gameObject.SetActive(false);
+            }
+
+            // Heat-seeker arcs: a bright stretch of a ring just outside the rim, centred on each IR missile's bearing.
+            for (int i = 0; i < heatArcs.Length; i++)
+            {
+                Image arc = Ui.Image(root, "HeatArc", Ui.Amber);
+                arc.sprite = ThinRing(RMax * 2f + 10f, 3f);
+                arc.type = Image.Type.Filled;
+                arc.fillMethod = Image.FillMethod.Radial360;
+                arc.fillOrigin = (int)Image.Origin360.Top;
+                arc.fillClockwise = true;
+                arc.fillAmount = HeatArcDeg / 360f;
+                Ui.Place(arc.rectTransform, new Vector2(0, 1), new Vector2(0.5f, 0.5f), Center, new Vector2(RMax * 2f + 10f, RMax * 2f + 10f));
+                arc.gameObject.SetActive(false);
+                heatArcs[i] = arc;
+            }
+
             // Your aircraft.
             var own = Chevron.Make(root, "Own", HudB.Ink, HudB.Dark);
             Ui.Place(own.rectTransform, new Vector2(0, 1), new Vector2(0.5f, 0.5f), Center, new Vector2(16, 16));
@@ -132,7 +192,20 @@ namespace NOWT.UI
             scope = Ui.Rect("Scope", root);
             Ui.Fill(scope);
             while (root.childCount > 1) root.GetChild(0).SetParent(scope, false);
+            header.rectTransform.SetParent(root, false); // the header line sits on the card, not in the scope holder
             cnoTsd = new CnoTsdPanel(root);
+
+            // Lights under the scope, on the card (they stay while CNO-EVIL's TSD has the scope's place).
+            string[] names = { "SEEN", "TGT", "MSL", "HI" };
+            const float lightW = 48f, lightGap = 6f;
+            float x0 = (W - (4 * lightW + 3 * lightGap)) / 2f;
+            for (int i = 0; i < lights.Length; i++)
+            {
+                lights[i] = new HudB.Tag(root, "Light" + names[i], 12);
+                lights[i].Back.raycastTarget = false;
+                Ui.Place(lights[i].Rect, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x0 + i * (lightW + lightGap), -264f), new Vector2(lightW, 18f));
+                lights[i].Set(names[i], false, faded: true);
+            }
             root.gameObject.SetActive(false);
         }
 
@@ -142,8 +215,10 @@ namespace NOWT.UI
             var s = new Strobe { Pivot = Ui.Place(Ui.Rect("Ping", parent), new Vector2(0, 1), new Vector2(0.5f, 0.5f), Center, Vector2.zero) };
             s.Bar = Ui.Image(s.Pivot, "Bar", HudB.Ink);
             Ui.Place(s.Bar.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1f), new Vector2(0, RMax - 1f), new Vector2(5, 22));
-            s.Tag = HudB.Label(s.Pivot, "Tag", 11, TextAlignmentOptions.Center);
-            Ui.Place(s.Tag.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, RMax - 32f), new Vector2(14, 14));
+            s.Tag = HudB.Label(s.Pivot, "Tag", 10, TextAlignmentOptions.Center); // the emitter's label, on its threat ring
+            s.Tag.overflowMode = TextOverflowModes.Overflow;
+            s.Tag.textWrappingMode = TextWrappingModes.NoWrap;
+            Ui.Place(s.Tag.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, RMax * RwrMath.TierRadius(RwrMath.Tier.Aware)), new Vector2(44, 14));
             s.Pivot.gameObject.SetActive(false);
             return s;
         }
@@ -159,12 +234,12 @@ namespace NOWT.UI
 
         private void OnRadarWarning(Aircraft.OnRadarWarning e)
         {
-            if (e.emitter == null) return;
-            if (!pings.TryGetValue(e.emitter, out Ping p)) pings[e.emitter] = p = new Ping();
+            // An active radar missile's own seeker pings too; missiles are drawn as missiles, not emitters.
+            if (e.emitter == null || e.emitter is Missile) return;
+            if (!pings.TryGetValue(e.emitter, out Ping p)) pings[e.emitter] = p = new Ping { Label = Label(e.emitter) };
             p.Time = Time.time;
             p.Detected = e.detected;
             p.IsTarget = e.isTarget;
-            p.Air = e.emitter is Aircraft;
         }
 
         private static Blip MakeBlip(RectTransform parent)
@@ -189,10 +264,17 @@ namespace NOWT.UI
             KeepClearOfMinimap();
             bool tsd = cnoTsd.Update(ac);
             if (scope.gameObject.activeSelf == tsd) scope.gameObject.SetActive(!tsd);
-            if (tsd) return;
+            if (header.gameObject.activeSelf == tsd) header.gameObject.SetActive(!tsd); // CNO-EVIL's TSD has its own
             radarLocks = Bridge.RadarLocksOnMe(ac);
-            DrawPings(ac);
-            Draw();
+            if (!tsd)
+            {
+                DrawPings(ac);
+                Draw();
+                DrawBeam();
+                DrawHeatArcs();
+            }
+            else Summarise(ac); // the lights still need the threat summary (DrawPings makes it otherwise)
+            DrawLights();
         }
 
         // At a large HUD scale the canvas gets short enough that the radar would cover the minimap below it;
@@ -246,6 +328,7 @@ namespace NOWT.UI
                         Heading = Mathf.DeltaAngle(noseYaw, Mathf.Atan2(mf.x, mf.z) * Mathf.Rad2Deg),
                         Closing = t.Closing,
                         Seeker = Short(seeker),
+                        Heat = MissileThreatMath.GuidanceOf(seeker) == MissileThreatMath.Guidance.Heat,
                         Active = m.seekerMode == Missile.SeekerMode.activeLock && seeker == "ARH"
                     });
                 }
@@ -257,6 +340,46 @@ namespace NOWT.UI
             foreach (Missile m in stale) tracks.Remove(m);
 
             entries.Sort((a, b) => a.Dist.CompareTo(b.Dist));
+
+            // Radar missiles: where the radar steering each one is (the missile itself for ARH, the launcher for
+            // SARH when known; Missile.GetEvasionPoint, as the game's own notch cue). The most urgent one (its
+            // radar on you, then the nearest) sets the beam lines.
+            guides.Clear();
+            hasBeam = false;
+            bool bestLocked = false;
+            float bestDist = float.PositiveInfinity;
+            foreach (Entry e in entries)
+            {
+                if (e.Seeker != "ARH" && e.Seeker != "SARH") continue;
+                Vector3 g;
+                try { g = e.M.GetEvasionPoint().AsVector3(); } catch { continue; }
+                guides.Add(g);
+                // Its radar on you now (as NotchCue): ARH seeker searching or locked, SARH being painted.
+                bool locked = MissileThreatMath.Critical(e.Seeker, (MissileThreatMath.SeekerMode)(int)e.M.seekerMode, float.PositiveInfinity);
+                if (hasBeam && (bestLocked && !locked || bestLocked == locked && e.Dist >= bestDist)) continue;
+                Vector3 rel = g - ac.GlobalPosition().AsVector3();
+                beamBearing = Mathf.DeltaAngle(noseYaw, Mathf.Atan2(rel.x, rel.z) * Mathf.Rad2Deg);
+                hasBeam = true;
+                bestLocked = locked;
+                bestDist = e.Dist;
+            }
+        }
+
+        /// <summary>The emitter's label (RwrMath.Designator), worked out once when it first sweeps you.</summary>
+        private static string Label(Unit u)
+        {
+            RwrMath.Kind kind = u is Ship ? RwrMath.Kind.Ship : u is Aircraft ? RwrMath.Kind.Air : RwrMath.Kind.Ground;
+            var def = u.definition;
+            return RwrMath.Designator(kind, def != null ? def.code : null, def != null ? def.jsonKey : null);
+        }
+
+        /// <summary>True when this emitter is the radar steering one of the radar missiles coming at you.</summary>
+        private bool IsGuiding(Vector3 pos)
+        {
+            const float Near = 150f; // GetEvasionPoint is the launcher's position when it was last known
+            foreach (Vector3 g in guides)
+                if ((g - pos).sqrMagnitude < Near * Near) return true;
+            return false;
         }
 
         private bool Contains(Missile m)
@@ -267,6 +390,7 @@ namespace NOWT.UI
 
         private static string Short(string seeker)
         {
+            seeker = seeker.Trim();
             switch (seeker)
             {
                 case "": return "MSL";
@@ -296,7 +420,9 @@ namespace NOWT.UI
             string text = critical ? OrangeHex : TextHex, label = critical ? OrangeHex : LabelHex;
             rim.color = critical ? HudB.Ink : HudB.InkDim;
             string tt = float.IsInfinity(tti) ? "--" : Mathf.Max(0, Mathf.RoundToInt(tti)).ToString();
-            Ui.SetText(line, Line(label, entries.Count.ToString(), text, $"{Km(near.Dist)} KM", text, $"IMPACT {tt} S", label));
+            // The nearest's seeker leads the distance, amber for a heat seeker: "IR 2.1 KM" vs "SARH 2.1 KM".
+            string kind = near.Heat ? $"<color={HeatHex}>{near.Seeker}</color>" : near.Seeker;
+            Ui.SetText(line, Line(label, entries.Count.ToString(), text, $"{kind} {Km(near.Dist)} KM", text, $"IMPACT {tt} S", label));
 
             Vector2 nearPos = Vector2.zero;
             for (int i = 0; i < blips.Length; i++)
@@ -315,7 +441,8 @@ namespace NOWT.UI
 
                 b.Mark.rectTransform.anchoredPosition = p;
                 b.Mark.rectTransform.localEulerAngles = new Vector3(0, 0, -e.Heading);
-                b.Mark.Fill = isNear && !pinned ? HudB.Ink : HudB.InkDim;
+                Color ink = e.Heat ? Ui.Amber : HudB.Ink; // heat seekers amber, radar missiles HUD ink
+                b.Mark.Fill = isNear && !pinned ? ink : HudB.WithAlpha(ink, 0.45f);
                 b.Mark.Hollow = pinned;
 
                 bool rightSide = p.x < Center.x; // label away from the centre line
@@ -324,12 +451,12 @@ namespace NOWT.UI
                 Ui.SetText(b.Dist, Km(e.Dist)); // before measuring it
 
                 Ui.SetText(b.Seeker, e.Active ? "ACT" : e.Seeker);
-                b.Chip.color = e.Active ? HudB.Ink : HudB.Tint;
-                b.Seeker.color = e.Active ? HudB.Dark : HudB.Ink;
+                b.Chip.color = e.Active ? HudB.Ink : e.Heat ? HeatTint : HudB.Tint;
+                b.Seeker.color = e.Active ? HudB.Dark : ink;
                 float chipW = 6f + b.Seeker.preferredWidth;
                 Ui.Place(b.Chip.rectTransform, new Vector2(rightSide ? 0 : 1, 0.5f), new Vector2(rightSide ? 0 : 1, 0.5f),
                     new Vector2(rightSide ? 0f : -(4f + b.Dist.preferredWidth), 0f), new Vector2(chipW, 13f));
-                b.Dist.color = isNear ? HudB.Ink : HudB.InkDim;
+                b.Dist.color = isNear ? ink : HudB.WithAlpha(ink, 0.45f);
                 b.Dist.alignment = rightSide ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.MidlineRight;
                 Ui.Place(b.Dist.rectTransform, new Vector2(rightSide ? 0 : 1, 0.5f), new Vector2(rightSide ? 0 : 1, 0.5f),
                     new Vector2(rightSide ? chipW + 4f : 0f, 0f), new Vector2(40f, 16f));
@@ -351,6 +478,8 @@ namespace NOWT.UI
         }
 
         private static readonly string TextHex = Ui.Hex(HudB.Ink), OrangeHex = Ui.Hex(HudB.Ink), LabelHex = Ui.Hex(HudB.InkDim);
+        private static readonly string HeatHex = Ui.Hex(Ui.Amber);
+        private static readonly Color HeatTint = new Color(Ui.Amber.r * 0.25f, Ui.Amber.g * 0.18f, Ui.Amber.b * 0.08f, 0.55f);
 
         /// <summary>One header line: small "MSL", big count, big distance/state, small trailing word.</summary>
         private static string Line(string keyCol, string count, string countCol, string main, string mainCol, string tail, string tailCol)
@@ -381,53 +510,138 @@ namespace NOWT.UI
             Ui.SetText(line, Line(LabelHex, "0", Ui.Hex(HudB.InkFaint), any ? "RADAR" : "CLEAR", state, lockOn ? "LOCK" : any ? "PING" : "", LabelHex));
         }
 
-        /// <summary>One strobe per emitter that pinged in the last 4 s, toward where it is now, fading out.</summary>
+        /// <summary>
+        /// One strobe per emitter that pinged in the last 4 s (plus each radar lock on you), toward where it is now:
+        /// a bar on the rim and its label on its threat ring, fading out with the ping.
+        /// </summary>
         private void DrawPings(Aircraft ac)
         {
-            pingStale.Clear();
+            Summarise(ac);
             int used = 0;
+            foreach (Threat t in threats)
+            {
+                if (used >= strobes.Length) break;
+                Vector3 rel = t.Unit.GlobalPosition() - ac.GlobalPosition();
+                float bearing = Mathf.DeltaAngle(noseYaw, Mathf.Atan2(rel.x, rel.z) * Mathf.Rad2Deg);
+                Strobe s = strobes[used++];
+                if (!s.Pivot.gameObject.activeSelf) s.Pivot.gameObject.SetActive(true);
+                s.Pivot.localEulerAngles = new Vector3(0, 0, -bearing);
+                s.Tag.rectTransform.localEulerAngles = new Vector3(0, 0, bearing); // keep the label upright
+                s.Tag.rectTransform.anchoredPosition = new Vector2(0f, RMax * RwrMath.TierRadius(t.Tier));
+
+                Color c = t.Tier == RwrMath.Tier.Aware && !t.Detected ? HudB.InkDim : HudB.Ink; // dim: swept, not detected
+                c.a *= t.Alpha;
+                s.Bar.color = c;
+                s.Tag.color = c;
+                Ui.SetText(s.Tag, t.Label);
+            }
+            for (int i = used; i < strobes.Length; i++)
+                if (strobes[i].Pivot.gameObject.activeSelf) strobes[i].Pivot.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// Lists this frame's emitters (live pings, then radar locks on you) with their label, tier and fade, drops
+        /// stale pings, and sets what the lights read: SEEN, TGT and the most urgent threat's height.
+        /// </summary>
+        private void Summarise(Aircraft ac)
+        {
+            threats.Clear();
+            anySeen = anyTarget = false;
+            priorityHeight = float.NaN;
+            int bestTier = -1;
+            float bestDist = float.PositiveInfinity;
+            Vector3 own = ac.transform.position;
+
+            pingStale.Clear();
             foreach (var kv in pings)
             {
                 Unit u = kv.Key;
                 Ping p = kv.Value;
                 float age = Time.time - p.Time;
                 if (u == null || u.disabled || age > PingLife) { pingStale.Add(u); continue; }
-                if (used >= strobes.Length || radarLocks.Contains(u)) continue; // a locked emitter gets the lock strobe below
-
-                Vector3 rel = u.GlobalPosition() - ac.GlobalPosition();
-                float bearing = Mathf.DeltaAngle(noseYaw, Mathf.Atan2(rel.x, rel.z) * Mathf.Rad2Deg);
-                Strobe s = strobes[used++];
-                if (!s.Pivot.gameObject.activeSelf) s.Pivot.gameObject.SetActive(true);
-                s.Pivot.localEulerAngles = new Vector3(0, 0, -bearing);
-                s.Tag.rectTransform.localEulerAngles = new Vector3(0, 0, bearing); // keep the letter upright
-
-                Color c = p.IsTarget || p.Detected ? HudB.Ink : HudB.InkDim;
-                c.a *= 1f - age / PingLife;
-                s.Bar.color = c;
-                s.Tag.color = c;
-                Ui.SetText(s.Tag, p.Air ? "A" : "G");
+                if (radarLocks.Contains(u)) continue; // listed with the locks below
+                var tier = RwrMath.TierOf(p.IsTarget, false, IsGuiding(u.GlobalPosition().AsVector3()));
+                anySeen |= p.Detected || p.IsTarget;
+                anyTarget |= p.IsTarget;
+                threats.Add(new Threat { Unit = u, Label = p.Label, Tier = tier, Detected = p.Detected || p.IsTarget, Alpha = 1f - age / PingLife });
             }
             foreach (Unit u in pingStale) pings.Remove(u);
 
-            // Radar locks on us: pulsing orange strobes toward each plane holding one, tagged L.
+            // Radar locks on us (lock overhaul): at least targeted, pulsing.
             float pulse = 0.45f + 0.55f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * Mathf.PI * 3f));
             foreach (Unit u in radarLocks)
             {
-                if (u == null || used >= strobes.Length) continue;
-                Vector3 rel = u.GlobalPosition() - ac.GlobalPosition();
-                float bearing = Mathf.DeltaAngle(noseYaw, Mathf.Atan2(rel.x, rel.z) * Mathf.Rad2Deg);
-                Strobe s = strobes[used++];
-                if (!s.Pivot.gameObject.activeSelf) s.Pivot.gameObject.SetActive(true);
-                s.Pivot.localEulerAngles = new Vector3(0, 0, -bearing);
-                s.Tag.rectTransform.localEulerAngles = new Vector3(0, 0, bearing);
-                Color c = HudB.Ink;
-                c.a = pulse;
-                s.Bar.color = c;
-                s.Tag.color = c;
-                Ui.SetText(s.Tag, "L");
+                if (u == null) continue;
+                var tier = RwrMath.TierOf(false, true, IsGuiding(u.GlobalPosition().AsVector3()));
+                anySeen = anyTarget = true;
+                string label = pings.TryGetValue(u, out Ping p) ? p.Label : Label(u);
+                threats.Add(new Threat { Unit = u, Label = label, Tier = tier, Detected = true, Alpha = pulse });
             }
-            for (int i = used; i < strobes.Length; i++)
-                if (strobes[i].Pivot.gameObject.activeSelf) strobes[i].Pivot.gameObject.SetActive(false);
+
+            // HI / LO: a missile coming at you first, else the most dangerous emitter (nearest of its tier).
+            if (entries.Count > 0 && entries[0].M != null)
+            {
+                priorityHeight = entries[0].M.transform.position.y - own.y;
+                return;
+            }
+            foreach (Threat t in threats)
+            {
+                Vector3 pos = t.Unit.transform.position;
+                float d = (pos - own).sqrMagnitude;
+                if ((int)t.Tier < bestTier || (int)t.Tier == bestTier && d >= bestDist) continue;
+                bestTier = (int)t.Tier;
+                bestDist = d;
+                priorityHeight = pos.y - own.y;
+            }
+        }
+
+        /// <summary>Dashed lines from you, 90 degrees either side of the radar guiding the most urgent radar missile.</summary>
+        private void DrawBeam()
+        {
+            var (left, right) = RwrMath.BeamBearings(beamBearing);
+            for (int side = 0; side < 2; side++)
+            {
+                float a = (side == 0 ? left : right) * Mathf.Deg2Rad;
+                Vector2 dir = new Vector2(Mathf.Sin(a), Mathf.Cos(a));
+                for (int i = 0; i < BeamDashes; i++)
+                {
+                    Image d = beam[side * BeamDashes + i];
+                    if (d.gameObject.activeSelf != hasBeam) d.gameObject.SetActive(hasBeam);
+                    if (!hasBeam) continue;
+                    d.rectTransform.anchoredPosition = Center + dir * (14f + i * 9f);
+                    d.rectTransform.localEulerAngles = new Vector3(0, 0, -(side == 0 ? left : right));
+                }
+            }
+        }
+
+        /// <summary>An amber arc on the rim toward each heat-seeking missile, pulsing (they set off no radar warning).</summary>
+        private void DrawHeatArcs()
+        {
+            float pulse = 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * Mathf.PI * 2.5f));
+            int used = 0;
+            foreach (Entry e in entries)
+            {
+                if (!e.Heat || used >= heatArcs.Length) continue;
+                Image arc = heatArcs[used++];
+                if (!arc.gameObject.activeSelf) arc.gameObject.SetActive(true);
+                // The fill runs clockwise from the top; turn it so its middle sits on the bearing.
+                arc.rectTransform.localEulerAngles = new Vector3(0, 0, -(e.Bearing - HeatArcDeg / 2f));
+                arc.color = HudB.WithAlpha(Ui.Amber, pulse);
+            }
+            for (int i = used; i < heatArcs.Length; i++)
+                if (heatArcs[i].gameObject.activeSelf) heatArcs[i].gameObject.SetActive(false);
+        }
+
+        private void DrawLights()
+        {
+            lights[0].Set("SEEN", anySeen, faded: !anySeen);
+            lights[1].Set("TGT", anyTarget, faded: !anyTarget);
+            bool msl = entries.Count > 0;
+            lights[2].Set("MSL", msl, faded: !msl);
+            if (msl) lights[2].Back.color = entries[0].Heat ? Ui.Amber : HudB.Ink; // amber: the nearest is a heat seeker
+            string hl = float.IsNaN(priorityHeight) ? "" : RwrMath.HiLo(priorityHeight);
+            lights[3].Set(hl == "" ? "HI/LO" : hl, hl != "", faded: hl == "");
+            for (int i = 0; i < lights.Length; i++) lights[i].Rect.sizeDelta = new Vector2(48f, 18f);
         }
 
         private static string Km(float meters, bool ringLabel = false)
