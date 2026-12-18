@@ -109,7 +109,8 @@ namespace NOWT.UI
             Vector3 tPos = target.transform.position;
             Vector3 toTarget = tPos - gun;
             float maxRange = info.targetRequirements.maxRange;
-            if (maxRange > 0f && toTarget.magnitude > maxRange) return false;
+            float targetRange = toTarget.magnitude;
+            if (maxRange > 0f && targetRange > maxRange) return false;
             if (Vector3.Angle(gunDir, toTarget) > MaxOffAxis) return false;
 
             Vector3 tVel = TargetVelocity(target);
@@ -122,7 +123,7 @@ namespace NOWT.UI
             aim = U(s.AimPoint);
             float range = (aim - gun).magnitude;
             bore = gun + gunDir * range;
-            shoot = (maxRange <= 0f || range < maxRange * ShootRangeFrac) && Vector3.Angle(gunDir, aim - gun) < ShootAngle;
+            shoot = (maxRange <= 0f || targetRange < maxRange * ShootRangeFrac) && Vector3.Angle(gunDir, aim - gun) < ShootAngle;
             return true;
         }
 

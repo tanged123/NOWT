@@ -91,6 +91,23 @@ namespace NOWT.Tests
         }
 
         [Fact]
+        public void EverySolutionItReturnsHitsTheTarget()
+        {
+            // Sweep receding, crossing and closing targets with drag; any solution returned must be a hit.
+            var b = new Ballistics(600, 0.0002, 0);
+            var rnd = new Random(7);
+            for (int i = 0; i < 300; i++)
+            {
+                var target = new Vec(rnd.Next(-400, 400), rnd.Next(-200, 200), rnd.Next(200, 1500));
+                var tv = new Vec(rnd.Next(-300, 300), rnd.Next(-100, 100), rnd.Next(-300, 300));
+                var gunVel = new Vec(0, 0, rnd.Next(100, 300));
+                if (!Solve(Origin, gunVel, target, tv, Vec.Zero, b, out Solution s)) continue;
+                double range = s.Intercept.Length;
+                Assert.True(Miss(gunVel, target, tv, Vec.Zero, b, s) <= Math.Max(MaxMiss, range * MaxMissFraction) + 0.5, $"case {i}");
+            }
+        }
+
+        [Fact]
         public void NoMuzzleVelocityHasNoSolution()
         {
             Assert.False(Solve(Origin, Vec.Zero, new Vec(0, 0, 500), Vec.Zero, Vec.Zero, new Ballistics(0, 0, 1), out _));

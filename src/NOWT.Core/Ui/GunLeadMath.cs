@@ -66,8 +66,8 @@ namespace NOWT
 
         public const double Gravity = 9.81;
 
-        /// <summary>Passes of the aim correction. Three or four are enough; the rest is margin.</summary>
-        public const int Passes = 6;
+        /// <summary>Passes of the aim correction. Three or four are usually enough; fast receding targets with drag take more.</summary>
+        public const int Passes = 10;
 
         /// <summary>Longest time of flight considered: rounds still in the air after this never count.</summary>
         public const double MaxTimeOfFlight = 8.0;
@@ -96,8 +96,38 @@ namespace NOWT
                 intercept = Predict(target, targetVelocity, targetAccel, t);
                 aim = aim + (intercept - at); // move the aim by the miss
             }
-            solution = new Solution(aim, intercept, t);
+            // Check the answer: a round fired at the aim point must actually pass close to the target. Rare
+            // combinations (fast receding targets with drag) can fail to converge; show nothing rather than a wrong pip.
+            MissCheck(gun, gunVelocity, aim, target, targetVelocity, targetAccel, b, out double miss, out double finalT, out Vec finalIntercept);
+            double finalRange = (finalIntercept - gun).Length;
+            if (!(miss <= Math.Max(MaxMiss, finalRange * MaxMissFraction))) return false;
+            solution = new Solution(aim, finalIntercept, finalT);
             return true;
+        }
+
+        /// <summary>A solution may miss by at most this many metres...</summary>
+        public const double MaxMiss = 3.0;
+        /// <summary>...or this share of the range, whichever is larger (about a wingspan at 2 km).</summary>
+        public const double MaxMissFraction = 0.005;
+
+        /// <summary>Flies a round at aim and measures how far it passes from the target when it reaches the target's range.</summary>
+        private static void MissCheck(Vec gun, Vec gunVelocity, Vec aim, Vec target, Vec tv, Vec ta, Ballistics b, out double miss, out double tof, out Vec intercept)
+        {
+            miss = double.PositiveInfinity;
+            tof = 0;
+            intercept = target;
+            double t = (aim - gun).Length / b.MuzzleVelocity;
+            for (int i = 0; i < 3; i++) // the target's range depends on when the round gets there
+            {
+                intercept = Predict(target, tv, ta, t);
+                Vec to = intercept - gun;
+                double range = to.Length;
+                if (range < 1.0) { miss = 0; tof = 0; return; }
+                if (!Fly(gun, gunVelocity, (aim - gun).Normalized, to / range, range, b, out Vec at, out double ft)) return;
+                t = ft;
+                tof = ft;
+                miss = (Predict(target, tv, ta, ft) - at).Length;
+            }
         }
 
         /// <summary>Where a target starting at p with velocity v and acceleration a is after t seconds.</summary>
