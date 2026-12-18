@@ -147,5 +147,46 @@ namespace NOWT.Tests
             // A top panel already further left than the bottom panel never moves back toward the edge.
             Assert.Equal(500f, HudLayoutMath.TopRightInsetClearOf(300f, 16f, 260f, 500f, 32f, 340f, 32f, 300f, 16f), 2);
         }
+
+        [Fact]
+        public void FitCentered_ScalesASquarePanelToFillASquareSlot()
+        {
+            // KaceyTronic RWR's 260 scope panel (bottom-left pivot) into a 216 slot at (100, 200).
+            var (s, x, y) = HudLayoutMath.FitCentered(100f, 200f, 216f, 216f, 260f, 260f, 0f, 0f);
+            Assert.Equal(216f / 260f, s, 4);
+            Assert.Equal(100f, x, 3);
+            Assert.Equal(200f, y, 3);
+        }
+
+        [Fact]
+        public void FitCentered_KeepsTheShapeAndCentresAWidePanelInATallSlot()
+        {
+            // A 260 x 110 billboard into a 100 x 100 slot: width limits, so it is centred vertically.
+            var (s, x, y) = HudLayoutMath.FitCentered(0f, 0f, 100f, 100f, 260f, 110f, 0f, 0f);
+            Assert.Equal(100f / 260f, s, 4);
+            Assert.Equal(0f, x, 3);
+            Assert.Equal((100f - 110f * s) / 2f, y, 3);
+        }
+
+        [Fact]
+        public void FitCentered_PlacesTheGivenPivot()
+        {
+            // Centre pivot lands at the slot's centre whatever the scale; the canvas scale is folded into the sizes.
+            var (_, x, y) = HudLayoutMath.FitCentered(10f, 20f, 300f, 200f, 90f * 1.5f, 136f * 1.5f, 0.5f, 0.5f);
+            Assert.Equal(160f, x, 3);
+            Assert.Equal(120f, y, 3);
+        }
+
+        [Theory]
+        [InlineData(0f, 100f, 260f, 260f)]
+        [InlineData(100f, 100f, 0f, 260f)]
+        [InlineData(float.NaN, 100f, 260f, 260f)]
+        public void FitCentered_GivesScaleZeroWhenThereIsNoArea(float slotW, float slotH, float panelW, float panelH)
+        {
+            var (s, x, y) = HudLayoutMath.FitCentered(5f, 6f, slotW, slotH, panelW, panelH, 0f, 0f);
+            Assert.Equal(0f, s);
+            Assert.Equal(5f, x);
+            Assert.Equal(6f, y);
+        }
 }
 }

@@ -88,6 +88,22 @@ namespace NOWT
             return Math.Max(topRightInset, bottomRightInset + bottomWidth + gap);
         }
 
+        /// <summary>
+        /// Fits a panel inside a slot, scaled evenly (so it keeps its shape) and centred in it. The slot is given by
+        /// its bottom-left corner and size in screen units; the panel by its size at scale 1 in screen units and
+        /// its pivot (0..1 on each axis). Returns the scale to give the panel and where its pivot goes on screen.
+        /// A slot or panel with no area gives scale 0 at the slot's corner.
+        /// </summary>
+        public static (float scale, float pivotX, float pivotY) FitCentered(
+            float slotX, float slotY, float slotW, float slotH,
+            float panelW, float panelH, float pivotX, float pivotY)
+        {
+            if (!(slotW > 0f && slotH > 0f && panelW > 0f && panelH > 0f)) return (0f, slotX, slotY);
+            float s = Math.Min(slotW / panelW, slotH / panelH);
+            float w = panelW * s, h = panelH * s;
+            return (s, slotX + (slotW - w) / 2f + pivotX * w, slotY + (slotH - h) / 2f + pivotY * h);
+        }
+
         private static float Clamp(float v, float min, float max)
         {
             if (float.IsNaN(v)) return 1f;
