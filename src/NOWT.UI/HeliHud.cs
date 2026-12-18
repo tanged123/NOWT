@@ -8,18 +8,19 @@ using UnityEngine.UI;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Helicopter HUD (design canvas "Full Hud Heli"), shown instead of the jet symbols while you fly a
-    /// helicopter:
+    /// Helicopter HUD in style B (board "Heli HUD · B Collimated"), shown instead of the jet symbols while you
+    /// fly a helicopter. Everything in the HUD's one green (HudB):
     /// • Centre: a W at the nose (where the heli points) that rolls with the heli against the horizon,
     ///   with two flat bars either side that stay level. Replaces the nose marker and lead dashes; the
     ///   aim ring (where you steer) stays.
     /// • Gun sight: a 30px square with a short tick through the middle of each side, where the gun
     ///   points: one per turret (the game's turret crosshairs, faded out here) or the fixed gun's
-    ///   boresight. Amber while a turret is on target and loaded, dim while it reloads.
-    /// • Altimeter, left of the crosshair (mirror of the missile range bar): a ladder that scrolls with
-    ///   height above the ground (long tick every 50 ft / 25 m, short every 10 ft / 5 m), the height on a
-    ///   card right of it, and a climb-rate triangle on the left with its value (ft/min or m/s, the
-    ///   game's unit setting). The triangle and value turn orange sinking faster than 1000 ft/min.
+    ///   boresight. Full green while a turret is on target and loaded, softer otherwise, faint while it reloads.
+    /// • Altimeter (board: left 416, top 380, 220x320): RALT and the unit on top, a dim spine, a ladder that
+    ///   scrolls with height above the ground (long tick with its number every 50 ft / 25 m, short every
+    ///   10 ft / 5 m), the height in a box pointing at the ladder, and a solid climb caret on the left with
+    ///   its value (ft/min or m/s, the game's unit setting). The value turns inverse sinking faster than
+    ///   1000 ft/min.
     /// • Game parts faded out while it shows: turret crosshairs, the fixed-gun sight's lead line and
     ///   SHOOT / OUT OF RANGE hints, and the hover drift indicator (green line + tip at the nose).
     /// • Other aircraft flying a turret weapon (the Cricket's gun pod, ...) get the gun sight only, in
@@ -57,19 +58,20 @@ namespace NOWT.UI
         private const float BarGap = 14f, BarLen = 28f;                  // level bars beside it
         private const float BoxSize = 30f, BoxTick = 7.5f, BoxLine = 2.5f;
         private const float TriHalf = 7f, TriLine = 2.5f;
-        private const float AltX = -617f, AltY = 126f;                   // altimeter top-left from screen centre (design: left 343, top 414)
-        private const float LadderTop = 40f, LadderH = 260f, Mid = 130f, PxPerStep = 13f;
-        private static readonly Color Shadow = new Color(0.04f, 0.05f, 0.06f, 0.45f);
-        private static readonly Color DimBox = new Color(0.72f, 0.76f, 0.8f, 0.55f);
+        private const float AltX = 416f, AltY = 380f;                    // altimeter top-left on the board
+        private const float LadderX = 111f, LadderTop = 40f, LadderH = 260f, Mid = 130f, PxPerStep = 13f;
+        private static readonly Color BoxOn = HudB.Ink, BoxIdle = new Color(HudB.Ink.r, HudB.Ink.g, HudB.Ink.b, 0.7f), BoxReload = HudB.InkFaint;
 
-        private readonly RectTransform root, nose, wPivot, altRoot, ladder, triRt, altCard;
-        private readonly Image wImg, barsImg, triImg;
-        private readonly TextMeshProUGUI altText, vsText;
+        private readonly RectTransform root, nose, wPivot, altRoot, ladder, triRt;
+        private readonly Image wImg, barsImg;
+        private readonly TextMeshProUGUI altText, altUnit;
+        private readonly HudB.Tag vsTag;
         private readonly List<Image> boxes = new List<Image>();
         private readonly List<RectTransform> ticks = new List<RectTransform>();
+        private readonly List<TextMeshProUGUI> tickNums = new List<TextMeshProUGUI>();
         private readonly HashSet<CanvasGroup> hiddenGame = new HashSet<CanvasGroup>();
         private readonly List<CanvasGroup> stale = new List<CanvasGroup>();
-        private Sprite wSprite, barsSprite, boxSprite, triSprite;
+        private Sprite wSprite, barsSprite, boxSprite;
         private float bakedPx = -1f;
         private Aircraft hoverFor;
         private HoverIndicator[] hover = new HoverIndicator[0];
@@ -87,43 +89,36 @@ namespace NOWT.UI
             wPivot = Ui.Place(Ui.Rect("W", nose), mid, mid, Vector2.zero, Vector2.zero);
             wImg = Ui.Image(wPivot, "Shape", Color.white);
 
-            // Altimeter.
-            altRoot = Ui.Place(Ui.Rect("Altimeter", root), mid, tl, new Vector2(AltX, AltY), new Vector2(220, 320));
-            Image stem = Ui.Image(altRoot, "StemShadow", Shadow);
-            Ui.Place(stem.rectTransform, tl, tl, new Vector2(108, -(LadderTop - 1)), new Vector2(4, LadderH + 2));
-            Ui.Fill(Ui.Image(stem.rectTransform, "Stem", Ui.CText).rectTransform, 1, 1, 1, 1);
+            wImg.color = barsImg.color = HudB.Ink;
 
-            ladder = Ui.Place(Ui.Rect("Ladder", altRoot), tl, tl, new Vector2(111, -LadderTop), new Vector2(40, LadderH));
+            // Altimeter (board "Heli HUD · B Collimated"), kept beside the sight on any screen width.
+            altRoot = HudB.ScreenBox(root, "Altimeter", AltX, AltY, 220, 320, anchorX: 0.5f);
+            altUnit = HudB.LabelAt(altRoot, "Unit", 12, 0, 0, 220, TextAlignmentOptions.Top, 0.85f);
+            HudB.Fill(altRoot, "Spine", LadderX - 2, LadderTop, 1.5f, LadderH, HudB.InkDim);
+            ladder = HudB.Box(altRoot, "Ladder", LadderX, LadderTop, 70, LadderH);
             var mask = ladder.gameObject.AddComponent<RectMask2D>();
             mask.softness = new Vector2Int(0, 57); // fades out at the top and bottom
+            Vector2 tl0 = new Vector2(0, 1), left = new Vector2(0, 0.5f);
             for (int i = 0; i < 26; i++)
             {
-                Image sh = Ui.Image(ladder, "Tick" + i, Shadow);
-                Ui.Fill(Ui.Image(sh.rectTransform, "Line", Ui.CText).rectTransform, 0, 1, 1, 1);
-                ticks.Add(Ui.Place(sh.rectTransform, tl, new Vector2(0, 0.5f), Vector2.zero, new Vector2(15, 4)));
+                Image tk = Ui.Image(ladder, "Tick" + i, HudB.Ink);
+                ticks.Add(Ui.Place(tk.rectTransform, tl0, left, Vector2.zero, new Vector2(12, 1.5f)));
+            }
+            for (int i = 0; i < 8; i++)
+            {
+                var n = HudB.Label(ladder, "Num" + i, 11, TextAlignmentOptions.MidlineLeft, 0.7f);
+                Ui.Place(n.rectTransform, tl0, left, Vector2.zero, new Vector2(40, 16));
+                tickNums.Add(n);
             }
 
-            // Height card: dark, white left edge, right of the ladder at its centre.
-            Image card = Ui.Image(altRoot, "AltCard", Color.clear);
-            altCard = Ui.Place(card.rectTransform, tl, new Vector2(0, 0.5f), new Vector2(152, -(LadderTop + Mid)), new Vector2(64, 26));
-            Image edge = Ui.Image(altCard, "Edge", Ui.CText);
-            Ui.Place(edge.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(2, 26));
-            altText = Ui.Label(altCard, "Value", 17, Ui.CText, TextAlignmentOptions.MidlineLeft, bold: true);
-            altText.overflowMode = TextOverflowModes.Overflow;
-            altText.richText = true;
-            Ui.Fill(altText.rectTransform, 8, 0, 4, 1);
+            // Height: a box pointing at the ladder's middle.
+            altText = HudB.PointerBox(altRoot, "Height", 135, LadderTop + Mid - 15, 92, 30, false, 20, out _);
 
-            // Climb rate: outlined triangle left of the ladder pointing at it, value to its left.
-            triImg = Ui.Image(altRoot, "ClimbTriangle", Color.white);
-            triRt = Ui.Place(triImg.rectTransform, tl, mid, new Vector2(97, -(LadderTop + Mid)), Vector2.zero);
-            // Thin soft outline + drop shadow, like the kill feed: Label's outline:true (0.3) blobs small bold text.
-            vsText = Ui.Label(altRoot, "ClimbRate", 15, Ui.CText, TextAlignmentOptions.MidlineRight, bold: true);
-            vsText.overflowMode = TextOverflowModes.Overflow;
-            vsText.richText = true;
-            Ui.Outline(vsText, 0.15f);
-            Ui.Smooth(vsText);
-            Ui.DropShadow(vsText);
-            Ui.Place(vsText.rectTransform, tl, new Vector2(1, 0.5f), new Vector2(84, -(LadderTop + Mid)), new Vector2(120, 20));
+            // Climb rate: solid caret left of the spine, its value left of that.
+            triRt = HudB.CaretAt(altRoot, "Climb", 92, LadderTop + Mid - 7, 12, 14).rectTransform;
+            vsTag = new HudB.Tag(altRoot, "ClimbRate", 14, TextAlignmentOptions.MidlineRight);
+            HudB.At(vsTag.Rect, 0, LadderTop + Mid - 10, 86, 20);
+            vsTag.Text.richText = true;
 
             root.gameObject.SetActive(false);
         }
@@ -257,7 +252,7 @@ namespace NOWT.UI
                         if (!look || cross == null || !cross.enabled) continue; // turret aiming behind the camera
                         if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(HudRoot.CanvasRect, x.transform.position, null, out Vector2 p)) continue;
                         Image ready = ReadyRef(x), circle = CircleRef(x);
-                        Color c = ready != null && ready.enabled ? DimBox : circle != null && circle.enabled ? Ui.Amber : Color.white;
+                        Color c = ready != null && ready.enabled ? BoxReload : circle != null && circle.enabled ? BoxOn : BoxIdle;
                         PlaceBox(n++, p, c);
                     }
             }
@@ -267,7 +262,7 @@ namespace NOWT.UI
                 FadeGame(BoreHintRef(bore)); // "SHOOT" / "OUT OF RANGE"
                 Vector3 dir = ac.transform.TransformDirection(GunDirRef(bore));
                 if (look && HudRoot.WorldToCanvas(cam, ac.transform.position + dir * 3000f, out Vector2 p))
-                    PlaceBox(n++, p, Color.white);
+                    PlaceBox(n++, p, BoxOn);
             }
 
             for (int i = n; i < boxes.Count; i++)
@@ -294,7 +289,7 @@ namespace NOWT.UI
         {
             if (i >= boxes.Count)
             {
-                Image img = Ui.Image(root, "GunSight" + i, Color.white);
+                Image img = Ui.Image(root, "GunSight" + i, BoxOn);
                 img.sprite = boxSprite;
                 Size(img, boxSprite);
                 boxes.Add(img);
@@ -316,40 +311,46 @@ namespace NOWT.UI
             float vs = metric ? vsMs : vsMs * 196.850f; // ft/min
             float step = metric ? 5f : 10f, major = step * 5f;
 
-            // Ladder: the current height at its centre, ticks every step scrolling past.
+            // Ladder: the current height at its centre, ticks every step scrolling past, numbers on the long ones.
             float span = Mid / PxPerStep * step;
             float v = Mathf.Ceil((alt - span) / step) * step;
-            int k = 0;
+            int k = 0, m = 0;
             for (; v <= alt + span && k < ticks.Count; v += step)
             {
                 if (v < -0.01f) continue;
                 RectTransform t = ticks[k++];
                 if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
                 bool isMajor = Mathf.Abs(Mathf.Repeat(v + 0.01f, major)) < 0.05f;
-                t.sizeDelta = new Vector2(isMajor ? 31f : 15f, 4f);
-                t.anchoredPosition = new Vector2(0, -(Mid - (v - alt) / step * PxPerStep));
+                float y = -(Mid - (v - alt) / step * PxPerStep);
+                t.sizeDelta = new Vector2(isMajor ? 26f : 12f, 1.5f);
+                t.anchoredPosition = new Vector2(0, y);
+                if (isMajor && m < tickNums.Count)
+                {
+                    TextMeshProUGUI num = tickNums[m++];
+                    if (!num.gameObject.activeSelf) num.gameObject.SetActive(true);
+                    num.rectTransform.anchoredPosition = new Vector2(29, y);
+                    Ui.SetText(num, Mathf.RoundToInt(v).ToString());
+                }
             }
             for (; k < ticks.Count; k++)
                 if (ticks[k].gameObject.activeSelf) ticks[k].gameObject.SetActive(false);
+            for (; m < tickNums.Count; m++)
+                if (tickNums[m].gameObject.activeSelf) tickNums[m].gameObject.SetActive(false);
 
-            string dim = Ui.Hex(Ui.CDim);
-            Ui.SetText(altText, Mathf.RoundToInt(alt) + $"<size=12><color={dim}> {(metric ? "m" : "ft")}</color></size>");
-            altCard.sizeDelta = new Vector2(Mathf.Max(56f, altText.preferredWidth + 14f), 26f);
+            Ui.SetText(altUnit, metric ? "RALT M" : "RALT FT");
+            Ui.SetText(altText, Mathf.RoundToInt(alt).ToString());
 
             // Climb rate: square-root scale, full travel (118 px) at 2000 ft/min.
             float full = metric ? 10f : 2000f;
             float off = Mathf.Sign(vs) * Mathf.Sqrt(Mathf.Min(Mathf.Abs(vs), full) / full) * 118f;
-            float y = -(LadderTop + Mid) + off;
-            triRt.anchoredPosition = new Vector2(97, y);
-            ((RectTransform)vsText.transform).anchoredPosition = new Vector2(84, y);
+            float yc = LadderTop + Mid - off; // board y of the caret's middle
+            triRt.anchoredPosition = new Vector2(92, -(yc - 7));
             bool sinking = vsMs < -5.08f; // 1000 ft/min
-            Color c = sinking ? Ui.Orange : Ui.CText;
-            if (triImg.color != c) triImg.color = c;
-            vsText.color = c;
             float shown = metric ? Mathf.Round(vs * 10f) / 10f : Mathf.Round(vs / 10f) * 10f;
-            string num = metric ? shown.ToString("0.0") : shown.ToString("0");
-            if (shown > 0f) num = "+" + num;
-            Ui.SetText(vsText, num + $"<size=11><color={dim}> {(metric ? "m/s" : "ft/min")}</color></size>");
+            string txt = metric ? shown.ToString("0.0") : shown.ToString("0");
+            if (shown > 0f) txt = "+" + txt;
+            float w = vsTag.Set(txt + $"<size=11><alpha=#CC> {(metric ? "M/S" : "FT/M")}</size>", sinking);
+            vsTag.Rect.anchoredPosition = new Vector2(86 - w, -(yc - 10));
         }
 
         // --- baked shapes ---
@@ -358,7 +359,7 @@ namespace NOWT.UI
         {
             bakedPx = px;
             SpriteBaker.Free(wSprite); SpriteBaker.Free(barsSprite);
-            SpriteBaker.Free(boxSprite); SpriteBaker.Free(triSprite);
+            SpriteBaker.Free(boxSprite);
 
             // W: flat ends, down, up to the middle, down, up (y up, so its points go negative).
             float end = WHalf * 0.22f, q = (WHalf - end) / 2f;
@@ -388,13 +389,6 @@ namespace NOWT.UI
                 new Vector2(0, h - t), new Vector2(0, h + t), new Vector2(0, -h - t), new Vector2(0, -h + t),
                 new Vector2(-h - t, 0), new Vector2(-h + t, 0), new Vector2(h - t, 0), new Vector2(h + t, 0)), 1f, 1f, 0.45f);
             foreach (Image b in boxes) { b.sprite = boxSprite; Size(b, boxSprite); }
-
-            // Climb-rate triangle, outline only, tip pointing right.
-            float tp = TriHalf + TriLine / 2f + 2f;
-            triSprite = SpriteBaker.Bake(px, -tp, -tp, 2 * tp, 2 * tp, Polyline(TriLine,
-                new Vector2(TriHalf, 0), new Vector2(-TriHalf, TriHalf), new Vector2(-TriHalf, -TriHalf), new Vector2(TriHalf, 0)), 1f, 1f, 0.45f);
-            triImg.sprite = triSprite;
-            triRt.sizeDelta = new Vector2(2 * tp, 2 * tp);
         }
 
         /// <summary>The gun sight's box: the same reference-pixel box it was baked in.</summary>

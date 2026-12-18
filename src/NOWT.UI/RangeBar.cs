@@ -6,10 +6,11 @@ using UnityEngine.UI;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Style C missile range bar, right of the crosshair (design "C · Missile range bar").
+    /// Missile range bar in style B (board "Flight HUD · B Collimated", left 1662 top 350, 150x320).
     /// Replaces the game's green range ladder and its big "no shoot" X (HUDMissileState), using the
-    /// game's own numbers: MAX / NEZ / MIN marks on a square-root scale, a caret at the target's range,
-    /// and a slanted chip with the state (OUT OF RANGE, IN RANGE, NO ESCAPE, TOO CLOSE, OUT OF ARC ...).
+    /// game's own numbers on a square-root scale: a dim spine, a bracket from MAX to MIN, a solid strip
+    /// from NEZ to MIN, hatching below MIN, a caret at the target's range with its distance on the left,
+    /// the state on top (inverse while it can fire or is too close) and the unit under the bar.
     /// The crosshair shows an X while the missile can't be fired (see CantFire).
     /// </summary>
     internal class RangeBar
@@ -17,98 +18,42 @@ namespace NOWT.UI
         /// <summary>True when a missile is selected with a target but can't be fired (the crosshair shows an X).</summary>
         public static bool CantFire { get; private set; }
 
-        // Design: the component's top-left sits 358px right of and 140px above screen centre; the
-        // state chip is centred over the track.
-        private const float TrackX = 69, TrackTop = 40, TrackW = 12, TrackH = 260;
+        // Board frame: the component's top-left at (1662, 350); spine at x 74 from y 40, 260 long.
+        private const float X0 = 1662, Y0 = 350, W = 150, H = 320;
+        private const float SpineX = 74, TrackTop = 40, TrackH = 260, BracketX = 70, BracketW = 10;
 
         private enum State { Out, Range, Nez, Close, Other }
 
         private readonly RectTransform root;
-        private readonly SlantCard chip;
-        private readonly TextMeshProUGUI chipText;
-        private readonly Image zoneRange, zoneNez, zoneClose;
-        private readonly Tick[] ticks = new Tick[3];
+        private readonly HudB.Tag chip;
+        private readonly HudB.Lines bracket, hatch;
+        private readonly Image nezFill;
+        private readonly TextMeshProUGUI maxL, nezL, minL, dist, unit;
         private readonly RectTransform caret;
-        private readonly TriangleRight caretFill;
-
-        private class Tick
-        {
-            public RectTransform mark, label;
-            public Image markImg;
-            public TextMeshProUGUI text;
-        }
+        private float lastMaxY = -1, lastMinY = -1, lastHatchH = -1;
 
         public RangeBar(Transform parent)
         {
-            Vector2 mid = new Vector2(0.5f, 0.5f), tl = new Vector2(0, 1);
-            root = Ui.Place(Ui.Rect("RangeBar", parent), mid, tl, new Vector2(432, 126), new Vector2(150, 320)); // design: left 1392, top 414
-
-            // Track with three zones.
-            Image track = Ui.Image(root, "Track", Ui.HudScrim);
-            Ui.Place(track.rectTransform, tl, tl, new Vector2(TrackX, -TrackTop), new Vector2(TrackW, TrackH));
-            Ui.Border(track.rectTransform, Ui.CEdge, 1f);
-            zoneRange = Zone(track.rectTransform, "Range", new Color(0.95f, 0.96f, 0.97f, 0.38f));
-            zoneNez = Zone(track.rectTransform, "Nez", Ui.Amber);
-            zoneClose = Zone(track.rectTransform, "Close", new Color(1f, 0.48f, 0.27f, 0.6f));
-
-            string[] keys = { "MAX", "NEZ", "MIN" };
-            Color[] cols = { Ui.CText, Ui.Amber, Ui.Orange };
-            for (int i = 0; i < 3; i++)
-            {
-                var t = new Tick();
-                Image shadow = Ui.Image(root, "TickShadow" + i, new Color(0.04f, 0.05f, 0.06f, 0.45f));
-                t.markImg = Ui.Image(shadow.rectTransform, "Tick", cols[i]);
-                Ui.Fill(t.markImg.rectTransform, 1, 1, 1, 1);
-                t.mark = Ui.Place(shadow.rectTransform, tl, new Vector2(0, 0.5f), Vector2.zero, new Vector2(12, 4));
-                t.text = Ui.Label(root, "TickLabel" + i, 11, cols[i], TextAlignmentOptions.MidlineLeft, bold: true, outline: true);
-                t.text.overflowMode = TextOverflowModes.Overflow;
-                t.label = Ui.Place(t.text.rectTransform, tl, new Vector2(0, 0.5f), Vector2.zero, new Vector2(100, 18));
-                t.text.richText = true;
-                t.text.name = keys[i];
-                ticks[i] = t;
-            }
-
-            // Target caret (dark outline triangle behind a coloured one).
-            caret = Ui.Place(Ui.Rect("Caret", root), tl, new Vector2(0, 0.5f), Vector2.zero, new Vector2(14, 14));
-            var outline = Ui.Rect("Outline", caret).gameObject.AddComponent<TriangleRight>();
-            outline.color = new Color(0.04f, 0.05f, 0.06f, 0.9f);
-            outline.raycastTarget = false;
-            Ui.Fill(outline.rectTransform, -1.5f, -2f, -2.5f, -2f);
-            caretFill = Ui.Rect("Fill", caret).gameObject.AddComponent<TriangleRight>();
-            caretFill.raycastTarget = false;
-            Ui.Fill(caretFill.rectTransform);
-
-            // State chip.
-            chip = Ui.Slant(root, "Chip", Color.clear, Color.clear, 0f);
-            chip.Slant = 0f; // no tilt
-            Ui.Place(chip.rectTransform, tl, new Vector2(0.5f, 1), new Vector2(TrackX + TrackW / 2f, 0), new Vector2(120, 26));
-            chipText = Ui.Label(chip.rectTransform, "Text", 14, Ui.CText, TextAlignmentOptions.Midline, bold: true);
-            chipText.overflowMode = TextOverflowModes.Overflow;
-            chipText.richText = true;
-            Ui.Fill(chipText.rectTransform, 0, 2, 0, 0);
-
+            root = HudB.ScreenBox(parent, "RangeBar", X0, Y0, W, H);
+            chip = new HudB.Tag(root, "State", 14);
+            HudB.At(chip.Rect, 25, 0, 100, 22);
+            HudB.Fill(root, "Spine", SpineX, TrackTop, 1.5f, TrackH, HudB.InkDim);
+            bracket = HudB.LinesAt(root, "Bracket", 0, 0, W, H);
+            nezFill = HudB.Fill(root, "Nez", BracketX + 6, 0, 4, 0);
+            hatch = HudB.LinesAt(root, "Hatch", BracketX, 0, 12, 0, 1.5f);
+            hatch.color = new Color(HudB.Ink.r, HudB.Ink.g, HudB.Ink.b, 0.6f);
+            maxL = HudB.LabelAt(root, "Max", 12, 84, 0, 70);
+            nezL = HudB.LabelAt(root, "Nez", 12, 84, 0, 70);
+            minL = HudB.LabelAt(root, "Min", 12, 84, 0, 70);
+            caret = HudB.CaretAt(root, "Caret", 56, 0, 12, 14).rectTransform;
+            dist = HudB.LabelAt(root, "Dist", 13, 0, 0, 52, TextAlignmentOptions.TopRight);
+            unit = HudB.LabelAt(root, "Unit", 11, 0, 306, W, TextAlignmentOptions.Top, 0.85f);
             root.gameObject.SetActive(false);
         }
 
-        private static Image Zone(RectTransform track, string name, Color c)
-        {
-            Image z = Ui.Image(track, name, c);
-            RectTransform rt = z.rectTransform;
-            rt.anchorMin = new Vector2(0, 1);
-            rt.anchorMax = new Vector2(1, 1);
-            rt.pivot = new Vector2(0.5f, 1);
-            return z;
-        }
-
-        /// <summary>Place a zone from depth y0 to y1 (pixels down from the track top).</summary>
-        private static void SetZone(Image z, float y0, float y1)
-        {
-            bool show = y1 - y0 > 0.5f;
-            if (z.enabled != show) z.enabled = show;
-            if (!show) return;
-            z.rectTransform.offsetMin = new Vector2(1, -y1);
-            z.rectTransform.offsetMax = new Vector2(-1, -y0);
-        }
+        /// <summary>The bar's unit: KM in metric, NM otherwise (one unit for every number on it).</summary>
+        private static bool Metric => PlayerSettings.unitSystem == PlayerSettings.UnitSystem.Metric;
+        private static string Num(float m) => (Metric ? m * 0.001f : m * 0.000539957f).ToString("F1");
 
         public void Update()
         {
@@ -120,8 +65,8 @@ namespace NOWT.UI
             float max = Mathf.Max(d.maxRange, 1f), min = Mathf.Clamp(d.minRange, 0f, max);
             bool nezValid = d.noEscapeRange < max * 0.9f && d.noEscapeRange > min;
             float nez = nezValid ? d.noEscapeRange : max;
-            float scale = max * 1.15f;
-            float Y(float m) => TrackH * (1f - Mathf.Sqrt(Mathf.Clamp(m, 0f, scale) / scale));
+            float scale = max * 1.55f; // MAX sits about a fifth down the track, as on the board
+            float Y(float m) => TrackTop + TrackH * (1f - Mathf.Sqrt(Mathf.Clamp(m, 0f, scale) / scale));
 
             // State, same order as the game's own checks.
             State st;
@@ -132,56 +77,73 @@ namespace NOWT.UI
             else st = State.Range;
             CantFire = st != State.Nez && st != State.Range;
 
-            // Zones
-            float yMax = Y(max), yNez = Y(nez), yMin = Y(min);
-            SetZone(zoneRange, yMax, yNez);
-            SetZone(zoneNez, yNez, yMin);
-            SetZone(zoneClose, yMin, TrackH);
+            float yMax = Mathf.Round(Y(max)), yNez = Y(nez), yMin = Mathf.Round(Y(min)), yEnd = TrackTop + TrackH;
 
-            // Ticks
-            SetTick(0, "MAX", max, yMax, true);
-            SetTick(1, "NEZ", nez, yNez, nezValid);
-            SetTick(2, "MIN", min, yMin, min > 0f);
+            // MAX-MIN bracket, open on the spine side
+            if (yMax != lastMaxY || yMin != lastMinY)
+            {
+                lastMaxY = yMax; lastMinY = yMin;
+                bracket.Clear();
+                bracket.Add(false, new Vector2(BracketX, yMax), new Vector2(BracketX + BracketW, yMax),
+                    new Vector2(BracketX + BracketW, yMin), new Vector2(BracketX, yMin));
+            }
+            bool nezOn = nezValid && yMin - yNez > 0.5f;
+            if (nezFill.enabled != nezOn) nezFill.enabled = nezOn;
+            if (nezOn) HudB.At(nezFill.rectTransform, BracketX + 6, yNez, 4, yMin - yNez);
 
-            // Caret
-            Color accent = st == State.Close ? Ui.Orange : (st == State.Range || st == State.Nez) ? Ui.Amber : Ui.CText;
-            caret.anchoredPosition = new Vector2(TrackX - 18, -(TrackTop + Y(d.maxTargetDist)));
-            caretFill.color = accent;
+            // too close: hatching from MIN to the end of the track
+            float hh = Mathf.Round(yEnd - yMin);
+            bool hatchOn = min > 0f && hh > 1f;
+            if (hatch.enabled != hatchOn) hatch.enabled = hatchOn;
+            if (hatchOn)
+            {
+                HudB.At(hatch.rectTransform, BracketX, yMin, 12, hh);
+                if (hh != lastHatchH) { lastHatchH = hh; Hatch(hatch, 12, hh); }
+            }
 
-            // Chip
-            string title, sub;
-            Color bg, edge, fg, subCol;
+            Mark(maxL, "MAX", max, yMax, true);
+            Mark(nezL, "NEZ", nez, yNez, nezValid);
+            Mark(minL, "MIN", min, yMin, min > 0f);
+
+            // caret at the target, its distance left of it
+            float yT = Mathf.Clamp(Y(d.maxTargetDist), TrackTop, yEnd);
+            caret.anchoredPosition = new Vector2(56, -(yT - 7));
+            dist.rectTransform.anchoredPosition = new Vector2(0, -(yT - 9));
+            Ui.SetText(dist, Num(d.maxTargetDist));
+            Ui.SetText(unit, Metric ? "KM" : "NM");
+
+            string title;
+            bool inverse;
             switch (st)
             {
-                case State.Range: title = "IN RANGE"; bg = Color.clear; edge = Color.clear; fg = Ui.Amber; subCol = Ui.CText; break;
-                case State.Nez: title = "NO ESCAPE"; bg = Ui.Amber; edge = Ui.AmberLight; fg = Ui.CInk; subCol = new Color(0.08f, 0.07f, 0.04f, 0.8f); break;
-                case State.Close: title = "TOO CLOSE"; bg = Ui.Orange; edge = Ui.CKillEdge; fg = Ui.CInk; subCol = new Color(0.08f, 0.07f, 0.04f, 0.8f); break;
-                case State.Other: title = string.IsNullOrEmpty(d.hint) ? "NO SHOT" : d.hint.Trim().ToUpperInvariant(); bg = Color.clear; edge = Color.clear; fg = Ui.CDim; subCol = Ui.CDim; break;
-                default: title = "OUT OF RANGE"; bg = Color.clear; edge = Color.clear; fg = Ui.CDim; subCol = Ui.CDim; break;
+                case State.Range: title = "IN RANGE"; inverse = true; break;
+                case State.Nez: title = "NO ESCAPE"; inverse = true; break;
+                case State.Close: title = "TOO CLOSE"; inverse = true; break;
+                case State.Other: title = string.IsNullOrEmpty(d.hint) ? "NO SHOT" : d.hint.Trim().ToUpperInvariant(); inverse = false; break;
+                default: title = "OUT OF RANGE"; inverse = false; break;
             }
-            sub = UnitConverter.DistanceReading(d.maxTargetDist);
-            string text = $"{title}  <size=11><color={Ui.Hex(subCol)}>{sub}</color></size>";
-            chip.color = bg;
-            chip.Edge = edge;
-            chipText.color = fg;
-            if (chipText.text != text)
-            {
-                chipText.text = text;
-                float w = chipText.GetPreferredValues(text).x + 18f;
-                chip.rectTransform.sizeDelta = new Vector2(w, 26);
-            }
+            float w = chip.Set(title, inverse, faded: !inverse);
+            chip.Rect.anchoredPosition = new Vector2(75 - w / 2f, 0);
         }
 
-        private void SetTick(int i, string key, float meters, float y, bool show)
+        private static void Mark(TextMeshProUGUI l, string key, float meters, float y, bool show)
         {
-            Tick t = ticks[i];
-            if (t.mark.gameObject.activeSelf != show) t.mark.gameObject.SetActive(show);
-            if (t.label.gameObject.activeSelf != show) t.label.gameObject.SetActive(show);
+            if (l.gameObject.activeSelf != show) l.gameObject.SetActive(show);
             if (!show) return;
-            float py = -(TrackTop + y);
-            t.mark.anchoredPosition = new Vector2(TrackX + TrackW - 1, py);
-            t.label.anchoredPosition = new Vector2(TrackX + 26, py);
-            Ui.SetText(t.text, $"{key} <size=10><color={Ui.Hex(Ui.CText)}>{UnitConverter.DistanceReading(meters)}</color></size>");
+            l.rectTransform.anchoredPosition = new Vector2(84, -(y - 8));
+            Ui.SetText(l, key + " " + Num(meters));
+        }
+
+        /// <summary>Diagonal stripes every 5 px (lines x + y = c) clipped to a w x h box.</summary>
+        private static void Hatch(HudB.Lines l, float w, float h)
+        {
+            l.Clear();
+            for (float c = 3f; c < w + h; c += 5f)
+            {
+                var a = new Vector2(Mathf.Min(c, w), c - Mathf.Min(c, w));
+                var b = new Vector2(c - Mathf.Min(c, h), Mathf.Min(c, h));
+                l.Add(false, a, b);
+            }
         }
     }
 
@@ -223,7 +185,7 @@ namespace NOWT.UI
 
         private static void Postfix(HUDMissileState __instance)
         {
-            bool replace = HudRoot.Visible && Plugin.Cfg.HudRangeBar.Value && HudShare.Runs(Plugin.Cfg.KeepWeapons);
+            bool replace = HudRoot.Visible && Plugin.Cfg.HudRangeBar.Value;
             var group = __instance.GetComponent<CanvasGroup>();
             if (replace && group == null) group = __instance.gameObject.AddComponent<CanvasGroup>();
             if (group != null)

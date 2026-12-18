@@ -110,7 +110,7 @@ namespace NOWT.MouseFlight
                 for (int g = 0; g < Groups; g++)
                 {
                     Image im = spikes[k, g];
-                    if (im.color.a != a) im.color = new Color(1f, 1f, 1f, a);
+                    if (im.color.a != a) im.color = new Color(Ui.HudInk.r, Ui.HudInk.g, Ui.HudInk.b, a);
                 }
             }
         }
@@ -162,7 +162,7 @@ namespace NOWT.MouseFlight
     {
         private static void Prefix(Unit hitUnit)
         {
-            if (hitUnit != null) HitMarkers.OnHit();
+            if (hitUnit != null && Plugin.On) HitMarkers.OnHit();
         }
     }
 }

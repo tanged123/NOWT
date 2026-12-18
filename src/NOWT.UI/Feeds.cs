@@ -21,14 +21,9 @@ namespace NOWT.UI
         public static bool Active { get; private set; }
         public static bool Visible { get; private set; }
 
-        /// <summary>Top of the game message stack (reference px above the screen bottom); 0 while nothing shows.</summary>
-        public static float MessagesTop => Visible && messages != null ? messages.Top : 0f;
-
         private static GameObject root;
         private static KillLog killLog;
         private static GameMessages messages;
-        private static Comms comms;
-        private static float nextShadows;
         private static bool failed;
 
         public static void LateUpdate()
@@ -36,9 +31,9 @@ namespace NOWT.UI
             if (failed) return;
             try
             {
-                Active = Plugin.Cfg.NewHud.Value && HudShare.Runs(Plugin.Cfg.KeepFeeds) && Plugin.AllowedHere();
+                Active = Plugin.Cfg.NewHud.Value && !ModCompat.UiPlus.OwnsHud && Plugin.AllowedHere();
                 bool show = Active && !GameplayUI.GameIsPaused && !DynamicMap.mapMaximized && !SpawnScreen.Visible && !HangarScreen.Visible
-                    && !GroundControlCompat.CommanderActive; // the RTS view has no flight HUD to sit over
+                    && !ModCompat.GroundControl.CommanderActive; // the RTS view has no flight HUD to sit over
                 if (Active && Plugin.Cfg.HudKillLog.Value) GameBox.MoveKillFeed();
 
                 if (!show)
@@ -51,15 +46,11 @@ namespace NOWT.UI
                     root = HudCanvas.Layer("NOWT.Feeds", 1).gameObject; // over the flight HUD, under the crosshair
                     killLog = new KillLog(root.transform);
                     messages = new GameMessages(root.transform);
-                    comms = new Comms(root.transform);
                 }
                 if (!root.activeSelf) root.SetActive(true);
                 Visible = true;
-                comms.Update();
-                killLog.Follow(HudRoot.Visible && HudRoot.CentreLayout, Comms.TopLeftHeight);
                 killLog.Update();
                 messages.Update();
-                if (Time.unscaledTime >= nextShadows) { nextShadows = Time.unscaledTime + 1f; Ui.ShadowAll(root.transform); }
             }
             catch (System.Exception e)
             {

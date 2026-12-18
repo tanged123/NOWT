@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using BepInEx;
 using BepInEx.Bootstrap;
@@ -153,11 +154,10 @@ namespace NOWT
         // =====================================================================================================
 
         /// <summary>
-        /// UI Plus (github.com/deworadityapanji-ai/UIPlus) is a full HUD overhaul. With "Defer To UI Plus" on it
-        /// owns the HUD: ours never builds, the game's HUD is left alone for UI Plus to restyle, and our message
-        /// filters and throttle readout stand down. With "Share HUD With UI Plus" also on, UI Plus styles the game's
-        /// HUD and NOWT keeps only the parts picked under NOWT-UI's "With UI Plus" settings. Mouse aim's crosshair
-        /// stays either way, since UI Plus has nothing that shows the mouse-aim point.
+        /// UI Plus (github.com/deworadityapanji-ai/UIPlus) is a full HUD overhaul. When it is installed it owns
+        /// the HUD: ours never builds, the game's HUD is left alone for UI Plus to restyle, and our message
+        /// filters and throttle readout stand down. Mouse aim's crosshair stays, since UI Plus has nothing that
+        /// shows the mouse-aim point.
         /// </summary>
         internal static class UiPlus
         {
@@ -165,22 +165,316 @@ namespace NOWT
             public const string Guid = "UIPlus";
 
             private static readonly Plugin plugin = new Plugin(Guid, "UI Plus", "UIPlus", "UI Plus", () =>
-                !NowtCore.Cfg.DeferToUiPlus.Value ? "'Defer To UI Plus' is off, so both HUDs may draw."
-                : NowtCore.Cfg.ShareHudWithUiPlus.Value ? "sharing the HUD: UI Plus styles the game's HUD, NOWT keeps the parts picked under 'With UI Plus'."
-                : "it runs the HUD; NOWT's HUD, game-HUD hiding, message filters and throttle readout are off. The mouse-aim crosshair stays.");
+                NowtCore.Cfg.DeferToUiPlus.Value
+                    ? "it runs the HUD; NOWT's HUD, game-HUD hiding, message filters and throttle readout are off. The mouse-aim crosshair stays."
+                    : "'Defer To UI Plus' is off, so both HUDs may draw.");
 
             public static bool Installed => plugin.Installed;
 
-            /// <summary>How the HUD is split between NOWT and UI Plus now.</summary>
-            public static UiPlusSplit Split =>
-                !NowtCore.Cfg.DeferToUiPlus.Value ? UiPlusSplit.NowtRunsAll // don't even look UI Plus up
-                : UiPlusRules.Split(Installed, deferToUiPlus: true, NowtCore.Cfg.ShareHudWithUiPlus.Value);
+            /// <summary>True when UI Plus is loaded and "Defer To UI Plus" is on.</summary>
+            public static bool OwnsHud => NowtCore.Cfg.DeferToUiPlus.Value && Installed;
+        }
 
-            /// <summary>True when UI Plus runs the whole HUD: NOWT's HUD and screens stay off.</summary>
-            public static bool OwnsHud => Split == UiPlusSplit.UiPlusRunsAll;
+        // =====================================================================================================
 
-            /// <summary>True when UI Plus styles the game's HUD and NOWT keeps only the parts the player picked.</summary>
-            public static bool Shared => Split == UiPlusSplit.Shared;
+        /// <summary>
+        /// Ground Control (RTS) adds a Commander view: a free RTS camera over the battle, entered and left with its
+        /// Toggle Commander key (F8 by default) also while flying, with the player's aircraft holding its course
+        /// meanwhile. Two things collide with NOWT:
+        ///  - In the Commander view NOWT must not fly the aircraft, draw its HUD or take Esc, map or camera input.
+        ///    Every NOWT module checks <see cref="CommanderActive"/> and stands down while it is true.
+        ///  - Keys. Its Toggle Commander key works in flight and is F8 by default, the same as NOWT's mouse-aim
+        ///    toggle; <see cref="ClaimsKey"/> tells NOWT to leave such a key to Ground Control (and logs it once).
+        ///    Its in-RTS keys (H UI cycle, N night vision) only act in the Commander view, where NOWT stands down.
+        /// Its CommanderModeController.IsActive and CommanderSettings.ToggleCommander are read by reflection, so a
+        /// Ground Control update that renames one only turns the integration off (logged once).
+        /// Off with "Ground Control Integration" (nowt.core.cfg).
+        /// </summary>
+        internal static class GroundControl
+        {
+            public const string Guid = "com.groundcontrol.rts";
+
+            private static readonly Plugin plugin = new Plugin(Guid, "Ground Control (RTS)", "GroundControlRts", "Ground Control", () =>
+                "NOWT stands down in its Commander view and leaves its Toggle Commander key to it.");
+
+            private static bool looked, broken;
+            private static Type controllerType;
+            private static PropertyInfo isActiveProp, toggleKeyProp;
+            private static UnityEngine.Object controller;
+            private static float nextFind;
+            private static int activeFrame = -1;
+            private static bool active;
+            private static string lastClaimLogged;
+
+            /// <summary>Ground Control is loaded, readable, and the integration is on in settings.</summary>
+            public static bool Enabled
+            {
+                get
+                {
+                    if (!NowtCore.Cfg.GroundControlIntegration.Value || !plugin.Installed) return false;
+                    if (!looked) Look();
+                    return !broken;
+                }
+            }
+
+            /// <summary>True while Ground Control's Commander view is up (read once per frame).</summary>
+            public static bool CommanderActive
+            {
+                get
+                {
+                    if (!Enabled) return false;
+                    int f = Time.frameCount;
+                    if (f == activeFrame) return active;
+                    activeFrame = f;
+                    active = ReadActive();
+                    return active;
+                }
+            }
+
+            /// <summary>Ground Control's Toggle Commander shortcut, or Empty if it can't be read.</summary>
+            public static KeyboardShortcut ToggleCommanderKey
+            {
+                get
+                {
+                    if (!Enabled || toggleKeyProp == null) return KeyboardShortcut.Empty;
+                    try { return toggleKeyProp.GetValue(null) is KeyboardShortcut k ? k : KeyboardShortcut.Empty; }
+                    catch (Exception e) { Fail("reading its Toggle Commander key", e); return KeyboardShortcut.Empty; }
+                }
+            }
+
+            /// <summary>
+            /// True if this NOWT shortcut is also Ground Control's Toggle Commander key, which works in flight, so
+            /// NOWT should leave it to Ground Control. Logs a hint once per clashing key.
+            /// </summary>
+            public static bool ClaimsKey(KeyboardShortcut nowtKey, string nowtAction)
+            {
+                if (nowtKey.MainKey == KeyCode.None || !Enabled) return false;
+                KeyboardShortcut gc = ToggleCommanderKey;
+                if (!SameShortcut(nowtKey, gc)) return false;
+                string id = nowtAction + "|" + nowtKey;
+                if (lastClaimLogged != id)
+                {
+                    lastClaimLogged = id;
+                    NowtCore.Log.LogWarning($"{nowtKey} is Ground Control's Commander view key, so NOWT's {nowtAction} doesn't use it. " +
+                        $"Give {nowtAction} another key in the NOWT settings (or F1), or change Ground Control's Toggle Commander key.");
+                }
+                return true;
+            }
+
+            private static bool SameShortcut(KeyboardShortcut a, KeyboardShortcut b)
+            {
+                if (a.MainKey == KeyCode.None || a.MainKey != b.MainKey) return false;
+                return a.Modifiers.OrderBy(k => k).SequenceEqual(b.Modifiers.OrderBy(k => k));
+            }
+
+            private static void Look()
+            {
+                looked = true;
+                controllerType = AccessTools.TypeByName("GroundControlRts.CommanderModeController");
+                isActiveProp = controllerType != null ? AccessTools.Property(controllerType, "IsActive") : null;
+                Type settings = AccessTools.TypeByName("GroundControlRts.CommanderSettings");
+                toggleKeyProp = settings != null ? AccessTools.Property(settings, "ToggleCommander") : null;
+                if (controllerType == null || isActiveProp == null)
+                {
+                    broken = true;
+                    NowtCore.Log.LogWarning($"Ground Control {plugin.Info?.Metadata?.Version} found, but its Commander view can't be read (renamed in an update?): " +
+                        "NOWT won't stand down in the Commander view.");
+                }
+            }
+
+            private static bool ReadActive()
+            {
+                try
+                {
+                    if (controller == null)
+                    {
+                        if (Time.unscaledTime < nextFind) return false;
+                        nextFind = Time.unscaledTime + 1f; // it lives on its own object; look again at most once a second
+                        controller = UnityEngine.Object.FindObjectOfType(controllerType);
+                        if (controller == null) return false;
+                    }
+                    return isActiveProp.GetValue(controller) is bool b && b;
+                }
+                catch (Exception e) { Fail("reading whether its Commander view is up", e); return false; }
+            }
+
+            private static void Fail(string what, Exception e)
+            {
+                if (broken) return;
+                broken = true;
+                NowtCore.Log.LogWarning($"Ground Control integration off for this session: failed {what}: {e.Message}");
+            }
+        }
+
+        // =====================================================================================================
+
+        /// <summary>
+        /// NO Aces High (plugin NOAcesHigh) draws two HUD pieces of its own when UI Plus isn't there to host them:
+        /// squadron health bars along the bottom of the screen and an ace threat gauge near the top centre, at
+        /// spots set in its config (fractions of the screen). By default the bars run under NOWT's weapons panel,
+        /// action log and minimap, and the gauge sits on NOWT's target camera. The gauge can be moved anywhere; placed
+        /// along the bottom (over the minimap, say) it counts as a bottom piece like the bars. While a piece is showing, NOWT
+        /// moves its own panels clear of it (see HudRoot's docks); NO Aces High's settings are never changed.
+        ///
+        /// It also plays an intro for each ace squadron. In single player (or with its multiplayer cinematic option)
+        /// that intro cuts the camera away to the aces behind a title card; <see cref="IntroCinematic"/> is true for
+        /// that stretch, and NOWT's HUD, crosshair and throttle readout stand down for it.
+        ///
+        /// Read by reflection only (HudLayoutBridge.Health / Threat places, SquadronHealth.Current, ThreatBar.Read,
+        /// IntroDirector.Playing / CameraCut / Clock / Plan, IntroPlan.CameraEnd); a renamed member turns that part
+        /// of the integration off with one warning.
+        /// </summary>
+        internal static class AcesHigh
+        {
+            public const string Guid = "NOAcesHigh";
+
+            private static readonly Plugin plugin = new Plugin(Guid, "NO Aces High", "NOAcesHigh", "NO Aces High", () =>
+                "NOWT's panels move clear of its health bars and threat gauge while they show, and its HUD stands down during its squadron intros.");
+
+            /// <summary>Only pieces in these bands (fraction of the screen height) can touch NOWT's panels.</summary>
+            public const float BottomBand = 0.25f, TopBand = 0.3f;
+
+            private static bool looked, broken;
+            private static PropertyInfo healthPlace, threatPlace;
+            private static MethodInfo healthCurrent, threatRead;
+            private static FieldInfo placeX, placeY, placeScale, readingShow;
+            private static PropertyInfo introPlaying, introCut, introClock, introPlan;
+            private static FieldInfo planCameraEnd;
+            private static bool introBroken;
+            private static int introFrame = -1;
+            private static bool introCinematic;
+
+            private static int frame = -1;
+            private static float healthTop, threatTop, threatBottom = 1f;
+
+            public static bool Enabled
+            {
+                get
+                {
+                    if (!NowtCore.Cfg.AcesHighIntegration.Value || !plugin.Installed) return false;
+                    if (!looked) Look();
+                    return !broken;
+                }
+            }
+
+            /// <summary>Top of the health bars while they show (fraction of screen height from the bottom), else 0.</summary>
+            public static float HealthTop { get { Refresh(); return healthTop; } }
+
+            /// <summary>Top of the threat gauge while it shows in the bottom band, anywhere across (fraction of screen
+            /// height from the bottom), else 0. NOWT's bottom panels rise above it as they do for the health bars.</summary>
+            public static float ThreatTop { get { Refresh(); return threatTop; } }
+
+            /// <summary>Bottom of the threat gauge while it shows near the top centre (fraction from the bottom), else 1.</summary>
+            public static float ThreatBottom { get { Refresh(); return threatBottom; } }
+
+            /// <summary>True while a NO Aces High intro has the camera cut away to the aces (see
+            /// <see cref="ForeignHudMath.AcesIntroCovers"/>). False without the mod or with the integration off.</summary>
+            public static bool IntroCinematic
+            {
+                get
+                {
+                    int f = Time.frameCount;
+                    if (f == introFrame) return introCinematic;
+                    introFrame = f;
+                    introCinematic = false;
+                    if (!NowtCore.Cfg.AcesHighIntegration.Value || !plugin.Installed) return false;
+                    if (!looked) Look();
+                    if (introBroken) return false; // independent of the HUD-placement part
+                    try
+                    {
+                        if (!(bool)introPlaying.GetValue(null) || !(bool)introCut.GetValue(null)) return false;
+                        object plan = introPlan.GetValue(null);
+                        if (plan == null) return false;
+                        introCinematic = ForeignHudMath.AcesIntroCovers(true, true,
+                            (float)introClock.GetValue(null), (float)planCameraEnd.GetValue(plan));
+                    }
+                    catch (Exception e)
+                    {
+                        introBroken = true;
+                        NowtCore.Log.LogWarning($"NO Aces High intro can't be read ({e.Message}): NOWT's HUD stays up during its intros.");
+                    }
+                    return introCinematic;
+                }
+            }
+
+            private static void Refresh()
+            {
+                int f = Time.frameCount;
+                if (f == frame) return;
+                frame = f;
+                healthTop = 0f;
+                threatTop = 0f;
+                threatBottom = 1f;
+                if (!Enabled) return;
+                try
+                {
+                    if (healthCurrent.Invoke(null, null) != null)
+                    {
+                        object p = healthPlace.GetValue(null);
+                        healthTop = ForeignHudMath.AcesHealthTop((float)placeY.GetValue(p), (float)placeScale.GetValue(p), rows: 1);
+                    }
+                    object reading = threatRead.Invoke(null, null);
+                    if (reading != null && (bool)readingShow.GetValue(reading))
+                    {
+                        object p = threatPlace.GetValue(null);
+                        float x = (float)placeX.GetValue(p), y = (float)placeY.GetValue(p), scale = (float)placeScale.GetValue(p);
+                        if (y < BottomBand) // along the bottom, anywhere across: the bottom panels span the width
+                            threatTop = ForeignHudMath.AcesThreatTop(y, scale);
+                        else if (Mathf.Abs(x - 0.5f) < 0.2f) // only the centre of the top edge holds NOWT panels (target camera)
+                            threatBottom = ForeignHudMath.AcesThreatBottom(y, scale);
+                    }
+                }
+                catch (Exception e) { Fail(e); }
+            }
+
+            private static void Look()
+            {
+                looked = true;
+                var info = plugin.Info;
+
+                Type bridge = AccessTools.TypeByName("NOAcesHigh.HudLayoutBridge");
+                Type place = AccessTools.TypeByName("NOAcesHigh.HudPlace");
+                Type health = AccessTools.TypeByName("NOAcesHigh.SquadronHealth");
+                Type threat = AccessTools.TypeByName("NOAcesHigh.ThreatBar");
+                Type reading = threat != null ? AccessTools.Inner(threat, "Reading") : null;
+                healthPlace = bridge != null ? AccessTools.Property(bridge, "Health") : null;
+                threatPlace = bridge != null ? AccessTools.Property(bridge, "Threat") : null;
+                healthCurrent = health != null ? AccessTools.Method(health, "Current") : null;
+                threatRead = threat != null ? AccessTools.Method(threat, "Read") : null;
+                placeX = place != null ? AccessTools.Field(place, "X") : null;
+                placeY = place != null ? AccessTools.Field(place, "Y") : null;
+                placeScale = place != null ? AccessTools.Field(place, "Scale") : null;
+                readingShow = reading != null ? AccessTools.Field(reading, "Show") : null;
+
+                Type director = AccessTools.TypeByName("NOAcesHigh.IntroDirector");
+                Type plan = AccessTools.TypeByName("NOAcesHigh.IntroPlan");
+                introPlaying = director != null ? AccessTools.Property(director, "Playing") : null;
+                introCut = director != null ? AccessTools.Property(director, "CameraCut") : null;
+                introClock = director != null ? AccessTools.Property(director, "Clock") : null;
+                introPlan = director != null ? AccessTools.Property(director, "Plan") : null;
+                planCameraEnd = plan != null ? AccessTools.Field(plan, "CameraEnd") : null;
+                if (introPlaying == null || introCut == null || introClock == null || introPlan == null || planCameraEnd == null)
+                {
+                    introBroken = true;
+                    NowtCore.Log.LogWarning($"NO Aces High {info.Metadata?.Version} found, but its intro can't be read (renamed in an update?): " +
+                        "NOWT's HUD stays up during its intros.");
+                }
+
+                if (healthPlace == null || threatPlace == null || healthCurrent == null || threatRead == null ||
+                    placeX == null || placeY == null || placeScale == null || readingShow == null)
+                {
+                    broken = true;
+                    NowtCore.Log.LogWarning($"NO Aces High {info.Metadata?.Version} found, but its HUD placement can't be read (renamed in an update?): " +
+                        "NOWT's panels won't move clear of its health bars and threat gauge.");
+                }
+            }
+
+            private static void Fail(Exception e)
+            {
+                if (broken) return;
+                broken = true;
+                NowtCore.Log.LogWarning($"NO Aces High integration off for this session: {e.Message}");
+            }
         }
 
         // =====================================================================================================

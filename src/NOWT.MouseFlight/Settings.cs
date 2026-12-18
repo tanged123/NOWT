@@ -68,7 +68,7 @@ namespace NOWT.MouseFlight
         public ConfigEntry<bool> FreeLookReleaseAims;
         public ConfigEntry<bool> ZoomEnabled;
         public ConfigEntry<float> ZoomFactor, ZoomSpeed;
-        public ConfigEntry<bool> ShowThrottleReadout;
+        public ConfigEntry<bool> ShowThrottleReadout, ThrottleOn;
         public ConfigEntry<string> ThrottleUpKey, ThrottleDownKey;
         public ConfigEntry<float> ThrottleStep;
         public ConfigEntry<float> PitchSpeedRef, PitchSpeedMaxGain;
@@ -120,6 +120,8 @@ namespace NOWT.MouseFlight
             ZoomSpeed = cfg.Bind(m, "Zoom Speed", 12f, "How quickly the zoom eases in and out (higher = snappier).");
 
             const string t = "7. Throttle";
+            ThrottleOn = cfg.Bind(t, "NOWT Throttle", true,
+                "On: NOWT steps the throttle (0-100% dry, afterburner on its key). Off: the game's own throttle, which runs on into afterburner.");
             // The throttle binds: WheelUp, WheelDown, a key or mouse button name (KeyCode: PageUp, Mouse3...), or None.
             ThrottleUpKey = cfg.Bind(t, "Throttle Up", InputBind.WheelUpText,
                 "Steps the throttle up (0-100%, 100% = full power without afterburner; on helicopters the collective; in auto-hover the climb rate). " +

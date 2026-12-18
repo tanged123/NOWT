@@ -10,7 +10,7 @@ namespace NOWT.UI
     /// The game draws a big ring (the launch arc: where the missile can be fired, sized by zoom and
     /// target distance) with a range meter filling inside it, a big X while it can't fire, and a small
     /// cross at its centre. Here: a square of the ring's size with only its corners showing (as if a plus
-    /// had been cut out of its sides), white, amber once the game says everything is met (in range, in
+    /// had been cut out of its sides), in the HUD ink: dim, full bright once the game says everything is met (in range, in
     /// arc, target lased, not too close). The rings, the X and the cross are faded out. Range and the
     /// game's hint go to the missile range bar (LaserTap), so its hint and MAX text are faded out too.
     /// </summary>
@@ -52,7 +52,7 @@ namespace NOWT.UI
             for (int i = 0; i < 8; i++)
                 shadows[i] = Ui.Place(Ui.Image(root, "Edge" + i, Shadow).rectTransform, mid, mid, Vector2.zero, Vector2.zero);
             for (int i = 0; i < 8; i++)
-                Ui.Place((lines[i] = Ui.Image(root, "Arm" + i, Color.white)).rectTransform, mid, mid, Vector2.zero, Vector2.zero);
+                Ui.Place((lines[i] = Ui.Image(root, "Arm" + i, HudB.InkDim)).rectTransform, mid, mid, Vector2.zero, Vector2.zero);
             root.gameObject.SetActive(false);
         }
 
@@ -114,7 +114,7 @@ namespace NOWT.UI
                 Set(i++, new Vector2(sx * (h - arm / 2f), sy * h), new Vector2(arm + w, w));
                 Set(i++, new Vector2(sx * h, sy * (h - arm / 2f)), new Vector2(w, arm + w));
             }
-            Color col = canFire ? Ui.Amber : Color.white;
+            Color col = canFire ? HudB.Ink : HudB.InkDim;
             foreach (Image l in lines)
                 if (l.color != col) l.color = col;
             return true;

@@ -354,7 +354,7 @@ namespace NOWT.MouseFlight
     {
         private static void Postfix(Aircraft __instance)
         {
-            if (!GameManager.IsLocalAircraft(__instance)) return;
+            if (!Plugin.On || !GameManager.IsLocalAircraft(__instance)) return;
             Telemetry.AfterFilter(__instance);
         }
     }

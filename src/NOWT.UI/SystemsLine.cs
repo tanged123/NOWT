@@ -1,0 +1,191 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
+using TMPro;
+using UnityEngine;
+
+namespace NOWT.UI
+{
+    /// <summary>
+    /// Countermeasures, gear and brake in style B (board "Flight HUD · B Collimated"): one line under the minimap
+    /// (board left 1567, top 1048, 340 wide, centred; a longer line, e.g. CNO-EVIL's chaff and decoy stations, grows
+    /// left from the right edge). 15px, 28px apart:
+    /// • each countermeasure station "FLR 60", "ECM 4" (the active one inverse, empty ones faded);
+    /// • GEAR DN / GEAR MOV / GEAR UP (UP hides 3 s after the gear locks up). Inverse when the gear is down
+    ///   above the game's gear speed limit, and "GEAR UP" inverse when low, slow and sinking with the gear up
+    ///   (the game's own lower-gear rule; held 4 s);
+    /// • BRAKE while the brake is held, PARK when stopped with the throttle under 10% (the game's parking brake),
+    ///   both inverse and only with the gear down, like the game's brake icon.
+    /// Replaces the game's countermeasure box and GearIndicator (hidden by GameHudHider; its voice warnings keep playing).
+    /// </summary>
+    internal class SystemsLine
+    {
+        private const float X = 1567, Y = 1048, W = 340, H = 22, Size = 15, Pad = 6, Gap = 28 - 2 * Pad;
+
+        private readonly RectTransform row;
+        private readonly List<HudB.Tag> tags = new List<HudB.Tag>();
+        private int n;
+        private float total;
+
+        private float upSince = -1f, warnUntil;
+        private float speedLimit = -1f; // m/s, from the game's GearIndicator
+        private static readonly AccessTools.FieldRef<GearIndicator, float> SpeedLimitRef =
+            AccessTools.FieldRefAccess<GearIndicator, float>("speedLimit");
+
+        public SystemsLine(Transform parent)
+        {
+            row = HudB.ScreenBox(parent, "Systems", X, Y, W, H, bottom: true);
+        }
+
+        public void Update(Aircraft ac)
+        {
+            n = 0;
+            total = 0f;
+
+            CountermeasureManager cm = ac.countermeasureManager;
+            IList list = cm != null ? CmReflect.Stations(cm) : null;
+            if (list != null)
+                for (int s = 0; s < list.Count; s++)
+                {
+                    object station = list[s];
+                    if (station == null) continue;
+                    int ammo = CmReflect.Ammo(station);
+                    Add(ShortCm(CmReflect.Name(station)) + " " + ammo, s == cm.activeIndex, ammo <= 0);
+                }
+
+            Gear(ac);
+
+            ControlInputs inputs = ac.GetInputs();
+            bool gearDown = ac.gearState == LandingGear.GearState.LockedExtended;
+            bool brake = gearDown && inputs != null && inputs.brake > 0.02f;
+            bool park = gearDown && inputs != null && ac.speed < 1f && inputs.throttle < 0.1f;
+            if (brake) Add("BRAKE", true);
+            else if (park) Add("PARK", true);
+
+            for (int k = n; k < tags.Count; k++)
+                if (tags[k].Rect.gameObject.activeSelf) tags[k].Rect.gameObject.SetActive(false);
+            if (n == 0) return;
+
+            float w = total + (n - 1) * Gap;
+            float x = Mathf.Min((W - w) / 2f, W - w); // centred; longer than the box: grows left from its right edge
+            for (int k = 0; k < n; k++)
+            {
+                RectTransform rt = tags[k].Rect;
+                if (!Mathf.Approximately(rt.anchoredPosition.x, x)) rt.anchoredPosition = new Vector2(x, 0f);
+                x += rt.sizeDelta.x + Gap;
+            }
+        }
+
+        private void Gear(Aircraft ac)
+        {
+            LandingGear.GearState gs = ac.gearState;
+            if (gs == LandingGear.GearState.Uninitialized) return;
+            ControlInputs inputs = ac.GetInputs();
+            float t = Time.time;
+
+            // The game's lower-gear rule, without its 60 s cooldown (held 4 s).
+            AircraftParameters p = ac.definition != null ? ac.definition.aircraftParameters : null;
+            if (gs == LandingGear.GearState.LockedRetracted && p != null && inputs != null
+                && inputs.throttle < 0.5f && ac.radarAlt < 30f && ac.rb != null && ac.rb.velocity.y < -0.5f
+                && ac.speed < p.takeoffSpeed * 1.5f)
+                warnUntil = t + 4f;
+            bool warn = t < warnUntil && gs == LandingGear.GearState.LockedRetracted;
+
+            if (gs == LandingGear.GearState.LockedRetracted) { if (upSince < 0f) upSince = t; }
+            else upSince = -1f;
+            if (!warn && upSince >= 0f && t - upSince >= 3f) return;
+
+            if (speedLimit < 0f)
+            {
+                var gi = UnityEngine.Object.FindObjectOfType<GearIndicator>();
+                if (gi != null) { try { speedLimit = SpeedLimitRef(gi); } catch { speedLimit = 0f; } }
+            }
+
+            switch (gs)
+            {
+                case LandingGear.GearState.LockedExtended:
+                    Add("GEAR DN", speedLimit > 1f && ac.speed > speedLimit);
+                    break;
+                case LandingGear.GearState.Extending:
+                case LandingGear.GearState.Retracting:
+                    Add("GEAR MOV", false);
+                    break;
+                default:
+                    Add("GEAR UP", warn, !warn);
+                    break;
+            }
+        }
+
+        private void Add(string text, bool inverse, bool faded = false)
+        {
+            if (n >= tags.Count)
+            {
+                var tag = new HudB.Tag(row, "S" + n, Size, TextAlignmentOptions.Midline);
+                HudB.At(tag.Rect, 0, 0, 10, H);
+                tags.Add(tag);
+            }
+            HudB.Tag t = tags[n++];
+            if (!t.Rect.gameObject.activeSelf) t.Rect.gameObject.SetActive(true);
+            total += t.Set(text, inverse, faded, Pad);
+        }
+
+        /// <summary>"IR FLARES" → "FLR", "CHAFF" → "CHF", "RADAR ECM" → "ECM"; else the last word.</summary>
+        private static string ShortCm(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return "";
+            if (name.Contains("FLARE")) return "FLR";
+            if (name.Contains("CHAFF")) return "CHF";
+            if (name.Contains("DECOY")) return "DCY";
+            if (name.Contains("ECM") || name.Contains("JAM")) return "ECM";
+            int sp = name.LastIndexOf(' ');
+            return sp >= 0 ? name.Substring(sp + 1) : name;
+        }
+
+        /// <summary>CountermeasureManager keeps its stations in a private list of a private class.</summary>
+        private static class CmReflect
+        {
+            private static FieldInfo listField, nameField, ammoField;
+            private static bool ready, broken;
+
+            private static bool Init(object station)
+            {
+                if (ready) return true;
+                if (broken || station == null) return false;
+                try
+                {
+                    Type t = station.GetType();
+                    nameField = AccessTools.Field(t, "displayName");
+                    ammoField = AccessTools.Field(t, "ammo");
+                    ready = nameField != null && ammoField != null;
+                    if (!ready) Broken("station fields not found");
+                }
+                catch (Exception e) { Broken(e.Message); }
+                return ready;
+            }
+
+            private static void Broken(string why)
+            {
+                broken = true;
+                Plugin.Log.LogWarning($"HUD: can't read countermeasures ({why}); they won't show.");
+            }
+
+            public static IList Stations(CountermeasureManager cm)
+            {
+                if (broken) return null;
+                if (listField == null)
+                {
+                    listField = AccessTools.Field(typeof(CountermeasureManager), "countermeasureStations");
+                    if (listField == null) { Broken("list not found"); return null; }
+                }
+                var list = listField.GetValue(cm) as IList;
+                if (list == null || list.Count == 0 || !Init(list[0])) return null;
+                return list;
+            }
+
+            public static string Name(object s) => (nameField.GetValue(s) as string ?? "").ToUpperInvariant();
+            public static int Ammo(object s) => Convert.ToInt32(ammoField.GetValue(s));
+        }
+    }
+}

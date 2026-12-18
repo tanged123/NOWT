@@ -8,15 +8,7 @@
     <Compile Include="../../src/NOWT.Core/Ui/HudLayoutMath.cs" Link="Linked/HudLayoutMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/AmmoText.cs" Link="Linked/AmmoText.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/ForeignHudMath.cs" Link="Linked/ForeignHudMath.cs" />
-    <Compile Include="../../src/NOWT.Core/Ui/ThreatMath.cs" Link="Linked/ThreatMath.cs" />
-    <Compile Include="../../src/NOWT.Core/Ui/HudText.cs" Link="Linked/HudText.cs" />
-    <Compile Include="../../src/NOWT.Core/Ui/BottomLeftLayout.cs" Link="Linked/BottomLeftLayout.cs" />
-    <Compile Include="../../src/NOWT.Core/Ui/CameraPair.cs" Link="Linked/CameraPair.cs" />
-    <Compile Include="../../src/NOWT.Core/Ui/CommsText.cs" Link="Linked/CommsText.cs" />
-    <Compile Include="../../src/NOWT.Core/Ui/TapeMath.cs" Link="Linked/TapeMath.cs" />
-    <Compile Include="../../src/NOWT.Core/Compat/UiPlusRules.cs" Link="Linked/UiPlusRules.cs" />
     <Compile Include="../../src/NOWT.Tweaks/GForceVisionMath.cs" Link="Linked/GForceVisionMath.cs" />
-    <Compile Include="../../src/NOWT.UI/MissileCamTracker.cs" Link="Linked/MissileCamTracker.cs" />
     <Compile Include="../../src/NOWT.LockOverhaul/MultiLock.cs" Link="Linked/MultiLock.cs" />
     <Compile Include="../../src/NOWT.MouseFlight/Flight/StallGuard.cs" Link="Linked/StallGuard.cs" />
     <Compile Include="../../src/NOWT.MouseFlight/Flight/OscillationDetector.cs" Link="Linked/OscillationDetector.cs" />

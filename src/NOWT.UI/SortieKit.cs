@@ -1,0 +1,145 @@
+using System;
+using System.IO;
+using BepInEx;
+using TMPro;
+using UnityEngine;
+using UnityEngine.TextCore.LowLevel;
+using UnityEngine.UI;
+
+namespace NOWT.UI
+{
+    /// <summary>
+    /// The "Sortie" look of the UI overhaul (hangar canvas HangarFlow, main menu canvas Sortie boards): black,
+    /// wide-spaced Michroma labels, Saira Semi Condensed text, one gold accent. The two fonts (SIL Open Font
+    /// License, licences next to them in Fonts/) ship inside this DLL; they are written to BepInEx/cache once
+    /// and loaded as dynamic TMP fonts. If that fails the game's own font stands in.
+    /// Sizes here are in 1920x1080 units: twice the numbers on the design boards (drawn at 960x540).
+    /// </summary>
+    internal static class SortieKit
+    {
+        /// <summary>
+        /// The Sortie screens draw at this share of the board sizes: their canvases are 1/Scale times 1920x1080
+        /// (RefW x RefH), so every element is smaller and the layout still fills the screen.
+        /// </summary>
+        public const float Scale = 0.7f;
+        public const float RefW = 1920f / Scale, RefH = 1080f / Scale;
+
+        public static readonly Color Black = new Color(0f, 0f, 0f, 1f);
+        public static readonly Color White = Color.white;
+        public static readonly Color Gold = new Color32(0xF2, 0xC1, 0x4E, 255);
+        public static readonly Color Body = new Color32(0xB4, 0xB8, 0xBD, 255);
+        public static readonly Color Dim = new Color32(0x8C, 0x90, 0x96, 255);
+        public static readonly Color Faint = new Color32(0x55, 0x59, 0x5E, 255);
+        public static readonly Color Edge = new Color32(0x4A, 0x4D, 0x52, 255);
+        public static readonly Color Line = new Color32(0x2A, 0x2C, 0x30, 255);
+        public static readonly Color BoxBg = new Color32(0x16, 0x18, 0x1B, 255);
+        public static readonly Color Red = new Color32(0xE0, 0x6A, 0x3A, 255);
+        public static readonly Color Blue = new Color32(0x6F, 0xA8, 0xDC, 255);
+
+        public enum Face { Wide, Text, TextMedium, TextBold, Mono }
+
+        private static readonly string[] Files =
+            { "Michroma-Regular.ttf", "SairaSemiCondensed-Regular.ttf", "SairaSemiCondensed-Medium.ttf", "SairaSemiCondensed-SemiBold.ttf",
+              "B612Mono-Regular.ttf" }; // Mono: the flight HUD (style B, collimated)
+        private static readonly TMP_FontAsset[] fonts = new TMP_FontAsset[5];
+        private static readonly Font[] sources = new Font[5]; // kept alive: the dynamic atlases read from them
+        private static readonly bool[] tried = new bool[5];
+
+        public static TMP_FontAsset FontFor(Face f)
+        {
+            int i = (int)f;
+            if (!tried[i])
+            {
+                tried[i] = true;
+                try { fonts[i] = Load(i); }
+                catch (Exception e) { Plugin.Log.LogWarning($"Sortie font {Files[i]}: {e.Message}. Using the game's font."); }
+            }
+            return fonts[i] != null ? fonts[i] : Ui.Font;
+        }
+
+        private static TMP_FontAsset Load(int i)
+        {
+            string file = Files[i];
+            using (Stream s = typeof(SortieKit).Assembly.GetManifestResourceStream("NOWT.UI.Fonts." + file))
+            {
+                if (s == null) { Plugin.Log.LogWarning($"Sortie font {file} is missing from the DLL."); return null; }
+                string dir = Path.Combine(Paths.CachePath, "NOWT-fonts");
+                Directory.CreateDirectory(dir);
+                string path = Path.Combine(dir, file);
+                if (!File.Exists(path) || new FileInfo(path).Length != s.Length)
+                    using (FileStream o = File.Create(path)) s.CopyTo(o);
+                var font = new Font(path); // a path loads the font file itself (Unity's Internal_CreateFontFromPath)
+                // The default (1024 atlas, 90 pt, one atlas) holds ~80 glyphs: once full, new characters drew blank.
+                // 2048 atlases at 64 pt with multi-atlas on never run out.
+                TMP_FontAsset fa = TMP_FontAsset.CreateFontAsset(font, 64, 6, GlyphRenderMode.SDFAA, 2048, 2048,
+                    AtlasPopulationMode.Dynamic, true);
+                if (fa == null || !fa.HasCharacter('A', false, true))
+                {
+                    Plugin.Log.LogWarning($"Sortie font {file} didn't load (no glyphs). Using the game's font.");
+                    return null;
+                }
+                fa.name = Path.GetFileNameWithoutExtension(file) + " SDF (NOWT)";
+                if (Ui.Font != null && fa.fallbackFontAssetTable != null) fa.fallbackFontAssetTable.Add(Ui.Font);
+                sources[i] = font;
+                font.hideFlags |= HideFlags.DontUnloadUnusedAsset;
+                fa.hideFlags |= HideFlags.DontUnloadUnusedAsset;
+                UnityEngine.Object.DontDestroyOnLoad(font);
+                UnityEngine.Object.DontDestroyOnLoad(fa);
+                Plugin.Log.LogInfo($"Sortie font loaded: {file}.");
+                return fa;
+            }
+        }
+
+        /// <summary>True when the font can draw every one of these characters (arrows and marks).</summary>
+        public static bool Has(Face f, string chars)
+        {
+            TMP_FontAsset fa = FontFor(f);
+            if (fa == null) return false;
+            foreach (char c in chars) if (!fa.HasCharacter(c, true, true)) return false;
+            return true;
+        }
+
+        /// <summary>A label placed by its top-left corner. spacing is in em (0.14 = the design's letter-spacing: 0.14em).</summary>
+        public static TextMeshProUGUI Label(Transform parent, string name, Face face, float size, Color c,
+            float x, float y, float w, float h, float spacing = 0f, TextAlignmentOptions a = TextAlignmentOptions.MidlineLeft)
+        {
+            var t = Ui.Label(parent, name, size, c, a, false);
+            t.font = FontFor(face);
+            t.characterSpacing = spacing * 100f;
+            t.enableWordWrapping = false;
+            t.overflowMode = TextOverflowModes.Overflow;
+            Vector2 tl = new Vector2(0, 1);
+            Ui.Place(t.rectTransform, tl, tl, new Vector2(x, -y), new Vector2(w, h));
+            return t;
+        }
+
+        /// <summary>Width the label's text takes.</summary>
+        public static float Width(TextMeshProUGUI t, string s = null) => t.GetPreferredValues(s ?? t.text).x;
+
+        /// <summary>A 1-unit-wide outline drawn inside rt (keys, buttons): the design's inset box-shadow.</summary>
+        public static GameObject Outline(Transform parent, Color c, float w = 2f) => MenuKit.Frame(parent, c, w);
+
+        /// <summary>A keyboard key cap with a label after it ("H  HIDE MENU"). Returns the right edge.</summary>
+        public static float KeyHint(Transform parent, float x, float y, string key, string what, out RectTransform group)
+        {
+            group = MenuKit.TL(parent, "Hint", x, y, 10, 52);
+            var k = Label(group, "Key", Face.Wide, 18, White, 0, 0, 10, 52, 0.08f, TextAlignmentOptions.Center);
+            k.text = key;
+            float kw = Mathf.Max(68f, Width(k) + 32f);
+            k.rectTransform.sizeDelta = new Vector2(kw, 52);
+            Image cap = MenuKit.Box(group, "Cap", 0, 0, kw, 52, Color.clear);
+            cap.transform.SetAsFirstSibling();
+            Outline(cap.transform, Edge);
+            var l = Label(group, "What", Face.Wide, 18, Dim, kw + 12, 0, 10, 52, 0.18f);
+            l.text = what;
+            float lw = Width(l);
+            l.rectTransform.sizeDelta = new Vector2(lw + 4, 52);
+            float total = kw + 12 + lw;
+            group.sizeDelta = new Vector2(total, 52);
+            return x + total;
+        }
+
+        /// <summary>0..1 with eased ends.</summary>
+        public static float Ease(float t) { t = Mathf.Clamp01(t); return t * t * (3f - 2f * t); }
+    }
+}

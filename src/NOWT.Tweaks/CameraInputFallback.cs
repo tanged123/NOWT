@@ -73,7 +73,7 @@ namespace NOWT.Tweaks
             kind = Cam.None;
             if (!Plugin.Cfg.CameraMouseFallback.Value || DynamicMap.mapMaximized || Bridge.MouseAimLive()) return false;
             if (GameManager.gameState == GameState.Editor || NowtCore.MenuWorld) return false;
-            if (GroundControlCompat.CommanderActive) return false; // its RTS camera has its own controls
+            if (ModCompat.GroundControl.CommanderActive) return false; // its RTS camera has its own controls
             kind = Current(out _);
             return kind != Cam.None && Unbound();
         }

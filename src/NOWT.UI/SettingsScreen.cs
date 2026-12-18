@@ -193,8 +193,10 @@ namespace NOWT.UI
                 K("Free look", "Hold to look around without moving the aim point."),
                 CB(mf, "2. Mouse", "Free Look Release Aims", "Re-aim on free look release", "When you let go of free look, the aim point moves to where you were looking."),
                 K("Zoom", "Hold to zoom the view in."),
-                CF(mf, "2. Mouse", "Zoom Factor", 1.5f, 8f, 0.5f, 1, "x", "Zoom strength", "How much the zoom key magnifies."));
+                CF(mf, "2. Mouse", "Zoom Factor", 1.5f, 8f, 0.5f, 1, "x", "Zoom strength", "How much the zoom key magnifies."),
+                CB(mf, "8. Crosshair", "Show Flight Path Marker", "Flight path marker", "The circle with wings: where the aircraft is actually going."));
             Add("Throttle", "Jets and helicopters",
+                CB(mf, "7. Throttle", "NOWT Throttle", "NOWT throttle", "Off: the game's own throttle, which goes up into afterburner."),
                 K("Throttle up (stepped)", "Steps the throttle up: a wheel direction, a key or a mouse button (a held key keeps stepping). In auto-hover it climbs."),
                 K("Throttle down (stepped)", "Steps the throttle down. Clear both to use the game's own throttle instead."),
                 CF(mf, "7. Throttle", "Step", 1f, 10f, 1f, 0, "%", "Throttle step", "Throttle change per wheel notch or key press."),
@@ -218,7 +220,6 @@ namespace NOWT.UI
                 GB("ControllerMenuNavigation", true, "Controller menu navigation", "Move through menus with a pad or stick."),
                 GB("MenuWeaponSafety", true, "Weapon safety in menus", "Weapons can't fire while a menu is open."),
                 CB(NowtCfg.Tweaks, "1. General", "Esc Closes Menus", "Esc goes back", "Esc closes the top menu or goes back one step."),
-                GF("ClickDelay", 0.1f, "clickDelaySlider", 0f, 0.5f, 0.01f, 2, "s", "Button click delay", "Longest press that still counts as a click."),
                 GF("PressDelay", 0.2f, "pressDelaySlider", 0f, 1f, 0.01f, 2, "s", "Button hold delay", "How long a press must last to count as a hold."));
 
             Add("Head Tracking", "TrackIR and OpenTrack",

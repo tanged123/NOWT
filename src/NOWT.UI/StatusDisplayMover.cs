@@ -6,7 +6,8 @@ namespace NOWT.UI
 {
     /// <summary>
     /// The game's aircraft damage diagram (StatusDisplay, parented to FlightHud.statusAnchor) is kept,
-    /// but moved so it sits just above the minimap frame, right-aligned with it.
+    /// (its own colours show the damage) but moved to the left middle of the screen as on the style B board
+    /// ("Flight HUD · B Collimated": outline at 60, 470, 110x140), its bottom-left corner on the board's.
     /// The anchor's original position is restored when the new HUD hides.
     /// </summary>
     internal class StatusDisplayMover
@@ -18,12 +19,8 @@ namespace NOWT.UI
         private static readonly AccessTools.FieldRef<StatusDisplay, float> TimerRef =
             AccessTools.FieldRefAccess<StatusDisplay, float>("displayTimer");
 
-        private readonly RectTransform slot; // bottom-right corner the diagram should sit on
-        private const float SlotX = -97f, SlotY = 415f, LiftGap = 12f;
-
-        /// <summary>Top of the game message stack above the minimap (reference px from the bottom; 0: none). The diagram moves up to clear it.</summary>
-        public float Lift;
-        private bool slotMoving;
+        private readonly RectTransform slot; // bottom-left corner the diagram should sit on
+        private const float SlotX = 60f, SlotY = 540f - 610f; // board (60, 610), from the left edge's middle
         private readonly Vector3[] corners = new Vector3[4];
         private Transform anchor;
         private Vector3 origPos;
@@ -43,8 +40,8 @@ namespace NOWT.UI
 
         public StatusDisplayMover(Transform parent)
         {
-            // Above the minimap frame (32 from the bottom, MinimapFrame.H tall), with a 12px gap.
-            slot = Ui.Place(Ui.Rect("StatusSlot", parent), new Vector2(1, 0), new Vector2(1, 0), new Vector2(SlotX, SlotY), Vector2.zero); // design: diagram's bottom-right corner
+            Vector2 lm = new Vector2(0, 0.5f);
+            slot = Ui.Place(Ui.Rect("StatusSlot", parent), lm, lm, new Vector2(SlotX, SlotY), Vector2.zero);
             Canvas.willRenderCanvases += BeforeRender;
         }
 
@@ -68,25 +65,12 @@ namespace NOWT.UI
             canvas = canvas.rootCanvas;
             Camera cam = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
 
-            MoveSlot();
             Vector2 want = slot.position; // our canvas is an overlay: world position = screen pixels
             if (lastAlignFrame == Time.frameCount - 1) Check(sd, rt, cam, want, "since last frame");
             if (!Align(rt, cam, want)) return;
             alignedSd = sd; alignedRt = rt; alignedCam = cam;
             lastWant = want;
             lastAlignFrame = Time.frameCount;
-        }
-
-        /// <summary>Ease the slot up above the game message stack, and back down when it empties.</summary>
-        private void MoveSlot()
-        {
-            float target = Mathf.Max(SlotY, Lift > 0f ? Lift + LiftGap : 0f);
-            float y = slot.anchoredPosition.y;
-            slotMoving = y != target;
-            if (!slotMoving) return;
-            y = Mathf.Lerp(y, target, 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
-            if (Mathf.Abs(y - target) < 0.5f) y = target;
-            slot.anchoredPosition = new Vector2(SlotX, y);
         }
 
         /// <summary>
@@ -109,7 +93,7 @@ namespace NOWT.UI
             }
         }
 
-        /// <summary>Bottom-right of the diagram on screen (max x, min y over its corners: handles any flip).</summary>
+        /// <summary>Bottom-left of the diagram on screen (min x, min y over its corners: handles any flip).</summary>
         private Vector2 ScreenCorner(RectTransform rt, Camera cam)
         {
             rt.GetWorldCorners(corners);
@@ -120,10 +104,10 @@ namespace NOWT.UI
                 min = Vector2.Min(min, s);
                 max = Vector2.Max(max, s);
             }
-            return new Vector2(max.x, min.y);
+            return min;
         }
 
-        /// <summary>Move the anchor so the diagram's bottom-right sits on want. False if it can't be placed.</summary>
+        /// <summary>Move the anchor so the diagram's bottom-left sits on want. False if it can't be placed.</summary>
         private bool Align(RectTransform rt, Camera cam, Vector2 want)
         {
             var parent = anchor.parent as RectTransform;
@@ -146,7 +130,7 @@ namespace NOWT.UI
         {
             Vector2 have = ScreenCorner(rt, cam);
             bool off = (have - want).sqrMagnitude > 400f;
-            bool slotJumped = !slotMoving && (want - lastWant).sqrMagnitude > 400f; // our own easing is no jump
+            bool slotJumped = (want - lastWant).sqrMagnitude > 400f;
             if (!off && !slotJumped) return false;
             if (logsLeft > 0 && Time.unscaledTime >= nextLogTime)
             {
