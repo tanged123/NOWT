@@ -53,6 +53,7 @@ namespace NOWT.MouseFlight
             Bridge.MouseAimLive = () => MouseAim.IsLive;
             Bridge.MouseAimAircraft = () => MouseAim.Aircraft;
             Bridge.AimRingShown = () => MouseAim.IsLive && Cfg.ShowAimReticle.Value && !Cursor.visible;
+            Bridge.NoseMarkerShown = () => MouseAim.IsLive && !Cursor.visible && CrosshairUi.NoseShown;
 
             BindFixer.Register(Name, Config, Keys, () => WheelThrottle.UsesWheel,
                 Cfg.FreeLookKey, Cfg.AfterburnerKey, Cfg.ThrottleUpKey, Cfg.ThrottleDownKey, Cfg.ZoomKey, Cfg.ZoomEnabled);
