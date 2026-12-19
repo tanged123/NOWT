@@ -89,8 +89,9 @@ namespace NOWT.UI
                 "In a helicopter: a W at the nose that rolls with the heli (level bars either side), a square gun sight if \"Restyle Gun Sight\" is on, and an altimeter with climb rate left of the crosshair. Flight data shows speed, AoA and fuel only.");
             HudRestyleGunSight = cfg.Bind(h, "Restyle Gun Sight", false,
                 "On: a square gun sight where each gun points (helicopter turrets and fixed guns, gun pods), replacing the game's turret crosshairs and SHOOT hint. Off (default): the game's own gun sights, as in vanilla.");
-            HudLaserSight = cfg.Bind(h, "Laser Guided Sight", true,
-                "Laser-guided missiles (AGR ...): replace the game's big launch ring, range ring, centre cross and the big X it shows while you can't fire with a square of corner brackets over the launch arc; it turns amber when you can fire. The game's hint and MAX range text stay.");
+            // Was "Laser Guided Sight" (on by default); renamed so the vanilla look becomes the default for everyone.
+            HudLaserSight = cfg.Bind(h, "Restyle Laser Sight", false,
+                "Off (default): the game's own laser-guided sight, as in vanilla. On, for laser-guided missiles (AGR ...): replace the game's big launch ring, range ring, centre cross and the big X it shows while you can't fire with a square of corner brackets over the launch arc; it turns amber when you can fire. The game's hint and MAX range text stay.");
             HudNotchCue = cfg.Bind(h, "Notch Cue", true,
                 "Radar missiles aimed at you, in the chase view: a tall box where to put your flight path marker to beam the missile's radar, like the game's cockpit threat cue " +
                 "(the game shows that one only on the cockpit's 3D HUD). The missile whose radar is on you is bright with its seeker and distance; up to two more show dim. " +
