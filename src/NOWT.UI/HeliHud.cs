@@ -147,7 +147,7 @@ namespace NOWT.UI
             UpdateHover(ac);
             Active = Plugin.Cfg.HudHeli.Value && IsHeli(ac);
             // Not a heli: still the gun sight while a turret weapon is selected.
-            bool sightOnly = !Active && Plugin.Cfg.HudHeli.Value && ac != null && CurrentState() is HUDTurretState;
+            bool sightOnly = !Active && Plugin.Cfg.HudHeli.Value && Plugin.Cfg.HudRestyleGunSight.Value && ac != null && CurrentState() is HUDTurretState;
             if (!Active && !sightOnly) { Hide(); return; }
             if (!root.gameObject.activeSelf) root.gameObject.SetActive(true);
             if (altRoot.gameObject.activeSelf != Active) altRoot.gameObject.SetActive(Active);
@@ -241,7 +241,8 @@ namespace NOWT.UI
         private void UpdateGun(Aircraft ac, Camera cam, bool look)
         {
             int n = 0;
-            HUDWeaponState state = CurrentState();
+            // "Restyle Gun Sight" off (default): the game's own gun sights stay, as in vanilla, and no boxes are drawn.
+            HUDWeaponState state = Plugin.Cfg.HudRestyleGunSight.Value ? CurrentState() : null;
 
             if (state is HUDTurretState turret)
             {
