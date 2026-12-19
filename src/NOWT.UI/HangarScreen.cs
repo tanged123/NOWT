@@ -141,6 +141,7 @@ namespace NOWT.UI
             public TextMeshProUGUI title, value;
             public Hit hit;
             public WeaponSelector sel; // null = livery
+            public Btn split;              // SPLIT: shown while the selector stands for a linked left / right pair
             public Btn cargo;              // LOAD / EDIT: shown when the fitted mount carries units (0.35 custom cargo)
             public TextMeshProUGUI units;  // "3 UNITS" at the right of the head strip, for a cargo mount
         }
@@ -589,6 +590,7 @@ namespace NOWT.UI
                     value = dd != null && dd.options.Count > 0 ? dd.options[Mathf.Clamp(dd.value, 0, dd.options.Count - 1)].text : "-";
                     usable = dd != null && dd.interactable;
                 }
+                if (i > 0) label = DrawSlotSplit(s, usable, label);
                 DrawSlotCargo(s, usable);
                 Ui.SetText(s.title, $"<cspace=0.06em>{label}</cspace>");
                 Ui.SetText(s.value, value);
@@ -1419,6 +1421,7 @@ namespace NOWT.UI
             Ui.Fill(s.value.rectTransform, 12, 24, 8, 0);
 
             MakeSlotCargo(s);
+            MakeSlotSplit(s);
             return s;
         }
 
