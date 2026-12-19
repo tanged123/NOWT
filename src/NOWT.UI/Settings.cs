@@ -6,9 +6,9 @@ namespace NOWT.UI
     /// <summary>NOWT-UI settings (BepInEx/config/nowt.ui.cfg).</summary>
     internal class Settings
     {
-        public ConfigEntry<bool> NewHud, HudFunds, HudMarkerSync, HudMissileRadar, HudRestyleAces, HudCnoTsd, HudHideKaceyRwr, HudMinimapV2, MinimapMissiles, SpawnScreen, HangarScreen, ShowObjectiveMarkers;
+        public ConfigEntry<bool> NewHud, HudFunds, HudMarkerSync, HudMissileRadar, HudRestyleAces, HudCnoTsd, HudHideKaceyRwr, HudMinimapV2, MinimapMissiles, SpawnScreen, HangarScreen, ShowObjectiveMarkers, RestyleObjectiveMarkers;
         public ConfigEntry<bool> HudMoveMinimap, HudHideGameWeapons, HudHideGameFlight, HudHideBackdrops, HudMoveDamage, HudDamageAlwaysOn,
-            HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight, HudGunPip, HudNotchCue, HudImpactCam, HudKillCam, HudStutterLog;
+            HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight, HudRestyleGunSight, HudGunPip, HudNotchCue, HudImpactCam, HudKillCam, HudStutterLog;
         public ConfigEntry<float> MissileRadarRange, MinimapZoom, ImpactCamRange;
         public ConfigEntry<KeyCode> MinimapZoomKey, ObjectiveMarkersKey, HudDumpKey;
         public ConfigEntry<bool> MainMenuWorld, ControlsScreen;
@@ -24,6 +24,9 @@ namespace NOWT.UI
             const string h = "1. HUD";
             ShowObjectiveMarkers = cfg.Bind(h, "Show Objective Markers", true,
                 "In-world objective, waypoint and airbase/taxi markers. The toggle key flips this in game; the minimap keeps showing objectives either way.");
+            // Off by default: the game's own markers (a small circle and "Capture airbase 19km"), as in vanilla.
+            RestyleObjectiveMarkers = cfg.Bind(h, "Restyle Objective Markers", false,
+                "On: draw objective, waypoint and airbase/taxi markers in the HUD's style (a diamond with \"CAPTURE AIRBASE\" over the distance). Off: the game's own markers, as in vanilla.");
             ObjectiveMarkersKey = cfg.Bind(h, "Objective Markers Key", KeyCode.H, "Turns the in-world objective markers on and off. None = no key.");
             HudMinimapV2 = cfg.Bind(h, "New Minimap", true,
                 "Style C minimap drawn by the mod: heading-up, map picture darkened, HUD-coloured icons (blue friendly, orange enemy; chevron aircraft, square ground, triangle radar/SAM), airbases, objectives, lock brackets, camera wedge. Off: the game's minimap moved into a frame.");
@@ -83,9 +86,12 @@ namespace NOWT.UI
             HudRangeBar = cfg.Bind(h, "Missile Range Bar", true,
                 "Replace the game's green missile range ladder and its big X with the style C range bar next to the crosshair, and show an orange X on the crosshair while the missile can't be fired.");
             HudHeli = cfg.Bind(h, "Heli HUD", true,
-                "In a helicopter: a W at the nose that rolls with the heli (level bars either side), a square gun sight where the gun points (replaces the game's turret crosshairs; planes with a turret weapon get this sight too), and an altimeter with climb rate left of the crosshair. Flight data shows speed, AoA and fuel only.");
-            HudLaserSight = cfg.Bind(h, "Laser Guided Sight", true,
-                "Laser-guided missiles (AGR ...): replace the game's big launch ring, range ring, centre cross and the big X it shows while you can't fire with a square of corner brackets over the launch arc; it turns amber when you can fire. The game's hint and MAX range text stay.");
+                "In a helicopter: a W at the nose that rolls with the heli (level bars either side), a square gun sight if \"Restyle Gun Sight\" is on, and an altimeter with climb rate left of the crosshair. Flight data shows speed, AoA and fuel only.");
+            HudRestyleGunSight = cfg.Bind(h, "Restyle Gun Sight", false,
+                "On: a square gun sight where each gun points (helicopter turrets and fixed guns, gun pods), replacing the game's turret crosshairs and SHOOT hint. Off (default): the game's own gun sights, as in vanilla.");
+            // Was "Laser Guided Sight" (on by default); renamed so the vanilla look becomes the default for everyone.
+            HudLaserSight = cfg.Bind(h, "Restyle Laser Sight", false,
+                "Off (default): the game's own laser-guided sight, as in vanilla. On, for laser-guided missiles (AGR ...): replace the game's big launch ring, range ring, centre cross and the big X it shows while you can't fire with a square of corner brackets over the launch arc; it turns amber when you can fire. The game's hint and MAX range text stay.");
             HudNotchCue = cfg.Bind(h, "Notch Cue", true,
                 "Radar missiles aimed at you, in the chase view: a tall box where to put your flight path marker to beam the missile's radar, like the game's cockpit threat cue " +
                 "(the game shows that one only on the cockpit's 3D HUD). The missile whose radar is on you is bright with its seeker and distance; up to two more show dim. " +
@@ -94,8 +100,9 @@ namespace NOWT.UI
                 "Guns in the chase view: a ring where to point the gun so its rounds meet the selected target, like the game's cockpit gun pip " +
                 "(the game shows that one only on the cockpit's 3D HUD). Put the nose marker on it and fire; its dot fills in when the shot is good. " +
                 "While it shows, the nose marker sits on the gun's line at the target's range so the two line up exactly from behind the aircraft.");
-            HudBombSight = cfg.Bind(h, "Bomb Sight", true,
-                "Bombs: replace the game's round impact pipper with a flat white ring and cross lying on the ground where the bomb will hit (seen in perspective, tilted to the slope), time of fall beside it. The locked release indicator (line and closing brackets) stays as it is, only white.");
+            // Was "Bomb Sight" (on by default); renamed so the vanilla look becomes the default for everyone.
+            HudBombSight = cfg.Bind(h, "Restyle Bomb Sight", false,
+                "Off (default): the game's own bomb sight, as in vanilla (green impact pipper, its line and time of fall; the locked release cue). On: replace the game's round impact pipper with a flat white ring and cross lying on the ground where the bomb will hit (seen in perspective, tilted to the slope), time of fall beside it. The locked release indicator (line and closing brackets) stays as it is, only white.");
             HideJoinMessages = cfg.Bind(h, "Hide Join Messages", true,
                 "Don't show \"<player> joined the game\", \"joined <faction>\" and \"Disconnected\" messages top-left. Other game messages still show.");
             HudMoveDamage = cfg.Bind(h, "Move Damage Diagram", true, "Move the game's aircraft damage diagram to sit above the minimap.");
