@@ -19,7 +19,7 @@ namespace NOWT.UI
     {
         private const float CargoW = 640f, CargoH = 520f, CargoHeadH = 34f, CargoPad = 12f, CargoFootH = 44f;
         private const float BayAreaW = 190f, CargoRowH = 28f, CargoSecH = 24f;
-        private const int LoadedRows = 4;
+        private const int LoadedRows = 4; // more kinds than this scroll
         private static readonly float CargoRX = CargoPad + BayAreaW + 16f;
         private static readonly float CargoRW = CargoW - CargoRX - CargoPad;
         private static readonly Color CargoBg = new Color(14 / 255f, 18 / 255f, 22 / 255f, 0.96f);
@@ -32,7 +32,7 @@ namespace NOWT.UI
         private static readonly List<TextMeshProUGUI> bayLabels = new List<TextMeshProUGUI>();
         private static readonly List<CargoRow> loaded = new List<CargoRow>();
         private static readonly List<CargoRow> adds = new List<CargoRow>();
-        private static int addScroll, hoverLoaded = -1;
+        private static int addScroll, loadedScroll, hoverLoaded = -1;
 
         // what the panel shows this frame (rebuilt each frame while it is open)
         private static WeaponSelector cargoSel;
@@ -129,7 +129,7 @@ namespace NOWT.UI
                 Toggle(cur);
                 if (cur == sel) return; // its button again: close
             }
-            addScroll = 0;
+            addScroll = 0; loadedScroll = 0;
             Toggle(sel);
         }
 
@@ -164,15 +164,29 @@ namespace NOWT.UI
             if (uc == null || group < 0 || group >= loadedDefs.Count) return;
             try
             {
-                var keep = new List<UnitDefinition>(uc.GetCargoDefinitions());
+                var before = new List<UnitDefinition>(uc.GetCargoDefinitions());
+                var keep = new List<UnitDefinition>(before);
                 int last = keep.LastIndexOf(loadedDefs[group]);
                 if (last < 0) return;
                 keep.RemoveAt(last);
-                uc.Clear(notify: keep.Count == 0); // each add below notifies the game (editor, loadout price, weight)
-                foreach (UnitDefinition d in keep)
-                    if (!uc.TryAddUnit(d)) Plugin.Log.LogWarning($"Hangar: {d.unitName} no longer fits after taking a unit out");
+                // Each add notifies the game: its editor redraws and recounts base supply, and the weapon selector
+                // passes it on to the loadout (price, weight), as when the game's own editor adds a unit.
+                if (Reload(uc, keep)) return;
+                // The packer couldn't place the rest in a fresh bay: put the whole load back as it was. The same
+                // units in the same order into a fresh packer land where they were before.
+                Plugin.Log.LogWarning("Hangar: taking that unit out would make others no longer fit; load left as it was");
+                Reload(uc, before);
             }
             catch (Exception e) { Plugin.Log.LogWarning($"Hangar: unloading cargo: {e.Message}"); }
+        }
+
+        /// <summary>Empties the bay and loads these units in order. False if any no longer fits.</summary>
+        private static bool Reload(UnitCargo uc, List<UnitDefinition> units)
+        {
+            uc.Clear(notify: units.Count == 0);
+            bool all = true;
+            foreach (UnitDefinition d in units) all &= uc.TryAddUnit(d);
+            return all;
         }
 
         private static void ClearAll()
@@ -284,35 +298,23 @@ namespace NOWT.UI
             bool none = loadedDefs.Count == 0;
             if (loadedEmpty.gameObject.activeSelf != none) loadedEmpty.gameObject.SetActive(none);
             hoverLoaded = -1;
-            int shown = Mathf.Min(loadedDefs.Count, LoadedRows);
-            bool more = loadedDefs.Count > LoadedRows;
-            for (int i = 0; i < LoadedRows; i++)
+            // more kinds than rows: the wheel over the list scrolls it
+            if (Input.mouseScrollDelta.y != 0f && RectTransformUtility.RectangleContainsScreenPoint(loadedRows, Input.mousePosition, null))
+                loadedScroll -= (int)Mathf.Sign(Input.mouseScrollDelta.y);
+            loadedScroll = Mathf.Clamp(loadedScroll, 0, Mathf.Max(0, loadedDefs.Count - LoadedRows));
+            for (int r = 0; r < LoadedRows; r++)
             {
-                if (i >= loaded.Count) loaded.Add(MakeLoadedRow(i));
-                CargoRow row = loaded[i];
-                bool on = i < shown;
+                if (r >= loaded.Count) loaded.Add(MakeLoadedRow(r));
+                CargoRow row = loaded[r];
+                int i = loadedScroll + r;
+                bool on = i < loadedDefs.Count;
                 if (row.rt.gameObject.activeSelf != on) row.rt.gameObject.SetActive(on);
                 if (!on) continue;
-                bool last = more && i == LoadedRows - 1; // "+3 more kinds" in place of the last row
-                row.index = last ? -1 : i;
-                if (last)
-                {
-                    int rest = 0;
-                    for (int k = i; k < loadedCounts.Count; k++) rest += loadedCounts[k];
-                    Ui.SetText(row.name, $"+{loadedDefs.Count - i} more kinds");
-                    Ui.SetText(row.extra, $"x{rest}");
-                    Ui.SetText(row.mass, "");
-                    row.name.color = Dim;
-                    row.minus.rt.gameObject.SetActive(false);
-                    row.bg.color = Color.clear;
-                    continue;
-                }
+                row.index = i;
                 UnitDefinition d = loadedDefs[i];
                 Ui.SetText(row.name, d.unitName);
                 Ui.SetText(row.extra, $"x{loadedCounts[i]}");
                 Ui.SetText(row.mass, UnitConverter.WeightReading(d.mass * loadedCounts[i]));
-                row.name.color = Ui.CText;
-                if (!row.minus.rt.gameObject.activeSelf) row.minus.rt.gameObject.SetActive(true);
                 bool hover = row.hit.hover || row.minus.hit.hover;
                 if (hover) hoverLoaded = i;
                 row.bg.color = hover ? new Color(1, 1, 1, 0.08f) : Color.clear;

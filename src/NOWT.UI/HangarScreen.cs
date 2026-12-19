@@ -43,7 +43,8 @@ namespace NOWT.UI
 
         /// <summary>True while the hangar shows its livery or weapon list. The list is modal: a full-screen blocker
         /// sits behind it, and it can open anywhere along the loadout row, the left column included.</summary>
-        internal static bool ListOpen => Visible && listRoot != null && listRoot.gameObject.activeInHierarchy;
+        internal static bool ListOpen => Visible && ((listRoot != null && listRoot.gameObject.activeInHierarchy)
+            || (cargoRoot != null && cargoRoot.gameObject.activeInHierarchy)); // the cargo editor is modal too
 
         private static readonly Color Blue = new Color32(0x6C, 0xB8, 0xFF, 255);
         private static readonly Color Dim = new Color32(0x8D, 0x99, 0xA3, 255);

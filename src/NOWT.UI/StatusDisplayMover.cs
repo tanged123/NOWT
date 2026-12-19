@@ -107,6 +107,7 @@ namespace NOWT.UI
         private void Fit(StatusDisplay sd, RectTransform rt, Camera cam)
         {
             Transform t = sd.transform;
+            if (!rt.IsChildOf(t)) return; // measuring a rect we don't scale would shrink the diagram every frame
             if (scaledSd != sd) { UnFit(); scaledSd = sd; origScale = t.localScale; }
             float board = HudCanvas.Rect != null ? HudCanvas.Rect.lossyScale.x : 0f; // screen px per board unit
             if (board <= 0f || origScale.x == 0f) return;
@@ -115,7 +116,7 @@ namespace NOWT.UI
             if (applied <= 0f || size.x <= 0f || size.y <= 0f) return;
             float w = size.x / applied, h = size.y / applied; // on screen at the game's scale
             float fit = Mathf.Min(1f, MaxW * board / w, MaxH * board / h);
-            if (Mathf.Abs(fit - applied) > 0.005f) t.localScale = origScale * fit;
+            if (applied > fit || fit - applied > 0.005f) t.localScale = origScale * fit; // never left over the outline
         }
 
         private void UnFit()
