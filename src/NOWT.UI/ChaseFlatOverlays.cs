@@ -13,8 +13,9 @@ namespace NOWT.UI
     /// HUD glass instead, which can't be seen from the chase view:
     ///  - AirbaseOverlay: the airbase / "Taxi to Runway" marker, and the landing lineup (runway outline and
     ///    glideslope line with its aim point) once the game clears you to land;
-    ///  - ObjectiveOverlayManager: the mission objective and waypoint markers.
-    /// Both return early while HUDModeManager.IsPhysical3D. Here that check reads false while the camera is
+    ///  - ObjectiveOverlayManager: the mission objective and waypoint markers;
+    ///  - AllyInfo: the name and aircraft of the ally under the cursor.
+    /// All return early while HUDModeManager.IsPhysical3D. Here that check reads false while the camera is
     /// outside the cockpit (<see cref="ChaseMarkersPatch.FlatOverride"/>), so the flat versions draw in the chase
     /// view and NOWT's own marker style (ObjectiveMarkers) picks them up as it does with the 3D HUD off.
     /// </summary>
@@ -25,6 +26,9 @@ namespace NOWT.UI
         {
             yield return AccessTools.Method(typeof(AirbaseOverlay), "LateUpdate");
             yield return AccessTools.Method(typeof(ObjectiveOverlayManager), "Update");
+            yield return AccessTools.Method(typeof(AllyInfo), "UpdateNearestAlly");
+            yield return AccessTools.Method(typeof(AllyInfo), "UpdateAllyInfoOnHover");
+            yield return AccessTools.Method(typeof(AllyInfo), "LateUpdate");
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code, MethodBase original)

@@ -52,6 +52,8 @@ namespace NOWT.UI
             AccessTools.FieldRefAccess<HUDTurretState, TextMeshProUGUI>("hint");
         private static readonly AccessTools.FieldRef<HUDBoresightState, Vector3> GunDirRef =
             AccessTools.FieldRefAccess<HUDBoresightState, Vector3>("gunDirectionRelative");
+        private static readonly AccessTools.FieldRef<NuclearOption.PhysicalHUD.PhysicalHUDBoresightState, Vector3> GlassGunDirRef =
+            AccessTools.FieldRefAccess<NuclearOption.PhysicalHUD.PhysicalHUDBoresightState, Vector3>("gunDirectionRelative");
 
         // Design sizes.
         private const float WHalf = 28f, WDepth = 18f, WLine = 2f;       // W: 56 wide, points 18 down
@@ -263,6 +265,14 @@ namespace NOWT.UI
                 FadeGame(BoreLineRef(bore)); // green line from the lead pip
                 FadeGame(BoreHintRef(bore)); // "SHOOT" / "OUT OF RANGE"
                 Vector3 dir = ac.transform.TransformDirection(GunDirRef(bore));
+                if (look && HudRoot.WorldToCanvas(cam, ac.transform.position + dir * 3000f, out Vector2 p))
+                    PlaceBox(n++, p, BoxOn);
+            }
+            else if (Active && ChaseMarkersPatch.FlatOverride && state is NuclearOption.PhysicalHUD.PhysicalHUDBoresightState glassBore)
+            {
+                // 3D HUD on: its gun sight is on the cockpit glass, so outside the cockpit the box is the only one.
+                // Its gun direction is set once when the gun is selected.
+                Vector3 dir = ac.transform.TransformDirection(GlassGunDirRef(glassBore));
                 if (look && HudRoot.WorldToCanvas(cam, ac.transform.position + dir * 3000f, out Vector2 p))
                     PlaceBox(n++, p, BoxOn);
             }
