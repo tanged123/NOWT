@@ -43,7 +43,8 @@ namespace NOWT.UI
 
         /// <summary>True while the hangar shows its livery or weapon list. The list is modal: a full-screen blocker
         /// sits behind it, and it can open anywhere along the loadout row, the left column included.</summary>
-        internal static bool ListOpen => Visible && listRoot != null && listRoot.gameObject.activeInHierarchy;
+        internal static bool ListOpen => Visible && ((listRoot != null && listRoot.gameObject.activeInHierarchy)
+            || (cargoRoot != null && cargoRoot.gameObject.activeInHierarchy)); // the cargo editor is modal too
 
         private static readonly Color Blue = new Color32(0x6C, 0xB8, 0xFF, 255);
         private static readonly Color Dim = new Color32(0x8D, 0x99, 0xA3, 255);
@@ -140,7 +141,8 @@ namespace NOWT.UI
             public TextMeshProUGUI title, value;
             public Hit hit;
             public WeaponSelector sel; // null = livery
-            public Btn cargo; // "LOAD CARGO": shown when the fitted mount carries units (0.35 custom cargo)
+            public Btn cargo;              // LOAD / EDIT: shown when the fitted mount carries units (0.35 custom cargo)
+            public TextMeshProUGUI units;  // "3 UNITS" at the right of the head strip, for a cargo mount
         }
 
         private class OptRow
@@ -228,60 +230,14 @@ namespace NOWT.UI
             if (!Plugin.Cfg.HangarScreen.Value || !Plugin.Cfg.NewHud.Value) return false;
             if (ModCompat.UiPlus.OwnsHud || !Plugin.AllowedHere()) return false;
             if (menu == null || !menu.isActiveAndEnabled || GameplayUI.GameIsPaused) return false;
-            if (CargoManagerOpen()) return false; // the game's own cargo editor has the screen (see OpenCargo)
             return CameraStateManager.cameraMode == CameraMode.selection;
-        }
-
-        // ---------- custom cargo (0.35) ----------
-
-        /// <summary>
-        /// True while the game's cargo editor (CargoManagerUI) is open for any hardpoint. It lives inside the
-        /// game's loadout panel, which this screen hides, so while it is open the hangar screen steps aside and
-        /// the game's own menu shows: the editor, the cargo bay camera view and the game's cargo button that
-        /// closes it. The hangar screen comes back once the editor closes.
-        /// </summary>
-        private static bool CargoManagerOpen()
-        {
-            var sels = F<List<WeaponSelector>>(F<LoadoutSelector>(menu, "loadoutSelector"), "weaponSelectors");
-            if (sels == null) return false;
-            foreach (WeaponSelector s in sels)
-            {
-                if (s == null) continue;
-                var ui = F<CargoManagerUI>(s, "cargoManagerUI");
-                if (ui != null && ui.gameObject.activeSelf) return true;
-            }
-            return false;
-        }
-
-        /// <summary>The game shows its cargo button exactly when the fitted mount's prefab carries units.</summary>
-        private static bool HasCargo(WeaponSelector sel)
-        {
-            var b = F<Button>(sel, "cargoButton");
-            return b != null && b.gameObject.activeSelf;
-        }
-
-        /// <summary>Opens the game's cargo editor for this hardpoint (the same call as its cargo button).</summary>
-        private static void OpenCargo(WeaponSelector sel)
-        {
-            if (sel == null || !HasCargo(sel)) return;
-            CloseList();
-            try { sel.ManageCargo(); }
-            catch (Exception e) { Plugin.Log.LogWarning($"Hangar: opening the cargo editor: {e.Message}"); }
-        }
-
-        /// <summary>"Custom Cargo · 3 units" once something is loaded.</summary>
-        private static string CargoValue(WeaponSelector sel, string value)
-        {
-            int n = 0;
-            try { if (sel.TryGetUnitCargo(out UnitCargo uc)) n = uc.GetCargoDefinitions()?.Count ?? 0; }
-            catch { /* prefab not spawned yet */ }
-            return n > 0 ? $"{value} <color=#{ColorUtility.ToHtmlStringRGB(Dim)}><size=14>\u00B7 {n} unit{(n == 1 ? "" : "s")}</size></color>" : value;
         }
 
         private static void Hide()
         {
             Visible = false;
             CloseList();
+            CloseCargo();
             if (rosterSearch != null && rosterSearch.isFocused) rosterSearch.DeactivateInputField();
             RestoreGameMenu();
             if (root != null) root.SetActive(false);
@@ -313,6 +269,15 @@ namespace NOWT.UI
                 if (top != null) tops.Add(top);
             }
             foreach (Transform t in tops) hiddenGroups.Add(Group(t.gameObject, 0f, false, false));
+            // the game's cargo editor is driven from our cargo panel (HangarCargo): keep it hidden wherever it sits
+            var cargoUis = new HashSet<CargoManagerUI>();
+            var sels = F<List<WeaponSelector>>(loadout, "weaponSelectors");
+            if (sels != null)
+                foreach (WeaponSelector s in sels)
+                {
+                    var c = F<CargoManagerUI>(s, "cargoManagerUI");
+                    if (c != null && cargoUis.Add(c)) hiddenGroups.Add(Group(c.gameObject, 0f, false, true));
+                }
             foreach (GameObject keep in new[]
             {
                 F<GameObject>(menu, "contributePanel"), F<GameObject>(menu, "noHangarsPanel"),
@@ -472,6 +437,7 @@ namespace NOWT.UI
 
             // loadout
             DrawSlots(loadout);
+            DrawCargo();
             if (openSlot >= 0) DrawList();
             if (openSlot >= 0 && Input.mouseScrollDelta.y != 0f)
                 listScroll = Mathf.Clamp(listScroll - (int)Mathf.Sign(Input.mouseScrollDelta.y), 0, MaxListScroll());
@@ -623,10 +589,7 @@ namespace NOWT.UI
                     value = dd != null && dd.options.Count > 0 ? dd.options[Mathf.Clamp(dd.value, 0, dd.options.Count - 1)].text : "-";
                     usable = dd != null && dd.interactable;
                 }
-                bool cargo = s.sel != null && usable && HasCargo(s.sel);
-                if (cargo) value = CargoValue(s.sel, value);
-                if (s.cargo.rt.gameObject.activeSelf != cargo) s.cargo.rt.gameObject.SetActive(cargo);
-                if (cargo) s.cargo.bg.color = s.cargo.hit.hover ? s.cargo.hover : s.cargo.normal;
+                DrawSlotCargo(s, usable);
                 Ui.SetText(s.title, $"<cspace=0.06em>{label}</cspace>");
                 Ui.SetText(s.value, value);
                 s.head.color = open ? Ui.Amber : new Color(1, 1, 1, s.hit.hover && usable ? 0.22f : 0.14f);
@@ -1137,6 +1100,7 @@ namespace NOWT.UI
             BuildLoadout(t);
             BuildFly(t);
             BuildList(t);
+            BuildCargo(t);
             Plugin.Log.LogInfo("Hangar screen built.");
         }
 
@@ -1454,14 +1418,7 @@ namespace NOWT.UI
             s.value = Ui.Label(s.rt, "Value", 20, Ui.CText, TextAlignmentOptions.MidlineLeft, bold: true);
             Ui.Fill(s.value.rectTransform, 12, 24, 8, 0);
 
-            // top right of the slot, over the head strip; its own click handler, so it doesn't open the list
-            s.cargo = MakeBtn(s.rt, "Cargo", 0, 0, 96, 18, new Color(1f, 181 / 255f, 71 / 255f, 0.16f),
-                new Color(1f, 181 / 255f, 71 / 255f, 0.3f), new Color(1, 1, 1, 0.06f), () => OpenCargo(s.sel));
-            Vector2 tr = new Vector2(1, 1);
-            Ui.Place(s.cargo.rt, tr, tr, new Vector2(-3f, -3f), new Vector2(96f, 18f));
-            s.cargo.label = Text(s.cargo.rt, "Label", 11, Ui.Amber, TextAlignmentOptions.Center, 0, 0, 96, 18);
-            s.cargo.label.text = "<cspace=0.08em>LOAD CARGO</cspace>";
-            s.cargo.rt.gameObject.SetActive(false);
+            MakeSlotCargo(s);
             return s;
         }
 

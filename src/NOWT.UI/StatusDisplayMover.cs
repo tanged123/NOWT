@@ -9,6 +9,8 @@ namespace NOWT.UI
     /// (its own colours show the damage) but moved to the left middle of the screen as on the style B board
     /// ("Flight HUD · B Collimated": outline at 60, 470, 110x140), its bottom-left corner on the board's.
     /// The anchor's original position is restored when the new HUD hides.
+    /// Each aircraft brings its own diagram size, and a big aircraft's runs well past that outline into the
+    /// game's edge-of-screen objective markers, so the diagram is scaled down (never up) to fit the outline.
     /// </summary>
     internal class StatusDisplayMover
     {
@@ -21,6 +23,10 @@ namespace NOWT.UI
 
         private readonly RectTransform slot; // bottom-left corner the diagram should sit on
         private const float SlotX = 60f, SlotY = 540f - 610f; // board (60, 610), from the left edge's middle
+        private const float MaxW = 110f, MaxH = 140f;          // the board's outline for the diagram
+
+        private StatusDisplay scaledSd;  // the diagram we scaled, and its own scale to put back
+        private Vector3 origScale;
         private readonly Vector3[] corners = new Vector3[4];
         private Transform anchor;
         private Vector3 origPos;
@@ -65,6 +71,7 @@ namespace NOWT.UI
             canvas = canvas.rootCanvas;
             Camera cam = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
 
+            Fit(sd, rt, cam);
             Vector2 want = slot.position; // our canvas is an overlay: world position = screen pixels
             if (lastAlignFrame == Time.frameCount - 1) Check(sd, rt, cam, want, "since last frame");
             if (!Align(rt, cam, want)) return;
@@ -91,6 +98,44 @@ namespace NOWT.UI
                 alignedSd = null;
                 Plugin.Log.LogWarning($"HUD: damage diagram pre-render check failed: {e.Message}");
             }
+        }
+
+        /// <summary>
+        /// Scales the diagram so it fits the board outline (MaxW x MaxH board units), keeping its shape. Works from
+        /// its size on screen at the game's own scale, so it settles in one frame and follows resolution changes.
+        /// </summary>
+        private void Fit(StatusDisplay sd, RectTransform rt, Camera cam)
+        {
+            Transform t = sd.transform;
+            if (!rt.IsChildOf(t)) return; // measuring a rect we don't scale would shrink the diagram every frame
+            if (scaledSd != sd) { UnFit(); scaledSd = sd; origScale = t.localScale; }
+            float board = HudCanvas.Rect != null ? HudCanvas.Rect.lossyScale.x : 0f; // screen px per board unit
+            if (board <= 0f || origScale.x == 0f) return;
+            Vector2 size = ScreenSize(rt, cam);
+            float applied = t.localScale.x / origScale.x;
+            if (applied <= 0f || size.x <= 0f || size.y <= 0f) return;
+            float w = size.x / applied, h = size.y / applied; // on screen at the game's scale
+            float fit = Mathf.Min(1f, MaxW * board / w, MaxH * board / h);
+            if (applied > fit || fit - applied > 0.005f) t.localScale = origScale * fit; // never left over the outline
+        }
+
+        private void UnFit()
+        {
+            if (scaledSd != null) scaledSd.transform.localScale = origScale;
+            scaledSd = null;
+        }
+
+        private Vector2 ScreenSize(RectTransform rt, Camera cam)
+        {
+            rt.GetWorldCorners(corners);
+            Vector2 min = new Vector2(float.MaxValue, float.MaxValue), max = new Vector2(float.MinValue, float.MinValue);
+            foreach (Vector3 c in corners)
+            {
+                Vector2 s = RectTransformUtility.WorldToScreenPoint(cam, c);
+                min = Vector2.Min(min, s);
+                max = Vector2.Max(max, s);
+            }
+            return max - min;
         }
 
         /// <summary>Bottom-left of the diagram on screen (min x, min y over its corners: handles any flip).</summary>
@@ -164,6 +209,7 @@ namespace NOWT.UI
 
         public void Restore()
         {
+            UnFit();
             if (!moved) return;
             moved = false;
             if (anchor != null) anchor.localPosition = origPos;
