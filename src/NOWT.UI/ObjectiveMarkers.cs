@@ -85,7 +85,8 @@ namespace NOWT.UI
                 if (frame - kv.Value.Frame > 2 || kv.Key is UnityEngine.Object o && o == null) dead.Add(kv.Key);
             foreach (object k in dead) Live.Remove(k);
 
-            if (!Plugin.Cfg.ShowObjectiveMarkers.Value) // H: markers off (the minimap still shows objectives)
+            // H: markers off (the minimap still shows objectives); or the game draws its own (vanilla look).
+            if (!Plugin.Cfg.ShowObjectiveMarkers.Value || !Plugin.Cfg.RestyleObjectiveMarkers.Value)
             {
                 HideAll();
                 return;
@@ -188,7 +189,8 @@ namespace NOWT.UI
                     Dist = UnitConverter.DistanceReading(result.Distance),
                     Frame = Time.frameCount,
                 };
-                HideGame(__instance, pointer);
+                // Vanilla look: the game's marker stays (the copy above still feeds the minimap). Else NOWT's replaces it.
+                if (Plugin.Cfg.RestyleObjectiveMarkers.Value || !Plugin.Cfg.ShowObjectiveMarkers.Value) HideGame(__instance, pointer);
             }
             catch (Exception e)
             {
@@ -248,8 +250,11 @@ namespace NOWT.UI
                     Verb = verb, Target = target, Dist = dist, Mission = false,
                     Frame = Time.frameCount,
                 };
-                marker.enabled = false;
-                label.enabled = false;
+                if (Plugin.Cfg.RestyleObjectiveMarkers.Value || !Plugin.Cfg.ShowObjectiveMarkers.Value)
+                {
+                    marker.enabled = false; // NOWT's marker replaces it (or markers are off)
+                    label.enabled = false;
+                }
             }
             catch (Exception e)
             {

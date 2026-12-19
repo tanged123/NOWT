@@ -109,6 +109,28 @@ namespace NOWT.UI
             }
         }
 
+        /// <summary>
+        /// The flat CCIP pipper draws its line towards the flat velocity vector, which FlightHud stops moving while
+        /// the 3D HUD is on (it's hidden then). In the chase view, put that hidden marker where the aircraft is going
+        /// first, the way FlightHud would, so the line points at the flight path marker.
+        /// </summary>
+        [HarmonyPatch(typeof(HUDBombingState), nameof(HUDBombingState.UpdateWeaponDisplay))]
+        internal static class BombLinePatch
+        {
+            private static void Prefix(Aircraft aircraft, bool __runOriginal)
+            {
+                if (!__runOriginal || !ChaseMarkersPatch.FlatOverride || aircraft == null || aircraft.cockpit == null) return;
+                var fh = SceneSingleton<FlightHud>.i;
+                var csm = SceneSingleton<CameraStateManager>.i;
+                Rigidbody rb = aircraft.cockpit.rb;
+                if (fh == null || fh.velocityVector == null || csm == null || csm.mainCamera == null || rb == null) return;
+                Vector3 v = rb.linearVelocity;
+                Vector3 p = csm.mainCamera.WorldToScreenPoint(aircraft.cockpit.transform.position + v * 1000f);
+                if (Vector3.Dot(csm.transform.forward, v) > 0f) p.z = 0f;
+                fh.velocityVector.transform.position = p;
+            }
+        }
+
         /// <summary>No weapon-switch click when the display is only rebuilt for a camera change.</summary>
         [HarmonyPatch(typeof(SoundManager), nameof(SoundManager.PlayInterfaceOneShot))]
         internal static class QuietPatch
