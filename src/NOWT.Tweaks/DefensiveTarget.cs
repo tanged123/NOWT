@@ -16,9 +16,13 @@ namespace NOWT.Tweaks
     {
         private static readonly DefensiveTargetMath.DoubleTap selectTaps = new DefensiveTargetMath.DoubleTap();
 
-        /// <summary>Update hook: the keyboard key.</summary>
+        /// <summary>When the lock button last went down (unscaled seconds), to tell a tap from a hold.</summary>
+        private static float selectDownAt = float.NegativeInfinity;
+
+        /// <summary>Update hook: the keyboard key, and when the lock button goes down.</summary>
         public static void Tick()
         {
+            if (GameManager.playerInput != null && GameManager.playerInput.GetButtonDown("Select")) selectDownAt = Time.unscaledTime;
             KeyCode key = Plugin.Cfg.DefensiveTargetKey.Value;
             if (key == KeyCode.None || Cursor.visible || !Input.GetKeyDown(key)) return;
             if (!Plugin.AllowedHere() || !GameManager.flightControlsEnabled) return;
@@ -31,7 +35,9 @@ namespace NOWT.Tweaks
         /// </summary>
         public static bool OnSelectRelease()
         {
-            if (!Plugin.Cfg.DoubleTapLock.Value || !Plugin.AllowedHere() || DynamicMap.mapMaximized)
+            // Only short taps count: not the release that ends an unlock hold or a hold-to-paint.
+            bool tap = Time.unscaledTime - selectDownAt <= Plugin.Cfg.DoubleTapTime.Value;
+            if (!Plugin.Cfg.DoubleTapLock.Value || !Plugin.AllowedHere() || DynamicMap.mapMaximized || HoldUnlock.SwallowRelease || !tap)
             {
                 selectTaps.Reset();
                 return false;
@@ -54,12 +60,21 @@ namespace NOWT.Tweaks
                 return false;
             }
 
+            // Lock rules: a ground-attack weapon can't hold an air target, so leave the current targets alone.
+            if (Plugin.Cfg.LockRules.Value
+                && LockRules.Classify(ac.weaponManager.currentWeaponStation?.WeaponInfo) == LockRules.WeaponKind.Surface)
+            {
+                if (message) SceneSingleton<GameplayUI>.i?.GameMessage("Select an air-to-air weapon to target missiles");
+                return false;
+            }
+
             Bridge.KeepPlayerSelection(); // a launch this frame must not put the old selection back over this pick
             IReadOnlyList<Unit> list = hud.TargetList;
             if (list.Count == 1 && list[0] == pick) return true; // already the one
             hud.DeselectAll();
             if (!hud.MarkerExists(pick)) hud.CreateMarker(pick.persistentID);
             hud.SelectUnit(pick);
+            if (!ac.weaponManager.GetTargetList().Contains(pick)) return false; // something refused the missile
             Plugin.Log.LogInfo($"Defensive target: {pick.unitName} at {Vector3.Distance(pick.transform.position, ac.transform.position):0} m.");
             return true;
         }
