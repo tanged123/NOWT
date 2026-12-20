@@ -35,6 +35,7 @@ namespace NOWT.LockOverhaul
             Hooks.OnLateUpdate("Lock overhaul", 160, Seeker.Tick); // after the crosshair (150): same camera state
             Hooks.OnUpdate("Lock overhaul AI flares", 0, AiFlares.Tick);
             Bridge.RadarLocksOnMe = LockWarning.Get;
+            Bridge.KeepPlayerSelection = Seeker.KeepPlayerSelection;
             Hooks.OnQuit("Lock overhaul", 0, LockTones.Stop);
 
             Log.LogInfo($"{Name} {NowtCore.Version} loaded.");

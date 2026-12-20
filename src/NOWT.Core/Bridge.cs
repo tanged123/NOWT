@@ -37,6 +37,12 @@ namespace NOWT
         /// </summary>
         public static bool TemporaryTargetChange;
 
+        /// <summary>
+        /// Call after picking a new selection for the player (e.g. NOWT-Tweaks' defensive target): drops the lock
+        /// overhaul's pending put-back of the selection from just before a launch, so the new pick stays.
+        /// </summary>
+        public static Action KeepPlayerSelection = () => { };
+
         // --- From NOWT-UI ---
 
         /// <summary>True while NOWT-UI's HUD is on screen.</summary>

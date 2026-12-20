@@ -414,6 +414,9 @@ namespace NOWT.LockOverhaul
             TargetListChanged(ac);
         }
 
+        /// <summary>The player picked a new selection (Bridge.KeepPlayerSelection): don't put the old one back.</summary>
+        public static void KeepPlayerSelection() => restoreTargets = restoreIf = null;
+
         private static void RestoreSelection(Aircraft ac)
         {
             List<Unit> back = restoreTargets, expect = restoreIf;

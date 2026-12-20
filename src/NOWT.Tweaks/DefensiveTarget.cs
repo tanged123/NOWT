@@ -54,6 +54,7 @@ namespace NOWT.Tweaks
                 return false;
             }
 
+            Bridge.KeepPlayerSelection(); // a launch this frame must not put the old selection back over this pick
             IReadOnlyList<Unit> list = hud.TargetList;
             if (list.Count == 1 && list[0] == pick) return true; // already the one
             hud.DeselectAll();
