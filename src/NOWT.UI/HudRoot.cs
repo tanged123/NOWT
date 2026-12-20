@@ -18,7 +18,7 @@ namespace NOWT.UI
         private static HeadingTape headingTape;
         private static WeaponsPanel weapons;
         private static MinimapFrame minimap;
-        private static ImpactCamPanel impactCam;
+        private static ImpactCams impactCam;
         private static RectTransform impactLayer; // its own layer: it stays up in every view but the cinematic one
         private static FlightDataPanel flightData;
         private static FundsCounter funds;
@@ -212,7 +212,7 @@ namespace NOWT.UI
             if (impactLayer == null)
             {
                 impactLayer = HudCanvas.Layer("NOWT.ImpactCam", 0);
-                impactCam = new ImpactCamPanel(impactLayer);
+                impactCam = new ImpactCams(impactLayer);
             }
             if (!impactLayer.gameObject.activeSelf) impactLayer.gameObject.SetActive(true);
             impactLayer.offsetMax = new Vector2(0f, -topInset); // clear of NO Aces High's threat gauge, like the top dock

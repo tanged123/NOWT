@@ -190,6 +190,7 @@ namespace NOWT.UI
 
         private static void Postfix(KillDisplay __instance, PersistentUnit killedUnit, float creditGiven, FactionHQ.RewardType actionType)
         {
+            if (actionType == FactionHQ.RewardType.Kill && killedUnit != null) KillNotes.Add(killedUnit.unit); // impact cameras
             if (!KillFeed.Enabled) return;
             KillFeed.OnCredit(killedUnit, creditGiven, actionType);
             var t = KillTextRef(__instance);

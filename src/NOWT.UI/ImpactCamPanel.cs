@@ -1,42 +1,47 @@
-using System.Collections.Generic;
 using HarmonyLib;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using static NOWT.ImpactCamMath;
 
 namespace NOWT.UI
 {
     /// <summary>
-    /// Missile impact camera (420x238 at 0.9, top centre, chase and cockpit views). It replaces NOWT's old chase-view
-    /// target camera panel; in the cockpit the game's own target screen stays as it is.
-    /// It stays closed until one of your missiles is within <see cref="Settings.ImpactCamRange"/> of the aircraft
-    /// it is chasing, then shows a camera just behind that missile looking where its nose points, so the hit is in
-    /// frame. After a hit the camera locks onto the aircraft it hit and follows the wreck down for a few seconds;
-    /// after a miss it stops where it was for a moment. HIT or MISS shows, then the panel closes. Aircraft targets only.
-    /// Kill cam: when your guns hit an aircraft it opens on that aircraft (camera on your line to it, a little short),
-    /// stays while the hits keep coming, and follows the wreck down with KILL if it goes down.
-    ///
-    /// Approach from PR #6's missile camera (finding your missiles by owner id, Missile.target read by field ref,
-    /// a camera of our own rendering into a texture) and Missile Cam by Talamander (MIT).
+    /// One impact camera panel: a camera of our own rendering into a texture, in a framed box at the top centre.
+    /// <see cref="ImpactCams"/> decides what each panel shows and where it sits; a panel shows one of:
+    /// <list type="bullet">
+    /// <item>a weapon in flight (missile, guided bomb, unguided bomb or rocket): the camera rides just behind it,
+    /// looking where its nose points, so the impact is in frame;</item>
+    /// <item>the end of that weapon: after a hit the camera follows the unit it hit down (KILL when the game credits
+    /// you with it); after an unguided weapon lands it pulls back from the impact point (IMPACT, or KILL if it
+    /// killed something there); after a miss it stops where it was (MISS);</item>
+    /// <item>the gun kill camera: on your line to a unit your guns are hitting, a little short of it, while the hits
+    /// keep coming, and down with it (KILL) if it goes down.</item>
+    /// </list>
+    /// Approach from PR #6's missile camera (Missile.target read by field ref, a camera rendering into a texture)
+    /// and Missile Cam by Talamander (MIT).
     /// </summary>
     internal class ImpactCamPanel
     {
-        private const float W = 420, H = 238, Border = 6, Scale = 0.9f;
-        private const float Top = -6; // picture 6 px from the top, centred (the funds counter sits right of it)
-        private const float ScanEvery = 0.1f;        // seconds between looks for your missiles
+        private const float Border = 6;
         private const float HoldSeconds = 2.5f;      // after a miss: picture keeps running where the camera stopped
-        private const float WreckSeconds = 5f;       // after a hit: the camera follows the aircraft it hit this long
-        private const float WreckDistance = 30f;     // ... pulling back to this far from it
+        private const float ImpactSeconds = 3f;      // after an unguided weapon lands
+        private const float WreckSeconds = 5f;       // after a hit / kill: the camera follows the unit this long
+        private const float WreckDistance = 30f;     // ... pulling back to at least this far from it
+        private const float ImpactDistance = 70f;    // ... or this far from an impact point
         private const float WreckPullBack = 1.5f;    // ... over this many seconds
+        private const float KillReach = 80f;         // a credited kill this close to the impact (past its size) is this weapon's
+        private const float MissMargin = 150f;       // a missile this much further than its closest pass ...
+        private const float MissNear = 600f;         // ... after passing within this of its target has missed
+        private const float LostTargetSeconds = 1.5f; // a missile that lost its target is a miss after this long
         private const int PictureHeight = 360;
         private const float Fov = 50f, FarClip = 20000f;
         private static readonly Vector3 BehindOffset = new Vector3(0f, 1.5f, -12f); // in the missile's level frame
-        private const float SlideIn = 0.22f, SlideOut = 0.18f; // seconds to drop in from above / go back up
+        private const float Ease = 14f;              // per second: how fast a panel moves to its place
         private const float GunLinger = 2.5f;        // kill cam: open this long after your last gun hit
         private const float GunShort = 40f;          // ... camera this far short of the target, on your line to it
         private const float GunRise = 3f;            // ... and this far above that line
 
-        // Missile.target is private in the game assembly.
         private static readonly AccessTools.FieldRef<Missile, Unit> MissileTarget = AccessTools.FieldRefAccess<Missile, Unit>("target");
         private static readonly AccessTools.FieldRef<TargetCam, Camera> TargetCamRef = AccessTools.FieldRefAccess<TargetCam, Camera>("cam");
 
@@ -45,39 +50,66 @@ namespace NOWT.UI
         private readonly TextMeshProUGUI info, badgeText;
         private readonly RectTransform badge;
 
-        private readonly List<Missile> mine = new List<Missile>();
-        private HashSet<Missile> inRange = new HashSet<Missile>(), inRangeBefore = new HashSet<Missile>();
-        private float nextScan;
-        private Aircraft owner;
-
-        private Missile shown;          // the missile being followed
+        // Weapon in flight.
+        private Missile shown;          // the weapon being followed
         private bool following;         // true while following (Unity nulls a destroyed missile, so keep our own flag)
-        private Unit shownTarget;
-        private string targetName = "";
-        private float holdUntil = -1f;  // >= 0 while holding after the missile is gone
-        private float holdStart;
-        private Unit wreck;             // the aircraft the missile hit, followed while holding (null after a miss)
-        private Vector3 wreckDir;       // world direction from the wreck to the camera, kept from the impact
-        private float wreckStartDist;
-        private bool holdIsGun;         // the hold is the kill cam's (a new gun hit may take it; a missile shot's is kept)
-        private bool firstRender;       // the camera has rendered since it was made (telemetry)
+        private bool guided;            // it had a target when the camera took it
+        private Unit target;            // its target (last known: kept after the game clears it on detonation)
+        private string weaponName = "", targetName = "";
+        private Vector3 lastPos;        // where the weapon was last frame (its impact point if no detonation record)
+        private float closest;          // closest it has been to its target
+        private float lostAt;           // when it lost its target (-1 while it has one)
 
-        // Kill cam: your gun hits on an aircraft.
-        private Aircraft gunTarget;     // non-null while the kill cam follows it
-        private float gunLastHit = -10f, lastSeenHit = -10f;
+        // Hold after the weapon is gone.
+        private float holdUntil = -1f;  // >= 0 while holding
+        private float holdStart;
+        private bool holdIsHit;         // a hit or kill (kept on screen at least MinHitShow)
+        private Unit focus;             // the unit followed while holding (null: none)
+        private bool focusPoint;        // no unit: pull back from the impact point
+        private Vector3 impactAt;
+        private Vector3 holdDir;        // world direction from what is watched to the camera, kept from the impact
+        private float holdStartDist, holdPullTo;
+        private readonly System.Collections.Generic.List<Unit> nearby = new System.Collections.Generic.List<Unit>();
+        private int kills;
+
+        // Gun kill camera.
+        private Unit gunTarget;         // non-null while the kill cam follows it
+        private float gunLastHit = -10f;
         private Vector3 gunDir;         // smoothed direction from you to the target
 
-        private bool wanted;            // the panel should be on screen (it slides toward this)
-        private float slide;            // 0 = above the screen, 1 = in place
-
+        // On screen.
+        private Vector2 place;          // where the layout wants it (anchored position)
+        private float placeScale = SoloScale;
+        private bool firstRender;       // the camera has rendered since it was made (telemetry)
         private Camera cam;
         private RenderTexture texture;
         private bool buildFailed;
+        private Aircraft owner;
 
-        public ImpactCamPanel(Transform parent)
+        /// <summary>The panel wants to be on screen (it slides there, or slides away when false).</summary>
+        public bool Wanted { get; private set; }
+
+        /// <summary>The weapon this panel follows (null when none).</summary>
+        public Missile Weapon => following ? shown : null;
+
+        /// <summary>The weapon followed has no target (an unguided bomb or rocket).</summary>
+        public bool WeaponUnguided => following && !guided;
+
+        /// <summary>The unit the gun kill camera is on (null when it isn't).</summary>
+        public Unit GunTarget => gunTarget;
+
+        public SlotUse Use =>
+            following ? SlotUse.Following :
+            gunTarget != null ? SlotUse.Gun :
+            holdUntil >= 0f ? (holdIsHit ? SlotUse.HitHold : SlotUse.MissHold) :
+            SlotUse.Idle;
+
+        public float HoldAge => holdUntil >= 0f ? Time.unscaledTime - holdStart : 0f;
+
+        public ImpactCamPanel(Transform parent, int index)
         {
-            panel = Ui.Place(Ui.Rect("ImpactCam", parent), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, Top), new Vector2(W, H));
-            panel.localScale = Vector3.one * Scale;
+            panel = Ui.Place(Ui.Rect("ImpactCam" + index, parent), new Vector2(0.5f, 1), new Vector2(0.5f, 1), Vector2.zero, new Vector2(PanelW, PanelH));
+            panel.localScale = Vector3.one * SoloScale;
 
             Image box = Ui.Image(panel, "Box", Ui.CCard);
             Ui.Fill(box.rectTransform);
@@ -95,13 +127,13 @@ namespace NOWT.UI
                 Ui.Place(Ui.Image(area, "BrV", Ui.Amber).rectTransform, c, c, p, new Vector2(3, 22));
             }
 
-            // Missile, target and range, top left.
+            // Weapon, target and range / time, top left.
             info = Ui.Label(area, "Info", 14, Ui.CText, TextAlignmentOptions.TopLeft, bold: true);
             Ui.Fill(info.rectTransform, 18, 16, 18, 16);
 
-            // HIT / MISS badge, bottom centre.
+            // HIT / KILL / MISS / IMPACT badge, bottom centre.
             SlantCard b = Ui.Slant(area, "Badge", Ui.Orange, Color.clear, 0f);
-            badge = Ui.Place(b.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 22), new Vector2(110, 32));
+            badge = Ui.Place(b.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 22), new Vector2(130, 32));
             badgeText = Ui.Label(badge, "Text", 18, Ui.CInk, TextAlignmentOptions.Center, bold: true);
             Ui.Fill(badgeText.rectTransform);
             badge.gameObject.SetActive(false);
@@ -109,251 +141,341 @@ namespace NOWT.UI
             panel.gameObject.SetActive(false);
         }
 
-        public void Update(Aircraft ac)
+        // ---- what to show (ImpactCams calls these) ----
+
+        /// <summary>Follow this weapon from now on.</summary>
+        public void TakeWeapon(Missile m, Unit t)
         {
-            Pick(ac);
-            Animate();
+            UiPerf.ImpactOpened(t != null ? $"impact cam on {Label(m)} > {Label(t)}" : $"impact cam on {Label(m)}");
+            Forget();
+            shown = m;
+            following = true;
+            guided = t != null;
+            target = t;
+            weaponName = Label(m);
+            targetName = t != null ? Label(t) : "";
+            closest = t != null ? Vector3.Distance(m.transform.position, t.transform.position) : float.MaxValue;
+            lostAt = -1f;
+            lastPos = m.transform.position;
+            badge.gameObject.SetActive(false);
         }
 
-        /// <summary>Choose what the camera shows this frame (a missile, the kill cam, a hold) or slide it away.</summary>
-        private void Pick(Aircraft ac)
+        /// <summary>Your guns hit this unit: open the kill cam on it, or keep it open.</summary>
+        public void GunHit(Unit t)
         {
-            if (!Plugin.Cfg.HudImpactCam.Value) { Close(); return; }
-            if (ac != owner)
+            if (t != gunTarget)
             {
-                owner = ac;
-                mine.Clear();
-                Close();
-                nextScan = 0f;
+                UiPerf.ImpactOpened($"kill cam on {Label(t)}");
+                Forget();
+                gunTarget = t;
+                gunDir = Vector3.zero;
             }
+            gunLastHit = Time.unscaledTime;
+        }
 
+        /// <summary>This frame's state and camera.</summary>
+        public void Tick(Aircraft me)
+        {
+            owner = me;
             float now = Time.unscaledTime;
-            if (now >= nextScan)
-            {
-                nextScan = now + ScanEvery;
-                Scan(ac);
-            }
-            mine.RemoveAll(m => m == null || m.disabled);
 
-            float range = Plugin.Cfg.ImpactCamRange.Value;
-            Aircraft hitAc = NewGunHit(); // read every frame, so hits during a missile shot don't open the kill cam later
-
-            // Your missiles inside the range of the aircraft they chase. One that has just come in takes the
-            // camera, even from another missile or from the wreck of the last hit.
-            var swap = inRangeBefore; inRangeBefore = inRange; inRange = swap;
-            inRange.Clear();
-            Missile closest = null, newcomer = null;
-            Unit closestTarget = null, newcomerTarget = null;
-            float closestD = float.MaxValue, newcomerD = float.MaxValue;
-            foreach (Missile m in mine)
-            {
-                Unit t = TargetOf(m);
-                if (!(t is Aircraft)) continue;
-                float d = Vector3.Distance(m.transform.position, t.transform.position);
-                if (d > range) continue;
-                inRange.Add(m);
-                if (d < closestD) { closestD = d; closest = m; closestTarget = t; }
-                if (m != shown && !inRangeBefore.Contains(m) && d < newcomerD) { newcomerD = d; newcomer = m; newcomerTarget = t; }
-            }
-            if (newcomer != null) { Take(newcomer, newcomerTarget, newcomerD); return; }
-
-            // Following a missile: keep on it until it's gone or it has passed its target.
             if (following)
             {
-                if (shown == null || shown.disabled) { StartHold(); }
+                if (shown == null || shown.disabled) { EndWeapon(); }
                 else
                 {
-                    Unit t = TargetOf(shown);
-                    if (t != null) { shownTarget = t; targetName = Label(t); }
-                    float d = t != null ? Vector3.Distance(shown.transform.position, t.transform.position) : float.MaxValue;
-                    if (t == null || d > range * 1.2f) StartHold(); // lost its target or flew past: a miss
-                    else { Follow(shown, d); return; }
+                    FollowWeapon(now);
+                    return;
                 }
             }
 
-            // Kill cam: a new gun hit on a live aircraft opens it (or moves it to that aircraft), unless a missile
-            // shot's hold is on screen.
-            bool missileHold = holdUntil >= 0f && !holdIsGun;
-            if (hitAc != null && !missileHold && Plugin.Cfg.HudKillCam.Value)
-            {
-                if (hitAc != gunTarget) { gunTarget = hitAc; gunDir = Vector3.zero; UiPerf.ImpactOpened($"kill cam on {Label(hitAc)}"); }
-                gunLastHit = now;
-                holdUntil = -1f;
-                wreck = null;
-            }
             if (gunTarget != null)
             {
                 if (!Plugin.Cfg.HudKillCam.Value) gunTarget = null;
-                else if (gunTarget.disabled) { StartWreck(gunTarget, "KILL", gun: true); gunTarget = null; }
+                else if (gunTarget.disabled) { Unit t = gunTarget; gunTarget = null; StartHoldOn(t, "KILL", WreckSeconds, hit: true); kills = 1; }
                 else if (now - gunLastHit > GunLinger) gunTarget = null;
-                else { FollowGun(ac, gunTarget, now); return; }
+                else { FollowGun(me, gunTarget, now); return; }
             }
 
             if (holdUntil >= 0f)
             {
+                CheckKills();
                 if (now < holdUntil)
                 {
-                    if (Show() && wreck != null) FollowWreck(now - holdStart); // else the camera stays where it stopped
+                    if (Show()) FollowHold(now - holdStart);
                     return;
                 }
                 holdUntil = -1f;
-                wreck = null;
+                focus = null;
             }
 
-            // Nothing on screen: open on the missile nearest its aircraft target, if one is inside the range.
-            if (closest == null || closest == shown) { Finish(); return; }
-            Take(closest, closestTarget, closestD);
+            Wanted = false; // nothing left: slide away (the picture keeps running until it's gone)
         }
 
-        /// <summary>The aircraft your guns hit since the last frame, if it is still flying.</summary>
-        private Aircraft NewGunHit()
-        {
-            float t = HitNotes.LastHitTime;
-            if (t <= lastSeenHit) return null;
-            lastSeenHit = t;
-            return HitNotes.LastHitUnit is Aircraft a && a != null && !a.disabled && a != owner ? a : null;
-        }
-
-        /// <summary>Kill cam: on your line to the target, a little short of it and above, looking at it.</summary>
-        private void FollowGun(Aircraft me, Aircraft target, float now)
-        {
-            if (!Show()) return;
-            Vector3 at = target.transform.position;
-            Vector3 toTarget = at - me.transform.position;
-            float range = toTarget.magnitude;
-            Vector3 dir = range > 1f ? toTarget / range : target.transform.forward;
-            gunDir = gunDir == Vector3.zero ? dir : Vector3.Slerp(gunDir, dir, 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime)).normalized;
-            float back = Mathf.Min(GunShort, range * 0.5f);
-            Vector3 pos = at - gunDir * back + Vector3.up * GunRise;
-            Vector3 look = at - pos;
-            Vector3 up = Mathf.Abs(Vector3.Dot(look.normalized, Vector3.up)) < 0.98f ? Vector3.up : cam.transform.up;
-            cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(look, up));
-
-            shownTarget = target;
-            targetName = Label(target);
-            Ui.SetText(info, $"GUNS  >  {targetName}\n{Mathf.RoundToInt(range)} m");
-            bool recent = now - gunLastHit < 1.5f;
-            if (badge.gameObject.activeSelf != recent) badge.gameObject.SetActive(recent);
-            if (recent) Ui.SetText(badgeText, HitNotes.HitCount > 1 ? $"HIT  x{HitNotes.HitCount}" : "HIT");
-        }
-
-        /// <summary>Put the camera on this missile.</summary>
-        private void Take(Missile m, Unit target, float dist)
-        {
-            if (m != shown) UiPerf.ImpactOpened($"impact cam on {Label(m)} > {Label(target)}");
-            shown = m;
-            following = true;
-            gunTarget = null;
-            shownTarget = target;
-            targetName = Label(target);
-            holdUntil = -1f;
-            wreck = null;
-            badge.gameObject.SetActive(false);
-            Follow(m, dist);
-        }
-
-        /// <summary>Close the panel at once and stop rendering (HUD hidden, panel turned off, new aircraft).</summary>
+        /// <summary>Close at once and stop rendering (HUD hidden, panel turned off, new aircraft).</summary>
         public void Close()
         {
             Forget();
-            wanted = false;
-            slide = 0f;
+            Wanted = false;
             if (cam != null && cam.enabled) cam.enabled = false;
             if (panel.gameObject.activeSelf) panel.gameObject.SetActive(false);
         }
 
-        /// <summary>Nothing more to show: slide the panel up off the screen (the picture keeps running until it's gone).</summary>
-        private void Finish()
+        /// <summary>Where the layout wants this panel (anchored to the top centre) and at what scale.</summary>
+        public void SetPlace(Vector2 pos, float scale)
         {
-            Forget();
-            wanted = false;
+            place = pos;
+            placeScale = scale;
         }
 
-        private void Forget()
-        {
-            shown = null;
-            following = false;
-            shownTarget = null;
-            gunTarget = null;
-            holdUntil = -1f;
-            wreck = null;
-        }
-
-        /// <summary>Drop in from above the screen (ease out) and go back up (ease in), from wherever it is now.</summary>
-        private void Animate()
+        /// <summary>Ease to its place; when not wanted, slide up off the screen and switch off.</summary>
+        public void Animate()
         {
             if (!panel.gameObject.activeSelf) return;
-            float dt = Time.unscaledDeltaTime;
-            slide = wanted ? Mathf.Min(1f, slide + dt / SlideIn) : Mathf.Max(0f, slide - dt / SlideOut);
-            float e = wanted ? 1f - (1f - slide) * (1f - slide) * (1f - slide) : slide * slide * (3f - 2f * slide);
-            float above = H * Scale + 12f; // fully off the top edge
-            panel.anchoredPosition = new Vector2(0f, Mathf.LerpUnclamped(above, Top, e));
-            if (!wanted && slide <= 0f)
+            float k = 1f - Mathf.Exp(-Ease * Time.unscaledDeltaTime);
+            float s = Mathf.Lerp(panel.localScale.x, placeScale, k);
+            panel.localScale = Vector3.one * s;
+            Vector2 to = Wanted ? place : new Vector2(panel.anchoredPosition.x, Above(s));
+            Vector2 at = Vector2.Lerp(panel.anchoredPosition, to, k);
+            panel.anchoredPosition = at;
+            if (!Wanted && at.y >= Above(s) - 2f)
             {
                 if (cam != null && cam.enabled) cam.enabled = false;
                 panel.gameObject.SetActive(false);
             }
         }
 
-        // ---- per frame ----
+        private static float Above(float scale) => PanelH * scale + 12f; // fully off the top edge
 
-        private void Follow(Missile m, float dist)
+        private void Forget()
         {
-            if (!Show()) return;
-            Transform t = m.transform;
-            Vector3 fwd = t.forward;
-            Vector3 up = Mathf.Abs(Vector3.Dot(fwd, Vector3.up)) < 0.98f ? Vector3.up : t.up; // keep the horizon level
-            Quaternion rot = Quaternion.LookRotation(fwd, up);
-            cam.transform.SetPositionAndRotation(t.position + rot * BehindOffset, rot);
-
-            Ui.SetText(info, $"{Label(m)}  >  {targetName}\n{Mathf.RoundToInt(dist)} m");
-        }
-
-        /// <summary>The missile is gone or missed: freeze the camera where it is and keep rendering a moment.</summary>
-        private void StartHold()
-        {
-            // Our missile went off on or next to its target (MissileDetonations), or the target is destroyed / out of
-            // action, counts as a hit. Compared by reference: the missile and target may be destroyed objects now.
-            object t = shownTarget;
-            bool detonatedOnTarget = ReferenceEquals(MissileDetonations.LastMissile, shown) && MissileDetonations.LastWasHit;
-            bool hit = t != null && (detonatedOnTarget || shownTarget == null || shownTarget.disabled);
             shown = null;
             following = false;
-            StartWreck(hit ? shownTarget : null, hit ? "HIT" : "MISS", gun: false);
+            target = null;
+            gunTarget = null;
+            holdUntil = -1f;
+            focus = null;
+            focusPoint = false;
+            nearby.Clear();
+            kills = 0;
         }
 
-        /// <summary>
-        /// Hold with a badge. With a unit (alive in Unity's sense), the camera follows it down from where it is now;
-        /// without, it stays where it stopped.
-        /// </summary>
-        private void StartWreck(Unit unit, string text, bool gun)
+        // ---- weapon in flight ----
+
+        private void FollowWeapon(float now)
+        {
+            lastPos = shown.transform.position;
+            string line2;
+            if (guided)
+            {
+                Unit t = TargetOf(shown);
+                if (t != null)
+                {
+                    target = t;
+                    targetName = Label(t);
+                    lostAt = -1f;
+                    float d = Vector3.Distance(lastPos, t.transform.position);
+                    if (d < closest) closest = d;
+                    if (closest < MissNear && d > closest + MissMargin) { StartMiss(); return; } // flew past
+                    float tti = TimeToTarget(d, ClosingSpeed(shown, t));
+                    line2 = float.IsInfinity(tti) || tti > 99f ? $"{Mathf.RoundToInt(d)} m" : $"{Mathf.RoundToInt(d)} m   {tti:0.0} s";
+                }
+                else
+                {
+                    if (lostAt < 0f) lostAt = now;
+                    if (now - lostAt > LostTargetSeconds) { StartMiss(); return; }
+                    line2 = "LOST";
+                }
+            }
+            else
+            {
+                float tti = ImpactCams.TimeToImpact(shown, 99f);
+                line2 = tti < 99f ? $"IMPACT  {tti:0.0} s" : "";
+            }
+
+            if (!Show()) return;
+            Transform tr = shown.transform;
+            Vector3 fwd = tr.forward;
+            Vector3 up = Mathf.Abs(Vector3.Dot(fwd, Vector3.up)) < 0.98f ? Vector3.up : tr.up; // keep the horizon level
+            Quaternion rot = Quaternion.LookRotation(fwd, up);
+            cam.transform.SetPositionAndRotation(tr.position + rot * BehindOffset, rot);
+            Ui.SetText(info, guided ? $"{weaponName}  >  {targetName}\n{line2}" : $"{weaponName}\n{line2}");
+        }
+
+        /// <summary>The weapon went off (or vanished): HIT, MISS or IMPACT, and look for kills it made.</summary>
+        private void EndWeapon()
+        {
+            Missile m = shown;
+            shown = null;
+            following = false;
+            bool known = MissileDetonations.TryGet(m, out bool hit, out Vector3 at);
+            if (!known) at = lastPos;
+            impactAt = at;
+            object t = target; // by reference: the target may be a destroyed object now
+            if (guided && !known) hit = t != null && (target == null || target.disabled);
+            CollectNearby(at);
+
+            if (guided && hit) StartHoldOn(target, "HIT", WreckSeconds, hit: true);
+            else if (guided) StartHoldOn(null, "MISS", HoldSeconds, hit: false);
+            else StartHoldAt(at, "IMPACT", ImpactSeconds);
+            CheckKills();
+        }
+
+        private void StartMiss()
+        {
+            shown = null;
+            following = false;
+            nearby.Clear();
+            StartHoldOn(null, "MISS", HoldSeconds, hit: false);
+        }
+
+        // ---- hold ----
+
+        /// <summary>Hold with a badge, following this unit (if alive in Unity's sense) or staying where the camera stopped.</summary>
+        private void StartHoldOn(Unit unit, string text, float seconds, bool hit)
+        {
+            BeginHold(text, seconds, hit);
+            if (unit != null && cam != null) Watch(unit, unit.transform.position, Mathf.Max(WreckDistance, unit.maxRadius * 2.5f));
+        }
+
+        /// <summary>Hold with a badge, pulling back from an impact point.</summary>
+        private void StartHoldAt(Vector3 at, string text, float seconds)
+        {
+            BeginHold(text, seconds, hit: false);
+            if (cam != null) { focusPoint = true; Watch(null, at, ImpactDistance); }
+        }
+
+        private void BeginHold(string text, float seconds, bool hit)
         {
             holdStart = Time.unscaledTime;
-            holdIsGun = gun;
-            wreck = null;
-            if (unit != null && cam != null)
-            {
-                wreck = unit;
-                Vector3 off = cam.transform.position - wreck.transform.position;
-                wreckStartDist = off.magnitude;
-                wreckDir = wreckStartDist > 1f ? off / wreckStartDist : -wreck.transform.forward;
-            }
-            holdUntil = holdStart + (wreck != null ? WreckSeconds : HoldSeconds);
+            holdUntil = holdStart + seconds;
+            holdIsHit = hit;
+            focus = null;
+            focusPoint = false;
             Ui.SetText(badgeText, text);
             badge.gameObject.SetActive(true);
-            Ui.SetText(info, targetName);
+            Ui.SetText(info, targetName.Length > 0 ? targetName : weaponName);
         }
 
-        /// <summary>Follow the aircraft that was hit as it falls: same angle as the impact, easing back to <see cref="WreckDistance"/>.</summary>
-        private void FollowWreck(float elapsed)
+        private void Watch(Unit unit, Vector3 at, float pullTo)
         {
-            Vector3 at = wreck.transform.position;
-            float dist = Mathf.Lerp(wreckStartDist, WreckDistance, Mathf.SmoothStep(0f, 1f, elapsed / WreckPullBack));
-            Vector3 pos = at + wreckDir * dist;
+            focus = unit;
+            Vector3 off = cam.transform.position - at;
+            holdStartDist = off.magnitude;
+            holdDir = holdStartDist > 1f ? off / holdStartDist : (unit != null ? -unit.transform.forward : Vector3.up);
+            holdPullTo = pullTo;
+        }
+
+        /// <summary>Same angle as at the impact, easing back to the pull-back distance; a miss stays where it stopped.</summary>
+        private void FollowHold(float elapsed)
+        {
+            Vector3 at;
+            if (focus != null) at = focus.transform.position;
+            else if (focusPoint) at = impactAt;
+            else return;
+            float dist = Mathf.Lerp(holdStartDist, Mathf.Max(holdPullTo, holdStartDist), Mathf.SmoothStep(0f, 1f, elapsed / WreckPullBack));
+            Vector3 pos = at + holdDir * dist;
             Vector3 look = at - pos;
             Vector3 up = Mathf.Abs(Vector3.Dot(look.normalized, Vector3.up)) < 0.98f ? Vector3.up : cam.transform.up;
             cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(look, up));
         }
+
+        /// <summary>Units near the impact (and the target) that a kill credited during the hold may be.</summary>
+        private void CollectNearby(Vector3 at)
+        {
+            nearby.Clear();
+            kills = 0;
+            if (target is object) nearby.Add(target);
+            foreach (var u in UnitRegistry.allUnits)
+            {
+                if (u == null || u.disabled || u is Missile || u == owner || ReferenceEquals(u, target)) continue;
+                if ((u.transform.position - at).sqrMagnitude <= Sq(u.maxRadius + KillReach)) nearby.Add(u);
+            }
+        }
+
+        /// <summary>The game credited you with a kill on one of the units near the impact: KILL (xN), follow it down.</summary>
+        private void CheckKills()
+        {
+            if (nearby.Count == 0) return;
+            int n = 0;
+            Unit first = null;
+            for (int i = 0; i < KillNotes.Count; i++)
+            {
+                Unit k = KillNotes.At(i, holdStart - 1f);
+                if (k is null) continue;
+                foreach (Unit u in nearby)
+                    if (ReferenceEquals(u, k)) { n++; if (first is null) first = k; break; }
+            }
+            if (n <= kills) return;
+            bool firstKill = kills == 0;
+            kills = n;
+            Ui.SetText(badgeText, n > 1 ? $"KILL  x{n}" : "KILL");
+            badge.gameObject.SetActive(true);
+            if (!firstKill) return;
+            holdIsHit = true;
+            holdUntil = Mathf.Max(holdUntil, holdStart + WreckSeconds);
+            if (focus == null && first != null && cam != null)
+            {
+                focusPoint = false;
+                Watch(first, first.transform.position, Mathf.Max(WreckDistance, first.maxRadius * 2.5f));
+                targetName = Label(first);
+                Ui.SetText(info, targetName);
+            }
+        }
+
+        // ---- gun kill camera ----
+
+        /// <summary>On your line to the target, a little short of it and above, looking at it.</summary>
+        private void FollowGun(Aircraft me, Unit t, float now)
+        {
+            if (!Show()) return;
+            Vector3 at = t.transform.position;
+            Vector3 toTarget = at - me.transform.position;
+            float range = toTarget.magnitude;
+            Vector3 dir = range > 1f ? toTarget / range : t.transform.forward;
+            gunDir = gunDir == Vector3.zero ? dir : Vector3.Slerp(gunDir, dir, 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime)).normalized;
+            float back = Mathf.Min(Mathf.Max(GunShort, t.maxRadius * 2.5f), range * 0.5f);
+            Vector3 pos = at - gunDir * back + Vector3.up * GunRise;
+            Vector3 look = at - pos;
+            Vector3 up = Mathf.Abs(Vector3.Dot(look.normalized, Vector3.up)) < 0.98f ? Vector3.up : cam.transform.up;
+            cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(look, up));
+
+            targetName = Label(t);
+            Ui.SetText(info, $"GUNS  >  {targetName}\n{Mathf.RoundToInt(range)} m");
+            bool recent = now - gunLastHit < 1.5f;
+            if (badge.gameObject.activeSelf != recent) badge.gameObject.SetActive(recent);
+            if (recent) Ui.SetText(badgeText, HitNotes.HitCount > 1 && ReferenceEquals(HitNotes.LastHitUnit, t) ? $"HIT  x{HitNotes.HitCount}" : "HIT");
+        }
+
+        // ---- helpers ----
+
+        internal static Unit TargetOf(Missile m)
+        {
+            Unit t = MissileTarget(m);
+            return t != null && !t.disabled ? t : null;
+        }
+
+        /// <summary>How fast the weapon is closing on the target (m/s; negative when opening).</summary>
+        internal static float ClosingSpeed(Missile m, Unit t)
+        {
+            Vector3 toT = t.transform.position - m.transform.position;
+            float d = toT.magnitude;
+            if (d < 0.1f) return 0f;
+            Vector3 vm = m.rb != null ? m.rb.linearVelocity : Vector3.zero;
+            Vector3 vt = t.rb != null ? t.rb.linearVelocity : Vector3.zero;
+            return Vector3.Dot(vm - vt, toT / d);
+        }
+
+        internal static string Label(Unit u)
+        {
+            if (u == null) return "";
+            string s = u.definition != null && !string.IsNullOrEmpty(u.definition.unitName) ? u.definition.unitName : u.unitName;
+            return (string.IsNullOrEmpty(s) ? (u is Missile ? "MISSILE" : "TARGET") : s).ToUpperInvariant();
+        }
+
+        private static float Sq(float x) => x * x;
+
+        // ---- camera ----
 
         /// <summary>Open the panel with the camera rendering. False if the camera can't be made.</summary>
         private bool Show()
@@ -362,11 +484,11 @@ namespace NOWT.UI
             bool made = cam == null || texture == null;
             if (!Ensure()) { Close(); return false; }
             if (made) { UiPerf.Add("impactCamBuild", te); UiPerf.Note("impact camera built"); }
-            wanted = true;
+            Wanted = true;
             if (!panel.gameObject.activeSelf)
             {
-                slide = 0f;
-                panel.anchoredPosition = new Vector2(0f, H * Scale + 12f);
+                panel.localScale = Vector3.one * placeScale;
+                panel.anchoredPosition = new Vector2(place.x, Above(placeScale));
                 long ta = UiPerf.Mark();
                 panel.gameObject.SetActive(true);
                 UiPerf.Add("impactPanelOn", ta);
@@ -375,32 +497,6 @@ namespace NOWT.UI
             view.texture = texture;
             return true;
         }
-
-        // ---- missiles ----
-
-        /// <summary>Your missiles in flight (owner id = your aircraft).</summary>
-        private void Scan(Aircraft ac)
-        {
-            mine.Clear();
-            var me = ac.persistentID;
-            foreach (var unit in UnitRegistry.allUnits)
-                if (unit is Missile m && m != null && !m.disabled && m.ownerID == me)
-                    mine.Add(m);
-        }
-
-        private static Unit TargetOf(Missile m)
-        {
-            Unit t = MissileTarget(m);
-            return t != null && !t.disabled ? t : null;
-        }
-
-        private static string Label(Unit u)
-        {
-            string s = u.definition != null && !string.IsNullOrEmpty(u.definition.unitName) ? u.definition.unitName : u.unitName;
-            return (string.IsNullOrEmpty(s) ? "MISSILE" : s).ToUpperInvariant();
-        }
-
-        // ---- camera ----
 
         /// <summary>Make the camera and its picture if needed (again after a scene change took the camera).</summary>
         private bool Ensure()
@@ -412,8 +508,7 @@ namespace NOWT.UI
                 if (cam != null) Object.Destroy(cam.gameObject);
                 if (texture != null) { texture.Release(); Object.Destroy(texture); }
 
-                Rect r = view.rectTransform.rect;
-                float aspect = r.height > 1f ? r.width / r.height : (W - 2 * Border) / (H - 2 * Border);
+                float aspect = (PanelW - 2 * Border) / (PanelH - 2 * Border);
                 texture = new RenderTexture(Mathf.RoundToInt(PictureHeight * aspect), PictureHeight, 24) { name = "NOWT.ImpactCam" };
                 texture.Create();
                 firstRender = false;
