@@ -71,6 +71,7 @@ namespace NOWT.UI
         private float holdStartDist, holdPullTo;
         private readonly System.Collections.Generic.List<Unit> nearby = new System.Collections.Generic.List<Unit>();
         private int kills;
+        private bool hasImpact;         // impactAt is set (a weapon went off): credited kills there are its
 
         // Gun kill camera.
         private Unit gunTarget;         // non-null while the kill cam follows it
@@ -258,6 +259,7 @@ namespace NOWT.UI
             focusPoint = false;
             nearby.Clear();
             kills = 0;
+            hasImpact = false;
         }
 
         // ---- weapon in flight ----
@@ -311,6 +313,7 @@ namespace NOWT.UI
             bool known = MissileDetonations.TryGet(m, out bool hit, out Vector3 at);
             if (!known) at = lastPos;
             impactAt = at;
+            hasImpact = true;
             object t = target; // by reference: the target may be a destroyed object now
             if (guided && !known) hit = t != null && (target == null || target.disabled);
             CollectNearby(at);
@@ -388,7 +391,8 @@ namespace NOWT.UI
             if (target is object) nearby.Add(target);
             foreach (var u in UnitRegistry.allUnits)
             {
-                if (u == null || u.disabled || u is Missile || u == owner || ReferenceEquals(u, target)) continue;
+                // Disabled ones too: the impact has usually knocked out its victims before we look.
+                if (u == null || u is Missile || u == owner || ReferenceEquals(u, target)) continue;
                 if ((u.transform.position - at).sqrMagnitude <= Sq(u.maxRadius + KillReach)) nearby.Add(u);
             }
         }
@@ -396,15 +400,19 @@ namespace NOWT.UI
         /// <summary>The game credited you with a kill on one of the units near the impact: KILL (xN), follow it down.</summary>
         private void CheckKills()
         {
-            if (nearby.Count == 0) return;
+            if (!hasImpact) return;
             int n = 0;
             Unit first = null;
             for (int i = 0; i < KillNotes.Count; i++)
             {
                 Unit k = KillNotes.At(i, holdStart - 1f);
                 if (k is null) continue;
+                bool mine = false;
                 foreach (Unit u in nearby)
-                    if (ReferenceEquals(u, k)) { n++; if (first is null) first = k; break; }
+                    if (ReferenceEquals(u, k)) { mine = true; break; }
+                // Not seen near the impact (gone from the registry already): judge by where it is.
+                if (!mine && k != null && (k.transform.position - impactAt).sqrMagnitude <= Sq(k.maxRadius + KillReach)) mine = true;
+                if (mine) { n++; if (first is null) first = k; }
             }
             if (n <= kills) return;
             bool firstKill = kills == 0;

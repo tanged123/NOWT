@@ -30,7 +30,7 @@ namespace NOWT.UI
 
         private readonly List<Missile> mine = new List<Missile>();
         private readonly Dictionary<Missile, float> seen = new Dictionary<Missile, float>(new ByReference()); // first seen (unscaled time)
-        private readonly HashSet<Missile> passed = new HashSet<Missile>(new ByReference()); // not to be shown (rest of a volley)
+        private readonly HashSet<Missile> passed = new HashSet<Missile>(new ByReference()); // not to be shown (again): taken once, or the rest of a volley
         private readonly List<Candidate> candidates = new List<Candidate>();
         private readonly List<Missile> dead = new List<Missile>();
         private float nextScan, lastSeenHit = -10f;
@@ -112,7 +112,7 @@ namespace NOWT.UI
             candidates.Clear();
             foreach (Missile m in mine)
             {
-                if (m == null || m.disabled || passed.Contains(m) || Showing(m)) continue;
+                if (m == null || m.disabled || passed.Contains(m)) continue; // passed: shown already, or the rest of a volley
                 Unit t = ImpactCamPanel.TargetOf(m);
                 float tti;
                 if (t != null)
@@ -133,13 +133,8 @@ namespace NOWT.UI
                 int i = Pick(max);
                 if (i < 0) return;
                 panels[i].TakeWeapon(c.missile, c.target);
+                passed.Add(c.missile); // never taken again, e.g. after a MISS while it flies on
             }
-        }
-
-        private bool Showing(Missile m)
-        {
-            foreach (var p in panels) if (ReferenceEquals(p.Weapon, m)) return true;
-            return false;
         }
 
         /// <summary>An unguided weapon launched within the volley window of one a panel already follows.</summary>
