@@ -17,6 +17,7 @@
     <Compile Include="../../src/NOWT.Core/Ui/RwrMath.cs" Link="Linked/RwrMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/NotchMath.cs" Link="Linked/NotchMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/HangarText.cs" Link="Linked/HangarText.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/ImpactCamMath.cs" Link="Linked/ImpactCamMath.cs" />
     <Compile Include="../../src/NOWT.Tweaks/GForceVisionMath.cs" Link="Linked/GForceVisionMath.cs" />
     <Compile Include="../../src/NOWT.LockOverhaul/MultiLock.cs" Link="Linked/MultiLock.cs" />
     <Compile Include="../../src/NOWT.MouseFlight/Flight/StallGuard.cs" Link="Linked/StallGuard.cs" />

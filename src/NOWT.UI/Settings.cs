@@ -9,7 +9,9 @@ namespace NOWT.UI
         public ConfigEntry<bool> NewHud, HudFunds, HudMarkerSync, HudMissileRadar, HudRestyleAces, HudCnoTsd, HudHideKaceyRwr, HudMinimapV2, MinimapMissiles, SpawnScreen, HangarScreen, ShowObjectiveMarkers, RestyleObjectiveMarkers;
         public ConfigEntry<bool> HudMoveMinimap, HudHideGameWeapons, HudHideGameFlight, HudHideBackdrops, HudMoveDamage, HudDamageAlwaysOn,
             HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight, HudRestyleGunSight, HudGunPip, HudNotchCue, HudImpactCam, HudKillCam, HudStutterLog;
-        public ConfigEntry<float> MissileRadarRange, MinimapZoom, ImpactCamRange;
+        public ConfigEntry<float> MissileRadarRange, MinimapZoom, ImpactCamLead;
+        public ConfigEntry<int> ImpactCamPanels;
+        public ConfigEntry<bool> ImpactCamUnguided;
         public ConfigEntry<KeyCode> MinimapZoomKey, ObjectiveMarkersKey, HudDumpKey;
         public ConfigEntry<bool> MainMenuWorld, ControlsScreen;
 
@@ -61,13 +63,17 @@ namespace NOWT.UI
             HudFunds = cfg.Bind(h, "Show Funds", true,
                 "Your money at the top of the screen, right of the impact camera. Changes show under it (green in, orange out), then slide up into it and it counts to the new total.");
             HudImpactCam = cfg.Bind(h, "Missile Impact Camera", true,
-                "When one of your missiles closes on an aircraft, a panel at the top centre shows the last moments from just behind the missile, then the hit (or miss).");
+                "When one of your weapons is about to hit (missiles and bombs on aircraft, ground vehicles, buildings and ships), a panel at the top centre shows it from just behind the weapon, then HIT, KILL or MISS. A salvo opens one panel per weapon (see Impact Camera Panels).");
             HudKillCam = cfg.Bind(h, "Gun Kill Camera", true,
-                "When your guns hit an aircraft, the impact camera shows it from just short of it on your line of fire while the hits keep coming, and follows it down if it goes down.");
+                "When your guns hit an aircraft or ground unit, the impact camera shows it from just short of it on your line of fire while the hits keep coming, and follows it down if it goes down.");
             HudStutterLog = cfg.Bind(h, "UI Stutter Log", true,
                 "Writes a line to the log for each frame that takes much longer than usual (NOWT's HUD time in it, garbage collections, the impact camera's render) and sums up the frames after the impact camera opens.");
-            ImpactCamRange = cfg.Bind(h, "Missile Impact Camera Range", 500f,
-                new ConfigDescription("How close (metres) your missile must be to the aircraft it chases before the impact camera opens.", new AcceptableValueRange<float>(100f, 3000f)));
+            ImpactCamLead = cfg.Bind(h, "Impact Camera Lead Time", 6f,
+                new ConfigDescription("How many seconds before a weapon is expected to hit its target (or the ground) its impact camera opens. Raise it to ride along longer; 60 shows most weapons from launch.", new AcceptableValueRange<float>(1f, 60f)));
+            ImpactCamPanels = cfg.Bind(h, "Impact Camera Panels", 4,
+                new ConfigDescription("Most impact cameras open at once (one per weapon in flight). Each one renders the scene again, so lower it if salvos make the game stutter.", new AcceptableValueRange<int>(1, 4)));
+            ImpactCamUnguided = cfg.Bind(h, "Impact Camera For Unguided Weapons", true,
+                "Also open an impact camera for bombs and rockets with no target, shortly before they hit the ground (IMPACT, or KILL if they destroy something). Only the first weapon of a rocket salvo or bomb ripple gets one.");
             HudMoveMinimap = cfg.Bind(h, "Move Minimap Into Frame", true, "Move and resize the game's minimap to fill the new bottom-right frame.");
             HudHideGameWeapons = cfg.Bind(h, "Hide Game Weapon Readout", true,
                 "Hide the game's own weapon and countermeasure readouts while the new HUD shows them.");
