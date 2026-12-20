@@ -11,8 +11,9 @@ namespace NOWT.Tweaks
         public ConfigEntry<bool> CameraMouseFallback;
         public ConfigEntry<float> CameraMouseSpeed;
         public ConfigEntry<bool> LockRules, OneLock, SkipEmptyWeapons, BlockFireAfterResume, HoldToUnlock;
-        public ConfigEntry<KeyCode> MultiLockKey;
-        public ConfigEntry<float> HoldToUnlockTime;
+        public ConfigEntry<KeyCode> MultiLockKey, DefensiveTargetKey;
+        public ConfigEntry<float> HoldToUnlockTime, DoubleTapTime;
+        public ConfigEntry<bool> DoubleTapLock;
         public ConfigEntry<bool> GEffectsInEveryView, GradualGEffects;
 
         public Settings(ConfigFile cfg)
@@ -44,6 +45,12 @@ namespace NOWT.Tweaks
                 "Hold the lock button (the game's 'Select' bind) to drop all locks. Turns off the game's hold-to-paint multi-lock, which uses the same hold. Off = the game's own hold-to-paint.");
             HoldToUnlockTime = cfg.Bind(w, "Unlock Hold Time", 0.4f,
                 "Seconds to hold the lock button before locks drop. Always at least the game's click delay + 0.05 s.");
+            DefensiveTargetKey = cfg.Bind(w, "Defensive Target Key", KeyCode.CapsLock,
+                "Drop every target and select the nearest missile coming at you, to shoot it down. Press again after firing to take the next nearest missile that none of your missiles is on yet. Only missiles the game's missile warning knows about (seen, or tracked by your side). None = off.");
+            DoubleTapLock = cfg.Bind(w, "Double Tap Lock For Defensive Target", false,
+                "For controllers: a double tap of the lock button (the game's 'Select' bind) does the same as the Defensive Target Key while a missile is coming at you. With no missile coming, the taps lock as normal.");
+            DoubleTapTime = cfg.Bind(w, "Double Tap Time", 0.3f,
+                new ConfigDescription("Most seconds between the two taps of a double tap.", new AcceptableValueRange<float>(0.15f, 0.6f)));
 
             const string p = "3. Pilot";
             GEffectsInEveryView = cfg.Bind(p, "G Effects In Every View", true,

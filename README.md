@@ -60,6 +60,8 @@ off with "8. Crosshair > Show Flight Path Marker" in `nowt.mouseflight.cfg`.
 | Lock button, T, minimap | Select several targets, as in the game |
 | Hold Left Ctrl + lock | With **One Lock At A Time** on: add a lock instead of replacing the current one |
 | Hold lock button | With **Hold Select To Drop Locks** on: drop all locks (instead of the game's hold-to-paint) |
+| Caps Lock | Defensive target: drop all targets and select the nearest missile coming at you. Press again after firing to take the next nearest one you haven't fired at |
+| Double tap lock button | With **Double Tap Lock For Defensive Target** on (for controllers): same as Caps Lock while a missile is coming at you |
 | Esc | Go back one step in menus |
 | Mouse Wheel / Left-drag on the big map | Zoom / pan the map (when the game's binds are missing) |
 
