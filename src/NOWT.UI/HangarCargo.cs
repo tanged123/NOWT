@@ -17,9 +17,10 @@ namespace NOWT.UI
     /// </summary>
     internal static partial class HangarScreen
     {
-        private const float CargoW = 640f, CargoH = 520f, CargoHeadH = 34f, CargoPad = 12f, CargoFootH = 44f;
+        private const float CargoW = 700f, CargoH = 520f, CargoHeadH = 34f, CargoPad = 12f, CargoFootH = 44f;
         private const float BayAreaW = 190f, CargoRowH = 28f, CargoSecH = 24f;
-        private const int LoadedRows = 4; // more kinds than this scroll
+        private const int LoadedRows = 4;
+        private const float SlotCargoW = 50f; // more kinds than this scroll
         private static readonly float CargoRX = CargoPad + BayAreaW + 16f;
         private static readonly float CargoRW = CargoW - CargoRX - CargoPad;
         private static readonly Color CargoBg = new Color(14 / 255f, 18 / 255f, 22 / 255f, 0.96f);
@@ -69,11 +70,11 @@ namespace NOWT.UI
         /// <summary>A LOAD / EDIT button in the slot's body, right of the mount name, and the unit count in its head.</summary>
         private static void MakeSlotCargo(Slot s)
         {
-            s.cargo = MakeBtn(s.rt, "Cargo", 0, 0, 60, 26, new Color(1f, 181 / 255f, 71 / 255f, 0.16f),
+            s.cargo = MakeBtn(s.rt, "Cargo", 0, 0, SlotCargoW, 26, new Color(1f, 181 / 255f, 71 / 255f, 0.16f),
                 new Color(1f, 181 / 255f, 71 / 255f, 0.32f), new Color(1, 1, 1, 0.06f), () => OpenCargo(s.sel));
             Vector2 br = new Vector2(1, 0);
-            Ui.Place(s.cargo.rt, br, br, new Vector2(-8f, (SlotH - 24f - 26f) / 2f), new Vector2(60f, 26f));
-            s.cargo.label = Text(s.cargo.rt, "Label", 12, Ui.Amber, TextAlignmentOptions.Center, 0, 0, 60, 26);
+            Ui.Place(s.cargo.rt, br, br, new Vector2(-8f, (SlotH - 24f - 26f) / 2f), new Vector2(SlotCargoW, 26f));
+            s.cargo.label = Text(s.cargo.rt, "Label", 12, Ui.Amber, TextAlignmentOptions.Center, 0, 0, SlotCargoW, 26);
             s.cargo.rt.gameObject.SetActive(false);
             s.units = Ui.Label(s.head.rectTransform, "Units", 11, Ui.CDim, TextAlignmentOptions.MidlineRight, bold: true);
             Ui.Fill(s.units.rectTransform, 0, 0, 10, 0);
@@ -88,7 +89,7 @@ namespace NOWT.UI
             bool showUnits = cargo && n > 0;
             if (s.units.gameObject.activeSelf != showUnits) s.units.gameObject.SetActive(showUnits);
             // the mount name stops short of the button
-            float right = cargo ? 8f + 60f + 8f : 8f;
+            float right = cargo ? 8f + SlotCargoW + 6f : 8f;
             if (!Mathf.Approximately(s.value.rectTransform.offsetMax.x, -right)) Ui.Fill(s.value.rectTransform, 12, 24, right, 0);
             if (!cargo) return;
             bool open = cargoSel == s.sel && cargoRoot.gameObject.activeSelf;
@@ -140,6 +141,14 @@ namespace NOWT.UI
             if (cargoRoot != null) cargoRoot.gameObject.SetActive(false);
             if (cargoBlocker != null) cargoBlocker.gameObject.SetActive(false);
             cargoSel = null; cargoUi = null;
+        }
+
+        /// <summary>A label that steps its font down (to min) before it cuts a long name short.</summary>
+        private static void ShrinkToFit(TextMeshProUGUI t, float min)
+        {
+            t.fontSizeMax = t.fontSize;
+            t.fontSizeMin = min;
+            t.enableAutoSizing = true;
         }
 
         private static void Toggle(WeaponSelector sel)
@@ -467,6 +476,7 @@ namespace NOWT.UI
         {
             CargoRow row = Row(loadedRows, "Loaded", r);
             row.name = Text(row.rt, "Name", 15, Ui.CText, TextAlignmentOptions.MidlineLeft, 14, 0, CargoRW - 14 - 190, CargoRowH);
+            ShrinkToFit(row.name, 11f);
             row.extra = Text(row.rt, "Count", 14, Ui.Amber, TextAlignmentOptions.MidlineRight, CargoRW - 186, 0, 44, CargoRowH);
             row.mass = Text(row.rt, "Mass", 13, Ui.CDim, TextAlignmentOptions.MidlineRight, CargoRW - 136, 0, 90, CargoRowH, bold: false);
             row.minus = MakeBtn(row.rt, "Remove", CargoRW - 36, 4, 28, CargoRowH - 8, new Color(1, 1, 1, 0.08f),
@@ -480,12 +490,14 @@ namespace NOWT.UI
         {
             CargoRow row = Row(addRows, "Add", r);
             row.hit.click = () => AddUnit(row.index);
-            row.name = Text(row.rt, "Name", 15, Ui.CText, TextAlignmentOptions.MidlineLeft, 14, 0, CargoRW - 14 - 240, CargoRowH);
-            row.chip = Box(row.rt, "Airdrop", CargoRW - 232, 6, 64, CargoRowH - 12, Blue.WithAlphaC(0.22f));
-            row.chipText = Text(row.chip.rectTransform, "T", 10, Blue, TextAlignmentOptions.Center, 0, 0, 64, CargoRowH - 12);
+            // columns from the right: mass 60, supply 56, AIRDROP 60; the name gets the rest and shrinks to fit
+            row.name = Text(row.rt, "Name", 15, Ui.CText, TextAlignmentOptions.MidlineLeft, 14, 0, CargoRW - 14 - 200, CargoRowH);
+            ShrinkToFit(row.name, 11f);
+            row.chip = Box(row.rt, "Airdrop", CargoRW - 192, 6, 60, CargoRowH - 12, Blue.WithAlphaC(0.22f));
+            row.chipText = Text(row.chip.rectTransform, "T", 10, Blue, TextAlignmentOptions.Center, 0, 0, 60, CargoRowH - 12);
             row.chipText.text = "<cspace=0.06em>AIRDROP</cspace>";
-            row.extra = Text(row.rt, "Supply", 12, Ui.CDim, TextAlignmentOptions.MidlineRight, CargoRW - 162, 0, 70, CargoRowH);
-            row.mass = Text(row.rt, "Mass", 13, Ui.CDim, TextAlignmentOptions.MidlineRight, CargoRW - 90, 0, 80, CargoRowH, bold: false);
+            row.extra = Text(row.rt, "Supply", 12, Ui.CDim, TextAlignmentOptions.MidlineRight, CargoRW - 128, 0, 56, CargoRowH);
+            row.mass = Text(row.rt, "Mass", 13, Ui.CDim, TextAlignmentOptions.MidlineRight, CargoRW - 68, 0, 60, CargoRowH, bold: false);
             return row;
         }
     }

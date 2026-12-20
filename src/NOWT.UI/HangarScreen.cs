@@ -1416,8 +1416,10 @@ namespace NOWT.UI
             s.head.rectTransform.offsetMin = new Vector2(0, -24);
             s.head.rectTransform.offsetMax = Vector2.zero;
             s.title = Ui.Label(s.head.rectTransform, "Title", 12, Ui.CText, TextAlignmentOptions.MidlineLeft, bold: true);
+            ShrinkToFit(s.title, 9f);
             Ui.Fill(s.title.rectTransform, 12, 0, 8, 0);
             s.value = Ui.Label(s.rt, "Value", 20, Ui.CText, TextAlignmentOptions.MidlineLeft, bold: true);
+            ShrinkToFit(s.value, 12f); // long mount names, and a narrow slot beside LOAD / EDIT
             Ui.Fill(s.value.rectTransform, 12, 24, 8, 0);
 
             MakeSlotCargo(s);
@@ -1504,6 +1506,7 @@ namespace NOWT.UI
             row.bar = Box(op, "Bar", 0, 0, 4, OptH, Color.clear);
             row.price = Text(op, "Price", 13, Ui.CText, TextAlignmentOptions.MidlineRight, 0, 0, PriceW - 12, OptH);
             row.name = Text(op, "Name", 18, Ui.CText, TextAlignmentOptions.MidlineLeft, NameX, 0, ListW - NameX - QtyW - StatusW - 8, OptH);
+            ShrinkToFit(row.name, 12f);
             row.chip = Box(op, "Equipped", ListW - QtyW - StatusW + (StatusW - 64) / 2f, 7, 64, 16, Ui.Amber);
             var chipText = Text(row.chip.rectTransform, "T", 10, Ui.CInk, TextAlignmentOptions.Center, 0, 0, 0, 0);
             Ui.Fill(chipText.rectTransform);
