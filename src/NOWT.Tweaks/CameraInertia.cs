@@ -183,6 +183,21 @@ namespace NOWT.Tweaks
             chaseAppliedPos = Vector3.zero;
         }
 
+        /// <summary>
+        /// The drift, cut short so the camera stays out of terrain and buildings and above the sea, the same
+        /// protection the game's and NOWT's chase cameras give the undrifted position.
+        /// </summary>
+        private static Vector3 KeepClear(Vector3 pivot, Vector3 camera, Vector3 drift)
+        {
+            Vector3 desired = camera + drift;
+            Vector3 offset = desired - pivot;
+            if (Physics.Linecast(pivot, desired, out RaycastHit hit, PhysicsLayers.StaticsMask))
+                desired = pivot + offset.normalized * Mathf.Max(hit.distance - 1.5f, 1f);
+            float minY = Mathf.Min(Datum.LocalSeaY + 0.5f, camera.y); // never push it below where it already is
+            if (desired.y < minY) desired.y = minY;
+            return desired - camera;
+        }
+
         private static void ApplyChase(CameraStateManager cam)
         {
             var cfg = Plugin.Cfg;
@@ -216,6 +231,7 @@ namespace NOWT.Tweaks
             else chaseRoll.Reset();
 
             Transform t = cam.transform;
+            world = KeepClear(pivot.position, t.position, world);
             chaseAppliedPos = pivot.InverseTransformVector(world);
             t.position += world;
             chaseAppliedRot = Quaternion.AngleAxis(sway, Vector3.forward);
