@@ -15,6 +15,9 @@ namespace NOWT.Tweaks
         public ConfigEntry<float> HoldToUnlockTime, DoubleTapTime;
         public ConfigEntry<bool> DoubleTapLock;
         public ConfigEntry<bool> GEffectsInEveryView, GradualGEffects;
+        public ConfigEntry<bool> CockpitInertia, InertiaWithTrackIR, ChaseInertia;
+        public ConfigEntry<float> CockpitRollLag, CockpitPitchLag, CockpitYawLag, CockpitLagTime, CockpitMaxLagAngle;
+        public ConfigEntry<float> ChaseRollSway, ChaseMaxSwayAngle, ChaseDriftPerG, ChaseMaxDrift, ChaseInertiaTime;
 
         public Settings(ConfigFile cfg)
         {
@@ -59,6 +62,38 @@ namespace NOWT.Tweaks
             GradualGEffects = cfg.Bind(p, "Gradual G Effects", true,
                 "The G effects start earlier and build up smoothly: first the edges close in, then the colour drains, then the picture dims. " +
                 "Off: the game's own curve in the cockpit. The game's G model (when you black out and for how long) is not changed.");
+
+            const string i = "4. Camera Inertia";
+            CockpitInertia = cfg.Bind(i, "Cockpit Inertia", true,
+                "Cockpit view: your head has weight. When the aircraft rolls, pitches or yaws, the view lags a little behind and then catches up. " +
+                "Works with mouse aim in the cockpit. (G pushing your head around the cockpit is the game's own cockpit camera inertia setting.)");
+            CockpitRollLag = cfg.Bind(i, "Cockpit Roll Lag", 0.7f,
+                new ConfigDescription("How much the view lags behind a roll: 0 = none, 1 = the head's full lag.", new AcceptableValueRange<float>(0f, 1f)));
+            CockpitPitchLag = cfg.Bind(i, "Cockpit Pitch Lag", 0.35f,
+                new ConfigDescription("How much the view lags behind a pitch (pulling up or pushing over): 0 = none, 1 = full.", new AcceptableValueRange<float>(0f, 1f)));
+            CockpitYawLag = cfg.Bind(i, "Cockpit Yaw Lag", 0.35f,
+                new ConfigDescription("How much the view lags behind a yaw (rudder, flat turns): 0 = none, 1 = full.", new AcceptableValueRange<float>(0f, 1f)));
+            CockpitLagTime = cfg.Bind(i, "Cockpit Lag Time", 0.18f,
+                new ConfigDescription("Seconds the head takes to catch up with the aircraft. Longer = a heavier, floatier head; in a steady roll the view trails by roll rate x this.",
+                    new AcceptableValueRange<float>(0.05f, 1f)));
+            CockpitMaxLagAngle = cfg.Bind(i, "Cockpit Max Lag Angle", 15f,
+                new ConfigDescription("The view never lags more than this many degrees on any axis.", new AcceptableValueRange<float>(0f, 45f)));
+            InertiaWithTrackIR = cfg.Bind(i, "Inertia With TrackIR", false,
+                "Also apply cockpit inertia while head tracking (TrackIR) is on. Off: your real head is in charge.");
+
+            ChaseInertia = cfg.Bind(i, "Chase Inertia", true,
+                "Chase view: the camera drifts with G, so the aircraft moves in the frame when you pull, brake or slip, then settles, " +
+                "and NOWT's mouse aim chase camera sways into rolls. Works with NOWT's mouse aim chase camera and the game's own.");
+            ChaseRollSway = cfg.Bind(i, "Chase Roll Sway", 0.3f,
+                new ConfigDescription("NOWT's mouse aim chase camera (level horizon): how far it tilts with a roll before levelling again. 0 = none, 1 = full. The game's own chase camera already rolls with the aircraft.", new AcceptableValueRange<float>(0f, 1f)));
+            ChaseMaxSwayAngle = cfg.Bind(i, "Chase Max Sway Angle", 8f,
+                new ConfigDescription("The camera never tilts more than this many degrees from the roll sway.", new AcceptableValueRange<float>(0f, 30f)));
+            ChaseDriftPerG = cfg.Bind(i, "Chase Drift Per G", 1f,
+                new ConfigDescription("How far the camera drifts per G, in percent of its distance from the aircraft. 0 = off.", new AcceptableValueRange<float>(0f, 5f)));
+            ChaseMaxDrift = cfg.Bind(i, "Chase Max Drift", 12f,
+                new ConfigDescription("The camera never drifts more than this percent of its distance on any axis.", new AcceptableValueRange<float>(0f, 40f)));
+            ChaseInertiaTime = cfg.Bind(i, "Chase Inertia Time", 0.25f,
+                new ConfigDescription("Seconds the chase camera's sway and drift take to follow and to settle.", new AcceptableValueRange<float>(0.05f, 1.5f)));
         }
     }
 }
