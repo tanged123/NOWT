@@ -67,6 +67,8 @@ off with "8. Crosshair > Show Flight Path Marker" in `nowt.mouseflight.cfg`.
 
 G effects show in every view, not just the cockpit, and build up gradually: the edges close in, then the colour drains, then the picture dims to black (**3. Pilot** in `nowt.tweaks.cfg`).
 
+Camera inertia (**4. Camera Inertia** in `nowt.tweaks.cfg`, idea from JUSTJ7780's Inertia mod): in the cockpit the view lags a little behind rolls, pitches and yaws and then catches up, like a head with weight; each axis has its own strength, plus a lag time and a cap. In chase view the camera drifts against G, so the aircraft moves in the frame when you pull, brake or slip, and NOWT's mouse aim chase camera sways into rolls. G moving your head inside the cockpit is left to the game's own cockpit camera inertia setting.
+
 ### Missile locks (NOWT-LockOverhaul)
 Air-to-air heat-seeking and radar missiles need a lock before they fire. Everything else fires the game's way:
 surface-attack missiles (unless **Surface Missile Locks** is on), datalink and other special seekers, seekers added
