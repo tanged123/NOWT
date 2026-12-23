@@ -91,6 +91,9 @@ target inside the seeker circle gets its own lock circle. Once locks finish, one
 every locked target (**Salvo Fire**; off = one missile per press, at each locked target in turn). Selected targets
 that come into the circle later start locking on your next press.
 
+Firing at a heat lock you hadn't selected leaves your selection as it was. Turn on **Select Target On Fire** to
+select the target you fired at instead.
+
 **Seeker circle and lock time:** the big circle is **Seeker Circle Angle** (8 degrees from the nose to its edge;
 radar missiles use **Radar Circle Angle**, 12). Holding **1** shrinks it to **Narrow Circle Angle** (2.5). A target
 must stay inside for **Lock Time** (0.5 s, longer when it flies low against the ground). Set **Lock Time** to 0 for
