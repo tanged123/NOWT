@@ -281,7 +281,8 @@ namespace NOWT.UI
                 skinned++;
             }
 
-            // centre the model on the turntable and frame it
+            // centre the model on the turntable and frame it; measured unturned, or the centre is off by the spin so far
+            previewSpin.localRotation = Quaternion.identity;
             Bounds b = default;
             bool any = false;
             foreach (Renderer r in model.GetComponentsInChildren<Renderer>())
@@ -297,7 +298,6 @@ namespace NOWT.UI
             Plugin.Log.LogInfo($"Hangar model preview: {name} ({(live != null ? "live" : "prefab")}): {meshes} meshes, {skinned} skinned, {skip.Count} far-LOD skipped, size {b.size}.");
             if (!any) { UnityEngine.Object.Destroy(model); return; }
 
-            previewSpin.localRotation = Quaternion.identity;
             model.transform.position -= b.center - previewSpin.position;
             previewRadius = Mathf.Max(b.extents.magnitude, 0.5f);
             previewSpin.localRotation = Quaternion.Euler(0f, 30f, 0f);

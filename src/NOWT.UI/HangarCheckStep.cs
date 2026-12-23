@@ -169,6 +169,7 @@ namespace NOWT.UI
                 var dd = F<TMP_Dropdown>(s, "dropdown");
                 string v = dd != null && dd.options.Count > 0 ? dd.options[Mathf.Clamp(dd.value, 0, dd.options.Count - 1)].text : "-";
                 string label = Txt(s, "hardpointName");
+                if (string.IsNullOrWhiteSpace(label) && IsLinkedPair(s)) label = PairName(s);
                 if (label.Length > 1) label = char.ToUpperInvariant(label[0]) + label.Substring(1).ToLowerInvariant();
                 items.Add((label, Pretty(v)));
             }

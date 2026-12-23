@@ -187,11 +187,28 @@ namespace NOWT.UI
             saved.Sort((a, b) => string.Compare(a.name, b.name, StringComparison.OrdinalIgnoreCase));
         }
 
+        /// <summary>
+        /// The file to save this loadout in. The same name replaces the old one, but two names can clean up to one file
+        /// name ("CAS/SEAD" and "CAS_SEAD"): then the second gets a number instead of overwriting the first.
+        /// </summary>
         private static string FileFor(AircraftDefinition def, string name)
         {
             string raw = $"{FilePrefix}{def.unitName ?? def.name} - {name}";
             foreach (char c in Path.GetInvalidFileNameChars()) raw = raw.Replace(c, '_');
-            return Path.Combine(LoadoutDir, raw + ".json");
+            string path = Path.Combine(LoadoutDir, raw + ".json");
+            for (int n = 2; HoldsAnother(path, def, name); n++) path = Path.Combine(LoadoutDir, $"{raw} ({n}).json");
+            return path;
+        }
+
+        private static bool HoldsAnother(string path, AircraftDefinition def, string name)
+        {
+            if (!File.Exists(path)) return false;
+            try
+            {
+                var d = JsonUtility.FromJson<SavedHangarLoadout>(File.ReadAllText(path));
+                return d != null && (d.aircraft != def.name || !string.Equals(d.name, name, StringComparison.OrdinalIgnoreCase));
+            }
+            catch (ArgumentException) { return false; } // not a readable loadout: replace it
         }
 
         private static void Delete(SavedHangarLoadout d)
