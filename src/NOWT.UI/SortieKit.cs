@@ -31,7 +31,7 @@ namespace NOWT.UI
         public static readonly Color Dim = new Color32(0x8C, 0x90, 0x96, 255);
         public static readonly Color Faint = new Color32(0x55, 0x59, 0x5E, 255);
         public static readonly Color Edge = new Color32(0x4A, 0x4D, 0x52, 255);
-        public static readonly Color Line = new Color32(0x2A, 0x2C, 0x30, 255);
+        public static readonly Color Line = new Color32(0x3A, 0x3D, 0x42, 255);
         public static readonly Color BoxBg = new Color32(0x16, 0x18, 0x1B, 255);
         public static readonly Color Red = new Color32(0xE0, 0x6A, 0x3A, 255);
         public static readonly Color Blue = new Color32(0x6F, 0xA8, 0xDC, 255);

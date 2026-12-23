@@ -1,6 +1,4 @@
 using System;
-using TMPro;
-using UnityEngine;
 using UnityEngine.UI;
 
 namespace NOWT.UI
@@ -10,11 +8,11 @@ namespace NOWT.UI
     /// both carry the same thing, shows one selector for both (the partner hides) with a split button beside it.
     /// Splitting shows the partner so each side can be picked on its own; the game links them again once both sides
     /// carry the same thing. The hangar screen lists only the shown selectors, so without the split button a linked
-    /// pair could only be set together. SPLIT on the slot calls the game's own WeaponSelector.SplitSymmetry.
+    /// pair could only be set together. SPLIT on the pylon card calls the game's own WeaponSelector.SplitSymmetry.
     /// </summary>
     internal static partial class HangarScreen
     {
-        private const float SplitW = 50f, SplitH = 16f;
+        private const float SplitW = 90f, SplitH = 26f;
 
         /// <summary>The game shows its split button exactly while this selector stands for a linked pair.</summary>
         private static bool IsLinkedPair(WeaponSelector sel)
@@ -25,33 +23,24 @@ namespace NOWT.UI
 
         private static void MakeSlotSplit(Slot s)
         {
-            s.split = MakeBtn(s.head.rectTransform, "Split", 0, 0, SplitW, SplitH, new Color(1, 1, 1, 0.14f),
-                Blue.WithAlphaC(0.35f), new Color(1, 1, 1, 0.06f), () => Split(s.sel));
-            Vector2 r = new Vector2(1, 0.5f);
-            Ui.Place(s.split.rt, r, r, new Vector2(-4f, 0f), new Vector2(SplitW, SplitH));
-            s.split.label = Text(s.split.rt, "Label", 10, Ui.CText, TextAlignmentOptions.Center, 0, 0, SplitW, SplitH);
-            s.split.label.text = "<cspace=0.08em>SPLIT</cspace>";
+            s.split = MakeBtn(s.rt, "Split", HpW - SplitW - 6f, 5f, SplitH, "SPLIT", false, () => Split(s.sel), SplitW, 13f, 0.1f);
             s.split.rt.gameObject.SetActive(false);
         }
 
-        /// <summary>Shows SPLIT on a linked pair, and names the pair when the game has no name for it.</summary>
-        private static string DrawSlotSplit(Slot s, bool usable, string label)
+        /// <summary>Shows SPLIT in a linked pair's name strip. Returns the x where the strip's free room ends.</summary>
+        private static float DrawSlotSplit(Slot s)
         {
-            bool pair = s.sel != null && usable && IsLinkedPair(s.sel);
+            bool pair = s.sel != null && s.usable && IsLinkedPair(s.sel);
             if (s.split.rt.gameObject.activeSelf != pair) s.split.rt.gameObject.SetActive(pair);
-            float right = pair ? 4f + SplitW + 6f : 8f; // the title stops short of the button
-            if (!Mathf.Approximately(s.title.rectTransform.offsetMax.x, -right)) Ui.Fill(s.title.rectTransform, 12, 0, right, 0);
-            if (!pair) return label;
-            bool open = openSlot >= 0 && openSlot < slots.Count && slots[openSlot] == s;
-            s.split.bg.color = s.split.hit.hover ? s.split.hover : open ? new Color(0, 0, 0, 0.18f) : s.split.normal;
-            s.split.label.color = open ? Ui.CInk : Ui.CText;
-            return string.IsNullOrWhiteSpace(label) ? PairName(s.sel) : label;
+            if (!pair) return HpW - 12f;
+            Paint(s.split, true);
+            return HpW - SplitW - 6f;
         }
 
         private static void Split(WeaponSelector sel)
         {
             if (sel == null || !IsLinkedPair(sel)) return;
-            CloseList();
+            CloseCargo();
             try { sel.SplitSymmetry(); }
             catch (Exception e) { Plugin.Log.LogWarning($"Hangar: splitting pylons: {e.Message}"); }
         }

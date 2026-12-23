@@ -37,7 +37,7 @@ namespace NOWT.UI
         /// <summary>Queue a call for after the camera. False: run it now as usual.</summary>
         internal static bool Queue(MonoBehaviour owner, DeferredMethod method)
         {
-            if (replaying || method.Broken || !Plugin.Cfg.HudMarkerSync.Value) return false;
+            if (replaying || method.Broken || !Plugin.Cfg.HudMarkerSync.Value || ModCompat.UiPlus.OwnsHud) return false;
             if (Time.frameCount - lastFlushFrame > 1) return false;
             queue.Add(new Pending { Owner = owner, Method = method });
             return true;

@@ -25,31 +25,43 @@ namespace NOWT.UI
                 .OrderBy(p => p.Metadata.GUID.StartsWith("nowt.", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
                 .ThenBy(p => p.Metadata.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
+            // NOWT's hand-picked groups first; their options are left out of the cfg lists below
+            if (nowtAim.Count > 0) AddGroup(list, "NOWT Mouse Aim", "From NOWT.MouseFlight.cfg", nowtAim.ToArray());
+            if (nowtThrCam.Count > 0) AddGroup(list, "NOWT Throttle & Camera", "From NOWT.MouseFlight.cfg", nowtThrCam.ToArray());
+            AddGroup(list, "NOWT HUD Layout", "From NOWT.Core.cfg",
+                NowtSlider(NowtCfg.Core, "2. HUD Layout", "HUD Scale", HudLayoutMath.MinHudScale, HudLayoutMath.MaxHudScale, 0.05f, 2, "x", "HUD scale", "Size of the NOWT HUD. 1 = as designed."),
+                NowtToggle(NowtCfg.Core, "2. HUD Layout", "Limit HUD Width", "Limit HUD width", "Ultrawide: keep the HUD in a centred area instead of spreading to the screen edges."),
+                NowtSlider(NowtCfg.Core, "2. HUD Layout", "Max HUD Aspect", HudLayoutMath.RefAspect, 4f, 0.05f, 2, ":1", "Max HUD width", "Widest HUD shape when the width is limited: 1.78 = 16:9, 2.39 = 21:9, 3.56 = 32:9."));
+            var shown = new HashSet<ConfigEntryBase>(list.SelectMany(g => g.Opts).Concat(nowtUi).OfType<CfgOpt>().Select(o => o.Entry));
             foreach (PluginInfo p in plugins)
             {
-                try { ModGroup(list, p); }
+                try { ModGroup(list, p, shown); }
                 catch (Exception e) { Plugin.Log.LogWarning($"Mods tab: {p.Metadata.Name}: {e.Message}"); }
             }
             if (list.Count == 0)
                 AddGroup(list, "No mods", "", Note("No installed mod has options to change."));
         }
 
-        private static void ModGroup(List<Group> list, PluginInfo p)
+        private static void ModGroup(List<Group> list, PluginInfo p, HashSet<ConfigEntryBase> shown)
         {
             ConfigFile cfg = ((BaseUnityPlugin)p.Instance).Config;
             var entries = new List<(string section, int order, ConfigEntryBase e)>();
             foreach (ConfigDefinition d in cfg.Keys.ToList())
             {
                 ConfigEntryBase e = cfg[d];
-                if (e == null || Attr(e, "Browsable") is bool b && !b) continue;
+                if (e == null || shown.Contains(e) || Attr(e, "Browsable") is bool b && !b) continue;
                 string section = Attr(e, "Category") as string;
                 if (string.IsNullOrEmpty(section)) section = d.Section;
                 int order = Attr(e, "Order") is int o ? o : 0;
                 entries.Add((section, order, e));
             }
-            if (entries.Count == 0) return;
+            bool ui = p.Metadata.GUID == Plugin.Guid;
+            if (entries.Count == 0 && !ui) return;
 
-            var g = new Group { Label = p.Metadata.Name, Note = $"v{p.Metadata.Version} · saved to {p.Metadata.GUID}.cfg" };
+            string name = p.Metadata.GUID == NowtCfg.MouseFlight ? "NOWT Flight Tuning"
+                : p.Metadata.GUID.StartsWith("nowt.", StringComparison.OrdinalIgnoreCase) ? p.Metadata.Name.Replace('-', ' ') : p.Metadata.Name;
+            var g = new Group { Label = name, Note = $"v{p.Metadata.Version} · saved to {p.Metadata.GUID}.cfg" };
+            if (ui) g.Opts.AddRange(nowtUi); // Esc goes back (NOWT.Tweaks.cfg) sits with NOWT's menus
             var sections = entries.GroupBy(x => x.section).OrderBy(s => s.Key, StringComparer.OrdinalIgnoreCase).ToList();
             foreach (var s in sections)
             {

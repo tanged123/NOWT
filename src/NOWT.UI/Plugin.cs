@@ -51,6 +51,8 @@ namespace NOWT.UI
             Hooks.OnLateUpdate("HUD", 100, HudRoot.LateUpdate);
             Hooks.OnLateUpdate("Spawn screen", 110, SpawnScreen.LateUpdate);
             Hooks.OnLateUpdate("Hangar screen", 115, HangarScreen.LateUpdate);
+            Hooks.OnLateUpdate("Faction screen", 116, FactionScreen.LateUpdate);
+            Hooks.OnLateUpdate("Pause menu", 117, PauseScreen.LateUpdate);
             Hooks.OnLateUpdate("Main menu world", 120, MainMenuWorld.LateUpdate); // after the game's camera: it places the view
             Hooks.OnGUI("Main menu world", 0, MainMenuWorld.OnGUI); // plain fallback list only
             Hooks.OnLateUpdate("Main menu screen", 122, MainMenuScreen.LateUpdate);

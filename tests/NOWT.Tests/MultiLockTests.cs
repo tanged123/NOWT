@@ -15,39 +15,47 @@ namespace NOWT.Tests
         [Fact]
         public void OnlyTargetSelected_LaunchesAsIs()
         {
-            Assert.Equal(MultiLock.Send.AsIs, MultiLock.HowToSend(new List<U> { A }, A));
+            Assert.Equal(MultiLock.Send.AsIs, MultiLock.HowToSend(new List<U> { A }, A, selectOnFire: false));
         }
 
         [Fact]
         public void TargetAmongSeveral_NarrowsForTheLaunchOnly()
         {
-            Assert.Equal(MultiLock.Send.Temporary, MultiLock.HowToSend(new List<U> { A, B, C }, B));
-            Assert.Equal(MultiLock.Send.Temporary, MultiLock.HowToSend(new List<U> { A, B }, A));
+            Assert.Equal(MultiLock.Send.Temporary, MultiLock.HowToSend(new List<U> { A, B, C }, B, selectOnFire: false));
+            Assert.Equal(MultiLock.Send.Temporary, MultiLock.HowToSend(new List<U> { A, B }, A, selectOnFire: false));
         }
 
         [Fact]
-        public void TargetNotSelected_BecomesTheSelection()
+        public void TargetNotSelected_WithSelectOnFire_BecomesTheSelection()
         {
-            Assert.Equal(MultiLock.Send.Replace, MultiLock.HowToSend(new List<U> { A, B }, C));
-            Assert.Equal(MultiLock.Send.Replace, MultiLock.HowToSend(new List<U>(), C));
+            Assert.Equal(MultiLock.Send.Replace, MultiLock.HowToSend(new List<U> { A, B }, C, selectOnFire: true));
+            Assert.Equal(MultiLock.Send.Replace, MultiLock.HowToSend(new List<U>(), C, selectOnFire: true));
         }
 
         [Fact]
         public void SalvoTargetsAreTheWholeSelection_LaunchAsIs()
         {
-            Assert.Equal(MultiLock.Send.AsIs, MultiLock.HowToSend(new List<U> { A, B, C }, new List<U> { C, A, B }));
+            Assert.Equal(MultiLock.Send.AsIs, MultiLock.HowToSend(new List<U> { A, B, C }, new List<U> { C, A, B }, selectOnFire: false));
         }
 
         [Fact]
         public void SalvoAtSomeOfTheSelection_NarrowsForTheLaunchOnly()
         {
-            Assert.Equal(MultiLock.Send.Temporary, MultiLock.HowToSend(new List<U> { A, B, C }, new List<U> { A, C }));
+            Assert.Equal(MultiLock.Send.Temporary, MultiLock.HowToSend(new List<U> { A, B, C }, new List<U> { A, C }, selectOnFire: false));
         }
 
         [Fact]
-        public void SalvoWithAnUnselectedTarget_BecomesTheSelection()
+        public void SalvoWithAnUnselectedTarget_WithSelectOnFire_BecomesTheSelection()
         {
-            Assert.Equal(MultiLock.Send.Replace, MultiLock.HowToSend(new List<U> { A, B }, new List<U> { A, C }));
+            Assert.Equal(MultiLock.Send.Replace, MultiLock.HowToSend(new List<U> { A, B }, new List<U> { A, C }, selectOnFire: true));
+        }
+
+        [Fact]
+        public void UnselectedTarget_WithoutSelectOnFire_KeepsTheSelection()
+        {
+            Assert.Equal(MultiLock.Send.Temporary, MultiLock.HowToSend(new List<U> { A, B }, C, selectOnFire: false));
+            Assert.Equal(MultiLock.Send.Temporary, MultiLock.HowToSend(new List<U>(), C, selectOnFire: false));
+            Assert.Equal(MultiLock.Send.Temporary, MultiLock.HowToSend(new List<U> { A, B }, new List<U> { A, C }, selectOnFire: false));
         }
 
         // ---- ShotsForPress -----------------------------------------------------------------------

@@ -50,6 +50,10 @@ Incoming missiles can also show on the minimap, off by default since the missile
 pointing the way each one flies, a line from you to it, and its seeker and seconds to impact ("Minimap Missile Tracks"
 in `nowt.ui.cfg`).
 
+With the game's 3D HUD on, the chase view also gets back what 0.35 draws only on the cockpit glass: the landing
+lineup (runway outline and glideslope), the airbase / taxi marker, mission objective markers, the laser-guided and
+bomb sights, turret gun sights and the name of a friendly aircraft you look at. The cockpit keeps the 3D HUD's own.
+
 A green flight path marker (circle with wings) shows where the aircraft is actually going, in the chase view too, so
 you can notch a missile while you look around. NOWT hides the game's own velocity vector, so this puts it back. Turn it
 off with "8. Crosshair > Show Flight Path Marker" in `nowt.mouseflight.cfg`.
@@ -86,6 +90,9 @@ Delete `NOWT.LockOverhaul.dll` to keep the game's own firing for everything.
 target inside the seeker circle gets its own lock circle. Once locks finish, one press of Fire launches a missile at
 every locked target (**Salvo Fire**; off = one missile per press, at each locked target in turn). Selected targets
 that come into the circle later start locking on your next press.
+
+Firing at a heat lock you hadn't selected leaves your selection as it was. Turn on **Select Target On Fire** to
+select the target you fired at instead.
 
 **Seeker circle and lock time:** the big circle is **Seeker Circle Angle** (8 degrees from the nose to its edge;
 radar missiles use **Radar Circle Angle**, 12). Holding **1** shrinks it to **Narrow Circle Angle** (2.5). A target
