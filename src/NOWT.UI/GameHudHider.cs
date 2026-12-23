@@ -103,13 +103,13 @@ namespace NOWT.UI
         {
             if (hide)
             {
-                var mgr = SceneSingleton<NuclearOption.PhysicalHUD.PhysicalHUDAppManager>.i;
-                if (mgr != forPhysical || Time.unscaledTime >= nextPhysicalScan)
+                var root = SceneSingleton<NuclearOption.PhysicalHUD.PhysicalHUDRoot>.i;
+                if (root != forPhysical || Time.unscaledTime >= nextPhysicalScan)
                 {
-                    forPhysical = mgr;
+                    forPhysical = root;
                     nextPhysicalScan = Time.unscaledTime + 1f;
                     int before = physicalRenderers.Count;
-                    CollectPhysical(mgr);
+                    CollectPhysical(root);
                     if (physicalRenderers.Count != before)
                         Plugin.Log.LogInfo($"HUD: hiding {physicalRenderers.Count} renderer(s) of the game's 3D HUD gauges.");
                 }
@@ -124,26 +124,58 @@ namespace NOWT.UI
             }
         }
 
-        private static void CollectPhysical(NuclearOption.PhysicalHUD.PhysicalHUDAppManager mgr)
+        private static Aircraft droneCheckedFor;
+        private static bool isDrone;
+
+        /// <summary>A drone (Q-4D Hammerhead) has no cockpit: its 3D HUD floats over the nose camera instead of sitting on a glass.</summary>
+        private static bool IsDrone(Aircraft a)
+        {
+            if (a == null) return false;
+            if (a != droneCheckedFor)
+            {
+                droneCheckedFor = a;
+                isDrone = a.GetComponentInChildren<Cockpit>(true) == null;
+            }
+            return isDrone;
+        }
+
+        /// <summary>
+        /// The game puts the aircraft's 3D HUD gauges (its PhysicalHUDExtras) under the reticle mount, which is also
+        /// where the weapon reticles go: a renderer belongs to a gauge when that gauge is its nearest app, and never
+        /// when it sits in a weapon reticle (PhysicalHUDWeaponState). On a drone, everything on the HUD goes except the
+        /// target camera screen and the weapon reticles; the markers (HMD) stay.
+        /// </summary>
+        private static void CollectPhysical(NuclearOption.PhysicalHUD.PhysicalHUDRoot root)
         {
             foreach (Renderer r in physicalRenderers) if (r != null) r.forceRenderingOff = false;
             physicalRenderers.Clear();
             physicalHidden = false;
-            if (mgr == null || mgr.Apps == null) return;
+            if (root == null) return;
             try
             {
-                foreach (var app in mgr.Apps)
+                bool drone = IsDrone(SceneSingleton<CombatHUD>.i?.aircraft);
+                Transform hmd = root.HMDCenter;
+                Transform center = root.HUDCenterController != null ? root.HUDCenterController.transform : null;
+                if (drone && center != null)
+                {
+                    foreach (Renderer r in center.GetComponentsInChildren<Renderer>(true))
+                    {
+                        if (hmd != null && r.transform.IsChildOf(hmd)) continue;
+                        if (r.GetComponentInParent<NuclearOption.PhysicalHUD.PhysicalHUDWeaponState>(true) != null) continue;
+                        if (r.GetComponentInParent<NuclearOption.PhysicalHUD.PhysicalTargetScreen>(true) != null) continue;
+                        physicalRenderers.Add(r);
+                    }
+                    return;
+                }
+                foreach (var app in root.GetComponentsInChildren<NuclearOption.PhysicalHUD.PhysicalHUDApp>(true))
                 {
                     if (app == null) continue;
                     Type legacy = app.LegacyAppType;
                     if (legacy == null || !ReplacedApps.Contains(legacy.Name)) continue;
-                    // The weapon reticle (gun lead pip, missile seeker, ...) is spawned under the HUD's reticle
-                    // mount, which can sit inside a replaced gauge: never hide those.
-                    Transform mount = SceneSingleton<NuclearOption.PhysicalHUD.PhysicalHUDCenter>.i?.ReticleMountPoint;
                     foreach (Renderer r in app.GetComponentsInChildren<Renderer>(true))
                     {
+                        if (r.GetComponentInParent<NuclearOption.PhysicalHUD.PhysicalHUDApp>(true) != app) continue;
                         if (r.GetComponentInParent<NuclearOption.PhysicalHUD.PhysicalHUDWeaponState>(true) != null) continue;
-                        if (mount != null && r.transform.IsChildOf(mount)) continue;
                         physicalRenderers.Add(r);
                     }
                 }

@@ -32,7 +32,10 @@ namespace NOWT.UI
         public static readonly Color KeyEdge = new Color(242 / 255f, 245 / 255f, 247 / 255f, 0.18f);
         public static Color A(Color c, float a) { c.a = a; return c; }
 
-        public static GameObject Canvas(string name, int order)
+        /// <summary>Narrowest the menu canvas gets (AspectFit keeps the full 1920 width on 16:9 and taller).</summary>
+        public const float RefWidth = 1920f;
+
+        public static GameObject Canvas(string name, int order, float scale = 1f)
         {
             var root = new GameObject(name);
             UnityEngine.Object.DontDestroyOnLoad(root);
@@ -42,7 +45,7 @@ namespace NOWT.UI
             canvas.sortingOrder = order;
             var scaler = root.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.referenceResolution = new Vector2(1920f / scale, 1080f / scale);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
             root.AddComponent<AspectFit>();
@@ -162,10 +165,15 @@ namespace NOWT.UI
     {
         public bool hover;
         public Action click;
+        public Action<PointerEventData> rightClick;
         public Action<PointerEventData> drag; // also called on pointer down
         public void OnPointerEnter(PointerEventData e) => hover = true;
         public void OnPointerExit(PointerEventData e) => hover = false;
-        public void OnPointerClick(PointerEventData e) { if (e.button == PointerEventData.InputButton.Left) click?.Invoke(); }
+        public void OnPointerClick(PointerEventData e) 
+        {
+            if (e.button == PointerEventData.InputButton.Left) click?.Invoke();
+            else if (e.button == PointerEventData.InputButton.Right) rightClick?.Invoke(e);
+        }
         public void OnPointerDown(PointerEventData e) { if (e.button == PointerEventData.InputButton.Left) drag?.Invoke(e); }
         public void OnDrag(PointerEventData e) { if (e.button == PointerEventData.InputButton.Left) drag?.Invoke(e); }
         private void OnDisable() => hover = false;

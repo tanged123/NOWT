@@ -3,19 +3,22 @@ using System.Collections.Generic;
 using System.Linq;
 using BepInEx.Configuration;
 using HarmonyLib;
-using NuclearOption.SavedMission;
 using Rewired;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using F = NOWT.UI.SortieKit.Face;
+using S = NOWT.UI.SortieKit;
 
 namespace NOWT.UI
 {
     /// <summary>
-    /// Style C main menu over the menu world (design canvas "NOWT Main Menu", artboard Main Menu): the game's
-    /// logo, its menu entries, its Early Access links and Hide Menu (H). Each entry runs
-    /// the game's own action through MainMenuWorld.
+    /// Main menu over the live menu world, Sortie style (main menu canvas, board "Sortie · Main menu"): two black
+    /// letterbox bands, the top one with the game's logo, versions and Early Access links, the bottom one with the
+    /// menu in one row, the hovered entry's description, key hints and the classic menu link. The world stays
+    /// in view between them. Opening an entry slides the bands off (top up, bottom down) and then runs the game's
+    /// own action through MainMenuWorld; coming back slides them in again. H hides and shows them.
     /// </summary>
     internal static class MainMenuScreen
     {
@@ -31,15 +34,14 @@ namespace NOWT.UI
             (Item.Settings, "SETTINGS", "Graphics, audio, controls and key bindings"),
         };
 
-        private enum Link { ChangeLog, ControlChanges, Roadmap, Community, Merch }
+        private enum Link { ChangeLog, ControlChanges, Community, Merch }
 
         private static readonly (Link link, string label, bool web)[] Links =
         {
-            (Link.ChangeLog, "Change Log", true),
-            (Link.ControlChanges, "Control Changes", false),
-            (Link.Roadmap, "Development Roadmap", false),
-            (Link.Community, "Join our Community", true),
-            (Link.Merch, "Merch Store", true),
+            (Link.ChangeLog, "CHANGE LOG", true),
+            (Link.ControlChanges, "CONTROL CHANGES", false),
+            (Link.Community, "COMMUNITY", true),
+            (Link.Merch, "MERCH", true),
         };
 
         // The game's links and logo, captured while its main menu scene is loaded (MainMenu.Awake).
@@ -49,24 +51,27 @@ namespace NOWT.UI
         internal static Sprite Logo; // static: kept loaded after the main menu scene goes
         internal static GameObject WorkshopPrefab; // the game's Workshop window, for Upload and Update
 
+        // layout, in 1920x1080 units (the board at 2x)
+        private const float TopH = 104f, BottomH = 288f, Pad = 48f, ItemPad = 36f, RowH = 80f, RowY = 36f;
+        private const float SlideTime = 0.3f;
+
         private static GameObject root;
         private static bool failed, hidden;
         private static int sel;
-        private static float shadeAlpha = 1f;
+        private static bool quitHot;
+        private static float itemPad = ItemPad;
+        private static float bands; // 0 = off screen, 1 = in place
+        private static Action pending; // runs once the bands are off screen
 
-        private static StopShade shade;
-        private static RectTransform menuGroup, rightCol;
-        private static TextMeshProUGUI version;
-        private class Entry { public Image bg, bar; public TextMeshProUGUI label, desc; public RectTransform chevron; public Hit hit; }
+        private static RectTransform top, bottom, showHint;
+        private class Entry { public RectTransform rt; public TextMeshProUGUI label; public Neon box; public Hit hit; }
         private static readonly List<Entry> entries = new List<Entry>();
-        private static Image quitBg, classicBg;
-        private static TextMeshProUGUI quitLabel, quitSub, classicLabel;
-        private static Hit quitHit, classicHit;
-        private class LinkBtn { public Image bg; public TextMeshProUGUI label; public Hit hit; }
+        private static TextMeshProUGUI desc, quitLabel, classicLabel;
+        private static Hit quitHit, classicHit, hideHit, showHit;
+        private static Neon quitBox;
+        private static readonly Color QuitRed = new Color32(0xE0, 0x6A, 0x3A, 255);
+        private class LinkBtn { public TextMeshProUGUI label; public Hit hit; }
         private static readonly List<LinkBtn> linkBtns = new List<LinkBtn>();
-        private static TextMeshProUGUI hideLabel;
-        private static Image hideBg;
-        private static Hit hideHit;
 
         public static void LateUpdate()
         {
@@ -99,10 +104,11 @@ namespace NOWT.UI
             {
                 if (KeyCapture.Active && KeyCapture.Target is KeyBtn) KeyCapture.Cancel();
                 if (root != null && root.activeSelf) root.SetActive(false);
+                pending = null;
                 return;
             }
             if (root == null) Build();
-            if (!root.activeSelf) { root.SetActive(true); hidden = false; shadeAlpha = 1f; }
+            if (!root.activeSelf) { root.SetActive(true); hidden = false; bands = 0f; } // slide in on every return
 
             if (KeyCapture.Active && KeyCapture.Target is KeyBtn)
             {
@@ -116,26 +122,33 @@ namespace NOWT.UI
 
         private static void Keys()
         {
+            if (pending != null) return;
             if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject != null
                 && EventSystem.current.currentSelectedGameObject.GetComponent<TMP_InputField>() != null) return;
             if (Input.GetKeyDown(KeyCode.H)) hidden = !hidden;
             if (hidden) return;
-            if (Input.GetKeyDown(KeyCode.UpArrow)) sel = (sel + Items.Length - 1) % Items.Length;
-            if (Input.GetKeyDown(KeyCode.DownArrow)) sel = (sel + 1) % Items.Length;
+            int n = Items.Length;
+            if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.UpArrow)) { sel = (sel + n - 1) % n; quitHot = false; }
+            if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.DownArrow)) { sel = (sel + 1) % n; quitHot = false; }
             if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) Open(Items[sel].item);
         }
 
+        /// <summary>Slides the bands off, then does what the entry does.</summary>
         private static void Open(Item it)
         {
-            switch (it)
+            if (pending != null) return;
+            pending = () =>
             {
-                case Item.Missions: MissionsScreen.Open(); break;
-                case Item.Multiplayer: MainMenuWorld.Go(MainMenuWorld.Dest.Multiplayer); break;
-                case Item.Editor: MainMenuWorld.Go(MainMenuWorld.Dest.Editor); break;
-                case Item.Encyclopedia: MainMenuWorld.Go(MainMenuWorld.Dest.Encyclopedia); break;
-                case Item.Workshop: WorkshopScreen.Open(); break;
-                case Item.Settings: MainMenuWorld.OpenSettings(); break;
-            }
+                switch (it)
+                {
+                    case Item.Missions: MissionsScreen.Open(); break;
+                    case Item.Multiplayer: MainMenuWorld.Go(MainMenuWorld.Dest.Multiplayer); break;
+                    case Item.Editor: MainMenuWorld.Go(MainMenuWorld.Dest.Editor); break;
+                    case Item.Encyclopedia: MainMenuWorld.Go(MainMenuWorld.Dest.Encyclopedia); break;
+                    case Item.Workshop: WorkshopScreen.Open(); break;
+                    case Item.Settings: MainMenuWorld.OpenSettings(); break;
+                }
+            };
         }
 
         private static void OpenLink(Link l)
@@ -145,126 +158,225 @@ namespace NOWT.UI
                 case Link.ChangeLog: Application.OpenURL(ChangelogUrl); break;
                 case Link.Community: Application.OpenURL(LinktreeUrl); break;
                 case Link.Merch: Application.OpenURL(MerchUrl); break;
-                case Link.ControlChanges: MainMenuWorld.Go(MainMenuWorld.Dest.ControlChanges); break;
-                case Link.Roadmap: MainMenuWorld.Go(MainMenuWorld.Dest.Roadmap); break;
+                case Link.ControlChanges: if (pending == null) pending = () => MainMenuWorld.Go(MainMenuWorld.Dest.ControlChanges); break;
             }
         }
 
         // ---------- build ----------
 
+        private static RectTransform Band(Transform t, string name, bool atTop, float h)
+        {
+            Image img = Ui.Image(t, name, S.Black);
+            img.raycastTarget = true; // clicks on the bands don't reach the world
+            RectTransform rt = img.rectTransform;
+            float y = atTop ? 1f : 0f;
+            rt.anchorMin = new Vector2(0, y);
+            rt.anchorMax = new Vector2(1, y);
+            rt.pivot = new Vector2(0.5f, y);
+            rt.anchoredPosition = Vector2.zero;
+            rt.sizeDelta = new Vector2(0, h);
+            // the lit rule on the edge facing the world: along the top band's bottom, the menu band's top
+            NeonRule rule = NeonRule.Add(rt, 0, atTop ? h - 2f : 0f, 10f, !atTop);
+            RectTransform rr = rule.rectTransform;
+            rr.anchorMin = new Vector2(0, rr.anchorMin.y);
+            rr.anchorMax = new Vector2(1, rr.anchorMax.y);
+            rr.sizeDelta = new Vector2(0, rr.sizeDelta.y);
+            return rt;
+        }
+
+        /// <summary>A box pinned to the band's right edge, x measured from that edge to the box's right side.</summary>
+        private static RectTransform Right(Transform parent, string name, float right, float y, float w, float h)
+        {
+            RectTransform rt = Ui.Rect(name, parent);
+            Vector2 tr = new Vector2(1, 1);
+            return Ui.Place(rt, tr, tr, new Vector2(-right, -y), new Vector2(w, h));
+        }
+
         private static void Build()
         {
-            root = MenuKit.Canvas("NOWT.MainMenu", 120);
+            root = MenuKit.Canvas("NOWT.MainMenu", 120, S.Scale);
             Transform t = root.transform;
+            top = Band(t, "TopBand", true, TopH);
+            bottom = Band(t, "BottomBand", false, BottomH);
+            BuildTop(top);
+            BuildBottom(bottom);
+            BuildClashes(top);
 
-            shade = Ui.Rect("Shade", t).gameObject.AddComponent<StopShade>();
-            Ui.Fill(shade.rectTransform);
-            shade.raycastTarget = false;
+            // with the bands hidden: a lone "H  SHOW MENU" bottom left
+            Image showBg = MenuKit.Box(t, "ShowMenu", 0, 0, 10, 52, Color.clear);
+            showHint = showBg.rectTransform;
+            showHint.anchorMin = showHint.anchorMax = showHint.pivot = Vector2.zero;
+            S.KeyHint(showHint, 0, 0, "H", "SHOW MENU", out RectTransform g);
+            Image capBg = MenuKit.Box(g, "CapBg", 0, 0, g.GetChild(1).GetComponent<RectTransform>().sizeDelta.x, 52, S.Black);
+            capBg.transform.SetAsFirstSibling();
+            showHint.sizeDelta = g.sizeDelta;
+            showHint.anchoredPosition = new Vector2(Pad, 32);
+            showHit = MenuKit.Hit(showBg, () => hidden = false);
+            showHint.gameObject.SetActive(false);
 
-            // left: logo, versions, menu
-            menuGroup = MenuKit.TL(t, "Menu", 0, 0, 1920, 1080);
-            Transform m = menuGroup;
-            if (Logo != null)
-            {
-                Image logo = MenuKit.Box(m, "Logo", 76, 60, 447, 128, Color.white);
-                logo.sprite = Logo;
-                logo.preserveAspect = true;
-                var sh = logo.gameObject.AddComponent<Shadow>();
-                sh.effectColor = new Color(0, 0, 0, 0.5f);
-                sh.effectDistance = new Vector2(0, -3);
-            }
-            else
-            {
-                MenuKit.Label(m, "Title", 76, MenuKit.Text, 76, 60, 900, 128).text = "<cspace=0.06em>NUCLEAR OPTION</cspace>";
-            }
-            Image chip = MenuKit.Box(m, "NowtChip", 76, 200, 92, 18, MenuKit.A(MenuKit.Amber, 0.16f));
-            var chipText = MenuKit.Label(chip.transform, "T", 12, MenuKit.Amber, 0, 0, 92, 18, TextAlignmentOptions.Center);
-            chipText.text = $"<cspace=0.1em>NOWT {NowtCore.Version}</cspace>";
-            float cw = chipText.GetPreferredValues(chipText.text).x + 14;
-            chip.rectTransform.sizeDelta = new Vector2(cw, 18);
-            chipText.rectTransform.sizeDelta = new Vector2(cw, 18);
-            version = MenuKit.Label(m, "Game", 12, MenuKit.Dim, 76 + cw + 10, 200, 300, 18);
-            version.text = $"<cspace=0.1em>GAME {Application.version.ToUpperInvariant()}</cspace>";
-
-            for (int i = 0; i < Items.Length; i++)
-            {
-                var e = new Entry();
-                e.bg = MenuKit.Box(m, "Item", 80, 0, 460, 60, MenuKit.Card);
-                e.bar = MenuKit.Box(e.bg.transform, "Bar", 0, 0, 4, 60, Color.clear);
-                Stretch(e.bar.rectTransform);
-                e.label = MenuKit.Label(e.bg.transform, "Label", 32, MenuKit.Body, 24, 0, 380, 60);
-                e.label.text = $"<cspace=0.08em>{Items[i].label}</cspace>";
-                e.desc = MenuKit.Label(e.bg.transform, "Desc", 17, MenuKit.Sub, 24, 54, 420, 24, TextAlignmentOptions.MidlineLeft, false);
-                e.desc.text = Items[i].desc;
-                e.chevron = Chevron(e.bg.transform, 430, 30, MenuKit.Amber);
-                int idx = i;
-                e.hit = MenuKit.Hit(e.bg, () => { sel = idx; Open(Items[idx].item); });
-                entries.Add(e);
-            }
-
-            quitBg = MenuKit.Box(m, "Quit", 80, 0, 460, 52, MenuKit.Card);
-            quitLabel = MenuKit.Label(quitBg.transform, "Label", 24, MenuKit.Body, 24, 0, 200, 52);
-            quitLabel.text = "<cspace=0.08em>QUIT</cspace>";
-            quitSub = MenuKit.Label(quitBg.transform, "Sub", 12, MenuKit.Dim, 200, 0, 240, 52, TextAlignmentOptions.MidlineRight);
-            quitSub.text = "<cspace=0.1em>TO DESKTOP</cspace>";
-            quitHit = MenuKit.Hit(quitBg, Application.Quit);
-
-            classicBg = MenuKit.Box(m, "Classic", 80, 0, 200, 24, Color.clear);
-            classicLabel = MenuKit.Label(classicBg.transform, "Label", 12, MenuKit.Dim, 24, 0, 176, 24);
-            classicLabel.text = "<cspace=0.1em>CLASSIC MENU ›</cspace>";
-            classicHit = MenuKit.Hit(classicBg, () => MainMenuWorld.Go(MainMenuWorld.Dest.Classic));
-
-            // key hints
-            string updown = Has("↑↓") ? "↑ ↓" : "UP DOWN";
-            float hx = 80;
-            foreach (var (key, what) in new[] { (updown, "SELECT"), ("ENTER", "OPEN"), ("H", "HIDE MENU") })
-                hx = Hint(m, hx, 1006, key, what) + 22;
-
-            // right: Early Access panel and Hide Menu, on the right edge on wide screens
-            rightCol = Ui.Place(Ui.Rect("Right", t), new Vector2(1, 1), new Vector2(1, 1), Vector2.zero, new Vector2(1920, 1080));
-            BuildInfo(rightCol);
-            BuildClashes(rightCol);
-            BuildHideButton(rightCol);
             Plugin.Log.LogInfo("Main menu screen built.");
         }
 
-        private static void BuildInfo(Transform t)
+        private static void BuildTop(Transform band)
         {
-            // header 40 + 14 + 5 buttons of 44 with 6 between + 14 bottom
-            float h = 40 + 14 + Links.Length * 44 + (Links.Length - 1) * 6 + 14;
-            Image panel = MenuKit.Box(t, "EarlyAccess", 1416, 60, 440, h, MenuKit.Panel);
-            infoPanel = panel.rectTransform;
-            MenuKit.Box(panel.transform, "Bar", 0, 0, 4, 40, MenuKit.Blue);
-            MenuKit.Box(panel.transform, "Rule", 0, 38, 440, 2, MenuKit.Blue);
-            MenuKit.Label(panel.transform, "Title", 18, MenuKit.Text, 14, 0, 220, 40).text = "<cspace=0.1em>EARLY ACCESS</cspace>";
-            MenuKit.Label(panel.transform, "Version", 12, MenuKit.Sub, 220, 0, 204, 40, TextAlignmentOptions.MidlineRight).text =
-                $"<cspace=0.06em>VERSION {Application.version.ToUpperInvariant()}</cspace>";
-            string webMark = Has("↗") ? "↗" : "›";
+            float x = Pad;
+            if (Logo != null)
+            {
+                Image logo = MenuKit.Box(band, "Logo", x, 22, 210, 60, Color.white);
+                logo.sprite = Logo;
+                logo.preserveAspect = true;
+                x += 210;
+            }
+            else
+            {
+                var title = S.Label(band, "Title", F.Wide, 22, S.White, x, 0, 400, TopH, 0.14f);
+                title.text = "NUCLEAR OPTION";
+                x += S.Width(title);
+            }
+            x += 32;
+            MenuKit.Box(band, "Divider", x, 28, 2, 48, S.Line);
+            x += 2 + 32;
+            var ver = S.Label(band, "Versions", F.Wide, 16, S.Dim, x, 0, 700, TopH, 0.16f);
+            ver.richText = true;
+            ver.text = $"<color=#F2C14E>NOWT {NowtCore.Version}</color> · GAME {GameVersion()}";
+            float verRight = x + S.Width(ver);
+
+            // links from the right edge in, smaller until they clear the versions (Michroma is wide)
+            string web = S.Has(F.Wide, "↗") ? "↗" : "›";
+            var labels = new List<TextMeshProUGUI>();
+            var boxes = new List<RectTransform>();
             for (int i = 0; i < Links.Length; i++)
             {
-                var b = new LinkBtn();
-                b.bg = MenuKit.Box(panel.transform, "Link", 16, 54 + i * 50, 408, 44, MenuKit.A(MenuKit.Text, 0.06f));
-                b.label = MenuKit.Label(b.bg.transform, "Label", 20, MenuKit.Body, 16, 0, 340, 44);
-                b.label.text = Links[i].label;
-                MenuKit.Label(b.bg.transform, "Mark", 14, MenuKit.Dim, 360, 0, 34, 44, TextAlignmentOptions.MidlineRight).text = Links[i].web ? webMark : "›";
-                Link l = Links[i].link;
-                b.hit = MenuKit.Hit(b.bg, () => OpenLink(l));
-                linkBtns.Add(b);
+                RectTransform box = Right(band, "Link", 0, 0, 10, TopH);
+                var l = S.Label(box, "Label", F.Wide, 16, S.Body, 0, 0, 10, TopH, 0.12f);
+                l.richText = true;
+                l.text = $"{Links[i].label} <color=#8C9096>{(Links[i].web ? web : "›")}</color>";
+                Image hitBg = box.gameObject.AddComponent<Image>();
+                hitBg.color = Color.clear;
+                Link link = Links[i].link;
+                linkBtns.Add(new LinkBtn { label = l, hit = MenuKit.Hit(hitBg, () => OpenLink(link)) });
+                labels.Add(l);
+                boxes.Add(box);
+            }
+            RectTransform ea = Right(band, "EarlyAccess", 0, 0, 10, TopH);
+            var eal = S.Label(ea, "Label", F.Wide, 16, S.Faint, 0, 0, 10, TopH, 0.16f);
+            eal.text = "EARLY ACCESS";
+            labels.Add(eal);
+            boxes.Add(ea);
+            for (float fs = 16f; ; fs -= 1f)
+            {
+                float gap = fs * 2f, right = Pad;
+                // right to left: links in reverse, then EARLY ACCESS (last in the lists, leftmost on screen)
+                var order = new List<int>();
+                for (int i = Links.Length - 1; i >= 0; i--) order.Add(i);
+                order.Add(labels.Count - 1);
+                foreach (int i in order)
+                {
+                    labels[i].fontSize = fs;
+                    float w = S.Width(labels[i]) + 4;
+                    labels[i].rectTransform.sizeDelta = new Vector2(w, TopH);
+                    boxes[i].sizeDelta = new Vector2(w, TopH);
+                    boxes[i].anchoredPosition = new Vector2(-right, 0);
+                    right += w + gap;
+                }
+                float left = S.RefW - (right - gap);
+                if (left >= verRight + 40f || fs <= 11f) break;
             }
         }
 
-        private static RectTransform infoPanel;
+        /// <summary>The game's own version: other mods (Blueprinter, aircraft packs) append theirs after an underscore.</summary>
+        private static string GameVersion()
+        {
+            string v = Application.version ?? "";
+            int cut = v.IndexOfAny(new[] { '_', ' ' });
+            return (cut > 0 ? v.Substring(0, cut) : v).ToUpperInvariant();
+        }
+
+        private static void BuildBottom(Transform band)
+        {
+            // the menu row, left to right; each entry is its label plus 36 either side, a gold neon box when picked
+            for (int i = 0; i < Items.Length; i++)
+            {
+                var e = new Entry();
+                Image bg = MenuKit.Box(band, "Item", 0, RowY, 10, RowH, Color.clear);
+                e.rt = bg.rectTransform;
+                e.box = Neon.Add(e.rt, true, true);
+                e.box.enabled = false;
+                e.label = S.Label(e.rt, "Label", F.Wide, 24, S.White, 0, 0, 10, RowH, 0.14f);
+                e.label.text = Items[i].label;
+                int idx = i;
+                e.hit = MenuKit.Hit(bg, () => { sel = idx; Open(Items[idx].item); });
+                entries.Add(e);
+            }
+            RectTransform qb = Right(band, "Quit", Pad, RowY, 10, RowH);
+            quitBox = Neon.Add(qb, false, true);
+            quitBox.enabled = false;
+            quitLabel = S.Label(qb, "Label", F.Wide, 24, S.Dim, 0, 0, 10, RowH, 0.14f);
+            quitLabel.text = "QUIT";
+            Image qbg = qb.gameObject.AddComponent<Image>();
+            qbg.color = Color.clear;
+            quitHit = MenuKit.Hit(qbg, Application.Quit);
+
+            // the design's 24px with 36 either side is wider than 1920 in game: shrink the gaps first, then the type
+            for (float fs = 24f; ; fs -= 1f)
+            {
+                float sum = 0f;
+                foreach (Entry e in entries) { e.label.fontSize = fs; sum += S.Width(e.label) + 2; }
+                quitLabel.fontSize = fs;
+                float qw = S.Width(quitLabel) + 2;
+                float avail = S.RefW - 2 * Pad - qw;
+                float pad = Mathf.Min(ItemPad, (avail - sum - 16 * entries.Count) / (2 * entries.Count + 2));
+                if (pad < 14f && fs > 14f) continue;
+                pad = Mathf.Max(pad, 8f);
+                itemPad = pad;
+                float x = Pad;
+                foreach (Entry e in entries)
+                {
+                    float lw = S.Width(e.label) + 2;
+                    MenuKit.Move(e.label.rectTransform, pad, 0, lw, RowH);
+                    MenuKit.Move(e.rt, x, RowY, lw + 2 * pad, RowH);
+                    x += lw + 2 * pad + 16;
+                }
+                MenuKit.Move(quitLabel.rectTransform, pad, 0, qw, RowH);
+                qb.sizeDelta = new Vector2(qw + 2 * pad, RowH);
+                break;
+            }
+
+            desc = S.Label(band, "Desc", F.Text, 30, S.Body, Pad + itemPad, RowY + RowH + 20, 1400, 44, 0f, TextAlignmentOptions.TopLeft);
+
+            // hints along the bottom, the classic menu link on the right
+            float hy = BottomH - 32 - 52;
+            string lr = S.Has(F.Wide, "←→") ? "← →" : "LEFT RIGHT";
+            float hx = Pad + itemPad;
+            hx = S.KeyHint(band, hx, hy, lr, "SELECT", out _) + 36;
+            hx = S.KeyHint(band, hx, hy, "ENTER", "OPEN", out _) + 36;
+            S.KeyHint(band, hx, hy, "H", "HIDE MENU", out RectTransform hideG);
+            Image hideBg = hideG.gameObject.AddComponent<Image>();
+            hideBg.color = Color.clear;
+            hideHit = MenuKit.Hit(hideBg, () => hidden = true);
+
+            RectTransform cb = Right(band, "Classic", Pad, hy, 10, 52);
+            classicLabel = S.Label(cb, "Label", F.Wide, 18, S.Dim, 0, 0, 10, 52, 0.18f);
+            classicLabel.text = "CLASSIC MENU ›";
+            float cw = S.Width(classicLabel) + 4;
+            classicLabel.rectTransform.sizeDelta = new Vector2(cw, 52);
+            cb.sizeDelta = new Vector2(cw, 52);
+            Image cbg = cb.gameObject.AddComponent<Image>();
+            cbg.color = Color.clear;
+            classicHit = MenuKit.Hit(cbg, () => { if (pending == null) pending = () => MainMenuWorld.Go(MainMenuWorld.Dest.Classic); });
+        }
 
         // ---------- key clash warning ----------
 
-        // Under the Early Access panel: our keys that another mod (ModCompat) also listens for. Nothing is rebound
+        // Under the top band on the right: our keys that another mod (ModCompat) also listens for. Nothing is rebound
         // on its own: each row shows both settings with a key button, so the player picks which to move right here
         // (click, press a key, Esc cancels; saved at once). Its button opens Settings > Controls > Conflicts, which
         // lists every conflict (the game's binds too).
         private const int ClashRowsMax = 5;
-        private const float ClashRowH = 58f;
-        private static Image clashPanel, clashBtnBg;
-        private static TextMeshProUGUI clashCount, clashNote;
+        private const float ClashRowH = 64f, ClashW = 620f;
+        private static RectTransform clashPanel;
+        private static Image clashBtnBg;
+        private static TextMeshProUGUI clashCount, clashNote, clashBtnLabel;
         private static Hit clashBtnHit;
         private class KeyBtn { public Image bg; public GameObject frame; public TextMeshProUGUI text; public Hit hit; public ConfigEntryBase entry; public KeyCode key; }
         private class ClashRow { public RectTransform rt; public TextMeshProUGUI ours, theirs; public KeyBtn oursKey, theirsKey; }
@@ -273,38 +385,52 @@ namespace NOWT.UI
         private static int clashShown = -1;
         private static string clashSig, loggedSig;
 
-        private static void BuildClashes(Transform t)
+        private static void BuildClashes(Transform band)
         {
-            clashPanel = MenuKit.Box(t, "KeyClashes", 1416, infoPanel.sizeDelta.y + 60 + 16, 440, 100, MenuKit.Panel);
-            Transform p = clashPanel.transform;
-            MenuKit.Box(p, "Bar", 0, 0, 4, 40, MenuKit.Orange);
-            MenuKit.Box(p, "Rule", 0, 38, 440, 2, MenuKit.Orange);
-            MenuKit.Label(p, "Title", 18, MenuKit.Text, 14, 0, 260, 40).text = "<cspace=0.1em>KEY CLASHES</cspace>";
-            clashCount = MenuKit.Label(p, "Count", 12, MenuKit.Orange, 220, 0, 204, 40, TextAlignmentOptions.MidlineRight);
+            // hangs under the top band, so it slides away with it
+            Image bg = Ui.Image(band, "KeyClashes", S.Black);
+            clashPanel = bg.rectTransform;
+            Vector2 tr = new Vector2(1, 1);
+            Ui.Place(clashPanel, new Vector2(1, 0), tr, new Vector2(-Pad, -24), new Vector2(ClashW, 100));
+            Transform p = clashPanel;
+            MenuKit.Box(p, "Bar", 0, 0, 4, 80, S.Red);
+            S.Label(p, "Title", F.Wide, 20, S.White, 24, 0, 300, 80, 0.14f).text = "KEY CLASHES";
+            clashCount = S.Label(p, "Count", F.Wide, 18, S.Red, 300, 0, ClashW - 324, 80, 0.18f, TextAlignmentOptions.MidlineRight);
+            MenuKit.Box(p, "Rule", 0, 78, ClashW, 2, S.Line);
             for (int i = 0; i < ClashRowsMax; i++)
             {
-                var r = new ClashRow { rt = MenuKit.TL(p, "Clash", 0, 0, 440, ClashRowH) };
-                if (i > 0) MenuKit.Box(r.rt, "Rule", 16, 0, 408, 1, MenuKit.LineFaint);
-                r.ours = MenuKit.Label(r.rt, "Ours", 15, MenuKit.Body, 16, 6, 290, 24, TextAlignmentOptions.MidlineLeft, false);
-                r.theirs = MenuKit.Label(r.rt, "Theirs", 15, MenuKit.Sub, 16, 30, 290, 24, TextAlignmentOptions.MidlineLeft, false);
+                var r = new ClashRow { rt = MenuKit.TL(p, "Clash", 0, 0, ClashW, ClashRowH) };
+                if (i > 0) MenuKit.Box(r.rt, "Rule", 24, 0, ClashW - 48, 2, S.Line);
+                // rows taller than the text: Ellipsis hides a line that doesn't fit the height, and Saira's line is tall
+                r.ours = S.Label(r.rt, "Ours", F.Text, 22, S.White, 24, 0, ClashW - 48 - 140 - 16, 36);
+                r.theirs = S.Label(r.rt, "Theirs", F.Text, 22, S.Body, 24, 28, ClashW - 48 - 140 - 16, 36);
+                r.ours.overflowMode = r.theirs.overflowMode = TextOverflowModes.Ellipsis;
                 r.oursKey = MakeKeyBtn(r.rt, 6);
-                r.theirsKey = MakeKeyBtn(r.rt, 30);
+                r.theirsKey = MakeKeyBtn(r.rt, 34);
                 clashRows.Add(r);
             }
-            clashNote = MenuKit.Para(p, "Note", 15, MenuKit.Sub, 16, 0, 408, 40);
-            clashBtnBg = MenuKit.Box(p, "Open", 16, 0, 408, 44, MenuKit.A(MenuKit.Text, 0.06f));
-            MenuKit.Label(clashBtnBg.transform, "Label", 20, MenuKit.Body, 16, 0, 340, 44).text = "All conflicts in Settings";
-            MenuKit.Label(clashBtnBg.transform, "Mark", 14, MenuKit.Dim, 360, 0, 34, 44, TextAlignmentOptions.MidlineRight).text = "›";
-            clashBtnHit = MenuKit.Hit(clashBtnBg, () => { KeyCapture.Cancel(); SettingsScreen.OpenOnConflicts = true; MainMenuWorld.OpenSettings(); });
+            clashNote = S.Label(p, "Note", F.Text, 22, S.Dim, 24, 0, ClashW - 48, 40, 0f, TextAlignmentOptions.TopLeft);
+            clashNote.enableWordWrapping = true;
+            clashBtnBg = MenuKit.Box(p, "Open", 24, 0, ClashW - 48, 60, Color.clear);
+            MenuKit.Frame(clashBtnBg.transform, S.Edge, 2f);
+            clashBtnLabel = S.Label(clashBtnBg.transform, "Label", F.Wide, 18, S.White, 0, 0, ClashW - 48, 60, 0.14f, TextAlignmentOptions.Center);
+            clashBtnLabel.text = "ALL CONFLICTS IN SETTINGS ›";
+            clashBtnHit = MenuKit.Hit(clashBtnBg, () =>
+            {
+                KeyCapture.Cancel();
+                SettingsScreen.OpenOnConflicts = true;
+                if (pending == null) pending = MainMenuWorld.OpenSettings;
+            });
             clashPanel.gameObject.SetActive(false);
         }
 
         private static KeyBtn MakeKeyBtn(Transform row, float y)
         {
-            var b = new KeyBtn { bg = MenuKit.Box(row, "Key", 314, y + 1, 110, 22, MenuKit.KeyBg) };
-            b.frame = MenuKit.Frame(b.bg.transform, MenuKit.Amber, 1f);
+            var b = new KeyBtn { bg = MenuKit.Box(row, "Key", ClashW - 24 - 140, y + 1, 140, 26, Color.clear) };
+            MenuKit.Frame(b.bg.transform, S.Edge, 2f);
+            b.frame = MenuKit.Frame(b.bg.transform, S.Gold, 2f);
             b.frame.SetActive(false);
-            b.text = MenuKit.Label(b.bg.transform, "K", 13, MenuKit.Text, 0, 0, 110, 22, TextAlignmentOptions.Center);
+            b.text = S.Label(b.bg.transform, "K", F.Wide, 14, S.White, 0, 0, 140, 26, 0.08f, TextAlignmentOptions.Center);
             b.hit = MenuKit.Hit(b.bg, () => Listen(b));
             return b;
         }
@@ -338,7 +464,7 @@ namespace NOWT.UI
         }
 
         /// <summary>Checks again every couple of seconds (keys can change in Settings) and lays the card out.</summary>
-        private static void PaintClashes(bool menuOn)
+        private static void PaintClashes()
         {
             if (Time.unscaledTime >= clashNextCheck && !KeyCapture.Active)
             {
@@ -348,10 +474,10 @@ namespace NOWT.UI
                 catch (Exception e) { Plugin.Log.LogWarning($"Key clash check: {e.Message}"); clashes = new List<ModCompat.KeyClash>(); }
                 LayoutClashes(clashes);
             }
-            bool on = menuOn && clashShown > 0;
+            bool on = clashShown > 0;
             if (clashPanel.gameObject.activeSelf != on) clashPanel.gameObject.SetActive(on);
             if (!on) return;
-            clashBtnBg.color = MenuKit.A(MenuKit.Text, clashBtnHit.hover ? 0.12f : 0.06f);
+            clashBtnLabel.color = clashBtnHit.hover ? S.Gold : S.White;
             foreach (ClashRow r in clashRows)
             {
                 if (!r.rt.gameObject.activeSelf) continue;
@@ -364,10 +490,9 @@ namespace NOWT.UI
         {
             bool listening = KeyCapture.Active && KeyCapture.Target == b;
             if (b.frame.activeSelf != listening) b.frame.SetActive(listening);
-            b.bg.color = listening ? MenuKit.A(MenuKit.Amber, 0.16f) : b.hit.hover ? MenuKit.A(MenuKit.Text, 0.16f) : MenuKit.KeyBg;
             string txt = listening ? "PRESS A KEY" : KeyCapture.Name(b.key);
             if (b.text.text != txt) b.text.text = txt;
-            b.text.color = listening ? MenuKit.Amber : MenuKit.Text;
+            b.text.color = listening || b.hit.hover ? S.Gold : S.White;
         }
 
         private static void LayoutClashes(List<ModCompat.KeyClash> clashes)
@@ -384,15 +509,15 @@ namespace NOWT.UI
                 foreach (var c in clashes) Plugin.Log.LogWarning($"Key clash: {KeyCapture.Name(c.Key)} is bound in {c.Ours} and {c.Theirs}.");
             }
 
-            clashCount.text = $"<cspace=0.06em>{count} {(count == 1 ? "KEY" : "KEYS")}</cspace>";
-            float y = 44;
+            clashCount.text = $"{count} {(count == 1 ? "KEY" : "KEYS")}";
+            float y = 88;
             for (int i = 0; i < clashRows.Count; i++)
             {
                 ClashRow r = clashRows[i];
                 bool on = i < count;
                 if (r.rt.gameObject.activeSelf != on) r.rt.gameObject.SetActive(on);
                 if (!on) { r.oursKey.entry = r.theirsKey.entry = null; continue; }
-                MenuKit.Move(r.rt, 0, y, 440, ClashRowH);
+                MenuKit.Move(r.rt, 0, y, ClashW, ClashRowH);
                 ModCompat.KeyClash c = clashes[i];
                 r.ours.text = c.Ours;
                 r.theirs.text = c.Theirs;
@@ -403,154 +528,57 @@ namespace NOWT.UI
             string note = (count > ClashRowsMax ? $"And {count - ClashRowsMax} more (see the log). " : "")
                 + "Each key does both jobs. Click a key and press a new one to move it (Esc cancels).";
             clashNote.text = note;
-            float nh = MenuKit.Height(clashNote, note, 408);
-            MenuKit.Move(clashNote.rectTransform, 16, y + 6, 408, nh);
-            y += 6 + nh + 12;
-            MenuKit.Move(clashBtnBg.rectTransform, 16, y, 408, 44);
-            y += 44 + 14;
-            clashPanel.rectTransform.sizeDelta = new Vector2(440, y);
-        }
-
-        private static void BuildHideButton(Transform t)
-        {
-            hideBg = MenuKit.Box(t, "Hide", 1690, 952, 150, 84, MenuKit.Panel);
-            hideLabel = MenuKit.Label(hideBg.transform, "Label", 21, MenuKit.Text, 0, 12, 150, 34, TextAlignmentOptions.Center);
-            Image k = MenuKit.Box(hideBg.transform, "Key", 66, 50, 18, 18, MenuKit.A(MenuKit.Text, 0.1f));
-            MenuKit.Label(k.transform, "H", 12, MenuKit.Text, 0, 0, 18, 18, TextAlignmentOptions.Center).text = "H";
-            hideHit = MenuKit.Hit(hideBg, () => hidden = !hidden);
-        }
-
-        private static float Hint(Transform parent, float x, float y, string key, string what)
-        {
-            var probe = MenuKit.Label(parent, "Key", 12, MenuKit.Text, 0, 0, 10, 18, TextAlignmentOptions.Center);
-            float kw = probe.GetPreferredValues(key).x + 12;
-            UnityEngine.Object.Destroy(probe.gameObject);
-            Image k = MenuKit.Box(parent, "Key", x, y, kw, 18, MenuKit.A(MenuKit.Text, 0.1f));
-            MenuKit.Label(k.transform, "T", 12, MenuKit.Text, 0, 0, kw, 18, TextAlignmentOptions.Center).text = key;
-            var l = MenuKit.Label(parent, "What", 12, MenuKit.Dim, x + kw + 8, y, 200, 18);
-            l.text = $"<cspace=0.1em>{what}</cspace>";
-            return x + kw + 8 + l.GetPreferredValues(l.text).x;
-        }
-
-        private static bool Has(string chars)
-        {
-            TMP_FontAsset f = Ui.Font;
-            if (f == null) return false;
-            foreach (char c in chars) if (!f.HasCharacter(c, true)) return false;
-            return true;
-        }
-
-        private static void Stretch(RectTransform rt)
-        {
-            rt.anchorMin = new Vector2(0, 0); rt.anchorMax = new Vector2(0, 1);
-            rt.offsetMin = new Vector2(0, 0); rt.offsetMax = new Vector2(4, 0);
-        }
-
-        /// <summary>A chevron of two bars centred at (cx, cy) in the parent's top-left space.</summary>
-        private static RectTransform Chevron(Transform parent, float cx, float cy, Color c, bool left = false, float scale = 1f)
-        {
-            RectTransform box = MenuKit.TL(parent, "Chevron", cx - 8 * scale, cy - 8 * scale, 16 * scale, 16 * scale);
-            for (int i = 0; i < 2; i++)
-            {
-                Image bar = Ui.Image(box, "bar", c);
-                bar.raycastTarget = false;
-                RectTransform rt = bar.rectTransform;
-                rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
-                rt.sizeDelta = new Vector2(8.5f * scale, 2.6f * scale);
-                bool top = i == 0;
-                rt.anchoredPosition = new Vector2(0, (top ? 3f : -3f) * scale);
-                rt.localRotation = Quaternion.Euler(0, 0, (left == top) ? 45f : -45f);
-            }
-            return box;
+            float nh = MenuKit.Height(clashNote, note, ClashW - 48);
+            MenuKit.Move(clashNote.rectTransform, 24, y + 8, ClashW - 48, nh);
+            y += 8 + nh + 16;
+            MenuKit.Move(clashBtnBg.rectTransform, 24, y, ClashW - 48, 60);
+            y += 60 + 24;
+            clashPanel.sizeDelta = new Vector2(ClashW, y);
         }
 
         // ---------- paint ----------
 
         private static void Paint()
         {
-            shadeAlpha = Mathf.MoveTowards(shadeAlpha, hidden ? 0f : 1f, Time.unscaledDeltaTime / 0.25f);
-            shade.SetAlpha(shadeAlpha);
-            bool menuOn = !hidden;
-            if (menuGroup.gameObject.activeSelf != menuOn) menuGroup.gameObject.SetActive(menuOn);
-            if (infoPanel.gameObject.activeSelf != menuOn) infoPanel.gameObject.SetActive(menuOn);
-            PaintClashes(menuOn);
+            // bands: in place unless hidden or leaving; once off screen a pending action runs
+            float target = hidden || pending != null ? 0f : 1f;
+            bands = Mathf.MoveTowards(bands, target, Time.unscaledDeltaTime / SlideTime);
+            float k = S.Ease(bands);
+            top.anchoredPosition = new Vector2(0, (1f - k) * (TopH + 8f + (clashPanel.gameObject.activeSelf ? clashPanel.sizeDelta.y + 24f : 0f)));
+            bottom.anchoredPosition = new Vector2(0, -(1f - k) * (BottomH + 8f));
+            bool bandsOn = bands > 0f;
+            if (top.gameObject.activeSelf != bandsOn) top.gameObject.SetActive(bandsOn);
+            if (bottom.gameObject.activeSelf != bandsOn) bottom.gameObject.SetActive(bandsOn);
+            bool showOn = hidden && pending == null && bands <= 0f;
+            if (showHint.gameObject.activeSelf != showOn) showHint.gameObject.SetActive(showOn);
+            if (pending != null && bands <= 0f)
+            {
+                Action a = pending;
+                pending = null;
+                a();
+                return;
+            }
+            if (!bandsOn) return;
 
-            // pick the selection first: changing it mid-layout drew two entries expanded for a frame
+            PaintClashes();
+
+            // hover picks the entry; QUIT takes the highlight while hovered
             for (int i = 0; i < entries.Count; i++)
-                if (entries[i].hit.hover) { sel = i; break; }
+                if (entries[i].hit.hover) { sel = i; quitHot = false; break; }
+            quitHot = quitHit.hover; // as on the board: the red box only while the pointer is on QUIT
 
-            float y = 268;
             for (int i = 0; i < entries.Count; i++)
             {
                 Entry e = entries[i];
-                bool on = i == sel;
-                float h = on ? 86 : 60;
-                MenuKit.Move(e.bg.rectTransform, 80, y, 460, h);
-                e.bg.color = on ? MenuKit.A(MenuKit.Amber, 0.16f) : MenuKit.Card;
-                e.bar.color = on ? MenuKit.Amber : Color.clear;
-                e.label.color = on ? MenuKit.Text : MenuKit.Body;
-                if (e.desc.gameObject.activeSelf != on) e.desc.gameObject.SetActive(on);
-                if (e.chevron.gameObject.activeSelf != on) e.chevron.gameObject.SetActive(on);
-                y += h + 6;
+                bool on = i == sel && !quitHot;
+                e.label.color = on ? S.Gold : S.White;
+                if (e.box.enabled != on) e.box.enabled = on;
             }
-            y += 18;
-            MenuKit.Move(quitBg.rectTransform, 80, y, 460, 52);
-            quitBg.color = quitHit.hover ? MenuKit.A(MenuKit.Orange, 0.18f) : MenuKit.Card;
-            quitLabel.color = quitHit.hover ? MenuKit.Orange : MenuKit.Body;
-            y += 52 + 10;
-            MenuKit.Move(classicBg.rectTransform, 80, y, 200, 24);
-            classicLabel.color = classicHit.hover ? MenuKit.Text : MenuKit.Dim;
-
-            foreach (LinkBtn b in linkBtns)
-            {
-                b.bg.color = MenuKit.A(MenuKit.Text, b.hit.hover ? 0.12f : 0.06f);
-                b.label.color = b.hit.hover ? MenuKit.Text : MenuKit.Body;
-            }
-
-            Ui.SetText(hideLabel, hidden ? "<cspace=0.06em>SHOW MENU</cspace>" : "<cspace=0.06em>HIDE MENU</cspace>");
-            hideBg.color = hideHit.hover ? MenuKit.CardStrong : MenuKit.Panel;
-        }
-    }
-
-    /// <summary>
-    /// Horizontal shade with alpha stops: dark behind the menu on the left, clear over the middle where the
-    /// carrier sits, a little darker again on the far right behind the panels. Stops in 1920-wide units;
-    /// the last two are measured from the right edge so wide screens keep the clear middle wider.
-    /// </summary>
-    internal class StopShade : MaskableGraphic
-    {
-        private static readonly (float x, float a, bool fromRight)[] Stops =
-        {
-            (0, 0.9f, false), (560, 0.72f, false), (1100, 0.12f, false), (520, 0f, true), (0, 0.45f, true),
-        };
-        private float alpha = 1f;
-
-        public void SetAlpha(float a)
-        {
-            if (Mathf.Approximately(a, alpha)) return;
-            alpha = a;
-            SetVerticesDirty();
-        }
-
-        protected override void OnPopulateMesh(VertexHelper vh)
-        {
-            vh.Clear();
-            Rect r = rectTransform.rect;
-            var c = new Color32(8, 10, 12, 255);
-            float X(int i) => Stops[i].fromRight ? r.xMax - Stops[i].x : r.xMin + Stops[i].x;
-            for (int i = 0; i < Stops.Length - 1; i++)
-            {
-                float x0 = X(i), x1 = Mathf.Max(X(i + 1), x0);
-                int v = vh.currentVertCount;
-                Color32 c0 = c, c1 = c;
-                c0.a = (byte)(Stops[i].a * alpha * 255); c1.a = (byte)(Stops[i + 1].a * alpha * 255);
-                vh.AddVert(new Vector3(x0, r.yMin), c0, Vector2.zero);
-                vh.AddVert(new Vector3(x0, r.yMax), c0, Vector2.zero);
-                vh.AddVert(new Vector3(x1, r.yMax), c1, Vector2.zero);
-                vh.AddVert(new Vector3(x1, r.yMin), c1, Vector2.zero);
-                vh.AddTriangle(v, v + 1, v + 2);
-                vh.AddTriangle(v, v + 2, v + 3);
-            }
+            if (quitBox.enabled != quitHot) quitBox.enabled = quitHot;
+            quitLabel.color = quitHot ? QuitRed : S.Dim;
+            Ui.SetText(desc, quitHot ? "Close the game" : Items[sel].desc);
+            foreach (LinkBtn b in linkBtns) b.label.color = b.hit.hover ? S.White : S.Body;
+            classicLabel.color = classicHit.hover ? S.White : S.Dim;
         }
     }
 

@@ -15,25 +15,31 @@ namespace NOWT.LockOverhaul
             /// <summary>The list already holds exactly the launch's targets: launch as it is.</summary>
             AsIs,
             /// <summary>
-            /// The targets are some of the selected ones: for the launch frame the list holds only them, then the
-            /// whole selection is put back unchanged, so the other locks stay for the next missiles.
+            /// For the launch frame the list holds only the launch's targets, then the whole selection is put back
+            /// unchanged, so the other locks stay for the next missiles.
             /// </summary>
             Temporary,
-            /// <summary>A target isn't selected (a heat lock found by the nose): the targets become the selection.</summary>
+            /// <summary>
+            /// A target isn't selected (a heat lock found by the nose) and "Select Target On Fire" is on: the targets
+            /// become the selection.
+            /// </summary>
             Replace,
         }
 
-        /// <summary>How to change the selection so one press launches at exactly <paramref name="targets"/>.</summary>
-        public static Send HowToSend<T>(IList<T> selection, IList<T> targets) where T : class
+        /// <summary>
+        /// How to change the selection so one press launches at exactly <paramref name="targets"/>. With
+        /// <paramref name="selectOnFire"/>, targets that weren't selected become the selection.
+        /// </summary>
+        public static Send HowToSend<T>(IList<T> selection, IList<T> targets, bool selectOnFire) where T : class
         {
-            foreach (T t in targets) if (!selection.Contains(t)) return Send.Replace;
+            foreach (T t in targets) if (!selection.Contains(t)) return selectOnFire ? Send.Replace : Send.Temporary;
             if (selection.Count != targets.Count) return Send.Temporary;
             foreach (T s in selection) if (!targets.Contains(s)) return Send.Temporary;
             return Send.AsIs;
         }
 
-        public static Send HowToSend<T>(IList<T> selection, T target) where T : class =>
-            HowToSend(selection, new[] { target });
+        public static Send HowToSend<T>(IList<T> selection, T target, bool selectOnFire) where T : class =>
+            HowToSend(selection, new[] { target }, selectOnFire);
 
         /// <summary>
         /// The targets one press of Fire launches at. With <paramref name="salvo"/>, every finished lock, in the

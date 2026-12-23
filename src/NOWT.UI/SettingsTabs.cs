@@ -229,10 +229,7 @@ namespace NOWT.UI
             Action after = HudAfter;
             float aspect = Screen.height > 0 ? (float)Screen.width / Screen.height : 16f / 9f;
 
-            AddGroup(list, "NOWT HUD Layout", "Size and width of the NOWT HUD on any screen shape",
-                NowtSlider(NowtCfg.Core, "2. HUD Layout", "HUD Scale", HudLayoutMath.MinHudScale, HudLayoutMath.MaxHudScale, 0.05f, 2, "x", "HUD scale", "Size of the NOWT HUD. 1 = as designed."),
-                NowtToggle(NowtCfg.Core, "2. HUD Layout", "Limit HUD Width", "Limit HUD width", "Ultrawide: keep the HUD in a centred area instead of spreading to the screen edges."),
-                NowtSlider(NowtCfg.Core, "2. HUD Layout", "Max HUD Aspect", HudLayoutMath.RefAspect, 4f, 0.05f, 2, ":1", "Max HUD width", "Widest HUD shape when the width is limited: 1.78 = 16:9, 2.39 = 21:9, 3.56 = 32:9."));
+            // NOWT HUD Layout is on the Mods tab
 
             float hudT = R("HUDTextSizeSlider", 20, 60, out float hudT1);
             float hmdT = R("HMDTextSizeSlider", 20, 60, out float hmdT1);

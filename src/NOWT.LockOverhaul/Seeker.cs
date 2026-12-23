@@ -366,15 +366,15 @@ namespace NOWT.LockOverhaul
         }
 
         /// <summary>
-        /// Makes the given locked units the targets of this press (one, or every lock for a salvo). If they are some
-        /// of the selected targets, the list holds only them for the launch frame and the full selection comes back
-        /// in LateUpdate, so the other locks stay selected for the next missiles. A heat lock on an unselected
-        /// target makes the locked units the selection.
+        /// Makes the given locked units the targets of this press (one, or every lock for a salvo). The list holds
+        /// only them for the launch frame and your full selection comes back in LateUpdate, so the other locks stay
+        /// selected for the next missiles. With "Select Target On Fire", a heat lock on an unselected target makes the
+        /// locked units the selection instead.
         /// </summary>
         private static void SendTargets(CombatHUD hud, Aircraft ac, List<Unit> targets)
         {
             List<Unit> list = ac.weaponManager.GetTargetList();
-            switch (MultiLock.HowToSend(list, targets))
+            switch (MultiLock.HowToSend(list, targets, Plugin.Cfg.SelectOnFire.Value))
             {
                 case MultiLock.Send.AsIs:
                     return;
