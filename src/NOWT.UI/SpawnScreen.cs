@@ -927,7 +927,7 @@ namespace NOWT.UI
                 foreach (Objective o in active)
                     if (o is IObjectiveWithPosition && o.SavedObjective != null && !o.SavedObjective.Hidden && o.FactionHQ == hq && !seenObjectives.Contains(o))
                         seenObjectives.Add(o);
-            seenObjectives.RemoveAll(o => o == null);
+            seenObjectives.RemoveAll(o => o == null || o.FactionHQ != hq); // gone, or from the side you left
             posCache.Clear();
             try { MissionPosition.GetAllPositionsResults(hq, Datum.originPosition.ToGlobalPosition(), false, posCache); }
             catch { posCache.Clear(); }

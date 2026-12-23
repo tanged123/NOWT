@@ -138,7 +138,7 @@ namespace NOWT.UI
         {
             LeaderboardMenu m = Menu;
             bool open = m != null && LeaderboardMenu.IsOpen() && FactionScreen.Mode == MenuMode.Leaderboard;
-            bool show = open && !MainMenuWorld.InWorld && !MainMenuWorld.WantsCurtain
+            bool show = open && Plugin.AllowedHere() && !MainMenuWorld.InWorld && !MainMenuWorld.WantsCurtain
                 && FactionScreen.GameCanvasOn() && !m.SettingsMenuOpen;
             if (!show)
             {

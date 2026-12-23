@@ -79,7 +79,7 @@ namespace NOWT.UI
         {
             // only when the game would show its own picker: the main menu's 3D world runs a mission with the picker
             // open behind it, its menu canvas switched off
-            bool show = menu != null && LeaderboardMenu.IsOpen() && Mode == MenuMode.Join
+            bool show = Plugin.AllowedHere() && menu != null && LeaderboardMenu.IsOpen() && Mode == MenuMode.Join
                 && !MainMenuWorld.InWorld && !MainMenuWorld.WantsCurtain && GameCanvasOn()
                 && !menu.SettingsMenuOpen && !QuitConfirmOpen();
             if (!show)
