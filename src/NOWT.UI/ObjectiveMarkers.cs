@@ -23,8 +23,6 @@ namespace NOWT.UI
         internal struct Data
         {
             public Vector3 Screen; // screen pixels
-            public Vector3 Global; // world position (GlobalPosition), for the minimap
-            public bool HasGlobal;
             public string Verb, Target, Dist;
             public bool Mission;
             public int Frame;
@@ -47,6 +45,7 @@ namespace NOWT.UI
         private readonly Transform parent;
         private readonly List<Marker> pool = new List<Marker>();
         private readonly List<object> dead = new List<object>();
+        private readonly List<KeyValuePair<object, Data>> refreshed = new List<KeyValuePair<object, Data>>();
 
         public ObjectiveMarkers(Transform parent)
         {
@@ -82,8 +81,24 @@ namespace NOWT.UI
             int frame = Time.frameCount;
             dead.Clear();
             foreach (var kv in Live)
-                if (frame - kv.Value.Frame > 2 || kv.Key is UnityEngine.Object o && o == null) dead.Add(kv.Key);
+            {
+                if (kv.Key is UnityEngine.Object o && o == null) { dead.Add(kv.Key); continue; }
+                if (frame - kv.Value.Frame <= 2) continue;
+                // An objective overlay the game still shows keeps its marker: optimisation mods (NO_Optimisation's
+                // "Objective HUD Update Rate") run the full UpdateOverlay only a few times a second and just move
+                // the pointer in between. Follow the pointer; drop the marker once the game hides the overlay.
+                if (kv.Key is ObjectiveOverlay ov && ObjectiveOverlayPatch.Shown(ov, out Vector3 screen))
+                {
+                    Data d = kv.Value;
+                    d.Screen = screen;
+                    refreshed.Add(new KeyValuePair<object, Data>(ov, d));
+                    continue;
+                }
+                dead.Add(kv.Key);
+            }
             foreach (object k in dead) Live.Remove(k);
+            foreach (var kv in refreshed) Live[kv.Key] = kv.Value;
+            refreshed.Clear();
 
             // H: markers off (the minimap still shows objectives); or the game draws its own (vanilla look).
             if (!Plugin.Cfg.ShowObjectiveMarkers.Value || !Plugin.Cfg.RestyleObjectiveMarkers.Value)
@@ -167,6 +182,18 @@ namespace NOWT.UI
         private static readonly AccessTools.FieldRef<ObjectiveOverlay, Image> SizeRef = AccessTools.FieldRefAccess<ObjectiveOverlay, Image>("sizeIndicator");
         private static readonly AccessTools.FieldRef<ObjectiveOverlay, TextMeshProUGUI> InfoRef = AccessTools.FieldRefAccess<ObjectiveOverlay, TextMeshProUGUI>("objectiveInfo");
 
+        private static readonly AccessTools.FieldRef<ObjectiveOverlay, bool> HiddenRef = AccessTools.FieldRefAccess<ObjectiveOverlay, bool>("hidden");
+
+        /// <summary>False once the game has hidden the overlay (HideOverlay); else where its pointer sits on screen.</summary>
+        internal static bool Shown(ObjectiveOverlay o, out Vector3 screen)
+        {
+            screen = default;
+            Image pointer = PointerRef(o);
+            if (pointer == null || HiddenRef(o)) return false;
+            screen = pointer.transform.position;
+            return true;
+        }
+
         private static void Postfix(ObjectiveOverlay __instance, MissionPosition.PositionResult result)
         {
             bool ours = HudRoot.Visible && Plugin.Cfg.NewHud.Value;
@@ -183,8 +210,6 @@ namespace NOWT.UI
                 ObjectiveMarkers.Live[__instance] = new ObjectiveMarkers.Data
                 {
                     Screen = pointer.transform.position,
-                    Global = result.Position.AsVector3(),
-                    HasGlobal = true,
                     Verb = verb, Target = target, Mission = mission,
                     Dist = UnitConverter.DistanceReading(result.Distance),
                     Frame = Time.frameCount,

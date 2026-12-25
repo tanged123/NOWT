@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using HarmonyLib;
+using NuclearOption.SavedMission;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -258,7 +259,7 @@ namespace NOWT.UI
 
             Units(ac, me, mpp, hdg);
             Airbases(me, mpp, hdg);
-            Objectives(me, mpp, hdg);
+            Objectives(ac, me, mpp, hdg);
             if (Plugin.Cfg.MinimapMissiles.Value) missiles.Update(ac, me, mpp, hdg);
             else missiles.Hide();
         }
@@ -481,14 +482,41 @@ namespace NOWT.UI
             return false;
         }
 
-        private void Objectives(Vector3 me, float mpp, float hdg)
+        /// <summary>
+        /// Mission objectives for the map, read from the mission itself a few times a second. Not from the
+        /// game's HUD objective overlays: those stop in the cockpit (the 3D HUD glass draws objectives there),
+        /// and optimisation mods (NO_Optimisation's "Objective HUD Update Rate", 2/s by default) run the full
+        /// overlay update only now and then, which made map objectives blink in and out.
+        /// </summary>
+        private readonly List<MissionPosition.PositionResult> objectiveCache = new List<MissionPosition.PositionResult>();
+        private readonly List<MissionPosition.PositionResult> objectiveScratch = new List<MissionPosition.PositionResult>();
+        private float nextObjectiveRead;
+        private const float ObjectiveReadInterval = 0.25f;
+
+        private void ReadObjectives(Aircraft ac)
         {
+            if (Time.unscaledTime < nextObjectiveRead) return;
+            nextObjectiveRead = Time.unscaledTime + ObjectiveReadInterval;
+            objectiveCache.Clear();
+            if (ac == null || ac.NetworkHQ == null || MissionManager.Runner == null) return;
+            MissionPosition.GetAllPositionsResults(ac, includeHidden: false, objectiveScratch);
+            objectiveScratch.Sort((a, b) => a.Distance.CompareTo(b.Distance));
+            for (int i = 0; i < objectiveScratch.Count && i < objectives.Count; i++) objectiveCache.Add(objectiveScratch[i]);
+        }
+
+        private void Objectives(Aircraft ac, Vector3 me, float mpp, float hdg)
+        {
+            ReadObjectives(ac);
             int used = 0;
-            foreach (ObjectiveMarkers.Data d in ObjectiveMarkers.Live.Values)
+            foreach (MissionPosition.PositionResult r in objectiveCache)
             {
                 if (used >= objectives.Count) break;
-                if (!d.HasGlobal || Time.frameCount - d.Frame > 2) continue;
-                Vector2 p = ToMap(d.Global, me, mpp, hdg);
+                Vector3 global = r.Position.AsVector3();
+                string name = r.Objective != null ? r.Objective.SavedObjective.DisplayName : "Waypoint";
+                ObjectiveType? type = r.Objective != null ? r.Objective.SavedObjective.ObjectiveTypeEnum : (ObjectiveType?)null;
+                ObjectiveMarkers.Split(name, type, out string verb, out string target, out _);
+                string dist = UnitConverter.DistanceReading(Vector3.Distance(global, me));
+                Vector2 p = ToMap(global, me, mpp, hdg);
                 if (!Inside(p, 0f))
                 {
                     // Off the map: pin to the edge, toward it.
@@ -497,7 +525,7 @@ namespace NOWT.UI
                 ObjView o = objectives[used++];
                 if (!o.Rt.gameObject.activeSelf) o.Rt.gameObject.SetActive(true);
                 o.Rt.anchoredPosition = p;
-                string text = (d.Target.Length > 0 ? d.Target : d.Verb) + (d.Dist.Length > 0 ? " · " + d.Dist : "");
+                string text = (target.Length > 0 ? target : verb) + " · " + dist;
                 Ui.SetText(o.Label, text.ToUpperInvariant());
                 float w = Mathf.Min(o.Label.preferredWidth + 4f, 150f);
                 bool left = p.x > MapW - w - 20f; // label on the left when near the right edge
