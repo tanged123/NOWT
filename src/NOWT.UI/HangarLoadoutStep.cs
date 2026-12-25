@@ -22,7 +22,11 @@ namespace NOWT.UI
         private const float HpW = 420f, S2RightX = Pad + HpW + Gap, InGap = 24f;
         private const float TypeW = 260f, TypeRowH = 60f, WListX = S2RightX + TypeW + InGap, WListW = 540f;
         private const float QtyW = 68f, ValueW = 124f, ColGap = 16f, HeadRowH = 40f;
-        private const float DispW = 720f, DispH = 800f; // a fixed window, top right of the screen (360x400 on the board)
+        private const float DispW = 720f; // the weapon display, top right of the screen
+        /// <summary>0 at 16:9, 1 on a 21:9 screen or wider.</summary>
+        private static float WideShare => Mathf.Clamp01(ExtraW / 1000f);
+        // lower at 16:9: the description goes under it, and the aircraft under that
+        private static float DispH => Mathf.Lerp(540f, 800f, WideShare);
         private static float DispX => W - Pad - DispW;
         private const float OptH = 52f, GroupH = 40f, StripH = 148f;
         private const float CardH = 92f, CardGap = 8f, CardStripH = 34f, CardCutX = 52f;
@@ -132,6 +136,7 @@ namespace NOWT.UI
             BuildCargo(p);
             BuildDisplay(p, 1, DispX, BodyY, DispW, DispH);
             BuildStrip(displays[1]);
+            BuildWeaponText(p);
 
             toAircraftBtn = MakeBtn(p, "ToAircraft", Pad, FootY, BtnH, "‹ AIRCRAFT", false, () => GoTo(0), shape: Shape.Back);
             loadoutLine = S.Label(p, "Summary", Fc.Wide, 20, S.Dim, 560, FootY, W - 1120, BtnH, 0.14f, TextAlignmentOptions.Center);
@@ -279,6 +284,7 @@ namespace NOWT.UI
             DrawCargo(); // over the type menu and the list while it is open
             SetDisplaySize(1, DispW, DispH);
             previewInset = DrawStrip() ? StripH : 0f;
+            ShowWeaponText(previewHover);
 
             // after a weapon or livery change, film the hangar aircraft again once it carries the new loadout
             string s2 = sig.ToString();

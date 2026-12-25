@@ -84,10 +84,10 @@ namespace NOWT.UI
                     left = Pad + S1LeftW + ViewGap;
                     Add(left, BodyY, side, InfoY);
                     break;
-                case 1: // between the weapon list and the weapon display, or under the display
+                case 1: // between the weapon list and the weapon display, or under the display and the description
                     left = WListX + WListW + ViewGap;
                     Add(left, BodyY, DispX - ViewGap, BodyY + BodyH);
-                    Add(left, BodyY + DispH + ViewGap, side, BodyY + BodyH);
+                    Add(left, DescY + DescMax + ViewGap, side, BodyY + BodyH);
                     break;
                 default: // above the check list, or between it and the left column
                     left = Pad + S3LeftW + ViewGap;
