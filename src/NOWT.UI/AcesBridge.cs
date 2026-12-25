@@ -24,6 +24,8 @@ namespace NOWT.UI
         private static PropertyInfo statsCurrent, rivalsAll, userFolder, musicFolder;
         private static FieldInfo medals, handmade, failedFiles, skipMission, presetNotes;
         private static MethodInfo resetRecord, mmss, markingFor, inRotation, setInRotation, reload, thumb, forget, rivalEmblem, matching, apply, airframe;
+        private static MethodInfo callNow, endAll; // the test range's; the Aces screen works without them
+        private static PropertyInfo hasActive;
 
         private static void Look()
         {
@@ -66,6 +68,10 @@ namespace NOWT.UI
             presetNotes = AccessTools.Field(settings, "PresetNotes");
             matching = AccessTools.Method(settings, "Matching");
             apply = AccessTools.Method(settings, "Apply", new[] { preset });
+            Type encounters = T("Encounters");
+            callNow = encounters == null ? null : AccessTools.Method(encounters, "DebugSpawnNow", new[] { def });
+            endAll = encounters == null ? null : AccessTools.Method(encounters, "EndAll", new[] { typeof(bool) });
+            hasActive = encounters == null ? null : AccessTools.Property(encounters, "HasActive");
             var all = new Dictionary<string, MemberInfo>
             {
                 { "Stats.Current", statsCurrent }, { "Stats.Medals", medals }, { "Stats.ResetAll", resetRecord }, { "Stats.Mmss", mmss },
@@ -189,6 +195,18 @@ namespace NOWT.UI
             get => (bool)skipMission.GetValue(null);
             set => skipMission.SetValue(null, value);
         }
+
+        /// <summary>Squadrons can be called in and sent away on demand.</summary>
+        public static bool CanCall => Ready && callNow != null && endAll != null && hasActive != null;
+
+        /// <summary>A called or rolled squadron still has an ace flying.</summary>
+        public static bool AcesFlying => CanCall && (bool)hasActive.GetValue(null, null);
+
+        /// <summary>Launches a squadron at you now, a random one for null. Returns what NO Aces High says about it.</summary>
+        public static string Call(object def) => callNow.Invoke(null, new[] { def }) as string ?? "";
+
+        /// <summary>Takes every ace out of the sky.</summary>
+        public static void EndCalls() { if (AcesFlying) endAll.Invoke(null, new object[] { true }); }
     }
 
     /// <summary>

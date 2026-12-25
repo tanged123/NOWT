@@ -136,6 +136,17 @@ In `nowt.core.cfg` (or the NOWT settings page, "HUD Layout"):
 | Limit HUD Width | On ultrawide screens, keep the HUD in a centred area so the corner panels stay near the centre of view. |
 | Max HUD Aspect | Widest shape of that area: 1.78 = 16:9, 2.39 = 21:9, 3.56 = 32:9. |
 
+## Test range
+
+In the single-player mission **Modpack Test Range** (from the modpack), the pause menu has a **TEST RANGE** entry:
+
+- **Dogfight**: pick an aircraft, one to four of them, and how good their pilots are. They come at you head-on from 12 km.
+- **Aces**: call in a NO Aces High squadron, one you pick or a random one. In this mission aces come only when called.
+- **Targets**: turn respawning off, let every target shoot back, put damaged targets back, or end all fights.
+
+Destroyed targets return after 30 seconds. Areas far behind you are cleared away and return when you do, so the whole
+range never runs at once. No other mission is affected.
+
 ## Other mods
 
 NOWT works alongside these mods. Each integration can be turned off under **3. Mod Compatibility** in `nowt.core.cfg`.

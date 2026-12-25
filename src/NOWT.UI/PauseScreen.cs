@@ -142,7 +142,7 @@ namespace NOWT.UI
             LeaderboardMenu m = Menu;
             bool open = m != null && LeaderboardMenu.IsOpen() && FactionScreen.Mode == MenuMode.Leaderboard;
             bool show = open && Plugin.AllowedHere() && !MainMenuWorld.InWorld && !MainMenuWorld.WantsCurtain
-                && FactionScreen.GameCanvasOn() && !m.SettingsMenuOpen;
+                && FactionScreen.GameCanvasOn() && !m.SettingsMenuOpen && !TestRangeScreen.IsOpen;
             if (!show)
             {
                 if (root != null && root.activeSelf)
@@ -159,7 +159,7 @@ namespace NOWT.UI
                 }
                 if (!open) wasOpen = false;
                 // under NOWT's settings screen the game's menu stays invisible: nothing covers it there
-                LeaderboardVeil.Want(LeaderboardVeil.Pause, open && m.SettingsMenuOpen && SettingsScreen.IsOpen ? m : null);
+                LeaderboardVeil.Want(LeaderboardVeil.Pause, open && (m.SettingsMenuOpen && SettingsScreen.IsOpen || TestRangeScreen.IsOpen) ? m : null);
                 return;
             }
             wasOpen = true;
@@ -256,6 +256,7 @@ namespace NOWT.UI
             Neon n = Neon.Add(listBox, false, true);
             n.SetFill(S.BoxBg);
 
+            AddItem(() => "TEST RANGE", "Dogfights, aces and targets", () => TestRange.Active, TestRangeScreen.Open);
             AddItem(() => "SETTINGS", "Graphics, audio, controls and mods", () => true, () => PressField("settingsButton"));
             AddItem(() => "HIDE UI", "Clear the screen for screenshots", () => On(F<GameObject>("hideUIParent")), () => PressField("hideUIButton"));
             AddItem(() =>
@@ -428,7 +429,7 @@ namespace NOWT.UI
                 selected = null;
             }
             foreach (Item it in items) if (it.bg.gameObject.activeSelf && it.hit.hover) selected = it;
-            if (selected == null) selected = items[0];
+            if (selected == null) selected = items.Find(i => i.shown());
             foreach (Item it in items)
             {
                 if (!it.bg.gameObject.activeSelf) continue;

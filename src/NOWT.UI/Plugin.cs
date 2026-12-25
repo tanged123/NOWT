@@ -48,6 +48,7 @@ namespace NOWT.UI
                 Cfg.ObjectiveMarkersKey, Cfg.MinimapZoomKey, Cfg.NewHud, Cfg.HudMinimapV2);
 
             Hooks.OnUpdate(Name, 0, HotkeysTick);
+            Hooks.OnUpdate("Test range", 10, TestRange.Tick);
             Hooks.OnUpdate("Chase-view weapon sights", 5, ChaseFlatWeapons.Tick); // flat sight outside the cockpit, 3D one inside
             Hooks.OnLateUpdate("HUD after-camera flush", 0, AfterCamera.Flush); // game HUD passes held back until the camera has moved
             Hooks.OnLateUpdate("HUD around the big map", 94, MapHud.LateUpdate); // before the feeds: they follow its column
@@ -57,6 +58,7 @@ namespace NOWT.UI
             Hooks.OnLateUpdate("Hangar screen", 115, HangarScreen.LateUpdate);
             Hooks.OnLateUpdate("Faction screen", 116, FactionScreen.LateUpdate);
             Hooks.OnLateUpdate("Pause menu", 117, PauseScreen.LateUpdate);
+            Hooks.OnLateUpdate("Test range screen", 118, TestRangeScreen.LateUpdate); // over the pause menu
             Hooks.OnLateUpdate("Main menu world", 120, MainMenuWorld.LateUpdate); // after the game's camera: it places the view
             Hooks.OnGUI("Main menu world", 0, MainMenuWorld.OnGUI); // plain fallback list only
             Hooks.OnLateUpdate("Main menu screen", 122, MainMenuScreen.LateUpdate);

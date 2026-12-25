@@ -1,0 +1,83 @@
+using System;
+
+namespace NOWT
+{
+    /// <summary>
+    /// The rules of the Modpack Test Range mission (game-free, unit tested): which area a unit belongs to, when an area
+    /// is cleared away and brought back, and when a destroyed target returns. The mission file gives every unit a name
+    /// like "TR_land_15_MBT": the prefix, the area, then anything.
+    /// </summary>
+    internal static class RangePlan
+    {
+        public const string MissionName = "Modpack Test Range";
+        public const string HomeArea = "home"; // the carriers you start from: never cleared away
+        public const string LiveArea = "live"; // the site meant to shoot back: keeps its ammunition
+        public const float RespawnSeconds = 30f;
+
+        private const string Prefix = "TR_";
+
+        /// <summary>The area in a unit's name, or null when the unit isn't one of the range's.</summary>
+        public static string AreaOf(string uniqueName)
+        {
+            if (uniqueName == null || !uniqueName.StartsWith(Prefix, StringComparison.Ordinal)) return null;
+            int end = uniqueName.IndexOf('_', Prefix.Length);
+            return end > Prefix.Length ? uniqueName.Substring(Prefix.Length, end - Prefix.Length) : null;
+        }
+
+        /// <summary>
+        /// Where dogfight opponent number i of n flies in from, sideways of the line to you (m): spread evenly about it.
+        /// </summary>
+        public static float SideOffset(int i, int n, float spacing) => (i - (n - 1) * 0.5f) * spacing;
+    }
+
+    /// <summary>
+    /// One target area, there only while somebody is near enough to use it, so the whole range never runs at once.
+    /// </summary>
+    internal sealed class RangeArea
+    {
+        public enum Change { None, Clear, Return }
+
+        public const float ReturnWithin = 18000f; // m; the mission's own triggers are at 14 to 18 km
+        public const float ClearBeyond = 30000f;
+        public const float ClearAfter = 20f;      // s beyond it, so flying along the edge doesn't switch it back and forth
+
+        private float farSince = -1f;
+
+        public bool Cleared { get; private set; }
+
+        /// <summary>What to do now. distance is yours to the area's middle (m), null while you aren't flying (nothing changes).</summary>
+        public Change Step(float? distance, float now)
+        {
+            if (!(distance is float d)) { farSince = -1f; return Change.None; }
+            if (Cleared)
+            {
+                if (d > ReturnWithin) return Change.None;
+                Cleared = false;
+                return Change.Return;
+            }
+            if (d <= ClearBeyond) { farSince = -1f; return Change.None; }
+            if (farSince < 0f) farSince = now;
+            if (now - farSince < ClearAfter) return Change.None;
+            farSince = -1f;
+            Cleared = true;
+            return Change.Clear;
+        }
+    }
+
+    /// <summary>When one destroyed target comes back.</summary>
+    internal sealed class RangeRespawn
+    {
+        private float deadSince = -1f;
+        private bool atOnce;
+
+        /// <summary>Bring it back without the wait, and even with respawning off (reset, or its area returns).</summary>
+        public void AtOnce() => atOnce = true;
+
+        public bool Due(bool alive, bool respawning, float now)
+        {
+            if (alive) { deadSince = -1f; atOnce = false; return false; }
+            if (deadSince < 0f) deadSince = now;
+            return atOnce || respawning && now - deadSince >= RangePlan.RespawnSeconds;
+        }
+    }
+}
