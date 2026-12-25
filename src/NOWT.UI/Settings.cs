@@ -50,7 +50,7 @@ namespace NOWT.UI
             HudRestyleAces = cfg.Bind(h, "Restyle NO Aces High", true,
                 "With NO Aces High: its threat gauge and squadron health bars become one block of NOWT's HUD, under the countermeasures at the bottom right, its squadron destroyed card follows the HUD's style, and its radio lines join NOWT's game messages (with \"Game Messages\" on). Off: they keep NO Aces High's look and the spots set in its config.");
             HudRestyleOverwatch = cfg.Bind(h, "Restyle Overwatch", true,
-                "With Overwatch (the radio mod): its captions and read-back prompts join NOWT's game messages (with \"Game Messages\" on), and its radio panel becomes a block of NOWT's HUD on the left, in chase view too. Off: they keep Overwatch's look and the spots set in its config.");
+                "With Overwatch (the radio mod): its captions and read-back prompts join NOWT's game messages (with \"Game Messages\" on), and its radio panel becomes a block of NOWT's HUD on the left, in chase view too. Its \"Radio services\" box stays hidden: a real problem (no voice recordings, or no microphone once you use push-to-talk) shows in that block instead. Off: they keep Overwatch's look and the spots set in its config.");
             HudCnoTsd = cfg.Bind(h, "CNO-EVIL TSD", true,
                 "With CNO-EVIL on and its cockpit screens set to PortalMFD: its tactical display (TSD) shows in the missile radar's place, with its own tracks and threat data. It follows the range of a cockpit screen showing the TSD.");
             HudHideKaceyRwr = cfg.Bind(h, "Hide KaceyTronic RWR Display", true,

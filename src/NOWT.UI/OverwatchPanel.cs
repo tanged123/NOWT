@@ -34,7 +34,9 @@ namespace NOWT.UI
     /// • the channel you are tuned to and its signal; on the right TX, RX or STBY (inverse while anyone transmits);
     /// • who is talking, and on the right the bearing of a radar warning, or the channel they are on;
     /// • the four channels with what you hear of each (SEL, MON, RX, PRI, OFF): yours underlined, receiving inverse;
-    /// • the relay or tower you are talking through, and under it what Overwatch last wants from you, when there is any.
+    /// • the relay or tower you are talking through, or what is wrong with the radio (no microphone, say);
+    /// • under it what Overwatch last wants from you, and the counter-battery search, when there is any.
+    /// <see cref="OverwatchNotices"/> brings the parts Overwatch would draw as boxes of its own.
     /// The readings and their wording are Overwatch's own (RadioHudCompactView). Follows its "ShowDisplay" setting.
     /// </summary>
     internal class OverwatchPanel
@@ -117,7 +119,11 @@ namespace NOWT.UI
             && !(bool)headset.GetValue(null);
 
         private readonly RectTransform root;
-        private readonly TextMeshProUGUI title, speech, context, link, task_;
+        /// <summary>True while the block is on screen.</summary>
+        internal static bool Showing => shown && Restyling;
+        private static bool shown;
+
+        private readonly TextMeshProUGUI title, speech, context, link, task_, search;
         private readonly HudB.Tag badge;
         private readonly HudB.Tag[] chips = new HudB.Tag[4];
         private readonly Image underline;
@@ -125,7 +131,7 @@ namespace NOWT.UI
 
         public OverwatchPanel(Transform parent)
         {
-            root = HudB.ScreenBox(parent, "OverwatchRadio", X, Y, W, LinkY + 2 * SmallH);
+            root = HudB.ScreenBox(parent, "OverwatchRadio", X, Y, W, LinkY + 3 * SmallH);
             title = Line("Title", Size, 0, TextAlignmentOptions.MidlineLeft);
             badge = new HudB.Tag(root, "Badge", Size, TextAlignmentOptions.Midline);
             HudB.At(badge.Rect, 0, 0, 10, LineH);
@@ -138,8 +144,8 @@ namespace NOWT.UI
             }
             underline = HudB.Fill(root, "Tuned", 0, ChipY + ChipH, 10, 1.5f);
             link = Line("Link", Small, LinkY, TextAlignmentOptions.MidlineLeft);
-            link.alpha = HudB.InkDim.a;
             task_ = Line("Task", Small, LinkY + SmallH, TextAlignmentOptions.MidlineLeft);
+            search = Line("Search", Small, LinkY + 2 * SmallH, TextAlignmentOptions.MidlineLeft);
             root.gameObject.SetActive(false);
         }
 
@@ -159,6 +165,7 @@ namespace NOWT.UI
             {
                 bool show = Restyling && (bool)active.GetValue(null) && ModCompat.Overwatch.Option("RadioChannels", "ShowDisplay", true);
                 if (root.gameObject.activeSelf != show) { root.gameObject.SetActive(show); next = 0f; }
+                shown = show;
                 if (!show || Time.unscaledTime < next) return;
                 next = Time.unscaledTime + Every;
                 Paint();
@@ -166,6 +173,7 @@ namespace NOWT.UI
             catch (Exception e)
             {
                 broken = true;
+                shown = false;
                 root.gameObject.SetActive(false);
                 Plugin.Log.LogWarning($"Overwatch's radio panel goes back to its own look for this session: {(e.InnerException ?? e).Message}");
             }
@@ -188,8 +196,8 @@ namespace NOWT.UI
 
             Ui.SetText(speech, vSpeech.GetValue(view) as string ?? "");
             speech.alpha = busy ? 1f : HudB.InkDim.a;
-            Ui.SetText(context, warning ?? vContext.GetValue(view) as string ?? "");
-            context.alpha = warning != null ? 1f : HudB.InkDim.a;
+            Ui.SetText(context, warning ?? OverwatchNotices.Voice ?? vContext.GetValue(view) as string ?? "");
+            context.alpha = warning != null || OverwatchNotices.Voice != null ? 1f : HudB.InkDim.a;
             float cw = context.text.Length > 0 ? context.GetPreferredValues(context.text).x + Gap : 0f;
             speech.rectTransform.sizeDelta = new Vector2(W - cw, LineH);
 
@@ -204,9 +212,12 @@ namespace NOWT.UI
             }
 
             bool tower = Convert.ToInt32(net) == towerNet && (bool)towerThere.GetValue(null);
-            Ui.SetText(link, tower ? towerGuidance.GetValue(null) as string ?? towerName.GetValue(null) as string ?? ""
-                : reception ? connection.Invoke(null, new[] { net }) as string ?? "" : "");
+            string problem = OverwatchNotices.Problem;
+            link.alpha = problem != null ? 1f : HudB.InkDim.a;
+            Ui.SetText(link, problem ?? (tower ? towerGuidance.GetValue(null) as string ?? towerName.GetValue(null) as string ?? ""
+                : reception ? connection.Invoke(null, new[] { net }) as string ?? "" : ""));
             Ui.SetText(task_, task.GetValue(null) as string ?? "");
+            Ui.SetText(search, OverwatchNotices.CounterBattery ?? "");
         }
     }
 }
