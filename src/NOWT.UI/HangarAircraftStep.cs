@@ -12,7 +12,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// Hangar step 1, Aircraft: on the left the search, the group filter and the roster tiles under their groups'
-    /// headings (AircraftGroups), down to the saved loadouts, which take only the height they need; on the right the flat display, the name,
+    /// headings (AircraftGroups), down to the saved loadouts, which take only the height they need; the aircraft shows on the right, over a strip with the name,
     /// the description (fixed size, scrolls), the figures and Requisition / Purchase / Sell.
     /// </summary>
     internal static partial class HangarScreen
@@ -20,18 +20,20 @@ namespace NOWT.UI
         // the roster keeps its share of the screen, so a wider one gets more tiles in a row
         private static int TileCols => WideLayout.Columns(W * 0.355f, TileW, TileGap, 6);
         private static float S1LeftW => TileCols * TileW + (TileCols - 1) * TileGap + 16f;
-        // the information box fills the rest at 16:9; on an ultrawide screen it stands at the right, narrower and
-        // taller, and the aircraft shows between the two
-        private static float S1RightW => WideLayout.SidePanel(W - 2 * Pad - S1LeftW - Gap, ExtraW, 1360f); // 1360: the three buttons at their longest
-        private static float S1RightX => W - Pad - S1RightW;
+        private static float S1RightX => Pad + S1LeftW + Gap;
+        private static float S1RightW => W - Pad - S1RightX;
         private const float TileW = 177f, TileH = 96f, TileGap = 10f, HeadH = 40f, FilterY = BodyY + 68f + 14f, FilterH = 48f, GridY = FilterY + FilterH + 14f;
         private const float GlowM = 22f, GlowV = 10f; // the roster's clip reaches this far round the tiles so their glow shows (less than a row gap up and down, or the next row peeks in)
-        // the right column stacks up from the bottom of the body; the display takes what's left at the top
-        private const float S1Bottom = BodyY + BodyH;
-        private static float AboutH => 190f + 110f * Mathf.Clamp01(ExtraW / 1000f); // the narrower box needs more lines
-        private static float AboutY => S1Bottom - 226f - AboutH;
-        private static float NameY => AboutY - 88f;
-        private const float StatY = S1Bottom - 202f, BuyY = S1Bottom - 100f;
+        // the information box is a low strip along the bottom, so the aircraft has the height above it: name and
+        // description on the left, figures and buttons on the right
+        private const float S1Bottom = BodyY + BodyH, InfoH = 364f, InfoY = S1Bottom - InfoH;
+        private const float NameY = InfoY + 12f, AboutY = NameY + 80f, AboutH = S1Bottom - 20f - AboutY;
+        private const float StatY = InfoY + 28f, BuyY = S1Bottom - 20f - BtnH;
+        /// <summary>The figures' and buttons' side: five figures wide, and with room for the buttons' full labels on a wider screen.</summary>
+        private static float FiguresW => 1060f + Mathf.Min(ExtraW, 300f);
+        private static bool ShortLabels => FiguresW < 1360f;
+        private static float FiguresX => W - Pad - FiguresW;
+        private static float AboutW => S1RightW - FiguresW - 48f;
 
         private static TMP_InputField search;
         private static string query = "";
@@ -113,29 +115,29 @@ namespace NOWT.UI
             BuildSavedList(p);
 
             // right: name, description, figures, buttons (open above them: the game's own hangar view)
-            RectTransform view = SBox(p, "AboutBox", S1RightX - 16f, NameY - 12f, S1RightW + 32f, S1Bottom - NameY + 12f);
+            RectTransform view = SBox(p, "AboutBox", S1RightX - 16f, InfoY, S1RightW + 32f, InfoH);
             NeonOf(view).SetFill(OverView);
-            acName = S.Label(p, "Name", Fc.Wide, 52, S.White, S1RightX, NameY, S1RightW, 68, 0.06f);
+            acName = S.Label(p, "Name", Fc.Wide, 52, S.White, S1RightX, NameY, AboutW, 68, 0.06f);
             acName.enableAutoSizing = true;
             acName.fontSizeMin = 26f;
             acName.fontSizeMax = 52f;
-            aboutScroll = Scroller(p, "About", S1RightX, AboutY, S1RightW, AboutH, out aboutContent);
-            about = S.Label(aboutContent, "Text", Fc.Text, 28, S.Body, 0, 0, S1RightW - 24, 10, 0f, TextAlignmentOptions.TopLeft);
+            aboutScroll = Scroller(p, "About", S1RightX, AboutY, AboutW, AboutH, out aboutContent);
+            about = S.Label(aboutContent, "Text", Fc.Text, 28, S.Body, 0, 0, AboutW - 24, 10, 0f, TextAlignmentOptions.TopLeft);
             about.enableWordWrapping = true;
             about.lineSpacing = -8f;
 
             string[] labels = { "VALUE", "PAYLOAD", "P/W", "RCS", "OWNED" };
             for (int i = 0; i < 5; i++)
             {
-                var l = Lbl(p, labels[i], S1RightX + i * 206, StatY, 196);
+                var l = Lbl(p, labels[i], FiguresX + i * 206, StatY, 196);
                 if (i == 2) pwLabel = l;
-                statVals[i] = Cut(p, "Stat" + i, Fc.TextMedium, 30, S.White, S1RightX + i * 206, StatY + 26f, 196, 48);
+                statVals[i] = Cut(p, "Stat" + i, Fc.TextMedium, 30, S.White, FiguresX + i * 206, StatY + 26f, 196, 48);
             }
 
             var inv = (Func<AircraftInventoryMenu>)(() => F<AircraftInventoryMenu>(menu, "aircraftInventoryMenu"));
-            requestBtn = MakeBtn(p, "Requisition", S1RightX, BuyY, BtnH, "REQUISITION", false, () => Press(F<Button>(inv(), "requestButton")));
-            buyBtn = MakeBtn(p, "Purchase", S1RightX, BuyY, BtnH, "PURCHASE", false, () => Press(F<Button>(inv(), "buyButton")));
-            sellBtn = MakeBtn(p, "Sell", S1RightX, BuyY, BtnH, "SELL", false, () => Press(F<Button>(inv(), "sellButton")));
+            requestBtn = MakeBtn(p, "Requisition", FiguresX, BuyY, BtnH, "REQUISITION", false, () => Press(F<Button>(inv(), "requestButton")));
+            buyBtn = MakeBtn(p, "Purchase", FiguresX, BuyY, BtnH, "PURCHASE", false, () => Press(F<Button>(inv(), "buyButton")));
+            sellBtn = MakeBtn(p, "Sell", FiguresX, BuyY, BtnH, "SELL", false, () => Press(F<Button>(inv(), "sellButton")));
 
             // footer
             backBtn = MakeBtn(p, "Back", Pad, FootY, BtnH, "‹ BACK", false, () => menu.ReturnToMap());
@@ -165,9 +167,9 @@ namespace NOWT.UI
             if (about.text != text)
             {
                 about.text = text;
-                float h = Mathf.Ceil(MenuKit.Height(about, text, S1RightW - 24f)) + 4f;
-                about.rectTransform.sizeDelta = new Vector2(S1RightW - 24f, h);
-                aboutContent.sizeDelta = new Vector2(S1RightW, h);
+                float h = Mathf.Ceil(MenuKit.Height(about, text, AboutW - 24f)) + 4f;
+                about.rectTransform.sizeDelta = new Vector2(AboutW - 24f, h);
+                aboutContent.sizeDelta = new Vector2(AboutW, h);
                 aboutScroll.verticalNormalizedPosition = 1f;
             }
 
@@ -186,12 +188,12 @@ namespace NOWT.UI
                 owned = player.OwnedAirframeTypeCount(selected, includeReserved: true);
                 reserved = player.PossessesReservedAirframe(selected);
                 bool rankLow = player.PlayerRank < selected.aircraftParameters.rankRequired;
-                Relabel(requestBtn, rankLow ? $"REQUISITION · RANK {selected.aircraftParameters.rankRequired}" : "REQUISITION");
-                Relabel(buyBtn, "PURCHASE " + UnitConverter.ValueReading(selected.value));
+                Relabel(requestBtn, rankLow ? $"{(ShortLabels ? "NEEDS" : "REQUISITION ·")} RANK {selected.aircraftParameters.rankRequired}" : "REQUISITION");
+                Relabel(buyBtn, (ShortLabels ? "BUY " : "PURCHASE ") + UnitConverter.ValueReading(selected.value));
                 Relabel(sellBtn, reserved ? "RETURN" : owned > 0 ? "SELL +" + UnitConverter.ValueReading(selected.value) : "SELL");
             }
             Ui.SetText(statVals[4], reserved ? "Requisitioned" : owned.ToString());
-            float x = S1RightX;
+            float x = FiguresX;
             foreach (SBtn b in new[] { requestBtn, buyBtn, sellBtn })
             {
                 b.rt.anchoredPosition = new Vector2(x, -BuyY);

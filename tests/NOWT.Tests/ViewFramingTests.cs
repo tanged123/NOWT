@@ -7,10 +7,10 @@ namespace NOWT.Tests
     {
         private static readonly float TanV = (float)Math.Tan(25 * Math.PI / 180); // the hangar camera's 50 degrees
 
-        // the hangar's canvas and its aircraft step, at 16:9 and on 3440x1440: above the information box, and beside it
+        // the hangar's canvas and its aircraft step, at 16:9 and on 3440x1440: right of the roster, above the information strip
         private const float H = 1815f, W169 = 3227f, WWide = 4336f;
-        private static readonly FreeArea[] Step169 = { new FreeArea(1200, 104, 2003, 1067), new FreeArea(1200, 104, -32, 1583) };
-        private static readonly FreeArea[] StepWide = { new FreeArea(1574, 104, 2738, 957), new FreeArea(1574, 104, 1314, 1583) };
+        private static readonly FreeArea[] Step169 = { new FreeArea(1200, 104, 2003, 1219) };
+        private static readonly FreeArea[] StepWide = { new FreeArea(1574, 104, 2738, 1219) };
 
         [Theory]
         [InlineData(16.5f, 10.4f, 5f)] // a fighter
@@ -30,7 +30,7 @@ namespace NOWT.Tests
             ViewFraming.Need(length, width, height, view * 1.4f, 1.75f, out float hw, out float hh);
             Framing f = ViewFraming.Fit(areas, canvasW, H, TanV, hw, hh);
 
-            Assert.InRange(f.scale, 0.75f, 1f); // it fits without shrinking much
+            Assert.InRange(f.scale, 0.85f, 1f); // about as large as the game shows it
             float unit = H / (2f * TanV) * f.scale, cx = (f.x + 1f) / 2f * canvasW, cy = (1f - f.y) / 2f * H;
             Assert.Contains(areas, a => cx - hw * unit >= a.x && cx + hw * unit <= a.x + a.w && cy - hh * unit >= a.y && cy + hh * unit <= a.y + a.h);
         }

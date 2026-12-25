@@ -102,6 +102,7 @@ namespace NOWT.UI
                 Visible = true;
                 FitAspect();
                 HideGameMenu();
+                HideModButtons();
                 Refresh();
                 FrameView();
             }
