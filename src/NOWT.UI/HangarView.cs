@@ -80,10 +80,9 @@ namespace NOWT.UI
             float left, side = W - ViewGap;
             switch (step)
             {
-                case 0: // above the information box, or between it and the roster
+                case 0: // right of the roster, above the information strip
                     left = Pad + S1LeftW + ViewGap;
-                    Add(left, BodyY, side, NameY - 12f);
-                    Add(left, BodyY, S1RightX - 16f - ViewGap, S1Bottom);
+                    Add(left, BodyY, side, InfoY);
                     break;
                 case 1: // between the weapon list and the weapon display, or under the display
                     left = WListX + WListW + ViewGap;
