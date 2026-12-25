@@ -14,6 +14,9 @@ namespace NOWT
         /// <summary>Where the kill feed stays while the radio panel is up, so an ordinary caption or two doesn't move it.</summary>
         public const float KillsUnderRadio = 232f;
 
+        /// <summary>The flight block: left edge of the diagram, right edge of the speed, and its ends without extra readings.</summary>
+        public const float FlightLeft = 60f, FlightRight = 470f, FlightTop = End, FlightBottom = 674f;
+
         private const float Gap = 8f;
 
         /// <summary>Top of the captions. panelBottom: 0 with no radio panel.</summary>
@@ -35,6 +38,16 @@ namespace NOWT
         {
             bool over = bottom > Top && right > X - Gap && left < X + W + Gap && labelBottom > Top - Gap && top < bottom + Gap;
             return over ? X + W + 2f * Gap - left : 0f;
+        }
+
+        /// <summary>
+        /// The same for the flight block under the column: the damage diagram, its readings, the throttle and the speed,
+        /// down to bottom (0 while it isn't showing).
+        /// </summary>
+        public static float ShiftClearFlight(float bottom, float left, float right, float top, float labelBottom)
+        {
+            bool over = bottom > 0f && right > FlightLeft - Gap && left < FlightRight + Gap && labelBottom > FlightTop && top < bottom + Gap;
+            return over ? FlightRight + 2f * Gap - left : 0f;
         }
 
         /// <summary>How many rows fit from there to the end of the column: at least one, at most max.</summary>

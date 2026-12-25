@@ -65,11 +65,12 @@ namespace NOWT.Tests
         {
             var pairs = new List<GlyphMath.Pair>();
             foreach ((float x, float z) in new[] { (0f, 9f), (0f, 3f), (-2f, 0f), (2f, 0f), (-4f, -3f), (4f, -3f), (0f, -8f) })
-                pairs.Add(new GlyphMath.Pair(x, z, 7f * x, 7f * z - 5f));
-            pairs.Add(new GlyphMath.Pair(0f, 0f, 40f, 40f)); // drawn elsewhere
-            Assert.True(GlyphMath.Fit(pairs, out float scale, out float offset, out float error));
+                pairs.Add(new GlyphMath.Pair(x, z, 7f * x - 135f, 7f * z - 5f)); // measured from the right edge, as in the game
+            pairs.Add(new GlyphMath.Pair(0f, 0f, -95f, 40f)); // drawn elsewhere
+            Assert.True(GlyphMath.Fit(pairs, out float scale, out float offsetU, out float offsetV, out float error));
             Assert.Equal(7f, scale, 2);
-            Assert.Equal(-5f, offset, 2);
+            Assert.Equal(-135f, offsetU, 2);
+            Assert.Equal(-5f, offsetV, 2);
             Assert.True(error < 0.1f);
         }
 
@@ -77,10 +78,10 @@ namespace NOWT.Tests
         public void Fit_GivesUp_WithTooLittleToGoOn()
         {
             var pairs = new List<GlyphMath.Pair> { new GlyphMath.Pair(0, 0, 0, 0), new GlyphMath.Pair(1, 1, 1, 1) };
-            Assert.False(GlyphMath.Fit(pairs, out _, out _, out _));
+            Assert.False(GlyphMath.Fit(pairs, out _, out _, out _, out _));
             for (int i = 0; i < 5; i++) pairs.Add(new GlyphMath.Pair(0, 0, i, i));
             pairs.RemoveRange(0, 2);
-            Assert.False(GlyphMath.Fit(pairs, out _, out _, out _)); // all in one place
+            Assert.False(GlyphMath.Fit(pairs, out _, out _, out _, out _)); // all in one place
         }
 
         [Fact]

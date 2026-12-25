@@ -147,7 +147,7 @@ In the single-player mission **Modpack Test Range** (from the modpack), the paus
 - **Targets**: turn respawning off, let every target shoot back, put damaged targets back, or end all fights.
 
 Destroyed targets return after 30 seconds. Areas far behind you are cleared away and return when you do, so the whole
-range never runs at once. No other mission is affected.
+range never runs at once. In flight only the three nearest areas are marked; the map (M) shows them all. No other mission is affected.
 
 ## Other mods
 

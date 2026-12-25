@@ -196,12 +196,12 @@ namespace NOWT.UI
             }
             float size = Mathf.Max(drawn.width, drawn.height);
             string name = aircraft.definition?.name;
-            bool fits = GlyphMath.Fit(byMiddle, out float scale, out float offset, out float miss);
+            bool fits = GlyphMath.Fit(byMiddle, out float scale, out float offsetU, out float offsetV, out float miss);
             // Some mods' parts carry a model that isn't just theirs; their origins may sit better then.
-            if (GlyphMath.Fit(byOrigin, out float scale2, out float offset2, out float miss2) && (!fits || miss2 < miss))
+            if (GlyphMath.Fit(byOrigin, out float scale2, out float offsetU2, out float offsetV2, out float miss2) && (!fits || miss2 < miss))
             {
                 fits = true;
-                scale = scale2; offset = offset2; miss = miss2;
+                scale = scale2; offsetU = offsetU2; offsetV = offsetV2; miss = miss2;
             }
             if (!fits || miss > size * MaxMiss)
             {
@@ -213,7 +213,7 @@ namespace NOWT.UI
             Vector2 Place(Vector3 world)
             {
                 Vector3 p = aircraft.transform.InverseTransformPoint(world);
-                return new Vector2(p.x * scale, p.z * scale + offset);
+                return new Vector2(p.x * scale + offsetU, p.z * scale + offsetV);
             }
 
             pieces.RemoveAll(p => p.Pictures.Count == 0); // the Alkyon's folding fins aren't on its diagram
@@ -243,8 +243,7 @@ namespace NOWT.UI
 
             if (discs.Count + nozzles.Count + pushers.Count > 0)
             {
-                jets = Ui.Rect("NOWT.Jets", background.transform).gameObject.AddComponent<HudB.Lines>();
-                made.Add(jets.gameObject);
+                jets = Child("Jets").AddComponent<HudB.Lines>();
                 jets.raycastTarget = false;
                 jets.Width = 1.5f * Mathf.Max(drawn.width / BoardW, drawn.height / BoardH); // 1.5 on the HUD board
                 Ui.Fill(jets.rectTransform);
@@ -353,8 +352,7 @@ namespace NOWT.UI
                     x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); y0 = Math.Min(y0, y); y1 = Math.Max(y1, y);
                 }
                 if (x1 < 0) throw new InvalidOperationException($"no pixels for {p.Part.name}");
-                p.Layer = Ui.Rect("NOWT." + p.Part.name, background.transform).gameObject.AddComponent<GlyphLayer>();
-                made.Add(p.Layer.gameObject);
+                p.Layer = Child(p.Part.name).AddComponent<GlyphLayer>();
                 p.Layer.raycastTarget = false;
                 p.Layer.material = background.material;
                 Ui.Fill(p.Layer.rectTransform).pivot = background.rectTransform.pivot; // same units as the background's
@@ -365,8 +363,7 @@ namespace NOWT.UI
             // The seam between a wing and the body stays on the body too.
             for (int i = 0; i < whole.Length; i++) if (moves[i] && !restEdge[i]) whole[i] = default;
 
-            still = Ui.Rect("NOWT.Still", background.transform).gameObject.AddComponent<Image>();
-            made.Add(still.gameObject);
+            still = Child("Still").AddComponent<Image>();
             still.raycastTarget = false;
             still.material = background.material;
             still.preserveAspect = background.preserveAspect;
@@ -376,6 +373,15 @@ namespace NOWT.UI
             made.Add(s);
             still.sprite = s;
             background.enabled = false; // the game keeps setting its colour; its children still draw
+        }
+
+        /// <summary>Something of ours on the diagram, on the layer its camera draws.</summary>
+        private GameObject Child(string name)
+        {
+            GameObject go = Ui.Rect("NOWT." + name, background.transform).gameObject;
+            go.layer = background.gameObject.layer;
+            made.Add(go);
+            return go;
         }
 
         private Texture2D Picture(Color32[] pixels, int w, int h)

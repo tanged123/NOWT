@@ -120,7 +120,7 @@ namespace NOWT.UI
             Join(encounter);
         }
 
-        /// <summary>A squadron is in the air: have its recordings, and the shared ones, loaded.</summary>
+        /// <summary>A squadron is in the air: have the recordings it can use loaded.</summary>
         internal static void Join(object encounter)
         {
             object now = entryEncounter == null ? current.GetValue(null) : encounter;
@@ -128,10 +128,10 @@ namespace NOWT.UI
             encounters.Add(encounter);
             string squadron = squadronName.GetValue(encounter) as string;
             int before = ready.Count;
-            foreach (VoicePack.Line line in pack.Lines)
+            IEnumerable<string> pilots = ((IEnumerable)members.GetValue(encounter)).Cast<object>().Select(p => pilotName.GetValue(p) as string);
+            foreach (VoicePack.Line line in pack.Needed(squadron, pilots))
             {
-                bool its = string.Equals(line.Squadron, squadron, StringComparison.OrdinalIgnoreCase);
-                if ((!its && line.Squadron != VoicePack.Shared) || ready.ContainsKey(line)) continue;
+                if (ready.ContainsKey(line)) continue;
                 object track = Activator.CreateInstance(trackType), entry = Activator.CreateInstance(entryType);
                 trackPath.SetValue(track, Path.Combine(folder, line.File));
                 entryTrack.SetValue(entry, track);

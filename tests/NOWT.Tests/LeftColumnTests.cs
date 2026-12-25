@@ -50,6 +50,23 @@ namespace NOWT.Tests
             Assert.Equal(0f, LeftColumn.ShiftClear(172f, 250f + shift, 520f + shift, 34f, 52f)); // and stays there
         }
 
+        [Fact]
+        public void MarkerLabelAcrossTheDiagram_StartsPastTheSpeed()
+        {
+            // "Bombing range: buildings, armour, guns 17km" from the screen's edge, as in play
+            float shift = LeftColumn.ShiftClearFlight(674f, -120f, 270f, 545f, 565f);
+            Assert.True(-120f + shift > LeftColumn.FlightRight);
+            Assert.Equal(0f, LeftColumn.ShiftClearFlight(674f, -120f + shift, 270f + shift, 545f, 565f));
+        }
+
+        [Theory]
+        [InlineData(674f, 100f, 760f)] // under it
+        [InlineData(674f, 100f, 380f)] // over it
+        [InlineData(674f, 900f, 545f)] // to the right of it
+        [InlineData(0f, 100f, 545f)]   // the flight HUD is hidden
+        public void MarkerLabelClearOfTheFlightBlock_StaysPut(float bottom, float left, float top) =>
+            Assert.Equal(0f, LeftColumn.ShiftClearFlight(bottom, left, left + 200f, top, top + 18f));
+
         [Theory]
         [InlineData(172f, 600f, 34f)]  // to the right of it
         [InlineData(172f, 100f, 300f)] // under it
