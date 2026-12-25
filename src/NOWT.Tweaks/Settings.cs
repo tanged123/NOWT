@@ -18,6 +18,9 @@ namespace NOWT.Tweaks
         public ConfigEntry<bool> CockpitInertia, InertiaWithTrackIR, ChaseInertia;
         public ConfigEntry<float> CockpitRollLag, CockpitPitchLag, CockpitYawLag, CockpitLagTime, CockpitMaxLagAngle;
         public ConfigEntry<float> ChaseRollSway, ChaseMaxSwayAngle, ChaseDriftPerG, ChaseMaxDrift, ChaseInertiaTime;
+        public ConfigEntry<float> BattleMultiplier;
+        public ConfigEntry<int> BattleMostPerSide, BattleMinFps;
+        public ConfigEntry<string> BattleSkipMissions;
 
         public Settings(ConfigFile cfg)
         {
@@ -94,6 +97,18 @@ namespace NOWT.Tweaks
                 new ConfigDescription("The camera never drifts more than this percent of its distance on any axis.", new AcceptableValueRange<float>(0f, 40f)));
             ChaseInertiaTime = cfg.Bind(i, "Chase Inertia Time", 0.25f,
                 new ConfigDescription("Seconds the chase camera's sway and drift take to follow and to settle.", new AcceptableValueRange<float>(0.05f, 1.5f)));
+
+            const string b = "5. Battle Size";
+            BattleMultiplier = cfg.Bind(b, "AI Aircraft Multiplier", 3f,
+                new ConfigDescription("Bigger air battles: each side may have this many times the AI aircraft the mission allows in the air (Escalation allows 4 a side). " +
+                    "1 = the mission's own number. More aircraft cost frame rate. In multiplayer only the host's setting counts.", new AcceptableValueRange<float>(1f, 10f)));
+            BattleMostPerSide = cfg.Bind(b, "Most AI Aircraft Per Side", 16,
+                new ConfigDescription("The multiplier never goes past this many AI aircraft a side. A mission that allows more by itself keeps its own number.", new AcceptableValueRange<int>(1, 64)));
+            BattleMinFps = cfg.Bind(b, "Minimum Frame Rate", 50,
+                new ConfigDescription("While the game runs slower than this many frames per second (frame generation not counted), no extra aircraft launch until it recovers. Those already flying stay. 0 = launch them anyway.",
+                    new AcceptableValueRange<int>(0, 144)));
+            BattleSkipMissions = cfg.Bind(b, "Leave These Missions Alone", "15. Breaking the Atoll, 16. Palace Arrest, Breakout",
+                "Names of missions (comma-separated) that keep their own number of AI aircraft. The ones listed give only one side aircraft to launch, so a multiplier would tip the balance.");
         }
     }
 }
