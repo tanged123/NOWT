@@ -22,13 +22,21 @@ namespace NOWT.UI
 
         internal static readonly Color RowLine = Neon.Faint(0.16f);
 
-        /// <summary>A Saira label (MenuKit.Label's signature, so the screen's calls stay as they were).</summary>
+        /// <summary>Saira's line height as a share of the font size (its ascent and descent).</summary>
+        private const float SairaLine = 1.574f;
+
+        /// <summary>
+        /// A Saira label (MenuKit.Label's signature, so the screen's calls stay as they were). TextMeshPro drops the
+        /// whole text when one line is taller than its box, so a box that is too short gets the missing height as margin.
+        /// </summary>
         internal static TextMeshProUGUI L(Transform p, string name, float size, Color c, float x, float y, float w, float h,
             TextAlignmentOptions a = TextAlignmentOptions.MidlineLeft, bool bold = true)
         {
             var t = MenuKit.Label(p, name, size, c, x, y, w, h, a, false);
             t.font = S.FontFor(F.Text);
             t.fontStyle = FontStyles.Normal;
+            float missing = size * SairaLine + 1f - h;
+            if (missing > 0f) t.margin = new Vector4(0f, -missing / 2f, 0f, -missing / 2f);
             return t;
         }
 
