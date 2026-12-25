@@ -285,4 +285,21 @@ namespace NOWT.UI
             AcesBridge.EndCalls();
         }
     }
+
+    /// <summary>
+    /// The range has a marker for every area. In flight, on the HUD and the minimap, only the nearest few show; the
+    /// full-screen map asks for them another way and keeps them all.
+    /// </summary>
+    [HarmonyPatch(typeof(MissionPosition), nameof(MissionPosition.GetAllPositionsResults), typeof(Unit), typeof(bool), typeof(List<MissionPosition.PositionResult>))]
+    internal static class RangeMarkers
+    {
+        private const int Shown = 3;
+
+        private static void Postfix(bool includeHidden, List<MissionPosition.PositionResult> results)
+        {
+            if (includeHidden || results.Count <= Shown || !TestRange.Active) return;
+            results.Sort((a, b) => a.Distance.CompareTo(b.Distance));
+            results.RemoveRange(Shown, results.Count - Shown);
+        }
+    }
 }
