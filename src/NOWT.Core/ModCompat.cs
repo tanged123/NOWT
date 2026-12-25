@@ -329,7 +329,13 @@ namespace NOWT
             public const string Guid = "NOAcesHigh";
 
             private static readonly Plugin plugin = new Plugin(Guid, "NO Aces High", "NOAcesHigh", "NO Aces High", () =>
-                "NOWT's panels move clear of its health bars and threat gauge while they show, and its HUD stands down during its squadron intros.");
+                "its Aces menu is on NOWT's main menu, its threat gauge and health bars are part of NOWT's HUD, and that HUD stands down during its squadron intros.");
+
+            /// <summary>NO Aces High is loaded and the integration is on in settings.</summary>
+            public static bool Installed => NowtCore.Cfg.AcesHighIntegration.Value && plugin.Installed;
+
+            /// <summary>Its version ("1.6.0"), or null.</summary>
+            public static string Version => plugin.Info?.Metadata?.Version?.ToString();
 
             /// <summary>Only pieces in these bands (fraction of the screen height) can touch NOWT's panels.</summary>
             public const float BottomBand = 0.25f, TopBand = 0.3f;

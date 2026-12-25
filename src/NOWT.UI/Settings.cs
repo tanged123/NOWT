@@ -48,7 +48,7 @@ namespace NOWT.UI
                 "(a strobe on the rim toward it and its label, AIR type code / SAM / RDR / EW / SHP, on a ring by threat: outer = sweeping you, middle = has you targeted or locked, inner = guiding a missile at you). " +
                 "Beam lines through you for the radar guiding a missile, and SEEN / TGT / MSL / HI-LO lights under the scope. Heat-seeking (IR) missiles are amber with a pulsing arc on the rim toward each.");
             HudRestyleAces = cfg.Bind(h, "Restyle NO Aces High", true,
-                "With NO Aces High: draw its threat gauge and squadron health bars as NOWT cards, at the spots set in its own layout. Off: they keep NO Aces High's look.");
+                "With NO Aces High: its threat gauge and squadron health bars become one block of NOWT's HUD, under the countermeasures at the bottom right, and its squadron destroyed card follows the HUD's style. Off: they keep NO Aces High's look and the spots set in its config.");
             HudCnoTsd = cfg.Bind(h, "CNO-EVIL TSD", true,
                 "With CNO-EVIL on and its cockpit screens set to PortalMFD: its tactical display (TSD) shows in the missile radar's place, with its own tracks and threat data. It follows the range of a cockpit screen showing the TSD.");
             HudHideKaceyRwr = cfg.Bind(h, "Hide KaceyTronic RWR Display", true,

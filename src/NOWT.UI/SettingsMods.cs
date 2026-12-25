@@ -50,6 +50,7 @@ namespace NOWT.UI
             {
                 ConfigEntryBase e = cfg[d];
                 if (e == null || shown.Contains(e) || Attr(e, "Browsable") is bool b && !b) continue;
+                if (Attr(e, "CustomDrawer") != null && Attr(e, "HideSettingName") is bool hn && hn) continue; // a panel the mod draws on F1, not an option
                 string section = Attr(e, "Category") as string;
                 if (string.IsNullOrEmpty(section)) section = d.Section;
                 int order = Attr(e, "Order") is int o ? o : 0;

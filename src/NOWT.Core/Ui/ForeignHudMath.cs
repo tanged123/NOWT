@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace NOWT
 {
@@ -77,18 +78,64 @@ namespace NOWT
         }
 
         /// <summary>
-        /// Splits a NO Aces High threat gauge text into its lead word and the rest, for a small key label and the
-        /// reading: "ACES INBOUND  ·  AIST  4/4" → "ACES", "INBOUND · AIST 4/4"; "ACE THREAT  62%" → "ACE THREAT",
-        /// "62%". Double spaces close up; any other text has no key.
+        /// Splits a NO Aces High threat gauge text into the parts NOWT's aces line shows apart: what is going on,
+        /// a detail that may be cut short, and a short reading that never is.
+        /// "ACES ENGAGED  ·  MISTER X  1/4  ·  +2 MORE" → "ACES ENGAGED", "MISTER X", "1/4 +2";
+        /// "ACE THREAT  62%" → "ACE THREAT", "", "62%";
+        /// "ACE THREAT  ·  HIGH  ·  ACES MAY LAUNCH" → "ACE THREAT", "ACES MAY LAUNCH", "HIGH".
+        /// Any other text is all state.
         /// </summary>
-        public static void AcesThreatKey(string text, out string key, out string rest)
+        public static void AcesThreatParts(string text, out string state, out string detail, out string reading)
         {
-            text = (text ?? "").Trim();
-            key = text.StartsWith("ACE THREAT", StringComparison.Ordinal) ? "ACE THREAT"
-                : text.StartsWith("ACES", StringComparison.Ordinal) ? "ACES" : "";
-            rest = text.Substring(key.Length).Trim();
-            if (rest.StartsWith("\u00B7", StringComparison.Ordinal)) rest = rest.Substring(1).Trim();
-            while (rest.Contains("  ")) rest = rest.Replace("  ", " ");
+            detail = reading = "";
+            var parts = new List<string>();
+            foreach (string p in (text ?? "").Split('\u00B7')) parts.Add(p.Trim());
+            state = parts[0];
+
+            if (state == "ACES ENGAGED" || state == "ACES INBOUND")
+            {
+                string more = "";
+                int last = parts.Count - 1;
+                if (last >= 2 && parts[last].StartsWith("+", StringComparison.Ordinal) && parts[last].EndsWith(" MORE", StringComparison.Ordinal))
+                {
+                    more = " " + parts[last].Substring(0, parts[last].Length - " MORE".Length);
+                    parts.RemoveAt(last);
+                }
+                detail = string.Join(" \u00B7 ", parts.GetRange(1, parts.Count - 1)); // a squadron's name may hold a dot of its own
+                int sp = detail.LastIndexOf(' ');
+                if (sp >= 0 && detail.IndexOf('/', sp) >= 0) // the aces left, "3/4"
+                {
+                    reading = detail.Substring(sp + 1);
+                    detail = detail.Substring(0, sp).Trim();
+                }
+                reading = (reading + more).Trim();
+                return;
+            }
+
+            const string threat = "ACE THREAT";
+            if (!state.StartsWith(threat, StringComparison.Ordinal)) { state = (text ?? "").Trim(); return; }
+            reading = state.Substring(threat.Length).Trim();
+            state = threat;
+            if (reading.Length == 0 && parts.Count > 1) { reading = parts[1]; parts.RemoveAt(1); }
+            detail = string.Join(" \u00B7 ", parts.GetRange(1, parts.Count - 1));
         }
+
+        /// <summary>Aces side by side in one row of NOWT's aces block; more wrap onto further rows.</summary>
+        public const int AcesPerRow = 8;
+
+        /// <summary>
+        /// Where bar i of count goes in a block this wide: rows of up to <see cref="AcesPerRow"/>, every row's bars
+        /// as wide as the first row's, the first row on top.
+        /// </summary>
+        public static void AcesBar(int i, int count, float width, float gap, out int row, out float x, out float w)
+        {
+            int cols = Math.Min(Math.Max(count, 1), AcesPerRow);
+            row = i / AcesPerRow;
+            w = (width - gap * (cols - 1)) / cols;
+            x = (i % AcesPerRow) * (w + gap);
+        }
+
+        /// <summary>Rows of bars for this many aces (at least one).</summary>
+        public static int AcesRows(int count) => Math.Max(1, (count + AcesPerRow - 1) / AcesPerRow);
     }
 }

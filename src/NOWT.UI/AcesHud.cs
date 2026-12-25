@@ -10,13 +10,13 @@ using UnityEngine.UI;
 namespace NOWT.UI
 {
     /// <summary>
-    /// NO Aces High's own HUD pieces in NOWT's style. Without UI Plus it draws them with IMGUI: a threat gauge
-    /// (text over a thin bar) and the squadron health bars (a name over a row of red bars). While NOWT's HUD
-    /// shows, these patches take the readings its draw calls are given (text, fill, colour, pulse; the squadron
-    /// name and each ace's health) and skip its drawing; <see cref="AcesHud"/> then draws the same readings as
-    /// NOWT cards, at the spots set in NO Aces High's layout (position, scale, rotation, width), so NOWT's
-    /// docks still clear them. When NOWT's HUD is hidden, in its layout editor, or with "Restyle NO Aces High"
-    /// off, NO Aces High draws as before. Without NO Aces High (or if a method is renamed) nothing is patched.
+    /// NO Aces High's own HUD pieces as part of NOWT's HUD. Without UI Plus it draws them with IMGUI: a threat gauge
+    /// (text over a thin bar), the squadron health bars (a name over a row of red bars, two thirds of the screen
+    /// wide) and a "squadron destroyed" card. While NOWT's HUD shows, these patches take the readings its draw calls
+    /// are given and skip its drawing; <see cref="AcesHud"/> and <see cref="AcesDownCard"/> then show the same
+    /// readings in the flight HUD's style and at NOWT's own places. When NOWT's HUD is hidden, in NO Aces High's
+    /// layout editor, or with "Restyle NO Aces High" off, it draws as before, at the spots set in its config.
+    /// Without NO Aces High (or if a method is renamed) nothing is patched.
     /// </summary>
     [HarmonyPatch]
     internal static class AcesThreatRestyle
@@ -33,7 +33,7 @@ namespace NOWT.UI
         private static MethodBase TargetMethod() => target;
 
         [HarmonyPriority(Priority.First)]
-        private static bool Prefix(object[] __args) => !AcesHud.TakeThreat(__args[0], __args[1]);
+        private static bool Prefix(object[] __args) => !AcesHud.TakeThreat(__args[0]);
     }
 
     /// <summary>Squadron health bars half of <see cref="AcesThreatRestyle"/>.</summary>
@@ -52,86 +52,81 @@ namespace NOWT.UI
         private static MethodBase TargetMethod() => target;
 
         [HarmonyPriority(Priority.First)]
-        private static bool Prefix(object[] __args) => !AcesHud.TakeHealth(__args[0] as string, __args[1] as IList, __args[2]);
+        private static bool Prefix(object[] __args) => !AcesHud.TakeHealth(__args[0] as string, __args[1] as IList);
     }
 
     /// <summary>
-    /// Draws NO Aces High's threat gauge and squadron health bars as NOWT cards from the readings the patches
-    /// above take. NO Aces High draws in OnGUI, after this runs, so the cards show the previous frame's
-    /// readings; a reading older than <see cref="Stale"/> seconds hides its card.
-    ///
-    /// Gauge: a dark card with a 1px edge; a small key word (ACES / ACE THREAT) then the rest of NO Aces High's
-    /// text, and a 3px bar along the bottom filled to its reading. Accent: orange for aces (its red), amber for
-    /// a high threat, white otherwise; pulsing readings pulse the bar.
-    /// Health: the squadron name as a small label, each ace a thin bar on a dark track with a dark outline,
-    /// in the same columns and rows as NO Aces High's own; orange, dimmed for an ace that is leaving.
+    /// NO Aces High's threat gauge and squadron health bars as one block of NOWT's HUD, in style B: under the
+    /// countermeasures line at the bottom right, as wide as that line (340). The minimap's column rises to make room
+    /// (<see cref="Room"/>); nothing else moves.
+    /// • One line: what is going on ("ACE THREAT", "ACES INBOUND", "ACES ENGAGED"; inverse once aces are up or about to
+    ///   be), the squadron's name, and on the right the reading ("62%", "3/4 +1" = aces left, other squadrons).
+    /// • Under it a thin outlined bar like the capacitor's: the threat, or with aces up one bar each, filled to its
+    ///   health, eight to a row. An ace that is leaving is faded.
+    /// Pulses while NO Aces High's gauge does (threat high, aces inbound).
+    /// NO Aces High draws in OnGUI, after this runs, so the block shows the previous frame's readings; a reading
+    /// older than <see cref="Stale"/> seconds is dropped.
     /// </summary>
     internal class AcesHud
     {
         private const float Stale = 0.25f;
-        // NO Aces High's sizes at 1080p, before its scale setting.
-        private const float GaugeW = 280f, GaugeH = 38f;
-        private const float BarH = 6f, BarGap = 30f, RowStep = 22f, NameH = 22f;
-        private const int PerRow = 8;
+        private const float X = 1567, W = 340, Margin = 10;        // the countermeasures line's column; its gap to the screen edge
+        private const float LineH = 20, Size = 14, Pad = 6, Gap = 10;
+        private const float BarTop = 24, BarH = 7, BarGap = 6, RowStep = 10;
+        private const float Clear = 8;                              // between the block and the countermeasures line
 
         private static bool looked, ok;
-        private static FieldInfo rFill, rText, rColour, rPulse;
-        private static FieldInfo pX, pY, pScale, pRotation, pWidth;
+        private static FieldInfo rFill, rText, rPulse;
         private static FieldInfo eHealth, eLeft;
         private static PropertyInfo editing;
 
-        private struct Threat { public float Time, Fill; public string Text; public Color Colour; public bool Pulse; public Place At; }
-        private struct Place { public float X, Y, Scale, Rotation, Width; }
-        private static Threat threat;
-        private static float healthTime;
+        private struct Threat { public float Time, Fill; public string Text; public bool Pulse; }
+        private static Threat threat = new Threat { Time = -1f, Text = "" };
+        private static float healthTime = -1f;
         private static string squadron = "";
-        private static Place healthAt;
         private static readonly List<(float health, bool left)> aces = new List<(float, bool)>();
 
-        /// <summary>Finds NO Aces High's reading, place and entry fields; false (patches not applied) if any is missing.</summary>
+        /// <summary>Finds NO Aces High's reading and entry fields; false (patches not applied) if any is missing.</summary>
         internal static bool Look()
         {
             if (looked) return ok;
             looked = true;
             Type threatBar = AccessTools.TypeByName("NOAcesHigh.ThreatBar");
             Type health = AccessTools.TypeByName("NOAcesHigh.SquadronHealth");
-            Type place = AccessTools.TypeByName("NOAcesHigh.HudPlace");
             Type bridge = AccessTools.TypeByName("NOAcesHigh.HudLayoutBridge");
             Type reading = threatBar != null ? AccessTools.Inner(threatBar, "Reading") : null;
             Type entry = health != null ? AccessTools.Inner(health, "Entry") : null;
-            if (reading == null || place == null || entry == null || bridge == null) return ok = false;
-            rFill = AccessTools.Field(reading, "Fill");
-            rText = AccessTools.Field(reading, "Text");
-            rColour = AccessTools.Field(reading, "Colour");
-            rPulse = AccessTools.Field(reading, "Pulse");
-            pX = AccessTools.Field(place, "X");
-            pY = AccessTools.Field(place, "Y");
-            pScale = AccessTools.Field(place, "Scale");
-            pRotation = AccessTools.Field(place, "Rotation");
-            pWidth = AccessTools.Field(place, "Width");
-            eHealth = AccessTools.Field(entry, "Health");
-            eLeft = AccessTools.Field(entry, "Left");
-            editing = AccessTools.Property(bridge, "Editing");
-            ok = rFill != null && rText != null && rColour != null && rPulse != null && pX != null && pY != null
-                 && pScale != null && pRotation != null && pWidth != null && eHealth != null && eLeft != null && editing != null;
+            if (reading != null && entry != null && bridge != null)
+            {
+                rFill = AccessTools.Field(reading, "Fill");
+                rText = AccessTools.Field(reading, "Text");
+                rPulse = AccessTools.Field(reading, "Pulse");
+                eHealth = AccessTools.Field(entry, "Health");
+                eLeft = AccessTools.Field(entry, "Left");
+                editing = AccessTools.Property(bridge, "Editing");
+                ok = rFill != null && rText != null && rPulse != null && eHealth != null && eLeft != null && editing != null;
+            }
             if (!ok) Plugin.Log.LogWarning("NO Aces High's HUD readings can't be read: its threat gauge and health bars keep their own look.");
             return ok;
         }
 
         /// <summary>True when NOWT draws NO Aces High's pieces this frame (so its own drawing is skipped).</summary>
-        private static bool Restyling()
+        internal static bool Restyling
         {
-            try
+            get
             {
-                return Plugin.Cfg.HudRestyleAces.Value && NowtCore.Cfg.AcesHighIntegration.Value && HudRoot.Visible
-                       && !(bool)editing.GetValue(null);
+                try
+                {
+                    return ok && Plugin.Cfg.HudRestyleAces.Value && NowtCore.Cfg.AcesHighIntegration.Value && HudRoot.Visible
+                           && !(bool)editing.GetValue(null);
+                }
+                catch { return false; }
             }
-            catch { return false; }
         }
 
-        internal static bool TakeThreat(object reading, object place)
+        internal static bool TakeThreat(object reading)
         {
-            if (!Restyling()) return false;
+            if (!Restyling) return false;
             try
             {
                 threat = new Threat
@@ -139,174 +134,128 @@ namespace NOWT.UI
                     Time = Time.unscaledTime,
                     Fill = (float)rFill.GetValue(reading),
                     Text = rText.GetValue(reading) as string ?? "",
-                    Colour = (Color)rColour.GetValue(reading),
-                    Pulse = (bool)rPulse.GetValue(reading),
-                    At = ReadPlace(place)
+                    Pulse = (bool)rPulse.GetValue(reading)
                 };
                 return true;
             }
             catch { return false; }
         }
 
-        internal static bool TakeHealth(string name, IList entries, object place)
+        internal static bool TakeHealth(string name, IList entries)
         {
-            if (!Restyling() || entries == null) return false;
+            if (!Restyling || entries == null) return false;
             try
             {
                 aces.Clear();
                 foreach (object e in entries) aces.Add(((float)eHealth.GetValue(e), (bool)eLeft.GetValue(e)));
                 squadron = (name ?? "").ToUpperInvariant();
-                healthAt = ReadPlace(place);
                 healthTime = Time.unscaledTime;
                 return true;
             }
             catch { return false; }
         }
 
-        private static Place ReadPlace(object p) => new Place
-        {
-            X = (float)pX.GetValue(p), Y = (float)pY.GetValue(p), Scale = Mathf.Max(0.05f, (float)pScale.GetValue(p)),
-            Rotation = (float)pRotation.GetValue(p), Width = (float)pWidth.GetValue(p)
-        };
-
         // --- drawing ---
 
-        private readonly RectTransform holder, gauge, strip;
-        private readonly TextMeshProUGUI gaugeKey, gaugeText, name;
-        private readonly Image gaugeFill;
-        private readonly List<(RectTransform slot, Image fill)> bars = new List<(RectTransform, Image)>();
+        private readonly RectTransform root;
+        private readonly CanvasGroup group;
+        private readonly HudB.Tag state;
+        private readonly TextMeshProUGUI detail, reading;
+        private readonly List<(RectTransform slot, CanvasGroup group, RectTransform fill)> bars = new List<(RectTransform, CanvasGroup, RectTransform)>();
+        private readonly AcesDownCard down;
+        private string shownText;
+        private float shownLeft;
+
+        /// <summary>Height the minimap's column gives up to the block this frame (0 while it is hidden).</summary>
+        public float Room { get; private set; }
 
         public AcesHud(Transform parent)
         {
-            holder = Ui.Fill(Ui.Rect("AcesHigh", parent));
-            Vector2 mid = new Vector2(0.5f, 0.5f);
+            root = HudB.ScreenBox(parent, "Aces", X, 1080 - Margin, W, BarTop + BarH, bottom: true);
+            group = root.gameObject.AddComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            state = new HudB.Tag(root, "State", Size, TextAlignmentOptions.Midline);
+            HudB.At(state.Rect, 0, 0, 10, LineH);
+            detail = Line("Detail", TextAlignmentOptions.MidlineLeft);
+            detail.overflowMode = TextOverflowModes.Ellipsis;
+            reading = Line("Reading", TextAlignmentOptions.MidlineRight);
+            root.gameObject.SetActive(false);
+            down = new AcesDownCard(parent);
+        }
 
-            gauge = Ui.Place(Ui.Rect("Gauge", holder), Vector2.zero, mid, Vector2.zero, new Vector2(GaugeW, 30f));
-            Image card = Ui.Image(gauge, "Card", Ui.CCard);
-            Ui.Fill(card.rectTransform);
-            Ui.Border(card.rectTransform, Ui.CEdge, 1f);
-            gaugeKey = Ui.Label(gauge, "Key", 11, Ui.CDim, TextAlignmentOptions.MidlineLeft, bold: true);
-            gaugeKey.overflowMode = TextOverflowModes.Overflow;
-            gaugeText = Ui.Label(gauge, "Text", 14, Ui.CText, TextAlignmentOptions.MidlineLeft, bold: true);
-            gaugeText.overflowMode = TextOverflowModes.Overflow;
-            Image track = Ui.Image(gauge, "Track", new Color(1f, 1f, 1f, 0.12f));
-            Ui.Fill(track.rectTransform, 6, 0, 6, 0);
-            track.rectTransform.anchorMax = new Vector2(1, 0);
-            track.rectTransform.offsetMin = new Vector2(6, 4);
-            track.rectTransform.offsetMax = new Vector2(-6, 7);
-            gaugeFill = Ui.Image(track.rectTransform, "Fill", Ui.Orange);
-            Ui.Fill(gaugeFill.rectTransform);
-
-            strip = Ui.Place(Ui.Rect("Health", holder), Vector2.zero, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(100, BarH));
-            name = Ui.Label(strip, "Squadron", 13, Ui.CText, TextAlignmentOptions.BottomLeft, bold: true);
-            name.overflowMode = TextOverflowModes.Overflow;
-            Ui.DropShadow(name);
-
-            gauge.gameObject.SetActive(false);
-            strip.gameObject.SetActive(false);
+        private TextMeshProUGUI Line(string name, TextAlignmentOptions align)
+        {
+            var t = HudB.LabelAt(root, name, Size, 0, 0, W, align);
+            t.rectTransform.sizeDelta = new Vector2(W, LineH);
+            t.enableWordWrapping = false;
+            t.richText = false;
+            return t;
         }
 
         public void Update()
         {
+            down.Update();
             float now = Time.unscaledTime;
-            bool showGauge = Restyling() && now - threat.Time < Stale;
-            bool showHealth = Restyling() && now - healthTime < Stale && aces.Count > 0;
-            if (gauge.gameObject.activeSelf != showGauge) gauge.gameObject.SetActive(showGauge);
-            if (strip.gameObject.activeSelf != showHealth) strip.gameObject.SetActive(showHealth);
-            float unit = PxPerUnit();
-            if (showGauge) DrawGauge(unit);
-            if (showHealth) DrawHealth(unit);
-        }
+            bool on = Restyling;
+            bool hasThreat = on && now - threat.Time < Stale;
+            bool hasAces = on && now - healthTime < Stale && aces.Count > 0;
+            bool show = hasThreat || hasAces;
+            if (root.gameObject.activeSelf != show) { root.gameObject.SetActive(show); shownText = null; } // measured hidden, text can come out too narrow
+            if (!show) { Room = 0f; return; }
 
-        /// <summary>Screen pixels per canvas unit.</summary>
-        private float PxPerUnit()
-        {
-            RectTransform canvas = HudCanvas.Rect;
-            return canvas != null && canvas.rect.height > 1f ? Screen.height / canvas.rect.height : 1f;
-        }
+            int count = hasAces ? aces.Count : 1;
+            float height = BarTop + (ForeignHudMath.AcesRows(count) - 1) * RowStep + BarH;
+            root.sizeDelta = new Vector2(W, height);
+            root.anchoredPosition = new Vector2(root.anchoredPosition.x, Margin + height);
+            Room = height + Clear;
 
-        /// <summary>A NO Aces High place (fractions of the screen, y up) on this holder.</summary>
-        private Vector2 At(Place p)
-        {
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(holder, new Vector2(Screen.width * p.X, Screen.height * p.Y), null, out Vector2 local);
-            return local - holder.rect.min; // the cards anchor at the holder's bottom-left
-        }
+            Text(hasThreat ? threat.Text : HealthText(), hasAces || (hasThreat && threat.Pulse));
+            group.alpha = hasThreat && threat.Pulse ? 0.75f + 0.25f * Mathf.Sin(now * 6f) : 1f;
 
-        private void DrawGauge(float unit)
-        {
-            Threat t = threat;
-            // Its own box is 280x38 1080p px times its scale; ours keeps that width and centre.
-            float k = Screen.height / 1080f / unit * t.At.Scale;
-            gauge.anchoredPosition = At(t.At);
-            gauge.localScale = new Vector3(k, k, 1f);
-            gauge.localEulerAngles = new Vector3(0, 0, t.At.Rotation);
-
-            Color accent = Accent(t.Colour);
-            float pulse = t.Pulse ? 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 6f) : 1f;
-            gaugeFill.color = new Color(accent.r, accent.g, accent.b, 0.9f * pulse);
-            gaugeFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(t.Fill), 1f);
-
-            // "ACES INBOUND  ·  AIST  4/4" → key "ACES", text "INBOUND · AIST 4/4".
-            ForeignHudMath.AcesThreatKey(t.Text, out string key, out string rest);
-            Ui.SetText(gaugeKey, key);
-            gaugeKey.color = accent == Ui.CText ? Ui.CDim : accent;
-            Ui.SetText(gaugeText, rest);
-            float kw = gaugeKey.preferredWidth, tw = gaugeText.preferredWidth;
-            float x0 = -(kw + 8f + tw) / 2f; // centred as one line
-            Ui.Place(gaugeKey.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 0.5f), new Vector2(x0, 3f), new Vector2(kw + 2f, 18f));
-            Ui.Place(gaugeText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 0.5f), new Vector2(x0 + kw + 8f, 3f), new Vector2(tw + 2f, 20f));
-        }
-
-        private void DrawHealth(float unit)
-        {
-            Place p = healthAt;
-            // Its strip is Width of the screen wide at its scale, with 1080p-px gaps and rows; same here.
-            float px1080 = Screen.height / 1080f;
-            float k = px1080 / unit * p.Scale;
-            float width = Screen.width * p.Width / p.Scale / px1080; // in 1080p px before scale
-            strip.anchoredPosition = At(p);
-            strip.localScale = new Vector3(k, k, 1f);
-            strip.localEulerAngles = new Vector3(0, 0, p.Rotation);
-            strip.sizeDelta = new Vector2(width, BarH);
-
-            while (bars.Count < aces.Count) bars.Add(MakeBar(strip));
-            int cols = Mathf.Clamp(aces.Count, 1, PerRow), rows = (aces.Count + PerRow - 1) / PerRow;
-            float barW = (width - BarGap * (cols - 1)) / cols;
+            while (bars.Count < count) bars.Add(MakeBar());
             for (int i = 0; i < bars.Count; i++)
             {
-                bool on = i < aces.Count;
-                if (bars[i].slot.gameObject.activeSelf != on) bars[i].slot.gameObject.SetActive(on);
-                if (!on) continue;
-                int row = i / PerRow, col = i % PerRow;
-                Ui.Place(bars[i].slot, new Vector2(0, 0), new Vector2(0, 0), new Vector2(col * (barW + BarGap), row * RowStep), new Vector2(barW, BarH));
-                (float health, bool left) = aces[i];
-                bars[i].fill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(health), 1f);
-                Color c = Ui.Orange;
-                bars[i].fill.color = new Color(c.r, c.g, c.b, left ? 0.35f : 1f);
+                (RectTransform slot, CanvasGroup g, RectTransform fill) = bars[i];
+                bool use = i < count;
+                if (slot.gameObject.activeSelf != use) slot.gameObject.SetActive(use);
+                if (!use) continue;
+                ForeignHudMath.AcesBar(i, count, W, BarGap, out int row, out float x, out float w);
+                HudB.At(slot, x, BarTop + row * RowStep, w, BarH);
+                (float health, bool left) = hasAces ? aces[i] : (threat.Fill, false);
+                fill.sizeDelta = new Vector2((w - 4f) * Mathf.Clamp01(health), BarH - 4f);
+                g.alpha = left ? 0.4f : 1f;
             }
-            Ui.SetText(name, squadron);
-            Ui.Place(name.rectTransform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, (rows - 1) * RowStep + BarH + 4f), new Vector2(600, NameH));
         }
 
-        private static (RectTransform, Image) MakeBar(RectTransform parent)
+        /// <summary>The line when only the health bars show (NO Aces High's threat gauge is off): its name and the aces left.</summary>
+        private static string HealthText()
         {
-            RectTransform slot = Ui.Rect("Ace", parent);
-            Image outline = Ui.Image(slot, "Outline", new Color(0.04f, 0.05f, 0.06f, 0.8f));
-            Ui.Fill(outline.rectTransform, -1, -1, -1, -1);
-            Image track = Ui.Image(slot, "Track", Ui.CCard);
-            Ui.Fill(track.rectTransform);
-            Image fill = Ui.Image(slot, "Fill", Ui.Orange);
-            Ui.Fill(fill.rectTransform);
-            fill.rectTransform.anchorMin = Vector2.zero;
-            return (slot, fill);
+            int alive = 0;
+            foreach ((float health, bool _) in aces) if (health > 0f) alive++;
+            int more = squadron.IndexOf("  \u00B7  +", StringComparison.Ordinal); // "NAME  ·  +1 MORE SQUADRON"
+            string name = more >= 0 ? squadron.Substring(0, more) : squadron;
+            return $"ACES ENGAGED \u00B7 {name} {alive}/{aces.Count}";
         }
 
-        /// <summary>NO Aces High's colours as NOWT accents: its red → orange, its amber → amber, anything else → white.</summary>
-        private static Color Accent(Color c)
+        private void Text(string text, bool alert)
         {
-            if (c.r > 0.85f && c.g < 0.5f) return Ui.Orange;
-            if (c.r > 0.85f && c.g >= 0.5f && c.b < 0.4f) return Ui.Amber;
-            return Ui.CText;
+            ForeignHudMath.AcesThreatParts(text, out string s, out string d, out string r);
+            float left = state.Set(s, alert, false, Pad) + Gap; // also turns inverse when only the alert changed
+            if (text == shownText && left == shownLeft) return;
+            shownText = text;
+            shownLeft = left;
+            reading.text = r;
+            detail.text = d;
+            float right = r.Length > 0 ? reading.GetPreferredValues(r).x + Gap : 0f;
+            HudB.At(detail.rectTransform, left, 0, Mathf.Max(0f, W - left - right), LineH);
+        }
+
+        private (RectTransform, CanvasGroup, RectTransform) MakeBar()
+        {
+            RectTransform slot = HudB.Box(root, "Bar", 0, 0, W, BarH);
+            Ui.Border(slot, HudB.Ink, 1f);
+            Image fill = HudB.Fill(slot, "Fill", 2, 2, 0, BarH - 4);
+            return (slot, slot.gameObject.AddComponent<CanvasGroup>(), fill.rectTransform);
         }
     }
 }
