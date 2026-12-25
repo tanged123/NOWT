@@ -6,7 +6,7 @@ namespace NOWT.UI
     /// <summary>NOWT-UI settings (BepInEx/config/nowt.ui.cfg).</summary>
     internal class Settings
     {
-        public ConfigEntry<bool> NewHud, HudFunds, HudMarkerSync, HudMissileRadar, HudRestyleAces, HudRestyleOverwatch, RadioSpeakPrompts, HudCnoTsd, HudHideKaceyRwr, HudMinimapV2, MinimapMissiles, SpawnScreen, HangarScreen, ShowObjectiveMarkers, RestyleObjectiveMarkers;
+        public ConfigEntry<bool> NewHud, HudFunds, HudMarkerSync, HudMissileRadar, HudRestyleAces, HudRestyleOverwatch, RadioSpeakPrompts, RadioSaysCallsign, HudCnoTsd, HudHideKaceyRwr, HudMinimapV2, MinimapMissiles, SpawnScreen, HangarScreen, ShowObjectiveMarkers, RestyleObjectiveMarkers;
         public ConfigEntry<bool> HudMoveMinimap, HudHideGameWeapons, HudHideGameFlight, HudHideBackdrops, HudMoveDamage, HudDamageAlwaysOn,
             HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight, HudRestyleGunSight, HudGunPip, HudNotchCue, HudImpactCam, HudKillCam, HudStutterLog;
         public ConfigEntry<float> MissileRadarRange, MinimapZoom, ImpactCamLead, RadioChatterVolume;
@@ -60,6 +60,8 @@ namespace NOWT.UI
                 new AcceptableValueRange<float>(0f, 1f)));
             RadioSpeakPrompts = cfg.Bind(h, "Radio Speaking Prompts", false,
                 "With Overwatch: show what it wants you to say into your microphone (\"RADIO INSTRUCTION\" and \"READ BACK\") with the radio captions. For pilots who talk to it.");
+            RadioSaysCallsign = cfg.Bind(h, "Radio Says Your Callsign", false,
+                "With Overwatch: let it call you by the callsign it gives you (Falcon 1-1). Off: the callsign is cut from its recordings as they play, and from their captions, so it doesn't clash with what your WSO calls you.");
             HudCnoTsd = cfg.Bind(h, "CNO-EVIL TSD", true,
                 "With CNO-EVIL on and its cockpit screens set to PortalMFD: its tactical display (TSD) shows in the missile radar's place, with its own tracks and threat data. It follows the range of a cockpit screen showing the TSD.");
             HudHideKaceyRwr = cfg.Bind(h, "Hide KaceyTronic RWR Display", true,
