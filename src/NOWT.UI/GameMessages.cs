@@ -109,8 +109,16 @@ namespace NOWT.UI
             return r;
         }
 
+        /// <summary>Off the screen, keeping the lines that are still fresh for later.</summary>
+        public void Hide()
+        {
+            if (root.gameObject.activeSelf) root.gameObject.SetActive(false);
+            Bottom = 0f;
+        }
+
         public void Update()
         {
+            if (!root.gameObject.activeSelf) root.gameObject.SetActive(true);
             float now = Time.time;
             entries.RemoveAll(e => now - e.start > e.life);
 

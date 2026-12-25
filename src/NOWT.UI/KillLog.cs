@@ -40,6 +40,7 @@ namespace NOWT.UI
 
         private readonly RectTransform root;
         private readonly List<Row> rows = new List<Row>();
+        private float room = float.MaxValue;
 
         public KillLog(Transform parent)
         {
@@ -111,13 +112,15 @@ namespace NOWT.UI
             r.group.blocksRaycasts = false;
             r.text = HudB.Label(r.rt, "Text", 15, TextAlignmentOptions.MidlineLeft);
             r.text.richText = true;
+            r.text.overflowMode = TextOverflowModes.Ellipsis; // a line longer than the room beside the big map
             Ui.Fill(r.text.rectTransform);
             return r;
         }
 
-        /// <summary>top: board y to start at; the oldest lines that would reach past the column's end stay hidden.</summary>
-        public void Update(float top)
+        /// <summary>top: board y to start at; the oldest lines that would reach past the column's end stay hidden. room: the widest a line may be.</summary>
+        public void Update(float top, float room = float.MaxValue)
         {
+            if (room != this.room) { this.room = room; dirty = true; }
             root.anchoredPosition = new Vector2(LeftColumn.X, -top);
             int fit = LeftColumn.Rows(top, H, Max);
             float now = Time.time;
@@ -152,7 +155,7 @@ namespace NOWT.UI
                 Entry e = entries[i];
                 if (!r.rt.gameObject.activeSelf) r.rt.gameObject.SetActive(true);
                 r.text.text = e.text;
-                float w = r.text.GetPreferredValues(e.text).x + 8f;
+                float w = Mathf.Min(r.text.GetPreferredValues(e.text).x + 8f, room);
                 r.rt.sizeDelta = new Vector2(w, H);
                 r.rt.anchoredPosition = new Vector2(0f, -y);
                 y += H + Gap;
