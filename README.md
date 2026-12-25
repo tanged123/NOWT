@@ -122,6 +122,10 @@ The menus (hangar, spawn map, settings, missions, Workshop and the rest) reach t
 hangar fits more aircraft in a row. They take the width when the game starts, so restart it after changing the
 resolution.
 
+A message of the game's that comes up under one of these menus (the requisition queue, no free hangar, a friend's
+invitation) shows as a NOWT notice; in the hangar, Enter or Esc closes it. Any other game or mod button you can see
+beside the boxes can be clicked.
+
 The HUD is laid out on a 1920x1080 board and scaled so the whole board fits any screen: wider screens get extra
 width, taller screens extra height, and every panel keeps its distance from the edge or centre it belongs to.
 In `nowt.core.cfg` (or the NOWT settings page, "HUD Layout"):

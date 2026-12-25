@@ -98,7 +98,7 @@ namespace NOWT.UI
 
         private static void Build()
         {
-            root = MenuKit.Canvas("NOWT.BootCurtain", 32000, wide: false);
+            root = MenuKit.Canvas("NOWT.BootCurtain", 32000, wide: false, menu: false);
             root.GetComponent<Canvas>().sortingOrder = 32000;
             group = root.AddComponent<CanvasGroup>();
             group.blocksRaycasts = true;
