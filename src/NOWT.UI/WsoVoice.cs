@@ -18,8 +18,8 @@ namespace NOWT.UI
         public const string Guid = "com.nikkorap.WSOYappinator";
 
         private static MethodBase target;
-        private static FieldInfo instance, sets;
-        private static PropertyInfo folder;
+        private static FieldInfo sets;
+        private static PropertyInfo instance, folder;
         private static float until;
         private static string readFolder;   // the pack the captions below are for
         private static CaptionFile captions;
@@ -41,7 +41,7 @@ namespace NOWT.UI
                 return false;
             }
             Type plugin = AccessTools.TypeByName("WSOYappinator.Plugin"), manager = AccessTools.TypeByName("WSOYappinator.AudioSetManager");
-            instance = plugin?.GetField("I", AccessTools.all);
+            instance = plugin?.GetProperty("I", AccessTools.all);
             sets = plugin?.GetField("_setManager", AccessTools.all);
             folder = manager?.GetProperty("AudioSetFolder", AccessTools.all);
             if (instance == null || sets == null || folder == null)
