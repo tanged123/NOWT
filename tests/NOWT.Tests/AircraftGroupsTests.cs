@@ -1,0 +1,76 @@
+using System;
+using System.Collections.Generic;
+using NOWT;
+using Xunit;
+
+namespace NOWT.Tests
+{
+    public class AircraftGroupsTests
+    {
+        [Theory]
+        [InlineData("FS-12", "FS-12 Revoker", "Fighters")]
+        [InlineData("F-16M", "F-16M King Viper", "Fighters")]
+        [InlineData(null, "XFA-33B Fenrir", "Superplanes")]
+        [InlineData("ADF-11F", null, "Superplanes")]
+        [InlineData("X-02S", "X-02S Strike Wyvern", "Superplanes")]
+        [InlineData("T/A-30", "T/A-30 Compass", "Attack")]
+        [InlineData("SB-3", "SB-3 Super Buccaneer", "Attack")]
+        [InlineData("SB-150", "SB-150 Praetor", "Bombers")]
+        [InlineData("", "Alkyon AB-4", "Bombers")]
+        [InlineData("Q-4D", "Q-4D Hammerhead", "Drones")]
+        [InlineData("SAH-24", "SAH-24 Wild Vepr", "Helicopters")]
+        [InlineData("C-31F", "C-31F Heavy Transport", "Support")]
+        public void KnownAircraft_GoByDesignation(string code, string name, string expected)
+        {
+            Assert.Equal(expected, AircraftGroups.Of(code, name, default).ToString());
+        }
+
+        [Fact]
+        public void ALongerNumber_IsAnotherAircraft()
+        {
+            // FS-3 is known, FS-30 is not: a transport by its traits
+            Assert.Equal(AircraftGroup.Support, AircraftGroups.Of("FS-30", "FS-30 Freighter", new AircraftTraits { cargo = true }));
+            // nor is a designation found inside another one: "SAH-16" is not the AH-16
+            Assert.Equal(AircraftGroup.Fighters, AircraftGroups.Of("SAH-16", "SAH-16", default));
+        }
+
+        [Theory]
+        [InlineData(true, true, 1f, 0f, 9000f, 100f, "Helicopters")]
+        [InlineData(false, true, 1f, 0f, 90000f, 200f, "Support")]
+        [InlineData(false, false, 1f, 0f, 56000f, 400f, "Bombers")]
+        [InlineData(false, false, 1f, 0.3f, 12000f, 250f, "Attack")]
+        [InlineData(false, false, 0.456f, 1f, 6200f, 600f, "Fighters")]
+        [InlineData(false, false, 0.8f, 0.8f, 40000f, 600f, "Fighters")]
+        [InlineData(false, false, 0f, 0f, 4000f, 175f, "Attack")]
+        [InlineData(false, false, 0f, 0f, 12000f, 600f, "Fighters")]
+        [InlineData(false, false, 0f, 0f, 0f, 0f, "Fighters")]
+        public void UnknownAircraft_GoByTheirTraits(bool helo, bool cargo, float surface, float air, float mass, float speed, string expected)
+        {
+            var t = new AircraftTraits { helicopter = helo, cargo = cargo, antiSurface = surface, antiAir = air, mass = mass, maxSpeed = speed };
+            Assert.Equal(expected, AircraftGroups.Of("ZZ-9", "ZZ-9 Unheard Of", t).ToString());
+        }
+
+        [Fact]
+        public void OwnList_WinsOverTheKnownOne_LongestFirst()
+        {
+            var own = AircraftGroups.Parse("KR = Bombers, kr-44=attack; FQ-102 = Heli");
+            Assert.Equal(AircraftGroup.Attack, AircraftGroups.Of("KR-44", "KR-44 Revenant", default, own));
+            Assert.Equal(AircraftGroup.Bombers, AircraftGroups.Of("KR-67", "KR-67 Ifrit", default, own));
+            Assert.Equal(AircraftGroup.Helicopters, AircraftGroups.Of("FQ-102", null, default, own));
+            Assert.Equal(AircraftGroup.Fighters, AircraftGroups.Of("FS-12", null, default, own));
+        }
+
+        [Fact]
+        public void OwnList_ReportsWhatItCannotRead()
+        {
+            var bad = new List<string>();
+            var own = AircraftGroups.Parse("F-99, = Attack, F-22 = Spaceships, , F-16 = Attack", bad);
+            Assert.Equal(new[] { "F-99", "= Attack", "F-22 = Spaceships" }, bad);
+            Assert.Single(own);
+            Assert.Empty(AircraftGroups.Parse(null));
+        }
+
+        [Fact]
+        public void Count_MatchesTheEnum() => Assert.Equal(AircraftGroups.Count, Enum.GetValues(typeof(AircraftGroup)).Length);
+    }
+}
