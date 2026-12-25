@@ -20,6 +20,9 @@ namespace NOWT.Tests
         [InlineData("Q-4D", "Q-4D Hammerhead", "Drones")]
         [InlineData("SAH-24", "SAH-24 Wild Vepr", "Helicopters")]
         [InlineData("C-31F", "C-31F Heavy Transport", "Support")]
+        [InlineData("YAL1", "YAL-1 Airborne Laser", "Support")]
+        [InlineData("P5", "P-5 Mako", "Support")]
+        [InlineData("E9", "E-9 Blackout", "Support")]
         public void KnownAircraft_GoByDesignation(string code, string name, string expected)
         {
             Assert.Equal(expected, AircraftGroups.Of(code, name, default).ToString());
