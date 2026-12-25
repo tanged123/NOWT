@@ -4,7 +4,7 @@ namespace NOWT
 {
     /// <summary>
     /// The wording and shares behind Overwatch's radio in NOWT's HUD (no Unity types, so it is unit tested):
-    /// how a caption names its speaker, how many lines the radio may take, and how loud it is under an ace's voice.
+    /// how a caption names its speaker, how many lines the radio may take, and how loud it is under another mod's voice.
     /// </summary>
     internal static class RadioText
     {
@@ -14,8 +14,8 @@ namespace NOWT
         /// <summary>Lines the message stack may hold in all while the radio is talking, so it stays above the sight.</summary>
         public const int StackLines = 4;
 
-        /// <summary>Share of its volume Overwatch keeps while a recorded ace line plays or a squadron's intro runs.</summary>
-        public const float UnderAces = 0.3f;
+        /// <summary>Share of its volume Overwatch keeps while an ace's or the WSO's recorded line plays, or a squadron's intro runs.</summary>
+        public const float UnderVoices = 0.3f;
 
         /// <summary>
         /// The speaker in front of a caption: capitals, "You / Falcon 1-1" cut to "YOU", and the channel's short name
