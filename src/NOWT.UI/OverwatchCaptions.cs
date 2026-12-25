@@ -8,10 +8,10 @@ using UnityEngine;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Overwatch's radio captions in NOWT's game messages, instead of its own boxes over the bottom panels. Overwatch
+    /// Overwatch's radio captions at the side of NOWT's HUD, instead of its own boxes over the bottom panels. Overwatch
     /// still decides what is captioned, for how long and page by page with the voice; each frame this asks it for that
-    /// frame's captions the way its own canvas does, hides the canvas, and <see cref="GameMessages"/> draws them on
-    /// top of its stack: what you have to read back first, then who is talking.
+    /// frame's captions the way its own canvas does, hides the canvas, and <see cref="RadioCaptions"/> draws them
+    /// first: what you have to read back first, then who is talking.
     /// Whenever NOWT's messages aren't on screen (big map, spawn screen, paused, in a headset, "Restyle Overwatch"
     /// or "Game Messages" off) Overwatch draws them itself as before. Without Overwatch nothing is patched.
     /// </summary>
@@ -22,12 +22,11 @@ namespace NOWT.UI
         internal struct Line
         {
             public string Speaker, Text;
-            public bool Inverse; // an instruction, or an urgent call
             public float Alpha;
         }
 
         private const float Stale = 0.25f;               // Overwatch stopped ticking: drop what it said last
-        private const float Width = 620f, Font = 15f;    // what Overwatch cuts its pages to: at most two of our lines
+        private const float Width = RadioCaptions.W, Font = RadioCaptions.Size; // what Overwatch cuts its pages to
         private const int MaxPrompts = 2, MaxCards = 2;
 
         private static readonly List<Line> lines = new List<Line>();
@@ -36,7 +35,7 @@ namespace NOWT.UI
         private static MethodBase tick;
         private static MethodInfo frame, hide;
         private static FieldInfo canvas, cards, prompts;
-        private static FieldInfo cNet, cSpeaker, cText, cMonitored, cUrgent, cAlpha, pText, pLabel;
+        private static FieldInfo cNet, cSpeaker, cText, cMonitored, cAlpha, pText, pLabel;
         private static PropertyInfo headset;
 
         /// <summary>Finds what the captions are read from; false (nothing patched) if a part is missing.</summary>
@@ -63,20 +62,19 @@ namespace NOWT.UI
                 cSpeaker = AccessTools.Field(card, "Speaker");
                 cText = AccessTools.Field(card, "Text");
                 cMonitored = AccessTools.Field(card, "Monitored");
-                cUrgent = AccessTools.Field(card, "Urgent");
                 cAlpha = AccessTools.Field(card, "Alpha");
                 pText = AccessTools.Field(prompt, "Text");
                 pLabel = AccessTools.Field(prompt, "Label");
                 headset = AccessTools.Property(surface, "Active");
                 ok = tick != null && frame != null && canvas != null && hide != null && cards != null && prompts != null
-                     && cNet != null && cSpeaker != null && cText != null && cMonitored != null && cUrgent != null && cAlpha != null
+                     && cNet != null && cSpeaker != null && cText != null && cMonitored != null && cAlpha != null
                      && pText != null && pLabel != null && headset != null;
             }
             if (!ok) Plugin.Log.LogWarning("Overwatch's captions can't be read (renamed in an update?): they keep their own look.");
             return ok;
         }
 
-        /// <summary>True while NOWT's message stack is on screen to show the captions.</summary>
+        /// <summary>True while NOWT's radio captions are on screen to show the captions.</summary>
         private static bool Replacing =>
             ok && !broken && Plugin.Cfg.HudRestyleOverwatch.Value && ModCompat.Overwatch.Installed
             && GameMessages.Replacing && Feeds.Visible && !(bool)headset.GetValue(null);
@@ -121,14 +119,13 @@ namespace NOWT.UI
             foreach (object p in (IEnumerable)prompts.GetValue(data))
             {
                 if (lines.Count == MaxPrompts) break;
-                lines.Add(new Line { Speaker = pLabel.GetValue(p) as string, Text = pText.GetValue(p) as string, Inverse = true, Alpha = 1f });
+                lines.Add(new Line { Speaker = pLabel.GetValue(p) as string, Text = pText.GetValue(p) as string, Alpha = 1f });
             }
             foreach (object c in (IEnumerable)cards.GetValue(data))
                 lines.Add(new Line
                 {
                     Speaker = RadioText.Speaker(cSpeaker.GetValue(c) as string, RadioText.Net(Convert.ToInt32(cNet.GetValue(c))), (bool)cMonitored.GetValue(c)),
                     Text = cText.GetValue(c) as string,
-                    Inverse = (bool)cUrgent.GetValue(c),
                     Alpha = (float)cAlpha.GetValue(c)
                 });
         }

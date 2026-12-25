@@ -7,29 +7,36 @@ using UnityEngine;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Every voice on one radio: while one of NO Aces High's recorded lines plays, a squadron's intro has the camera, or
-    /// WSO Yappinator's back-seater talks, Overwatch's calls drop to <see cref="RadioText.UnderVoices"/> of their volume,
-    /// so they don't talk over each other. Overwatch eases the change itself. Needs Overwatch and at least one of the
-    /// other two; otherwise it isn't patched.
+    /// How loud Overwatch's calls are among the other voices. Friendly pilots, ground units and ships talking among
+    /// themselves are background, at "Radio Chatter Volume"; the controller and the tower, who talk to you, keep
+    /// Overwatch's own volume. While one of NO Aces High's recorded lines plays, a squadron's intro has the camera, or WSO
+    /// Yappinator's back-seater talks, all of it drops to <see cref="RadioText.UnderVoices"/> of that, so they don't talk
+    /// over each other. Overwatch eases the change itself. Without Overwatch nothing is patched.
     /// </summary>
     [HarmonyPatch]
-    internal static class OverwatchUnderVoices
+    internal static class OverwatchVolume
     {
         private static MethodBase target;
+        private static object chatter; // Overwatch's role for units that aren't the controller, the tower or you
         private static Func<bool> aceTalking;
 
         private static bool Prepare()
         {
             if (target != null) return true;
             Type player = AccessTools.TypeByName("Overwatch.Audio.RadioAudioPlayer");
-            Type voices = AccessTools.TypeByName("NOAcesHigh.VoiceLines");
-            if (player == null || (voices == null && !WsoVoice.Present)) return false;
+            if (player == null) return false;
             MethodInfo volume = AccessTools.Method(player, "VolumeForRole");
-            if (volume == null || volume.ReturnType != typeof(float))
+            ParameterInfo[] args = volume?.GetParameters();
+            if (volume == null || volume.ReturnType != typeof(float) || args.Length != 1 || !args[0].ParameterType.IsEnum)
             {
-                Plugin.Log.LogWarning("Overwatch won't make way for other mods' voices (renamed in an update?).");
+                Plugin.Log.LogWarning("Overwatch's volume can't be set (renamed in an update?): its chatter stays as loud as the rest and doesn't make way for other voices.");
                 return false;
             }
+            Type role = args[0].ParameterType;
+            if (Enum.IsDefined(role, "Game")) chatter = Enum.Parse(role, "Game");
+            else Plugin.Log.LogWarning("Overwatch's chatter can't be told from its other calls (renamed in an update?): it stays as loud as the rest.");
+
+            Type voices = AccessTools.TypeByName("NOAcesHigh.VoiceLines");
             MethodInfo busy = voices == null ? null : AccessTools.PropertyGetter(voices, "Busy");
             if (busy != null) aceTalking = (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>), busy);
             else if (voices != null) Plugin.Log.LogWarning("Overwatch won't make way for NO Aces High's voices (renamed in an update?).");
@@ -39,48 +46,14 @@ namespace NOWT.UI
 
         private static MethodBase TargetMethod() => target;
 
-        private static void Postfix(ref float __result)
+        private static void Postfix(object[] __args, ref float __result)
         {
-            if (ModCompat.Overwatch.Installed && (AceTalking || WsoVoice.Talking)) __result *= RadioText.UnderVoices;
+            if (!ModCompat.Overwatch.Installed) return;
+            __result *= RadioText.Share(__args[0].Equals(chatter), Plugin.Cfg.RadioChatterVolume.Value, AceTalking || WsoVoice.Talking);
         }
 
         private static bool AceTalking =>
             ModCompat.AcesHigh.Installed && ((aceTalking != null && aceTalking()) || ModCompat.AcesHigh.IntroCinematic);
-    }
-
-    /// <summary>
-    /// Notes when WSO Yappinator (github.com/nikkorap/NO-WSO-Yappinator) plays one of its back-seater's lines, for
-    /// <see cref="OverwatchUnderVoices"/>. A new line cuts off the last one, so the newest one's length is what counts.
-    /// </summary>
-    [HarmonyPatch]
-    internal static class WsoVoice
-    {
-        private static MethodBase target;
-        private static float until;
-
-        public const string Guid = "com.nikkorap.WSOYappinator";
-
-        /// <summary>WSO Yappinator is loaded.</summary>
-        public static bool Present => AccessTools.TypeByName("WSOYappinator.AudioPlayer") != null;
-
-        /// <summary>One of its lines is playing now.</summary>
-        public static bool Talking => Time.unscaledTime < until;
-
-        private static bool Prepare()
-        {
-            if (target != null) return true;
-            if (!Present) return false;
-            target = AccessTools.Method("WSOYappinator.AudioPlayer:TryPlay", new[] { typeof(AudioClip) });
-            if (target == null) Plugin.Log.LogWarning("Overwatch won't make way for WSO Yappinator's voice (renamed in an update?).");
-            return target != null;
-        }
-
-        private static MethodBase TargetMethod() => target;
-
-        private static void Postfix(object[] __args)
-        {
-            if (__args[0] is AudioClip clip && clip) until = Time.unscaledTime + clip.length;
-        }
     }
 
     /// <summary>

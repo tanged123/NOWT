@@ -6,7 +6,7 @@ using UnityEngine;
 namespace NOWT.UI
 {
     /// <summary>
-    /// The kill feed and game messages, on a layer of their own so they replace the game's top-left
+    /// The kill feed, game messages and radio captions, on a layer of their own so they replace the game's top-left
     /// message box for the whole mission, not only while the flight HUD shows: just after spawning,
     /// while ejected, spectating or switching views, the game's box would otherwise pick the lines up
     /// and keep them for 8+ seconds.
@@ -24,6 +24,7 @@ namespace NOWT.UI
         private static GameObject root;
         private static KillLog killLog;
         private static GameMessages messages;
+        private static RadioCaptions radio;
         private static bool failed;
 
         public static void LateUpdate()
@@ -46,11 +47,13 @@ namespace NOWT.UI
                     root = HudCanvas.Layer("NOWT.Feeds", 1).gameObject; // over the flight HUD, under the crosshair
                     killLog = new KillLog(root.transform);
                     messages = new GameMessages(root.transform);
+                    radio = new RadioCaptions(root.transform);
                 }
                 if (!root.activeSelf) root.SetActive(true);
                 Visible = true;
                 killLog.Update();
                 messages.Update();
+                radio.Update();
             }
             catch (System.Exception e)
             {
