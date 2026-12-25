@@ -27,7 +27,7 @@ namespace NOWT.UI
 
         private static TMP_InputField search;
         private static string query = "";
-        private static RectTransform tilesContent;
+        private static RectTransform tilesContent, rosterBack;
         private static ScrollRect tilesScroll;
         private static TextMeshProUGUI noMatch;
         private static readonly List<Tile> tiles = new List<Tile>();
@@ -92,6 +92,9 @@ namespace NOWT.UI
 
             BuildFilters(p);
 
+            // behind the group headings, which have no box of their own
+            rosterBack = MenuKit.Box(p, "RosterBack", Pad - 10f, GridY - 8f, S1LeftW + 20f, 100f, S.BoxBg).rectTransform;
+
             // tiles, scrolling; the height is set as the saved loadouts under them grow and shrink
             // the bar sits 10 right of the last tile column (ending at the column's edge), level with the tiles
             tilesScroll = Scroller(p, "Roster", Pad - GlowM, GridY - GlowV, S1LeftW + 2 * GlowM, 100f, out tilesContent,
@@ -102,6 +105,8 @@ namespace NOWT.UI
             BuildSavedList(p);
 
             // right: name, description, figures, buttons (open above them: the game's own hangar view)
+            RectTransform view = SBox(p, "AboutBox", S1RightX - 16f, NameY - 12f, S1RightW + 32f, S1Bottom - NameY + 12f);
+            NeonOf(view).SetFill(OverView);
             acName = S.Label(p, "Name", Fc.Wide, 52, S.White, S1RightX, NameY, S1RightW, 68, 0.06f);
             acName.enableAutoSizing = true;
             acName.fontSizeMin = 26f;
@@ -134,6 +139,7 @@ namespace NOWT.UI
         private static void DrawAircraft(AircraftInventoryMenu inv, Player player, AircraftDefinition selected)
         {
             float gridH = DrawSavedList(selected) - 20f - GridY;
+            rosterBack.sizeDelta = new Vector2(S1LeftW + 20f, gridH + 16f);
             tilesScroll.viewport.sizeDelta = new Vector2(S1LeftW + 2 * GlowM, gridH + 2 * GlowV);
             ((RectTransform)tilesScroll.verticalScrollbar.transform).sizeDelta = new Vector2(6f, gridH);
             DrawTiles(inv, player, selected);

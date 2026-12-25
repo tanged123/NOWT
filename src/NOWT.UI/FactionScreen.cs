@@ -12,7 +12,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// Select faction (NOWT Screens canvas, board "FactionSelect"): drawn over the game's LeaderboardMenu while it
-    /// is open in Join mode. The mission's world stays behind under a 60% black wash with the green scanlines.
+    /// is open in Join mode. The mission's world stays clear behind the cards.
     /// One cut neon card per faction (emblem, name, score; gold on hover, a click joins), the hint line, and the
     /// footer: ‹ QUIT MISSION on the left, SETTINGS and SPECTATE on the right. Every action goes through the
     /// game's own menu (its buttons and JoinFactionCallback). The scoreboard (Leaderboard mode) is PauseScreen's.
@@ -85,7 +85,9 @@ namespace NOWT.UI
             if (!show)
             {
                 if (root != null && root.activeSelf) root.SetActive(false);
-                LeaderboardVeil.Want(LeaderboardVeil.Join, null);
+                // under NOWT's settings screen the game's menu stays invisible: nothing covers it there
+                bool underSettings = menu != null && LeaderboardMenu.IsOpen() && Mode == MenuMode.Join && menu.SettingsMenuOpen && SettingsScreen.IsOpen;
+                LeaderboardVeil.Want(LeaderboardVeil.Join, underSettings ? menu : null);
                 return;
             }
             if (root == null) Build();
@@ -102,11 +104,10 @@ namespace NOWT.UI
             root = MenuKit.Canvas("NOWT.FactionSelect", 100, S.Scale);
             Transform t = root.transform;
 
-            // the world behind, under a 60% black wash and the scanlines; the wash takes the clicks
-            Image wash = Ui.Image(t, "Wash", new Color(0f, 0f, 0f, SettingsScreen.SettingsWash));
-            Ui.Fill(wash.rectTransform);
-            wash.raycastTarget = true;
+            MenuKit.Clicks(t); // the world stays clear behind the cards
             frame = Ui.Place(Ui.Rect("Frame", t), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, H));
+
+            MenuKit.Strips(frame, HeadH - 12f, HintY - 16f);
 
             // header: SELECT FACTION on the left, the mission in the middle
             S.Label(frame, "Title", Fc.Wide, 18, S.Gold, Pad, 0, 600, HeadH, 0.1f).text = "SELECT FACTION";

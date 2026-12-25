@@ -8,8 +8,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// The settings screen's neon look (NOWT Screens canvas, the eight Settings boards): Saira for text, Michroma
-    /// for caps, dark boxes in lit green tubes (gold when picked), the world behind under a black wash with
-    /// scanlines. This canvas is 1920x1080, so board pixels are about 1.4 units here.
+    /// for caps, dark boxes in lit green tubes (gold when picked), the world clear behind them. This canvas is 1920x1080, so board pixels are about 1.4 units here.
     /// </summary>
     internal static partial class SettingsScreen
     {
@@ -17,8 +16,8 @@ namespace NOWT.UI
         private const float CX = PW - 322f; // the control column: 300 wide, 22 from the panel's right side
         internal const float Cut = 56f;      // the panels' 45° bottom-right cut (40 px on the board)
 
-        /// <summary>The boards' 60% black wash as it looks: the game blends in linear space, where 0.6 darkens far less.</summary>
-        internal static float SettingsWash => QualitySettings.activeColorSpace == ColorSpace.Linear ? 1f - Mathf.Pow(0.4f, 2.2f) : 0.6f;
+        /// <summary>60% black as it looks: the game blends in linear space, where 0.6 darkens far less.</summary>
+        private static float OverMenuShade => QualitySettings.activeColorSpace == ColorSpace.Linear ? 1f - Mathf.Pow(0.4f, 2.2f) : 0.6f;
 
         internal static readonly Color RowLine = Neon.Faint(0.16f);
 

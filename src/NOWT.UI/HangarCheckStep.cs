@@ -81,7 +81,7 @@ namespace NOWT.UI
 
             // right: open (the game's own hangar camera on the aircraft), CHECK and the list in a panel at the bottom
             checkBox = SBox(p, "CheckBox", S3RightX, BodyY + 300, S3RightW, 400);
-            NeonOf(checkBox)?.SetFill(new Color(18 / 255f, 20 / 255f, 22 / 255f, 0.88f));
+            NeonOf(checkBox)?.SetFill(OverView);
             checkLbl = Lbl(p, "CHECK", S3RightX + CheckPad, BodyY + 324);
             checkRoot = MenuKit.TL(p, "Check", S3RightX + CheckPad, BodyY + 360, S3RightW - 2 * CheckPad, 400);
 
