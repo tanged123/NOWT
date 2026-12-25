@@ -41,6 +41,9 @@ namespace NOWT.UI
 
         private static void Finalizer() => talking = false;
 
+        /// <summary>Who NO Aces High is showing a line of right now, as it names them; null while it shows none.</summary>
+        internal static string Speaking => talking ? speaker ?? "" : null;
+
         /// <summary>Shows the line NO Aces High is sending to the game's box right now; false if there is none to take.</summary>
         internal static bool Take()
         {
