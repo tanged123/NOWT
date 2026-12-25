@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace NOWT
@@ -101,6 +102,19 @@ namespace NOWT
             if (own) fits = Lines.FindAll(l => Same(l.Squadron, squadron) && (l.Speaker == Controller || Is(l.Speaker, speaker)) && l.Says(said));
             if (fits.Count > 0) return fits;
             return Lines.FindAll(l => l.Squadron == Shared && (l.Speaker == Controller || (!own && l.Speaker == voice)) && l.Says(said));
+        }
+
+        /// <summary>
+        /// The recordings a squadron with these pilots can use at all: its own and the controllers', and for a generated
+        /// one the pool's voices that its pilots' names allow. The rest needn't be loaded.
+        /// </summary>
+        public List<Line> Needed(string squadron, IEnumerable<string> pilotNames)
+        {
+            bool own = squadron != null && Has(squadron);
+            var kinds = own ? new HashSet<char>() : new HashSet<char>(Cast(new List<string>(pilotNames), 0).Select(v => v[0]));
+            return Lines.FindAll(l => l.Squadron == Shared
+                ? l.Speaker == Controller || kinds.Contains(l.Speaker[0])
+                : own && Same(l.Squadron, squadron));
         }
 
         private static bool Is(string pattern, string callsign)

@@ -71,6 +71,7 @@ namespace NOWT.UI
             Hooks.OnLateUpdate("Menu clicks", 128, MenuClicks.LateUpdate);
             Hooks.OnLateUpdate("Boot curtain", 130, BootCurtain.LateUpdate); // after the menu world has moved on this frame
             Hooks.OnLateUpdate("Typing guard", 140, TypingGuard.LateUpdate); // game binds off while a NOWT text field has the cursor
+            Hooks.OnLateUpdate("Memory watch", 150, MemoryWatch.LateUpdate);
 
             Log.LogInfo($"{Name} {NowtCore.Version} loaded.");
         }
