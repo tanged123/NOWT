@@ -72,6 +72,13 @@ namespace NOWT.UI
             return ok;
         }
 
+        /// <summary>Stops the card's clock for this frame: while the big map is open, it waits instead of covering the map.</summary>
+        internal static void Hold()
+        {
+            if (ok && AcesHud.Restyling && fEnc.GetValue(null) != null)
+                fStart.SetValue(null, (float)fStart.GetValue(null) + Time.unscaledDeltaTime);
+        }
+
         private readonly RectTransform root, body;
         private readonly CanvasGroup group;
         private readonly RawImage emblem;

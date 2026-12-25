@@ -12,7 +12,7 @@ namespace NOWT.UI
     /// still decides what is captioned, for how long and page by page with the voice; each frame this asks it for that
     /// frame's captions the way its own canvas does, hides the canvas, and <see cref="RadioCaptions"/> draws them
     /// first: what you have to say into the microphone (only with "Radio Speaking Prompts" on), then who is talking.
-    /// Whenever NOWT's messages aren't on screen (big map, spawn screen, paused, in a headset, "Restyle Overwatch"
+    /// Whenever NOWT's messages aren't on screen (spawn screen, paused, in a headset, "Restyle Overwatch"
     /// or "Game Messages" off) Overwatch draws them itself as before. Without Overwatch nothing is patched.
     /// </summary>
     [HarmonyPatch]

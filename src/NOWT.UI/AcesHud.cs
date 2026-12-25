@@ -63,6 +63,7 @@ namespace NOWT.UI
     ///   be), the squadron's name, and on the right the reading ("62%", "3/4 +1" = aces left, other squadrons).
     /// • Under it a thin outlined bar like the capacitor's: the threat, or with aces up one bar each, filled to its
     ///   health, eight to a row. An ace that is leaving is faded.
+    /// Around the big map (<see cref="MapHud"/>) the same block sits in the middle of the bottom edge, under the map.
     /// Pulses while NO Aces High's gauge does (threat high, aces inbound).
     /// NO Aces High draws in OnGUI, after this runs, so the block shows the previous frame's readings; a reading
     /// older than <see cref="Stale"/> seconds is dropped.
@@ -117,7 +118,7 @@ namespace NOWT.UI
             {
                 try
                 {
-                    return ok && Plugin.Cfg.HudRestyleAces.Value && NowtCore.Cfg.AcesHighIntegration.Value && HudRoot.Visible
+                    return ok && Plugin.Cfg.HudRestyleAces.Value && NowtCore.Cfg.AcesHighIntegration.Value && (HudRoot.Visible || MapHud.Visible)
                            && !(bool)editing.GetValue(null);
                 }
                 catch { return false; }
@@ -162,16 +163,18 @@ namespace NOWT.UI
         private readonly HudB.Tag state;
         private readonly TextMeshProUGUI detail, reading;
         private readonly List<(RectTransform slot, CanvasGroup group, RectTransform fill)> bars = new List<(RectTransform, CanvasGroup, RectTransform)>();
-        private readonly AcesDownCard down;
+        private readonly AcesDownCard down; // null around the big map
+        private readonly bool onMap;
         private string shownText;
         private float shownLeft;
 
         /// <summary>Height the minimap's column gives up to the block this frame (0 while it is hidden).</summary>
         public float Room { get; private set; }
 
-        public AcesHud(Transform parent)
+        public AcesHud(Transform parent, bool onMap = false)
         {
-            root = HudB.ScreenBox(parent, "Aces", X, 1080 - Margin, W, BarTop + BarH, bottom: true);
+            this.onMap = onMap;
+            root = HudB.ScreenBox(parent, "Aces", onMap ? (1920f - W) / 2f : X, 1080 - Margin, W, BarTop + BarH, bottom: true);
             group = root.gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
             state = new HudB.Tag(root, "State", Size, TextAlignmentOptions.Midline);
@@ -180,7 +183,7 @@ namespace NOWT.UI
             detail.overflowMode = TextOverflowModes.Ellipsis;
             reading = Line("Reading", TextAlignmentOptions.MidlineRight);
             root.gameObject.SetActive(false);
-            down = new AcesDownCard(parent);
+            if (!onMap) down = new AcesDownCard(parent);
         }
 
         private TextMeshProUGUI Line(string name, TextAlignmentOptions align)
@@ -192,9 +195,10 @@ namespace NOWT.UI
             return t;
         }
 
-        public void Update()
+        /// <summary>space: height free at the bottom edge; the block shrinks to fit it.</summary>
+        public void Update(float space = float.MaxValue)
         {
-            down.Update();
+            down?.Update();
             float now = Time.unscaledTime;
             bool on = Restyling;
             bool hasThreat = on && now - threat.Time < Stale;
@@ -206,7 +210,9 @@ namespace NOWT.UI
             int count = hasAces ? aces.Count : 1;
             float height = BarTop + (ForeignHudMath.AcesRows(count) - 1) * RowStep + BarH;
             root.sizeDelta = new Vector2(W, height);
-            root.anchoredPosition = new Vector2(root.anchoredPosition.x, Margin + height);
+            float scale = Mathf.Clamp(space / (Margin + height), 0.5f, 1f);
+            root.localScale = Vector3.one * scale;
+            root.anchoredPosition = new Vector2(onMap ? -W * scale / 2f : root.anchoredPosition.x, (Margin + height) * scale);
             Room = height + Clear;
 
             Text(hasThreat ? threat.Text : HealthText(), hasAces || (hasThreat && threat.Pulse));

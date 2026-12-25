@@ -11,8 +11,10 @@ namespace NOWT.UI
     /// while ejected, spectating or switching views, the game's box would otherwise pick the lines up
     /// and keep them for 8+ seconds.
     ///  - Active: lines are redirected here (in a mission the mod runs in, new HUD on, UI Plus not running it).
-    ///  - Visible: drawn; not while paused, on the big map or on the spawn screen (that has its own kill
-    ///    feed). Lines that arrive meanwhile wait and show once it is visible again, if still fresh.
+    ///  - Visible: drawn; not while paused or on the spawn screen (that has its own kill feed). Lines that arrive
+    ///    meanwhile wait and show once it is visible again, if still fresh.
+    ///  - On the big map in flight the captions and the kill feed move beside it (see <see cref="MapHud"/>); the game
+    ///    messages, which would cover it, wait as above.
     /// Anything that still lands in the game's kill feed (sent before this turned on, or by a path the
     /// redirect doesn't see) is moved here and cleared from the game's box. Chat stays in the game's box.
     /// </summary>
@@ -48,7 +50,7 @@ namespace NOWT.UI
             try
             {
                 Active = Plugin.Cfg.NewHud.Value && !ModCompat.UiPlus.OwnsHud && Plugin.AllowedHere();
-                bool show = Active && !GameplayUI.GameIsPaused && !DynamicMap.mapMaximized && !SpawnScreen.Visible && !HangarScreen.Visible
+                bool show = Active && !GameplayUI.GameIsPaused && (!DynamicMap.mapMaximized || MapHud.Visible) && !SpawnScreen.Visible && !HangarScreen.Visible
                     && !ModCompat.GroundControl.CommanderActive; // the RTS view has no flight HUD to sit over
                 if (Active && Plugin.Cfg.HudKillLog.Value) GameBox.MoveKillFeed();
 
@@ -64,19 +66,23 @@ namespace NOWT.UI
                     messages = new GameMessages(root.transform);
                     radio = new RadioCaptions(root.transform);
                 }
-                if (!root.activeSelf) root.SetActive(true);
                 Visible = true;
-                messages.Update();
+                bool onMap = MapHud.Visible, fits = !onMap || MapHud.Side.Fits;
+                if (root.activeSelf != fits) root.SetActive(fits);
+                if (!fits) return; // panels open on both sides of the map
+                MapHud.Place((RectTransform)root.transform);
+                if (onMap) messages.Hide();
+                else messages.Update();
                 // The top left corner, from the top: Overwatch's radio panel (on the HUD's layer), the captions, the kill feed.
                 radio.Update(LeftColumn.CaptionsTop(OverwatchPanel.Bottom));
                 float want = LeftColumn.KillsTop(OverwatchPanel.Bottom, radio.Height);
                 killTop = Mathf.Abs(want - killTop) < 0.5f ? want : Mathf.Lerp(killTop, want, 1f - Mathf.Exp(-10f * Time.unscaledDeltaTime));
-                killLog.Update(killTop);
+                killLog.Update(killTop, onMap ? MapHud.Side.Room : float.MaxValue);
 
                 float kills = KillLog.Height(killTop);
                 CornerBottom = kills > 0f ? killTop + kills
                     : radio.Height > 0f ? LeftColumn.CaptionsTop(OverwatchPanel.Bottom) + radio.Height : OverwatchPanel.Bottom;
-                ObjectiveMarkers.KeepGameLabelsClear();
+                if (!onMap || MapHud.Side.Shift == 0f) ObjectiveMarkers.KeepGameLabelsClear(); // it moves labels to the right: off the screen from there
             }
             catch (System.Exception e)
             {

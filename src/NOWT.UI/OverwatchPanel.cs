@@ -113,9 +113,9 @@ namespace NOWT.UI
             return ok;
         }
 
-        /// <summary>True while NOWT's HUD is up to show the radio.</summary>
+        /// <summary>True while NOWT's HUD is up to show the radio, in flight or around the big map.</summary>
         internal static bool Restyling =>
-            ok && !broken && HudRoot.Visible && Plugin.Cfg.HudRestyleOverwatch.Value && ModCompat.Overwatch.Installed
+            ok && !broken && (HudRoot.Visible || MapHud.Visible) && Plugin.Cfg.HudRestyleOverwatch.Value && ModCompat.Overwatch.Installed
             && !(bool)headset.GetValue(null);
 
         private readonly RectTransform root;
@@ -163,11 +163,12 @@ namespace NOWT.UI
             return t;
         }
 
-        public void Update()
+        /// <summary>fits: false while there is no room for the block (beside the big map).</summary>
+        public void Update(bool fits = true)
         {
             try
             {
-                bool show = Restyling && (bool)active.GetValue(null) && ModCompat.Overwatch.Option("RadioChannels", "ShowDisplay", true);
+                bool show = fits && Restyling && (bool)active.GetValue(null) && ModCompat.Overwatch.Option("RadioChannels", "ShowDisplay", true);
                 if (root.gameObject.activeSelf != show) { root.gameObject.SetActive(show); next = 0f; }
                 shown = show;
                 if (!show || Time.unscaledTime < next) return;
