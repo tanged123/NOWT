@@ -29,6 +29,7 @@ namespace NOWT.UI
         private static CapacitorCard capacitor;
         private static SystemsLine systems;
         private static GadgetPanel gadgets;
+        private static MovingGlyph glyph;
         private static ObjectiveMarkers objectives;
         private static MissileRadar missileRadar;
         private static MinimapV2 minimapV2;
@@ -79,6 +80,7 @@ namespace NOWT.UI
                 { long t0 = UiPerf.Mark(); weapons.Update(ac); UiPerf.Add("weapons", t0); }
                 { long t0 = UiPerf.Mark(); capacitor.Update(ac); UiPerf.Add("capacitor", t0); }
                 { long t0 = UiPerf.Mark(); gadgets.Update(ac); UiPerf.Add("gadgets", t0); }
+                { long t0 = UiPerf.Mark(); glyph.Update(ac, gadgets.Pusher); UiPerf.Add("glyph", t0); }
                 { long t0 = UiPerf.Mark(); systems.Update(ac); UiPerf.Add("systems", t0); }
                 { long t0 = UiPerf.Mark(); objectives.Update(ac); UiPerf.Add("objectives", t0); }
                 if (Plugin.Cfg.HudMinimapV2.Value)
@@ -124,6 +126,7 @@ namespace NOWT.UI
             gunPip?.Hide();
             notchCue?.Hide();
             damage?.Restore();
+            glyph?.Hide();
             GameHudHider.Restore();
         }
 
@@ -172,7 +175,6 @@ namespace NOWT.UI
             notchCue = new NotchCue(t);
             throttle = new ThrottleBar(t);
             flightData = new FlightDataPanel(t);
-            gadgets = new GadgetPanel(t);
             funds = new FundsCounter(t);
             objectives = new ObjectiveMarkers(t);
             // Panels along the bottom edge live in a dock that rises when another mod draws along the bottom
@@ -182,6 +184,8 @@ namespace NOWT.UI
             weapons = new WeaponsPanel(bottomDock);
             capacitor = new CapacitorCard(bottomDock);
             damage = new StatusDisplayMover(bottomDock);
+            glyph = new MovingGlyph();
+            gadgets = new GadgetPanel(t, bottomDock, glyph);
             // The minimap's column (bottom right) has its own dock: it also makes room for the aces block under it.
             mapDock = Dock(t, "MapDock");
             systems = new SystemsLine(mapDock);

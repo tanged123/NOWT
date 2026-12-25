@@ -9,14 +9,15 @@ using UnityEngine.UI;
 namespace NOWT.UI
 {
     /// <summary>
-    /// The moving parts only some aircraft have, in style B: a column under the speed block at (310, 684), one row per
-    /// gadget the aircraft carries, for as long as it is flown (dimmed at rest). Each row is a small picture, a reading
-    /// and the control mode:
+    /// The moving parts only some aircraft have, in style B: a column under the damage diagram at (60, 616), one row per
+    /// gadget the aircraft carries, for as long as it is flown (dimmed at rest). Each row is a reading and the control
+    /// mode. The diagram itself shows the part moving (MovingGlyph); where it can't, the row has a small picture:
     /// • NOZZLE (Vortex, Vagrant, Medusa): side view, exhaust straight back at 0°, straight down at 90°;
     /// • TILT (Tarantula): side view, rotors up at 0°, forward at 90°, the game's own numbers;
     /// • SWEEP (Alkyon): top view, wings swept back;
     /// • PUSHER (Ibis) and other thrust on the extra control axis: a bar from the middle, up = forward;
     /// • ROTOR RPM (helicopters): a bar with a tick at the game's low RPM limit; inverse below it.
+    /// With the damage diagram left where the game puts it (HudMoveDamage off) the column is under the speed block.
     /// The short tick on the pictures is where the part is told to go, while it is still moving. Nozzles and rotors turn
     /// inverse while their thrust points down. These replace the game's gauges, which GameHudHider hides.
     /// • REVERSE (Mercator) and AUTOHOVER only outside the cockpit, when the game shows them on the cockpit glass alone.
@@ -25,8 +26,12 @@ namespace NOWT.UI
     internal class GadgetPanel
     {
         private const float X = 310, Y = 684, W = 220, RowH = 44, Pic = 36;
+        private const float GlyphX = 60, GlyphY = 616; // under the damage diagram, whose bottom left is (60, 610)
 
         private readonly RectTransform root;
+        private readonly Transform bySpeed, byGlyph;
+        private readonly MovingGlyph glyph;
+        private bool? under;
         private readonly List<Row> rows = new List<Row>();
         private int used;
 
@@ -57,16 +62,25 @@ namespace NOWT.UI
         private static readonly FieldInfo PusherModeField = AccessTools.Field(typeof(CompoundHeloController), "thrustMode");
         private static readonly FieldInfo SwivelLimitField = AccessTools.Field(typeof(DuctedThrustSystem), "swivelLimit");
 
-        public GadgetPanel(Transform parent)
+        /// <summary>The pusher's setting now, -1..1; 0 without one.</summary>
+        public float Pusher { get; private set; }
+
+        /// <param name="dock">What the damage diagram hangs in, so the readings move with it.</param>
+        public GadgetPanel(Transform parent, Transform dock, MovingGlyph glyph)
         {
+            bySpeed = parent;
+            byGlyph = dock;
+            this.glyph = glyph;
             root = HudB.ScreenBox(parent, "Gadgets", X, Y, W, RowH * 4);
         }
 
         public void Update(Aircraft ac)
         {
             if (ac == brokenFor) return;
+            Pusher = 0f;
             try
             {
+                Place(Plugin.Cfg.HudMoveDamage.Value);
                 HUDAppManager apps = SceneSingleton<HUDAppManager>.i;
                 if (ac != forAc || apps != forApps) Find(ac, apps);
                 used = 0;
@@ -86,6 +100,19 @@ namespace NOWT.UI
             }
             for (int i = used; i < rows.Count; i++) rows[i].Show(false);
         }
+
+        private void Place(bool underGlyph)
+        {
+            if (under == underGlyph) return;
+            under = underGlyph;
+            root.SetParent(underGlyph ? byGlyph : bySpeed, false);
+            // The diagram hangs from the middle of the left edge.
+            root.anchorMin = root.anchorMax = new Vector2(0f, underGlyph ? 0.5f : 1f);
+            root.anchoredPosition = underGlyph ? new Vector2(GlyphX, 540f - GlyphY) : new Vector2(X, -Y);
+        }
+
+        /// <summary>The small picture, unless the damage diagram is up and shows that part moving itself.</summary>
+        private static Picture Unless(bool shown, Picture p) => shown && Plugin.Cfg.HudDamageAlwaysOn.Value ? Picture.None : p;
 
         private void Find(Aircraft ac, HUDAppManager apps)
         {
@@ -148,7 +175,7 @@ namespace NOWT.UI
             string mode = GadgetText.Mode(nozzleMode?.GetValue(nozzle)?.ToString());
             Row r = Next();
             r.Text("NOZZLE " + GadgetText.Degrees(a), mode, inverse: mode == "HOVER" || a >= 45f, rest: a < 1f && mode != "HOVER");
-            r.Angle(Picture.Nozzle, a, nozzleLimit > 0f ? (1f - inputs.customAxis1) * nozzleLimit : a);
+            r.Angle(Unless(glyph.ShowsNozzles, Picture.Nozzle), a, nozzleLimit > 0f ? (1f - inputs.customAxis1) * nozzleLimit : a);
         }
 
         private void Wing(ControlInputs inputs)
@@ -161,9 +188,9 @@ namespace NOWT.UI
             string mode = GadgetText.Mode(wingMode?.GetValue(wing)?.ToString());
             Row r = Next();
             // At rest for forward flight: wings spread, or rotors facing forward.
-            if (sweep) r.Text("SWEEP " + GadgetText.Degrees(a), mode, inverse: false, rest: a - lo < 1f);
+            if (sweep) r.Text((glyph.Motion ?? "SWEEP") + " " + GadgetText.Degrees(a), mode, inverse: false, rest: a - lo < 1f);
             else r.Text("TILT " + GadgetText.Degrees(a), mode, inverse: a <= 45f, rest: hi - a < 1f);
-            r.Angle(sweep ? Picture.Sweep : Picture.Tilt, a, told);
+            r.Angle(Unless(glyph.ShowsWings, sweep ? Picture.Sweep : Picture.Tilt), a, told);
         }
 
         private void Axis(ControlInputs inputs)
@@ -172,11 +199,15 @@ namespace NOWT.UI
             float s = GadgetText.AxisSetting(inputs.customAxis1, axisSplit, axisIdle);
             string mode = "";
             if (pusher != null)
+            {
+                Pusher = s;
                 mode = PusherModeField.GetValue(pusher).ToString() == "failsafe" ? "FAIL-SAFE" : pusher.enabled ? "AUTO" : "MANUAL";
+            }
             Row r = Next();
             r.Text(axisLabel + " " + GadgetText.Percent(s), mode, inverse: false, rest: s == 0f);
             bool twoWay = axisSplit > axisIdle;
-            r.Bar(s, twoWay ? -1f : 0f, 1f, 0f);
+            if (Unless(pusher != null && glyph.ShowsPusher, Picture.Bar) == Picture.None) r.NoPicture();
+            else r.Bar(s, twoWay ? -1f : 0f, 1f, 0f);
         }
 
         private void RotorRpm()
@@ -229,6 +260,7 @@ namespace NOWT.UI
             private readonly HudB.Lines still, moving, target;
             private readonly Image fill;
             private Picture drawn = Picture.None;
+            private float textX = float.NaN;
             private float drawnValue = float.NaN, drawnTarget = float.NaN, barMin, barMax, barMark;
 
             public Row(Transform parent, float y)
@@ -261,12 +293,15 @@ namespace NOWT.UI
             public void TextOnly(string text)
             {
                 Text(text, "", inverse: true, rest: false);
-                Use(Picture.None);
+                NoPicture();
             }
+
+            public void NoPicture() => Use(Picture.None);
 
             public void Angle(Picture p, float angle, float told)
             {
                 Use(p);
+                if (p == Picture.None) return;
                 if (Changed(ref drawnValue, angle))
                 {
                     moving.Clear();
@@ -315,6 +350,13 @@ namespace NOWT.UI
             /// <summary>Switch the row to another picture: rows are shared, first come first served.</summary>
             private void Use(Picture p)
             {
+                float x = p == Picture.None ? -6f : Pic + 2f; // without a picture the letters line up with the diagram
+                if (x != textX)
+                {
+                    textX = x;
+                    main.Rect.anchoredPosition = new Vector2(x, 0f);
+                    sub.rectTransform.anchoredPosition = new Vector2(x + 6f, -22f);
+                }
                 if (p == drawn) return;
                 drawn = p;
                 drawnValue = drawnTarget = float.NaN;
