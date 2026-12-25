@@ -9,7 +9,7 @@ namespace NOWT.Tweaks
     /// <summary>
     /// NOWT-Tweaks: gameplay and menu fixes that are neither HUD nor mouse flight: one-target lock rules,
     /// hold-to-unlock, defensive target (select the nearest incoming missile), skip empty weapons, no firing from menu clicks, Esc closes menus, big-map mouse fallback,
-    /// G effects that build up gradually in every view, camera inertia in the cockpit and chase views.
+    /// G effects that build up gradually in every view, camera inertia in the cockpit and chase views, bigger AI air battles.
     /// </summary>
     [BepInPlugin(Guid, Name, NowtCore.Version)]
     [BepInDependency(NowtCore.Guid)]
@@ -33,6 +33,7 @@ namespace NOWT.Tweaks
 
             BindFixer.Register(Name, Config, Keys, null, Cfg.LockRules, Cfg.OneLock, Cfg.MultiLockKey, Cfg.DefensiveTargetKey);
             Hooks.OnUpdate("Defensive target", 0, DefensiveTarget.Tick);
+            Hooks.OnUpdate("Battle size", 0, BattleSize.Tick);
             Hooks.OnLateUpdate("Esc closes menus", 200, EscBack.LateUpdate); // after the game's own Update-time Esc handlers
 
             Log.LogInfo($"{Name} {NowtCore.Version} loaded.");

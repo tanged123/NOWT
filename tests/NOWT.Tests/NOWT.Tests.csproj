@@ -34,6 +34,7 @@
     <Compile Include="../../src/NOWT.Tweaks/GForceVisionMath.cs" Link="Linked/GForceVisionMath.cs" />
     <Compile Include="../../src/NOWT.Tweaks/DefensiveTargetMath.cs" Link="Linked/DefensiveTargetMath.cs" />
     <Compile Include="../../src/NOWT.Tweaks/InertiaMath.cs" Link="Linked/InertiaMath.cs" />
+    <Compile Include="../../src/NOWT.Tweaks/BattleSizeMath.cs" Link="Linked/BattleSizeMath.cs" />
     <Compile Include="../../src/NOWT.LockOverhaul/MultiLock.cs" Link="Linked/MultiLock.cs" />
     <Compile Include="../../src/NOWT.MouseFlight/Flight/StallGuard.cs" Link="Linked/StallGuard.cs" />
     <Compile Include="../../src/NOWT.MouseFlight/Flight/OscillationDetector.cs" Link="Linked/OscillationDetector.cs" />
