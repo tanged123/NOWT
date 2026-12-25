@@ -58,6 +58,8 @@ namespace NOWT.UI
         private static MethodBase target;
         private static float until;
 
+        public const string Guid = "com.nikkorap.WSOYappinator";
+
         /// <summary>WSO Yappinator is loaded.</summary>
         public static bool Present => AccessTools.TypeByName("WSOYappinator.AudioPlayer") != null;
 

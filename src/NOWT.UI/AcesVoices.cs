@@ -1,0 +1,205 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using BepInEx;
+using HarmonyLib;
+using UnityEngine;
+
+namespace NOWT.UI
+{
+    /// <summary>
+    /// Recorded voices for NO Aces High's pilots and controllers, from a pack in <c>BepInEx\plugins\AcesVoices</c>
+    /// (<c>voices.txt</c> and its sound files; <see cref="VoicePack"/> has the format). The mod can play recordings
+    /// only for a hand-made squadron that lists them in its own file, and then picks any recording of the line,
+    /// whoever is talking. This adds the pack's recordings to the ones it has ready, for generated squadrons too, and
+    /// picks the one in the speaker's voice. The mod still loads and plays them, so its voice volume, radio filter and
+    /// "voice lines" setting apply. Without a pack nothing is patched.
+    /// </summary>
+    internal static class AcesVoices
+    {
+        private static bool looked;
+        private static VoicePack pack;
+        private static string folder;
+
+        private static IList entries;
+        private static Type entryType, trackType;
+        private static FieldInfo entryKey, entryTrack, entryClip, trackPath, current;
+        private static MethodInfo load;
+        private static Func<MonoBehaviour> host;
+        private static Func<bool> wanted;
+        private static FieldInfo members, squadronName, callsign, pilotName, lead;
+
+        // the mod's entries made for the pack's lines, and the squadrons in the air, both since it last got ready
+        private static readonly Dictionary<VoicePack.Line, object> ready = new Dictionary<VoicePack.Line, object>();
+        private static readonly List<object> encounters = new List<object>();
+
+        /// <summary>There is a pack, and the mod's side of it is as expected. Looks once.</summary>
+        internal static bool Available
+        {
+            get
+            {
+                if (looked) return pack != null;
+                looked = true;
+                Type voices = AccessTools.TypeByName("NOAcesHigh.VoiceLines");
+                string dir = Path.Combine(Paths.PluginPath, "AcesVoices"), index = Path.Combine(dir, "voices.txt");
+                if (voices == null || !File.Exists(index)) return false;
+                try
+                {
+                    Bind(voices);
+                    VoicePack read = VoicePack.Parse(File.ReadAllLines(index));
+                    folder = dir;
+                    pack = read;
+                    Plugin.Log.LogInfo($"Voices for NO Aces High: {read.Lines.Count} recordings.");
+                }
+                catch (Exception e)
+                {
+                    Plugin.Log.LogWarning($"The voices for NO Aces High can't be used ({e.Message}): its pilots stay text only.");
+                }
+                return pack != null;
+            }
+        }
+
+        private static void Bind(Type voices)
+        {
+            T Need<T>(T member, string name) where T : class => member ?? throw new MissingMemberException(name);
+            FieldInfo Field(Type t, string name) => Need(AccessTools.Field(t, name), $"{t.Name}.{name}");
+            Type Named(string name) => Need(AccessTools.TypeByName("NOAcesHigh." + name), name);
+
+            entries = (IList)Need(Field(voices, "Entries").GetValue(null), "Entries");
+            entryType = Need(AccessTools.Inner(voices, "Entry"), "Entry");
+            entryKey = Field(entryType, "Key");
+            entryTrack = Field(entryType, "Track");
+            entryClip = Field(entryType, "Clip");
+            trackType = entryTrack.FieldType;
+            trackPath = Field(trackType, "Path");
+            current = Field(voices, "_enc");
+            load = Need(AccessTools.Method(voices, "Load"), "Load");
+
+            Type encounter = Named("ActiveEncounter"), member = Named("AceMember"), plugin = Named("Plugin");
+            members = Field(encounter, "Members");
+            squadronName = Field(encounter, "SquadronName");
+            callsign = Field(member, "Callsign");
+            pilotName = Field(member, "PilotName");
+            lead = Field(member, "Lead");
+            var enabled = (BepInEx.Configuration.ConfigEntry<bool>)Need(AccessTools.PropertyGetter(plugin, "VoiceEnabled")?.Invoke(null, null)
+                ?? AccessTools.Field(plugin, "VoiceEnabled")?.GetValue(null), "VoiceEnabled");
+            wanted = () => enabled.Value;
+            FieldInfo instance = AccessTools.Field(plugin, "Instance");
+            MethodInfo getter = AccessTools.PropertyGetter(plugin, "Instance");
+            if (instance == null && getter == null) throw new MissingMemberException("Plugin.Instance");
+            host = () => (MonoBehaviour)(getter != null ? getter.Invoke(null, null) : instance.GetValue(null));
+        }
+
+        /// <summary>The mod got its recordings ready for a new squadron, dropping the last one's.</summary>
+        internal static void Start(object encounter)
+        {
+            ready.Clear();
+            encounters.Clear();
+            Join(encounter);
+        }
+
+        /// <summary>A squadron is in the air: have its recordings, and the shared ones, loaded.</summary>
+        internal static void Join(object encounter)
+        {
+            object now = current.GetValue(null);
+            if (encounter == null || now == null || encounters.Contains(encounter) || !wanted() || !ModCompat.AcesHigh.Installed) return;
+            encounters.Add(encounter);
+            string squadron = squadronName.GetValue(encounter) as string;
+            int before = ready.Count;
+            foreach (VoicePack.Line line in pack.Lines)
+            {
+                bool its = string.Equals(line.Squadron, squadron, StringComparison.OrdinalIgnoreCase);
+                if ((!its && line.Squadron != VoicePack.Shared) || ready.ContainsKey(line)) continue;
+                object track = Activator.CreateInstance(trackType), entry = Activator.CreateInstance(entryType);
+                trackPath.SetValue(track, Path.Combine(folder, line.File));
+                entryTrack.SetValue(entry, track);
+                entryKey.SetValue(entry, "NOWT"); // no line of the mod's has this key, so it never picks one by itself
+                entries.Add(entry);
+                ready[line] = entry;
+            }
+            if (ready.Count > before) host().StartCoroutine((IEnumerator)load.Invoke(null, new[] { now }));
+        }
+
+        /// <summary>
+        /// The loaded recording for a line, or null. With nobody named (the mod asks whether a waiting line has a
+        /// recording at all, before it is spoken) any voice's will do.
+        /// </summary>
+        internal static object Pick(string speaker, string line)
+        {
+            if (ready.Count == 0 || string.IsNullOrWhiteSpace(line)) return null;
+            List<VoicePack.Line> fits;
+            if (speaker == null) fits = ready.Keys.Where(l => l.Says(line.Trim())).ToList();
+            else
+            {
+                Find(speaker, out string squadron, out string voice);
+                fits = pack.For(squadron, speaker, voice, line);
+            }
+            fits.RemoveAll(l => !ready.TryGetValue(l, out object e) || !(entryClip.GetValue(e) as AudioClip));
+            return fits.Count == 0 ? null : ready[fits[UnityEngine.Random.Range(0, fits.Count)]];
+        }
+
+        /// <summary>A speaker's squadron and pool voice. A line signed with the squadron's name is its leader's.</summary>
+        private static void Find(string speaker, out string squadron, out string voice)
+        {
+            squadron = voice = null;
+            foreach (object encounter in encounters)
+            {
+                List<object> pilots = ((IEnumerable)members.GetValue(encounter)).Cast<object>().ToList();
+                int leader = Math.Max(0, pilots.FindIndex(p => (bool)lead.GetValue(p)));
+                string name = squadronName.GetValue(encounter) as string;
+                int who = pilots.FindIndex(p => callsign.GetValue(p) as string == speaker);
+                if (who < 0 && name == speaker) who = leader;
+                if (who < 0 || pilots.Count == 0) continue;
+                squadron = name;
+                voice = pack.Cast(pilots.Select(p => pilotName.GetValue(p) as string).ToList(), leader)[who];
+                return;
+            }
+        }
+    }
+
+    /// <summary>A new squadron comes for the player: <see cref="AcesVoices"/> adds its recordings.</summary>
+    [HarmonyPatch]
+    internal static class AcesVoicesPrepare
+    {
+        private static MethodBase target;
+
+        private static bool Prepare() =>
+            AcesVoices.Available && (target ??= AccessTools.Method("NOAcesHigh.VoiceLines:Prepare")) != null;
+
+        private static MethodBase TargetMethod() => target;
+
+        private static void Postfix(object[] __args) => AcesVoices.Start(__args[0]);
+    }
+
+    /// <summary>Friendly aces come to help: <see cref="AcesVoices"/> adds theirs.</summary>
+    [HarmonyPatch]
+    internal static class AcesVoicesSupport
+    {
+        private static MethodBase target;
+
+        private static bool Prepare() =>
+            AcesVoices.Available && (target ??= AccessTools.Method("NOAcesHigh.Encounters:AnnounceSupport")) != null;
+
+        private static MethodBase TargetMethod() => target;
+
+        private static void Postfix(object[] __args) => AcesVoices.Join(__args[0]);
+    }
+
+    /// <summary>The mod looks for a line's recording: <see cref="AcesVoices"/> has the speaker's. Its own come first.</summary>
+    [HarmonyPatch]
+    internal static class AcesVoicesFind
+    {
+        private static MethodBase target;
+
+        private static bool Prepare() =>
+            AcesVoices.Available && (target ??= AccessTools.Method("NOAcesHigh.VoiceLines:Find")) != null;
+
+        private static MethodBase TargetMethod() => target;
+
+        private static void Postfix(object[] __args, ref object __result) =>
+            __result ??= AcesVoices.Pick(AcesRadio.Speaking, __args[1] as string);
+    }
+}
