@@ -27,7 +27,9 @@ namespace NOWT.UI
 
         private static IList entries;
         private static Type entryType, trackType;
-        private static FieldInfo entryKey, entryTrack, entryClip, trackPath, current;
+        private static FieldInfo entryKey, entryTrack, entryClip, trackPath;
+        private static FieldInfo current;             // up to 1.6: the one squadron the mod has recordings ready for
+        private static FieldInfo entryEncounter, ended; // since 1.7: it keeps several squadrons' recordings, each with its own
         private static MethodInfo load;
         private static Func<MonoBehaviour> host;
         private static Func<bool> wanted;
@@ -36,6 +38,7 @@ namespace NOWT.UI
         // the mod's entries made for the pack's lines, and the squadrons in the air, both since it last got ready
         private static readonly Dictionary<VoicePack.Line, object> ready = new Dictionary<VoicePack.Line, object>();
         private static readonly List<object> encounters = new List<object>();
+        private static readonly RecentPicks<object> picks = new RecentPicks<object>();
 
         /// <summary>There is a pack, and the mod's side of it is as expected. Looks once.</summary>
         internal static bool Available
@@ -71,15 +74,17 @@ namespace NOWT.UI
 
             entries = (IList)Need(Field(voices, "Entries").GetValue(null), "Entries");
             entryType = Need(AccessTools.Inner(voices, "Entry"), "Entry");
-            entryKey = Field(entryType, "Key");
+            entryEncounter = AccessTools.Field(entryType, "Enc");
+            entryKey = Field(entryType, entryEncounter != null ? "Ref" : "Key");
             entryTrack = Field(entryType, "Track");
             entryClip = Field(entryType, "Clip");
             trackType = entryTrack.FieldType;
             trackPath = Field(trackType, "Path");
-            current = Field(voices, "_enc");
             load = Need(AccessTools.Method(voices, "Load"), "Load");
 
             Type encounter = Named("ActiveEncounter"), member = Named("AceMember"), plugin = Named("Plugin");
+            if (entryEncounter == null) current = Field(voices, "_enc");
+            else ended = Field(encounter, "Ended");
             members = Field(encounter, "Members");
             squadronName = Field(encounter, "SquadronName");
             callsign = Field(member, "Callsign");
@@ -94,18 +99,31 @@ namespace NOWT.UI
             host = () => (MonoBehaviour)(getter != null ? getter.Invoke(null, null) : instance.GetValue(null));
         }
 
-        /// <summary>The mod got its recordings ready for a new squadron, dropping the last one's.</summary>
+        /// <summary>
+        /// The mod got its recordings ready for a new squadron. Up to 1.6 it drops the last one's for that; since 1.7
+        /// only those of squadrons that are gone, and of this one if it was ready before.
+        /// </summary>
         internal static void Start(object encounter)
         {
-            ready.Clear();
-            encounters.Clear();
+            if (entryEncounter == null)
+            {
+                ready.Clear();
+                encounters.Clear();
+            }
+            else
+            {
+                bool Dropped(object e) => ReferenceEquals(e, encounter) || (bool)ended.GetValue(e);
+                encounters.RemoveAll(Dropped);
+                foreach (VoicePack.Line line in ready.Where(r => Dropped(entryEncounter.GetValue(r.Value))).Select(r => r.Key).ToList())
+                    ready.Remove(line);
+            }
             Join(encounter);
         }
 
         /// <summary>A squadron is in the air: have its recordings, and the shared ones, loaded.</summary>
         internal static void Join(object encounter)
         {
-            object now = current.GetValue(null);
+            object now = entryEncounter == null ? current.GetValue(null) : encounter;
             if (encounter == null || now == null || encounters.Contains(encounter) || !wanted() || !ModCompat.AcesHigh.Installed) return;
             encounters.Add(encounter);
             string squadron = squadronName.GetValue(encounter) as string;
@@ -117,6 +135,7 @@ namespace NOWT.UI
                 object track = Activator.CreateInstance(trackType), entry = Activator.CreateInstance(entryType);
                 trackPath.SetValue(track, Path.Combine(folder, line.File));
                 entryTrack.SetValue(entry, track);
+                entryEncounter?.SetValue(entry, encounter);
                 entryKey.SetValue(entry, "NOWT"); // no line of the mod's has this key, so it never picks one by itself
                 entries.Add(entry);
                 ready[line] = entry;
@@ -139,7 +158,10 @@ namespace NOWT.UI
                 fits = pack.For(squadron, speaker, voice, line);
             }
             fits.RemoveAll(l => !ready.TryGetValue(l, out object e) || !(entryClip.GetValue(e) as AudioClip));
-            return fits.Count == 0 ? null : ready[fits[UnityEngine.Random.Range(0, fits.Count)]];
+            if (fits.Count == 0) return null;
+            // since 1.7 the mod asks twice, for how long a line lasts and then to play it: the same recording both times
+            return picks.Get(speaker + "\n" + line, Time.unscaledTime, () => ready[fits[UnityEngine.Random.Range(0, fits.Count)]],
+                e => fits.Any(l => ReferenceEquals(ready[l], e)));
         }
 
         /// <summary>One of the pack's recordings, and it already sounds like a radio.</summary>
@@ -237,7 +259,10 @@ namespace NOWT.UI
 
         private static MethodBase TargetMethod() => target;
 
+        /// <summary>Find(key, text) up to 1.6, Find(encounter, reference, speaker, text) since 1.7.</summary>
         private static void Postfix(object[] __args, ref object __result) =>
-            __result ??= AcesVoices.Pick(AcesRadio.Speaking, __args[1] as string);
+            __result ??= __args.Length >= 4
+                ? AcesVoices.Pick(__args[2] as string, __args[3] as string)
+                : AcesVoices.Pick(AcesRadio.Speaking, __args[1] as string);
     }
 }
