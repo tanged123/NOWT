@@ -50,6 +50,20 @@ namespace NOWT
         public static string Controller(string speaker) =>
             string.Equals((speaker ?? "").Trim(), "AWACS", StringComparison.OrdinalIgnoreCase) ? Overwatch : speaker;
 
+        /// <summary>
+        /// What keeps the radio from working, in a few words for the HUD, or null while it works: missing recordings
+        /// first (nobody can be heard), then, for a pilot who talks to it, the speech recognition and the microphone.
+        /// Still loading isn't a problem.
+        /// </summary>
+        public static string Problem(bool recordingsMissing, bool voice, bool speechDown, bool microphone, string inputError)
+        {
+            if (recordingsMissing) return "NO VOICE RECORDINGS FOUND";
+            if (!voice) return null;
+            if (speechDown) return "SPEECH RECOGNITION OFFLINE";
+            if (!microphone) return "NO MICROPHONE FOUND";
+            return string.IsNullOrEmpty(inputError) ? null : "SPEECH RECOGNITION FAILED";
+        }
+
         /// <summary>Game messages that still fit under this many radio lines (at most max; always room for one).</summary>
         public static int MessagesUnder(int radioLines, int max) =>
             Math.Max(1, Math.Min(max, StackLines - Math.Max(0, radioLines)));

@@ -34,6 +34,18 @@ namespace NOWT.Tests
         }
 
         [Theory]
+        [InlineData(false, true, false, true, null, null)]
+        [InlineData(false, false, true, false, "error", null)] // voice off: its parts don't matter
+        [InlineData(true, false, false, true, null, "NO VOICE RECORDINGS FOUND")]
+        [InlineData(false, true, true, false, null, "SPEECH RECOGNITION OFFLINE")]
+        [InlineData(false, true, false, false, null, "NO MICROPHONE FOUND")]
+        [InlineData(false, true, false, true, "Recognition failed.", "SPEECH RECOGNITION FAILED")]
+        public void Problem_SaysWhatIsWrong(bool noRecordings, bool voice, bool speechDown, bool mic, string error, string expected)
+        {
+            Assert.Equal(expected, RadioText.Problem(noRecordings, voice, speechDown, mic, error));
+        }
+
+        [Theory]
         [InlineData(0, 3)]
         [InlineData(1, 3)]
         [InlineData(2, 2)]
