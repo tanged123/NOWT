@@ -93,6 +93,7 @@ namespace NOWT.UI
                 if (!ShouldShow())
                 {
                     if (Visible) Hide();
+                    ReleaseView();
                     return;
                 }
                 if (root == null) Build();
@@ -102,12 +103,14 @@ namespace NOWT.UI
                 FitAspect();
                 HideGameMenu();
                 Refresh();
+                FrameView();
             }
             catch (Exception e)
             {
                 failed = true;
                 Plugin.Log.LogError($"Hangar screen error, turning it off for this session: {e}");
                 try { Hide(); } catch { /* ignore */ }
+                try { ReleaseView(); } catch { /* ignore */ }
             }
         }
 
