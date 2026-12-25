@@ -36,8 +36,8 @@ namespace NOWT.UI
 
         private static bool FindSlot()
         {
-            Type identity = AccessTools.TypeByName("Overwatch.Comms.PlayerRadioIdentity");
-            Type roster = AccessTools.TypeByName("Overwatch.Comms.PlayerCallsignRoster");
+            Type identity = LoadedTypes.Find("Overwatch.Comms.PlayerRadioIdentity");
+            Type roster = LoadedTypes.Find("Overwatch.Comms.PlayerCallsignRoster");
             assigned = identity?.GetProperty("Assigned", Members);
             slotFor = roster?.GetMethod("SlotFor", Members, null, new[] { typeof(string) }, null);
             return assigned != null && slotFor != null;
@@ -64,14 +64,14 @@ namespace NOWT.UI
             private static bool Find()
             {
                 if (searched) return found;
-                Type library = AccessTools.TypeByName("Overwatch.Speech.RecordedRadioLibrary");
+                Type library = LoadedTypes.Find("Overwatch.Speech.RecordedRadioLibrary");
                 if (library == null) return false; // not installed
                 searched = true;
-                Type book = AccessTools.TypeByName("Overwatch.Speech.PlayerAddressBook");
-                Type line = AccessTools.TypeByName("Overwatch.Speech.RecordedRadioLine");
-                Type clip = AccessTools.TypeByName("Overwatch.Speech.ClipData");
+                Type book = LoadedTypes.Find("Overwatch.Speech.PlayerAddressBook");
+                Type line = LoadedTypes.Find("Overwatch.Speech.RecordedRadioLine");
+                Type clip = LoadedTypes.Find("Overwatch.Speech.ClipData");
                 Type span = book?.GetNestedType("Span", Members);
-                Type parts = AccessTools.TypeByName("Overwatch.Speech.ModularRadioRecipe");
+                Type parts = LoadedTypes.Find("Overwatch.Speech.ModularRadioRecipe");
                 read = library.GetMethod("TryRead", Members);
                 resolve = library.GetMethod("TryResolve", Members);
                 addresses = library.GetField("_addresses", Members);
@@ -176,7 +176,7 @@ namespace NOWT.UI
             private static bool Prepare()
             {
                 if (read != null) return true;
-                Type library = AccessTools.TypeByName("Overwatch.Speech.CasComponentLibrary");
+                Type library = LoadedTypes.Find("Overwatch.Speech.CasComponentLibrary");
                 if (library == null) return false; // not installed
                 MethodInfo target = library.GetMethod("Read", Members);
                 Type part = target?.GetParameters()[0].ParameterType, clip = target?.ReturnType;
@@ -221,7 +221,7 @@ namespace NOWT.UI
             private static bool Prepare()
             {
                 if (begin != null) return true;
-                Type model = AccessTools.TypeByName("Overwatch.Audio.RadioCaptionModel");
+                Type model = LoadedTypes.Find("Overwatch.Audio.RadioCaptionModel");
                 if (model == null) return false; // not installed
                 MethodInfo target = model.GetMethod("Begin", Members);
                 ParameterInfo[] wanted = target?.GetParameters();

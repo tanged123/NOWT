@@ -550,7 +550,7 @@ namespace NOWT.UI
         {
             try
             {
-                System.Type type = AccessTools.TypeByName("UnityEngine.Rendering.Universal.UniversalAdditionalCameraData");
+                System.Type type = LoadedTypes.Find("UnityEngine.Rendering.Universal.UniversalAdditionalCameraData");
                 if (type == null || from == null) return;
                 Component src = from.GetComponent(type);
                 if (src == null) return;

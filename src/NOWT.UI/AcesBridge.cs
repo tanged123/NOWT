@@ -32,7 +32,7 @@ namespace NOWT.UI
             if (looked) return;
             looked = true;
             if (!ModCompat.AcesHigh.Installed) return;
-            Type T(string name) => AccessTools.TypeByName("NOAcesHigh." + name);
+            Type T(string name) => LoadedTypes.Find("NOAcesHigh." + name);
             Type menu = T("AcesMenu"), stats = T("Stats"), squadrons = T("Squadrons"), sqMenu = T("SquadronMenu"), rivals = T("Rivals"),
                 settings = T("SettingsMenu"), preset = T("DifficultyPreset"), check = T("SquadronCheck"), spawner = T("AceSpawner"),
                 def = T("SquadronDef"), music = T("Music");
@@ -221,7 +221,7 @@ namespace NOWT.UI
 
         private static bool Prepare()
         {
-            Type t = AccessTools.TypeByName("NOAcesHigh.SettingsMenu");
+            Type t = LoadedTypes.Find("NOAcesHigh.SettingsMenu");
             target = t != null ? AccessTools.Method(t, "TickMissionSwitch") : null;
             return target != null;
         }
