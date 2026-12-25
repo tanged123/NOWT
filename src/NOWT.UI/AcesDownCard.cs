@@ -117,6 +117,8 @@ namespace NOWT.UI
 
             if (shown != enc) { shown = enc; layoutFrames = 2; } // twice: text first measured while hidden can come out too narrow
             if (layoutFrames > 0) { layoutFrames--; Layout(enc); }
+            // Under the game messages: a stack of long radio lines can reach past the card's usual place.
+            root.anchoredPosition = new Vector2(root.anchoredPosition.x, -Mathf.Max(Y, GameMessages.Bottom + Gap));
             group.alpha = Mathf.Clamp01(t / FadeIn) * Mathf.Clamp01((Length - t) / FadeOut);
         }
 
