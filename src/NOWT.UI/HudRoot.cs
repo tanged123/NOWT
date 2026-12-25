@@ -28,7 +28,7 @@ namespace NOWT.UI
         private static ActionLog actionLog;
         private static CapacitorCard capacitor;
         private static SystemsLine systems;
-        private static NozzleCard nozzle;
+        private static GadgetPanel gadgets;
         private static ObjectiveMarkers objectives;
         private static MissileRadar missileRadar;
         private static MinimapV2 minimapV2;
@@ -78,7 +78,7 @@ namespace NOWT.UI
                 { long t0 = UiPerf.Mark(); funds.Update(); UiPerf.Add("funds", t0); }
                 { long t0 = UiPerf.Mark(); weapons.Update(ac); UiPerf.Add("weapons", t0); }
                 { long t0 = UiPerf.Mark(); capacitor.Update(ac); UiPerf.Add("capacitor", t0); }
-                { long t0 = UiPerf.Mark(); nozzle.Update(ac); UiPerf.Add("nozzle", t0); }
+                { long t0 = UiPerf.Mark(); gadgets.Update(ac); UiPerf.Add("gadgets", t0); }
                 { long t0 = UiPerf.Mark(); systems.Update(ac); UiPerf.Add("systems", t0); }
                 { long t0 = UiPerf.Mark(); objectives.Update(ac); UiPerf.Add("objectives", t0); }
                 if (Plugin.Cfg.HudMinimapV2.Value)
@@ -172,7 +172,7 @@ namespace NOWT.UI
             notchCue = new NotchCue(t);
             throttle = new ThrottleBar(t);
             flightData = new FlightDataPanel(t);
-            nozzle = new NozzleCard(flightData.SpeedBlock);
+            gadgets = new GadgetPanel(t);
             funds = new FundsCounter(t);
             objectives = new ObjectiveMarkers(t);
             // Panels along the bottom edge live in a dock that rises when another mod draws along the bottom

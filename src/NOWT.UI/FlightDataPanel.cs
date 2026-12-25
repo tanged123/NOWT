@@ -7,7 +7,7 @@ namespace NOWT.UI
     /// <summary>
     /// Flight data in style B (board "Flight HUD · B Collimated"), no panels:
     /// • Speed block, left of the sight at (310, 494): unit label, the speed in a box pointing right, then
-    ///   M, G and α lines under it (NOZ under α on VTOL aircraft: NozzleCard). A line at a warning limit turns inverse.
+    ///   M, G and α lines under it. A line at a warning limit turns inverse.
     /// • Altitude block, top right beside the missile radar at (1476, 80): unit label, the radar altitude in a box
     ///   pointing left, then FUEL.
     /// Speed and altitude use the game's unit settings.
@@ -17,12 +17,7 @@ namespace NOWT.UI
     internal class FlightDataPanel
     {
         private static readonly Regex NumUnit = new Regex(@"^\s*([-+]?[\d.,]+)\s*(.*)$");
-        internal const float LineH = 25.6f; // 16px text at line-height 1.6
-        /// <summary>Top of the speed block's fourth line, under α (NozzleCard's NOZ line).</summary>
-        internal const float Row3Y = 71 + 3 * LineH;
-
-        /// <summary>The speed block (left of the sight), for lines other parts add under it.</summary>
-        public RectTransform SpeedBlock { get; }
+        private const float LineH = 25.6f; // 16px text at line-height 1.6
 
         private readonly TextMeshProUGUI spdUnit, spd, altUnit, alt;
         private readonly RectTransform altBlock;
@@ -33,7 +28,7 @@ namespace NOWT.UI
 
         public FlightDataPanel(Transform parent)
         {
-            RectTransform sb = SpeedBlock = HudB.ScreenBox(parent, "SpeedBlock", 310, 494, 150, 180);
+            RectTransform sb = HudB.ScreenBox(parent, "SpeedBlock", 310, 494, 150, 180);
             spdUnit = HudB.LabelAt(sb, "Unit", 12, 0, 0, 150, alpha: 0.85f);
             spd = HudB.PointerBox(sb, "Speed", 0, 17, 120, 44, true, 28, out _);
             for (int i = 0; i < 4; i++)

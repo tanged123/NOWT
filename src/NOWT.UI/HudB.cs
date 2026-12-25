@@ -183,6 +183,8 @@ namespace NOWT.UI
             private readonly List<bool> closed = new List<bool>();
             public float Width = 1.5f;
 
+            public bool IsEmpty => paths.Count == 0;
+
             public void Clear() { paths.Clear(); closed.Clear(); SetVerticesDirty(); }
 
             public void Add(bool close, params Vector2[] pts)
