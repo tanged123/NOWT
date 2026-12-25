@@ -11,7 +11,7 @@ namespace NOWT.UI
     /// Overwatch's radio captions at the side of NOWT's HUD, instead of its own boxes over the bottom panels. Overwatch
     /// still decides what is captioned, for how long and page by page with the voice; each frame this asks it for that
     /// frame's captions the way its own canvas does, hides the canvas, and <see cref="RadioCaptions"/> draws them
-    /// first: what you have to read back first, then who is talking.
+    /// first: what you have to say into the microphone (only with "Radio Speaking Prompts" on), then who is talking.
     /// Whenever NOWT's messages aren't on screen (big map, spawn screen, paused, in a headset, "Restyle Overwatch"
     /// or "Game Messages" off) Overwatch draws them itself as before. Without Overwatch nothing is patched.
     /// </summary>
@@ -118,7 +118,7 @@ namespace NOWT.UI
         {
             foreach (object p in (IEnumerable)prompts.GetValue(data))
             {
-                if (lines.Count == MaxPrompts) break;
+                if (lines.Count == MaxPrompts || !Plugin.Cfg.RadioSpeakPrompts.Value) break;
                 lines.Add(new Line { Speaker = pLabel.GetValue(p) as string, Text = pText.GetValue(p) as string, Alpha = 1f });
             }
             foreach (object c in (IEnumerable)cards.GetValue(data))
