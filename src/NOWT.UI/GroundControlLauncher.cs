@@ -23,7 +23,7 @@ namespace NOWT.UI
 
         private static bool Prepare()
         {
-            Type t = ModTypes.Find("GroundControlRts.CommanderOverlayUi");
+            Type t = LoadedTypes.Find("GroundControlRts.CommanderOverlayUi");
             target = t != null ? AccessTools.Method(t, "DrawInactiveLauncher") : null;
             return target != null;
         }

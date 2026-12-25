@@ -127,9 +127,9 @@ namespace NOWT
             installed = info != null;
             if (!installed) return;
 
-            Type reloadState = ModTypes.Find("AceCombatReloads.Game.ReloadState");
-            Type aircraftState = ModTypes.Find("AceCombatReloads.Game.AircraftState");
-            Type tracker = ModTypes.Find("AceCombatReloads.Core.StationTracker");
+            Type reloadState = LoadedTypes.Find("AceCombatReloads.Game.ReloadState");
+            Type aircraftState = LoadedTypes.Find("AceCombatReloads.Game.AircraftState");
+            Type tracker = LoadedTypes.Find("AceCombatReloads.Core.StationTracker");
             forLocalHud = reloadState != null ? AccessTools.Method(reloadState, "ForLocalHud") : null;
             stationsField = aircraftState != null ? AccessTools.Field(aircraftState, "Stations") : null;
             cmField = aircraftState != null ? AccessTools.Field(aircraftState, "Countermeasures") : null;

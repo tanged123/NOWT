@@ -21,7 +21,7 @@ namespace NOWT.UI
 
         private static bool Prepare()
         {
-            Type t = ModTypes.Find("NOAcesHigh.ThreatBar");
+            Type t = LoadedTypes.Find("NOAcesHigh.ThreatBar");
             target = t != null ? AccessTools.Method(t, "DrawImgui") : null;
             return target != null;
         }

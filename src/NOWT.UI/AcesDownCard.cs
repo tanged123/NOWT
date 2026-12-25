@@ -19,7 +19,7 @@ namespace NOWT.UI
 
         private static bool Prepare()
         {
-            Type t = ModTypes.Find("NOAcesHigh.SquadronDown");
+            Type t = LoadedTypes.Find("NOAcesHigh.SquadronDown");
             target = t != null ? AccessTools.Method(t, "OnGUI") : null;
             return target != null && AcesHud.Look() && AcesDownCard.Look();
         }
@@ -50,9 +50,9 @@ namespace NOWT.UI
         {
             if (looked) return ok;
             looked = true;
-            Type down = ModTypes.Find("NOAcesHigh.SquadronDown");
-            Type enc = ModTypes.Find("NOAcesHigh.ActiveEncounter");
-            Type emblem = ModTypes.Find("NOAcesHigh.Emblem");
+            Type down = LoadedTypes.Find("NOAcesHigh.SquadronDown");
+            Type enc = LoadedTypes.Find("NOAcesHigh.ActiveEncounter");
+            Type emblem = LoadedTypes.Find("NOAcesHigh.Emblem");
             if (down != null && enc != null && emblem != null)
             {
                 fEnc = AccessTools.Field(down, "_enc");

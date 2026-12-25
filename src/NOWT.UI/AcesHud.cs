@@ -25,7 +25,7 @@ namespace NOWT.UI
 
         private static bool Prepare()
         {
-            Type t = ModTypes.Find("NOAcesHigh.ThreatBar");
+            Type t = LoadedTypes.Find("NOAcesHigh.ThreatBar");
             target = t != null ? AccessTools.Method(t, "DrawImgui") : null;
             return target != null && AcesHud.Look();
         }
@@ -44,7 +44,7 @@ namespace NOWT.UI
 
         private static bool Prepare()
         {
-            Type t = ModTypes.Find("NOAcesHigh.SquadronHealth");
+            Type t = LoadedTypes.Find("NOAcesHigh.SquadronHealth");
             target = t != null ? AccessTools.Method(t, "DrawImgui") : null;
             return target != null && AcesHud.Look();
         }
@@ -92,9 +92,9 @@ namespace NOWT.UI
         {
             if (looked) return ok;
             looked = true;
-            Type threatBar = ModTypes.Find("NOAcesHigh.ThreatBar");
-            Type health = ModTypes.Find("NOAcesHigh.SquadronHealth");
-            Type bridge = ModTypes.Find("NOAcesHigh.HudLayoutBridge");
+            Type threatBar = LoadedTypes.Find("NOAcesHigh.ThreatBar");
+            Type health = LoadedTypes.Find("NOAcesHigh.SquadronHealth");
+            Type bridge = LoadedTypes.Find("NOAcesHigh.HudLayoutBridge");
             Type reading = threatBar != null ? AccessTools.Inner(threatBar, "Reading") : null;
             Type entry = health != null ? AccessTools.Inner(health, "Entry") : null;
             if (reading != null && entry != null && bridge != null)

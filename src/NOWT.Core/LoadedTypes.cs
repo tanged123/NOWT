@@ -8,7 +8,7 @@ namespace NOWT
     /// assembly on each call, and twice when the mod isn't installed: with a large mod list NOWT's own
     /// lookups added about 15 seconds to the game's start. Asking each assembly for the name is a hash lookup.
     /// </summary>
-    public static class ModTypes
+    public static class LoadedTypes
     {
         /// <summary>The type with this full name (namespace included), or null when no loaded assembly has it.</summary>
         public static Type Find(string fullName)
