@@ -7,7 +7,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// Everything said on the radio as captions in the top left corner, under Overwatch's radio panel: Overwatch's
-    /// calls and read-back prompts for as long as it shows them (see <see cref="OverwatchCaptions"/>), then the lines of NO
+    /// calls for as long as it shows them (see <see cref="OverwatchCaptions"/>), then the lines of NO
     /// Aces High's pilots (see <see cref="AcesRadio"/>) and WSO Yappinator's back-seater (see <see cref="WsoVoice"/>),
     /// newest first. Each is a small callsign with the words under it; an enemy's callsign shows inverse. They show and
     /// hide with NOWT's game messages (on the Feeds layer, for the whole mission).
