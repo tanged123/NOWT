@@ -40,5 +40,21 @@ namespace NOWT.Tests
             Assert.True(LeftColumn.KillsUnderRadio + rows * Row <= LeftColumn.End + 1f);
             Assert.Equal(1, LeftColumn.Rows(500f, Row, 7)); // the newest kill always shows
         }
+
+        [Fact]
+        public void MarkerLabelInTheColumn_StartsPastIt()
+        {
+            // "Long Road 6.0km" across the radio panel's first line, as in play
+            float shift = LeftColumn.ShiftClear(172f, 250f, 520f, 34f, 52f);
+            Assert.True(250f + shift > LeftColumn.X + LeftColumn.W);
+            Assert.Equal(0f, LeftColumn.ShiftClear(172f, 250f + shift, 520f + shift, 34f, 52f)); // and stays there
+        }
+
+        [Theory]
+        [InlineData(172f, 600f, 34f)]  // to the right of it
+        [InlineData(172f, 100f, 300f)] // under it
+        [InlineData(0f, 100f, 40f)]    // nothing showing in the corner
+        public void MarkerLabelClearOfTheColumn_StaysPut(float bottom, float left, float top) =>
+            Assert.Equal(0f, LeftColumn.ShiftClear(bottom, left, left + 200f, top, top + 18f));
     }
 }
