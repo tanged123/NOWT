@@ -30,7 +30,10 @@ namespace NOWT.UI
         // layout: the 960x540 board at 2x, on a canvas larger than 1920x1080 (so it draws smaller): the Sortie
         // screens' scale, and the hangar at 85% of that
         private const float HScale = S.Scale * 0.85f;
-        private const float W = 1920f / HScale, H = 1080f / HScale, Pad = 48f, Gap = 32f, BodyY = 104f, BtnH = 80f;
+        private const float H = WideLayout.BaseHeight / HScale, Pad = 48f, Gap = 32f, BodyY = 104f, BtnH = 80f;
+        /// <summary>The canvas's width: 1920 / HScale at 16:9, wider on an ultrawide screen.</summary>
+        private static float W => MenuKit.Wide / HScale;
+        private static float ExtraW => MenuKit.Extra / HScale;
         private const float FootY = H - 40f - BtnH;     // footer buttons
         private const float BodyH = FootY - 8f - BodyY; // steps 1 and 2
 
@@ -607,11 +610,11 @@ namespace NOWT.UI
 
         // ---------- building ----------
 
-        /// <summary>Wider than 16:9 keeps the full 1080 height (scale by height); narrower keeps the 1920 width.</summary>
+        /// <summary>As MenuKit.AspectFit: scales by height, or by width on a screen narrower than the layout.</summary>
         private static void FitAspect()
         {
             if (scaler == null) return;
-            float m = Screen.width >= Screen.height * (16f / 9f) - 1f ? 1f : 0f;
+            float m = MenuKit.MatchFor(scaler.referenceResolution);
             if (scaler.matchWidthOrHeight != m) scaler.matchWidthOrHeight = m;
         }
 

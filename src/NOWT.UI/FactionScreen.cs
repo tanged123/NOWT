@@ -21,7 +21,8 @@ namespace NOWT.UI
     {
         internal static LeaderboardMenu menu;
 
-        private const float W = S.RefW, H = S.RefH, Pad = 48f, HeadH = 120f, BtnH = 80f;
+        private const float H = S.RefH, Pad = 48f, HeadH = 120f, BtnH = 80f;
+        private static float W => S.RefW;
         private const float CardW = 840f, CardH = 760f, CardGap = 80f, CardCut = 80f, CardPad = 32f;
         private const float FootY = H - 40f - BtnH, HintY = FootY - 52f - 24f;
         private static readonly Color CardFill = new Color32(0x16, 0x18, 0x1B, 255);

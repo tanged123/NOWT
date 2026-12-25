@@ -58,10 +58,18 @@ namespace NOWT.UI
 
         // ---------- layout (board px x 1.4) ----------
 
-        private const float X0 = 34, R = 1886, Top = 106, MapS = 864, Bot = Top + MapS, FootY = 994, FootH = 56;
-        private const float LeftX = X0, LeftW = 448, MapX = 516, RightX = 1414, RightW = R - RightX;
+        private const float X0 = 34, Top = 106, MapS = 864, Bot = Top + MapS, FootY = 994, FootH = 56;
+        private const float LeftX = X0, HeadW = 700;
+        // the map is as tall as fits; a wider screen's extra goes to the two side columns, half each
+        private static float R => MenuKit.Wide - 34;
+        private static float LeftW => 448 + MenuKit.Extra / 2f;
+        private static float MapX => LeftX + LeftW + 34;
+        private static float RightX => MapX + MapS + 34;
+        private static float RightW => R - RightX;
         private const float DetH = 364, TabY = Top + DetH + 22, TabH = Bot - TabY;
-        private const float RowH = 62, RowW = LeftW - 32 - 12, PanelW = RightW - 40, PanelY = 64, PanelH = TabH - PanelY - 44;
+        private const float RowH = 62, PanelY = 64, PanelH = TabH - PanelY - 44;
+        private static float RowW => LeftW - 32 - 12;
+        private static float PanelW => RightW - 40;
         private static readonly string[] CountLabels = { "HELIPADS", "REVETMENTS", "MEDIUM HANGARS", "HEAVY SHELTERS", "CARRIER SPOTS", "WARHEADS" };
         private static readonly string[] CountShort = { "HPAD", "REV", "HGR-M", "HGR-H", "SHIP", "WHD" };
         private static readonly string[] Views = { "FORCES", "PLAYERS", "AIRBASES", "RESERVES", "LOSSES", "VALUE", "MANPOWER" };
@@ -395,7 +403,7 @@ namespace NOWT.UI
         private static void Build()
         {
             root = MenuKit.Canvas("NOWT.SpawnScreen", 100);
-            frame = Ui.Place(Ui.Rect("Frame", root.transform), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1920, 1080));
+            frame = Ui.Place(Ui.Rect("Frame", root.transform), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(MenuKit.Wide, 1080));
             Transform t = frame;
 
             // the world stays clear behind the boxes; clicks beside them still reach the game's map
@@ -416,8 +424,8 @@ namespace NOWT.UI
             crumb = SS.W(t, "Crumb", 13, S.Dim, X0, 22, 900, 50, TextAlignmentOptions.MidlineLeft, 0.1f);
             crumbTitle = SS.W(t, "CrumbTitle", 13, S.Gold, X0, 22, 600, 50, TextAlignmentOptions.MidlineLeft, 0.1f);
             crumbTitle.text = "SELECT AIRBASE";
-            clock = SS.W(t, "Clock", 20, S.White, 760, 22, 400, 50, TextAlignmentOptions.Center, 0.16f);
-            headRight = MenuKit.TL(t, "Side", 1186, 22, R - 1186, 50);
+            clock = SS.W(t, "Clock", 20, S.White, MenuKit.Wide / 2f - 200, 22, 400, 50, TextAlignmentOptions.Center, 0.16f);
+            headRight = MenuKit.TL(t, "Side", R - HeadW, 22, HeadW, 50);
             NeonRule.Add(t, X0, 80, R - X0);
         }
 
@@ -545,7 +553,7 @@ namespace NOWT.UI
             foreach (var (key, what) in new[] { ("DRAG", "PAN"), ("WHEEL", "ZOOM"), ("ENTER", "HANGAR"), ("ESC", "MENU") })
                 hx = KeyHint(hints, hx, key, what) + 30;
             hx -= 30;
-            MenuKit.Move(hints, (1920 - hx) / 2f, FootY, hx, FootH);
+            MenuKit.Move(hints, (MenuKit.Wide - hx) / 2f, FootY, hx, FootH);
         }
 
         /// <summary>A key cap in a dim tube with its action after it; returns the right edge.</summary>
@@ -856,7 +864,7 @@ namespace NOWT.UI
                 if (i % 2 == 0) SS.W(headRight, "K", 12, S.Dim, 0, 0, 10, 50, TextAlignmentOptions.MidlineLeft, 0.18f);
                 else SS.L(headRight, "V", 21, S.White, 0, 0, 10, 50);
             }
-            float x = R - 1186;
+            float x = HeadW;
             for (int i = 3; i >= 0; i--)
             {
                 var kl = headRight.GetChild(i * 2).GetComponent<TextMeshProUGUI>();

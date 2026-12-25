@@ -18,11 +18,12 @@ namespace NOWT.UI
     internal static class SortieKit
     {
         /// <summary>
-        /// The Sortie screens draw at this share of the board sizes: their canvases are 1/Scale times 1920x1080
-        /// (RefW x RefH), so every element is smaller and the layout still fills the screen.
+        /// The Sortie screens draw at this share of the board sizes: their canvases are 1/Scale times 1080
+        /// high and as wide as the screen (RefW x RefH; RefW is 1920/Scale up to 16:9), so every element is smaller and the layout still fills the screen.
         /// </summary>
         public const float Scale = 0.7f;
-        public const float RefW = 1920f / Scale, RefH = 1080f / Scale;
+        public const float RefH = WideLayout.BaseHeight / Scale;
+        public static float RefW => MenuKit.Wide / Scale;
 
         public static readonly Color Black = new Color(0f, 0f, 0f, 1f);
         public static readonly Color White = Color.white;

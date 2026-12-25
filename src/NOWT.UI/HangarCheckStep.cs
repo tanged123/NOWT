@@ -15,7 +15,9 @@ namespace NOWT.UI
     /// </summary>
     internal static partial class HangarScreen
     {
-        private const float S3BodyH = H - 40f - 128f - BodyY, S3LeftW = 560f, S3RightX = Pad + S3LeftW + Gap, S3RightW = W - Pad - S3RightX;
+        private const float S3BodyH = H - 40f - 128f - BodyY, S3LeftW = 560f;
+        private static float S3RightW => WideLayout.SidePanel(W - 2 * Pad - S3LeftW - Gap, ExtraW, 1700f);
+        private static float S3RightX => W - Pad - S3RightW;
         private const float FlyW = 440f, FlyH = 112f, BarW = S3LeftW - 48f;
 
         private static TextMeshProUGUI fuelVal, weightVal, valueVal, weightSums, checkLbl, flyReason;
