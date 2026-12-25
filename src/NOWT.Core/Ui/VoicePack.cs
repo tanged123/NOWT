@@ -13,7 +13,7 @@ namespace NOWT
     /// a pilot's callsign ("Wolf 1"; "Remora*" for every callsign that starts so), "-" for a controller, or, under "*",
     /// a voice from the pool: "m1", "m2", "f1", "f2", a man's or a woman's, the 1s also with the lines only a leader
     /// has. The line keeps the mod's placeholders ("{target}"), which stand for anything. A "#women" line lists the
-    /// first names that get a woman's voice. Other "#" lines and lines that don't parse are skipped.
+    /// first names that get a woman's voice; a "#radio" line says the recordings already sound like a radio. Other "#" lines and lines that don't parse are skipped.
     /// </summary>
     internal sealed class VoicePack
     {
@@ -46,6 +46,9 @@ namespace NOWT
         }
 
         public readonly List<Line> Lines = new List<Line>();
+        /// <summary>The recordings already sound like a radio, so they need no filter on top.</summary>
+        public bool HasRadioEffect { get; private set; }
+
         private readonly HashSet<string> women = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         public static VoicePack Parse(IEnumerable<string> index)
@@ -56,6 +59,7 @@ namespace NOWT
                 string[] f = row.Split('\t');
                 if (f[0] == "#women" && f.Length > 1)
                     foreach (string name in f[1].Split(',')) pack.women.Add(name.Trim());
+                if (f[0].Trim() == "#radio") pack.HasRadioEffect = true;
                 if (row.StartsWith("#", StringComparison.Ordinal) || f.Length != 4) continue;
                 if (Array.TrueForAll(f, x => x.Trim().Length > 0)) pack.Lines.Add(new Line(f[0].Trim(), f[1].Trim(), f[2].Trim(), f[3]));
             }

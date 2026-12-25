@@ -28,6 +28,13 @@ namespace NOWT.Tests
         [Fact]
         public void Parse_SkipsCommentsAndBrokenRows() => Assert.Equal(7, Pack.Lines.Count);
 
+        [Fact]
+        public void Parse_ReadsWhetherItSoundsLikeARadio()
+        {
+            Assert.False(Pack.HasRadioEffect);
+            Assert.True(VoicePack.Parse(new[] { "#radio", "*\t-\tc.ogg\tLine." }).HasRadioEffect);
+        }
+
         [Theory]
         [InlineData("Wolf 1", "w1.ogg")]
         [InlineData("wolf 2", "w2.ogg")]

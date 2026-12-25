@@ -15,8 +15,9 @@ namespace NOWT.UI
     /// (<c>voices.txt</c> and its sound files; <see cref="VoicePack"/> has the format). The mod can play recordings
     /// only for a hand-made squadron that lists them in its own file, and then picks any recording of the line,
     /// whoever is talking. This adds the pack's recordings to the ones it has ready, for generated squadrons too, and
-    /// picks the one in the speaker's voice. The mod still loads and plays them, so its voice volume, radio filter and
-    /// "voice lines" setting apply. Without a pack nothing is patched.
+    /// picks the one in the speaker's voice. The mod still loads and plays them, so its voice volume and "voice lines"
+    /// setting apply, and its radio filter unless the pack's recordings have an effect of their own. Without a pack nothing
+    /// is patched.
     /// </summary>
     internal static class AcesVoices
     {
@@ -84,11 +85,11 @@ namespace NOWT.UI
             callsign = Field(member, "Callsign");
             pilotName = Field(member, "PilotName");
             lead = Field(member, "Lead");
-            var enabled = (BepInEx.Configuration.ConfigEntry<bool>)Need(AccessTools.PropertyGetter(plugin, "VoiceEnabled")?.Invoke(null, null)
-                ?? AccessTools.Field(plugin, "VoiceEnabled")?.GetValue(null), "VoiceEnabled");
+            var enabled = (BepInEx.Configuration.ConfigEntry<bool>)Need(plugin.GetField("VoiceEnabled", AccessTools.all)?.GetValue(null)
+                ?? plugin.GetProperty("VoiceEnabled", AccessTools.all)?.GetValue(null), "VoiceEnabled");
             wanted = () => enabled.Value;
-            FieldInfo instance = AccessTools.Field(plugin, "Instance");
-            MethodInfo getter = AccessTools.PropertyGetter(plugin, "Instance");
+            FieldInfo instance = plugin.GetField("Instance", AccessTools.all);
+            MethodInfo getter = plugin.GetProperty("Instance", AccessTools.all)?.GetGetMethod(true);
             if (instance == null && getter == null) throw new MissingMemberException("Plugin.Instance");
             host = () => (MonoBehaviour)(getter != null ? getter.Invoke(null, null) : instance.GetValue(null));
         }
@@ -141,6 +142,10 @@ namespace NOWT.UI
             return fits.Count == 0 ? null : ready[fits[UnityEngine.Random.Range(0, fits.Count)]];
         }
 
+        /// <summary>One of the pack's recordings, and it already sounds like a radio.</summary>
+        internal static bool Finished(AudioClip clip) =>
+            pack != null && pack.HasRadioEffect && clip && ready.Values.Any(e => ReferenceEquals(entryClip.GetValue(e), clip));
+
         /// <summary>A speaker's squadron and pool voice. A line signed with the squadron's name is its leader's.</summary>
         private static void Find(string speaker, out string squadron, out string voice)
         {
@@ -186,6 +191,39 @@ namespace NOWT.UI
         private static MethodBase TargetMethod() => target;
 
         private static void Postfix(object[] __args) => AcesVoices.Join(__args[0]);
+    }
+
+    /// <summary>
+    /// The mod plays a recording through its radio filter (high pass, low pass and distortion on the source). On top of a
+    /// recording that has a radio effect already that is only noise, so it is off for those.
+    /// </summary>
+    [HarmonyPatch]
+    internal static class AcesVoicesFilter
+    {
+        private static MethodBase target;
+        private static FieldInfo source;
+
+        private static bool Prepare()
+        {
+            if (target != null) return true;
+            if (!AcesVoices.Available) return false;
+            Type voices = AccessTools.TypeByName("NOAcesHigh.VoiceLines");
+            source = voices.GetField("_source", AccessTools.all);
+            target = voices.GetMethod("Play", AccessTools.all, null, new[] { typeof(AudioClip), typeof(float), typeof(float) }, null);
+            if (target != null && source != null) return true;
+            target = null;
+            Plugin.Log.LogWarning("NO Aces High's radio filter can't be left out (renamed in an update?): its voices sound harsher.");
+            return false;
+        }
+
+        private static MethodBase TargetMethod() => target;
+
+        private static void Postfix(object[] __args)
+        {
+            if (!AcesVoices.Finished(__args[0] as AudioClip) || !(source.GetValue(null) is AudioSource radio) || !radio) return;
+            foreach (Behaviour filter in new Behaviour[] { radio.GetComponent<AudioHighPassFilter>(), radio.GetComponent<AudioLowPassFilter>(), radio.GetComponent<AudioDistortionFilter>() })
+                if (filter) filter.enabled = false;
+        }
     }
 
     /// <summary>The mod looks for a line's recording: <see cref="AcesVoices"/> has the speaker's. Its own come first.</summary>
