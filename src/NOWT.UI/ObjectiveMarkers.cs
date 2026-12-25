@@ -135,9 +135,9 @@ namespace NOWT.UI
                 p.y = Mathf.Clamp(p.y, area.yMin + 26f, area.yMax - 26f);
                 m.rt.anchoredPosition = p;
 
-                // Its text starts past the radio and kill feed in the top left corner instead of running through them.
+                // Its text starts past the radio, kill feed, damage diagram and speed instead of running through them.
                 float left = p.x - area.xMin + TextX, y = area.yMax - p.y;
-                float shift = LeftColumn.ShiftClear(Feeds.CornerBottom, left, left + tw, y - 22f, y + 22f);
+                float shift = ShiftClear(left, left + tw, y - 22f, y + 22f);
                 m.text.rectTransform.anchoredPosition = new Vector2(TextX + shift, 0f);
 
                 // Fade to 50% while the aim ring (screen centre) or the nose marker is over it.
@@ -150,14 +150,22 @@ namespace NOWT.UI
                 if (pool[k].rt.gameObject.activeSelf) pool[k].rt.gameObject.SetActive(false);
         }
 
+        /// <summary>How far right a label has to go to clear what NOWT shows along the left side, in board pixels.</summary>
+        private static float ShiftClear(float left, float right, float top, float bottom)
+        {
+            float corner = LeftColumn.ShiftClear(Feeds.CornerBottom, left, right, top, bottom);
+            float flight = HudRoot.Visible ? Mathf.Max(LeftColumn.FlightBottom, GadgetPanel.Bottom) : 0f;
+            return Mathf.Max(corner, LeftColumn.ShiftClearFlight(flight, left, right, top, bottom));
+        }
+
         /// <summary>
         /// The game's own marker labels: one that would run through the text in the top left corner (radio, captions,
-        /// kill feed) goes to the right of it. The arrow or dot stays on its point. The game places its labels anew
+        /// kill feed) or the damage diagram and speed under it goes to the right of them. The arrow or dot stays on its point. The game places its labels anew
         /// before this each frame, so nothing has to be put back.
         /// </summary>
         internal static void KeepGameLabelsClear()
         {
-            if (Feeds.CornerBottom <= 0f) return;
+            if (Feeds.CornerBottom <= 0f && !HudRoot.Visible) return;
             Vector2 corner = Feeds.Corner(out float scale);
             if (scale <= 0f) return;
             foreach (object key in Live.Keys)
@@ -168,7 +176,7 @@ namespace NOWT.UI
                 Bounds b = label.textBounds;
                 if (b.size.x <= 0f || b.size.x > 10000f) continue; // nothing drawn yet
                 Vector3 min = label.transform.TransformPoint(b.min), max = label.transform.TransformPoint(b.max);
-                float shift = LeftColumn.ShiftClear(Feeds.CornerBottom, (min.x - corner.x) / scale, (max.x - corner.x) / scale,
+                float shift = ShiftClear((min.x - corner.x) / scale, (max.x - corner.x) / scale,
                     (corner.y - max.y) / scale, (corner.y - min.y) / scale);
                 if (shift > 0f) label.transform.position += new Vector3(shift * scale, 0f, 0f);
             }

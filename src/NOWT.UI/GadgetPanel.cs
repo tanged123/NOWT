@@ -62,6 +62,9 @@ namespace NOWT.UI
         private static readonly FieldInfo PusherModeField = AccessTools.Field(typeof(CompoundHeloController), "thrustMode");
         private static readonly FieldInfo SwivelLimitField = AccessTools.Field(typeof(DuctedThrustSystem), "swivelLimit");
 
+        /// <summary>Board y where the last reading ends; 0 without any.</summary>
+        internal static float Bottom { get; private set; }
+
         /// <summary>The pusher's setting now, -1..1; 0 without one.</summary>
         public float Pusher { get; private set; }
 
@@ -76,7 +79,7 @@ namespace NOWT.UI
 
         public void Update(Aircraft ac)
         {
-            if (ac == brokenFor) return;
+            if (ac == brokenFor) { Bottom = 0f; return; }
             Pusher = 0f;
             try
             {
@@ -99,6 +102,7 @@ namespace NOWT.UI
                 Plugin.Log.LogWarning($"HUD: aircraft gadgets turned off for this aircraft: {e}");
             }
             for (int i = used; i < rows.Count; i++) rows[i].Show(false);
+            Bottom = used > 0 ? (under == true ? GlyphY : Y) + used * RowH : 0f;
         }
 
         private void Place(bool underGlyph)
