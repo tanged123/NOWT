@@ -7,6 +7,7 @@ using Rewired;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using S = NOWT.UI.SortieKit;
 
@@ -514,6 +515,8 @@ namespace NOWT.UI
                     NowtCore.EscOwnedFrame = Time.frameCount;
                 }
                 if (!root.activeSelf) return;
+                bool gameMenu = SceneManager.GetActiveScene().path == GameScenes.MainMenu;
+                if (overMenu.enabled != gameMenu) overMenu.enabled = gameMenu;
                 if (layoutDirty) { layoutDirty = false; Layout(); }
                 Paint();
             }
@@ -683,7 +686,7 @@ namespace NOWT.UI
         private static TextMeshProUGUI crumb, title, statusText;
         private static HangarScreen.SBtn backB, applyB, resetB;
         private static Hit headBackHit;
-        private static Image headBack;
+        private static Image headBack, overMenu;
         private static TMP_InputField search;
 
         private class Tab { public Image bg, bar; public TextMeshProUGUI label; public Hit hit; public bool on; public STab? id; }
@@ -693,10 +696,12 @@ namespace NOWT.UI
         {
             root = MenuKit.Canvas("NOWT.SettingsScreen", 210);
             Transform t = root.transform;
-            // the world (or the menu) stays behind under a 60% black wash and the green scanlines
-            Image wash = Ui.Image(t, "Wash", new Color(0f, 0f, 0f, SettingsWash));
-            Ui.Fill(wash.rectTransform);
-            wash.raycastTarget = true; // the menu underneath doesn't take clicks
+            MenuKit.Clicks(t); // the world stays clear behind the boxes
+            // the game's own main menu is a picture full of text, not a world: only that is darkened
+            overMenu = Ui.Image(t, "OverMenu", new Color(0f, 0f, 0f, OverMenuShade));
+            Ui.Fill(overMenu.rectTransform);
+            overMenu.raycastTarget = false;
+            MenuKit.Strips(t, 166, 968);
 
             // header
             headBack = MenuKit.Box(t, "HeadBack", 80, 44, 44, 44, MenuKit.Card);
@@ -1132,6 +1137,7 @@ namespace NOWT.UI
 
         private static void BuildBindings(Transform t)
         {
+            NBox(t, "GroupFrame", 64, 182, 332, 14 + BindModel.Groups.Length * 52 + 10, out _); // behind the group buttons
             for (int i = 0; i < BindModel.Groups.Length; i++) bindGroupBtns.Add(MakeGroupBtn(t, i, 48, 52));
 
             RectTransform panel = NBox(t, "List", 404, 196, 960, 752, out _).rectTransform;

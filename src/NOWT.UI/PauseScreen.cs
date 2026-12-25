@@ -59,7 +59,7 @@ namespace NOWT.UI
             public Hit hit;
         }
         private static readonly List<Item> items = new List<Item>();
-        private static RectTransform listBox;
+        private static RectTransform listBox, descBox;
         private static Item selected;
         private static int layoutKey = -1;
 
@@ -155,7 +155,8 @@ namespace NOWT.UI
                     if (p != null && p.activeSelf) p.SetActive(false);
                 }
                 if (!open) wasOpen = false;
-                LeaderboardVeil.Want(LeaderboardVeil.Pause, null);
+                // under NOWT's settings screen the game's menu stays invisible: nothing covers it there
+                LeaderboardVeil.Want(LeaderboardVeil.Pause, open && m.SettingsMenuOpen && SettingsScreen.IsOpen ? m : null);
                 return;
             }
             wasOpen = true;
@@ -211,11 +212,10 @@ namespace NOWT.UI
             root = MenuKit.Canvas("NOWT.PauseMenu", 100, S.Scale);
             Transform t = root.transform;
 
-            // the mission behind, under a 60% black wash; the wash takes the clicks
-            Image wash = Ui.Image(t, "Wash", new Color(0f, 0f, 0f, SettingsScreen.SettingsWash));
-            Ui.Fill(wash.rectTransform);
-            wash.raycastTarget = true;
+            MenuKit.Clicks(t); // the mission stays clear behind the boxes
             frame = Ui.Place(Ui.Rect("Frame", t), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, H));
+
+            MenuKit.Strips(frame, HeadH - 12f, FootY - 24f);
 
             // header
             title = S.Label(frame, "Title", Fc.Wide, 18, S.Gold, Pad, 0, 600, HeadH, 0.1f);
@@ -265,7 +265,8 @@ namespace NOWT.UI
                 () => { var b = F<Button>("openJoinMenuButton"); return b != null && b.gameObject.activeSelf; }, () => PressField("openJoinMenuButton"));
             AddItem(() => "RESTART MISSION", "Start this mission again from the beginning", () => On(F<GameObject>("restartButton")), PressRestart);
 
-            desc = S.Label(frame, "Desc", Fc.Text, 30, DescC, Pad + 40, 0, NavW - 40, 44);
+            descBox = MenuKit.Box(frame, "DescBox", Pad, 0, NavW, 68, S.BoxBg).rectTransform;
+            desc = S.Label(descBox, "Desc", Fc.Text, 30, DescC, 40, 12, NavW - 40, 44);
         }
 
         private static void AddItem(Func<string> text, string desc, Func<bool> shown, Action click)
@@ -359,12 +360,10 @@ namespace NOWT.UI
 
         private static void BuildAsk(Transform t)
         {
-            Image shade = Ui.Image(t, "Ask", new Color(0f, 0f, 0f, SettingsScreen.SettingsWash));
-            Ui.Fill(shade.rectTransform);
-            shade.raycastTarget = true;
-            ask = shade.gameObject;
+            Image clicks = MenuKit.Clicks(t); // over the menu: only the question can be clicked
+            ask = clicks.gameObject;
             const float w = 920f, h = 400f;
-            RectTransform box = Ui.Place(Ui.Rect("Box", shade.transform), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(w, h));
+            RectTransform box = Ui.Place(Ui.Rect("Box", clicks.transform), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(w, h));
             Neon.Add(box, false, true).SetFill(S.BoxBg);
             S.Label(box, "Title", Fc.Wide, 24, S.Gold, 48, 48, w - 96, 34, 0.14f).text = "END THE GAME?";
             askText = S.Label(box, "Text", Fc.Text, 34, S.White, 48, 108, w - 96, 130, 0f, TextAlignmentOptions.TopLeft);
@@ -422,7 +421,7 @@ namespace NOWT.UI
                 }
                 if (last != null) last.line.enabled = false;
                 listBox.sizeDelta = new Vector2(NavW, y);
-                desc.rectTransform.anchoredPosition = new Vector2(Pad + 40, listBox.anchoredPosition.y - y - 28);
+                descBox.anchoredPosition = new Vector2(Pad, listBox.anchoredPosition.y - y - 16);
                 selected = null;
             }
             foreach (Item it in items) if (it.bg.gameObject.activeSelf && it.hit.hover) selected = it;

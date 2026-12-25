@@ -190,10 +190,8 @@ namespace NOWT.UI
         {
             root = MenuKit.Canvas("NOWT.WorkshopScreen", 121);
             Transform t = root.transform;
-            // the menu world stays behind under the black wash and the green scanlines
-            Image wash = Ui.Image(t, "Wash", new Color(0f, 0f, 0f, SS.SettingsWash));
-            Ui.Fill(wash.rectTransform);
-            wash.raycastTarget = true;
+            MenuKit.Clicks(t); // the world stays clear behind the boxes
+            MenuKit.Strips(t, 86, 966);
 
             // header: MENU / WORKSHOP, the Steam line on the right, the lit rule
             var crumb = SS.W(t, "Crumb", 13, S.Dim, X0, 22, 400, 50);

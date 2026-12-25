@@ -107,9 +107,8 @@ namespace NOWT.UI
         {
             root = MenuKit.Canvas("NOWT.AcesScreen", 121);
             Transform t = root.transform;
-            Image wash = Ui.Image(t, "Wash", new Color(0f, 0f, 0f, SS.SettingsWash));
-            Ui.Fill(wash.rectTransform);
-            wash.raycastTarget = true;
+            MenuKit.Clicks(t); // the world stays clear behind the boxes
+            MenuKit.Strips(t, 86, 966);
 
             var crumb = SS.W(t, "Crumb", 13, S.Dim, X0, 22, 400, 50);
             crumb.text = "MENU /";

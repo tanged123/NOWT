@@ -88,6 +88,46 @@ namespace NOWT.UI
             return img;
         }
 
+        /// <summary>
+        /// What a full-screen menu has behind it: the world, untouched, with a clear layer over it that takes the clicks.
+        /// </summary>
+        public static Image Clicks(Transform root)
+        {
+            Image img = Ui.Image(root, "Clicks", Color.clear);
+            Ui.Fill(img.rectTransform);
+            img.raycastTarget = true;
+            return img;
+        }
+
+        /// <summary>
+        /// Solid strips behind a menu's header (down to headH) and footer (from footY), like the main menu's bands: the
+        /// text there has no box of its own and has to read over a bright world. They run past the screen's edges, so
+        /// they fit any aspect ratio. Build them before what sits on them.
+        /// </summary>
+        public static void Strips(Transform parent, float headH, float footY)
+        {
+            HeadStrip(parent, headH);
+            FootStrip(parent, footY);
+        }
+
+        private const float Far = 4000f; // past the screen's edges, whatever its shape
+
+        public static void HeadStrip(Transform parent, float h)
+        {
+            Image img = Box(parent, "HeadStrip", -Far, -Far, 3 * Far, Far + h, SortieKit.Black);
+            Box(img.transform, "Line", 0, Far + h - 2f, 3 * Far, 2f, Neon.Line);
+        }
+
+        public static RectTransform FootStrip(Transform parent, float y)
+        {
+            Image img = Box(parent, "FootStrip", -Far, y, 3 * Far, Far, SortieKit.Black);
+            Box(img.transform, "Line", 0, 0, 3 * Far, 2f, Neon.Line);
+            return img.rectTransform;
+        }
+
+        /// <summary>Moves a footer strip's top edge.</summary>
+        public static void MoveFootStrip(RectTransform strip, float y) => strip.anchoredPosition = new Vector2(-Far, -y);
+
         public static TextMeshProUGUI Label(Transform parent, string name, float size, Color c, float x, float y, float w, float h,
             TextAlignmentOptions a = TextAlignmentOptions.MidlineLeft, bool bold = true)
         {
@@ -177,34 +217,5 @@ namespace NOWT.UI
         public void OnPointerDown(PointerEventData e) { if (e.button == PointerEventData.InputButton.Left) drag?.Invoke(e); }
         public void OnDrag(PointerEventData e) { if (e.button == PointerEventData.InputButton.Left) drag?.Invoke(e); }
         private void OnDisable() => hover = false;
-    }
-
-    /// <summary>Full-screen shade, darker on the left where the menus sit (the 3D world shows through on the right).</summary>
-    internal class SideShade : MaskableGraphic
-    {
-        public float left = 0.92f, mid = 0.8f, right = 0.55f, midAt = 0.73f;
-
-        protected override void OnPopulateMesh(VertexHelper vh)
-        {
-            vh.Clear();
-            Rect r = rectTransform.rect;
-            var c = new Color32(8, 10, 12, 255);
-            float xm = r.xMin + r.width * midAt;
-            Quad(vh, r.xMin, xm, r.yMin, r.yMax, c, left, mid);
-            Quad(vh, xm, r.xMax, r.yMin, r.yMax, c, mid, right);
-        }
-
-        private static void Quad(VertexHelper vh, float x0, float x1, float y0, float y1, Color32 c, float a0, float a1)
-        {
-            int i = vh.currentVertCount;
-            Color32 c0 = c, c1 = c;
-            c0.a = (byte)(a0 * 255); c1.a = (byte)(a1 * 255);
-            vh.AddVert(new Vector3(x0, y0), c0, Vector2.zero);
-            vh.AddVert(new Vector3(x0, y1), c0, Vector2.zero);
-            vh.AddVert(new Vector3(x1, y1), c1, Vector2.zero);
-            vh.AddVert(new Vector3(x1, y0), c1, Vector2.zero);
-            vh.AddTriangle(i, i + 1, i + 2);
-            vh.AddTriangle(i, i + 2, i + 3);
-        }
     }
 }

@@ -147,8 +147,7 @@ namespace NOWT.UI
 
             for (int i = 0; i < pages.Length; i++)
                 if (pages[i].gameObject.activeSelf != (i == step)) pages[i].gameObject.SetActive(i == step);
-            // steps 1 and 2 fade the whole hangar view; the check step leaves the aircraft clear (dark only behind the left column and the bottom)
-            if (washFull.enabled != (step != 2)) { washFull.enabled = step != 2; washLeft.enabled = washBottom.enabled = step == 2; }
+            MenuKit.MoveFootStrip(footStrip, step == 2 ? H - 40f - FlyH - 12f : FootY - 6f);
             DrawHeader();
             if (step != 1) previewHover = null;
             switch (step)
@@ -212,7 +211,7 @@ namespace NOWT.UI
             }
         }
 
-        /// <summary>Puts a pop-up above this screen's black background: its own canvas, sorted over ours.</summary>
+        /// <summary>Puts a pop-up above this screen: its own canvas, sorted over ours.</summary>
         private static void Raise(GameObject go)
         {
             if (go.GetComponent<Canvas>() != null) return;
@@ -463,6 +462,8 @@ namespace NOWT.UI
         private static readonly Color HoverFill = new Color32(0x22, 0x25, 0x29, 255);
         private static readonly Color NextText = new Color32(0x0A, 0x0A, 0x0A, 255);
 
+        /// <summary>A box over the hangar view that lets a little of it through.</summary>
+        private static readonly Color OverView = new Color(18 / 255f, 20 / 255f, 22 / 255f, 0.88f);
         private static readonly Color BtnBack = new Color(18 / 255f, 20 / 255f, 22 / 255f, 0.9f);
 
         internal static void Paint(SBtn b, bool enabled)
@@ -614,33 +615,8 @@ namespace NOWT.UI
             if (scaler.matchWidthOrHeight != m) scaler.matchWidthOrHeight = m;
         }
 
-        private static Image washFull;
-        private static RawImage washLeft, washBottom;
-
-        /// <summary>A full-screen black fade: alpha a up to `hold` of the way across (or up from the bottom), down to 0 at `end`.</summary>
-        private static RawImage Ramp(Transform p, string name, bool across, float a, float hold, float end)
-        {
-            const int N = 256;
-            var tex = new Texture2D(across ? N : 1, across ? 1 : N, TextureFormat.RGBA32, false)
-                { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
-            bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
-            for (int i = 0; i < N; i++)
-            {
-                float t = (i + 0.5f) / N; // texture rows run bottom-up, as the fade does
-                float v = a * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(hold, end, t)));
-                if (linear) v = 1f - Mathf.Pow(1f - v, 2.2f); // looks as the board does (the game blends in linear space)
-                tex.SetPixel(across ? i : 0, across ? 0 : i, new Color(0f, 0f, 0f, v));
-            }
-            tex.Apply();
-            var go = new GameObject(name, typeof(RectTransform), typeof(RawImage));
-            go.layer = 5;
-            go.transform.SetParent(p, false);
-            var img = go.GetComponent<RawImage>();
-            img.texture = tex;
-            img.raycastTarget = false;
-            Ui.Fill(img.rectTransform);
-            return img;
-        }
+        /// <summary>The strip behind the footer; higher on the check step, whose Fly button is taller.</summary>
+        private static RectTransform footStrip;
 
         private static void Build()
         {
@@ -657,18 +633,10 @@ namespace NOWT.UI
             FitAspect();
             root.AddComponent<GraphicRaycaster>();
 
-            // a clear full-screen layer that takes the clicks, over the game's own hangar view; the fades on it; the layout centred on it
-            Image black = Ui.Image(root.transform, "Black", Color.clear);
-            Ui.Fill(black.rectTransform);
-            black.raycastTarget = true;
-            washFull = Ui.Image(root.transform, "Wash", new Color(0f, 0f, 0f, SettingsScreen.SettingsWash));
-            Ui.Fill(washFull.rectTransform);
-            washFull.raycastTarget = false;
-            // the check step's fades, as on its board: 60% black over the left 24% of the screen, gone by 38%; 50% at the bottom, gone a third of the way up
-            washLeft = Ramp(root.transform, "WashLeft", true, 0.6f, 330f / 1371f, 520f / 1371f);
-            washBottom = Ramp(root.transform, "WashBottom", false, 0.5f, 0f, 260f / 771f);
-            washLeft.enabled = washBottom.enabled = false;
+            MenuKit.Clicks(root.transform); // the game's own hangar view stays clear behind the boxes
             frame = Ui.Place(Ui.Rect("Frame", root.transform), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, H));
+            MenuKit.HeadStrip(frame, BodyY - 8f);
+            footStrip = MenuKit.FootStrip(frame, FootY);
 
             for (int i = 0; i < 3; i++) pages[i] = MenuKit.TL(frame, "Step" + (i + 1), 0, 0, W, H);
             BuildHeader(frame);

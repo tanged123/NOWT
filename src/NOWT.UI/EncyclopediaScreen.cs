@@ -141,20 +141,18 @@ namespace NOWT.UI
         private static Image headBack, prevBtn, nextBtn, backBtn;
         private static Hit headBackHit, prevHit, nextHit, backHit;
 
+        // solid: the scene behind can be bright
+        private static readonly Color BoxFill = SortieKit.BoxBg;
+        private static readonly Color HoverFill = new Color32(0x22, 0x25, 0x29, 255);
+        private static readonly Color PickedFill = new Color32(0x3A, 0x31, 0x21, 255);
+
         private const float CardX = 520, CardW = 880, SpecX = 1480, SpecW = 360;
 
         private static void Build()
         {
             root = MenuKit.Canvas("NOWT.EncyclopediaScreen", 121);
             Transform t = root.transform;
-            var shade = Ui.Rect("Shade", t).gameObject.AddComponent<SideShade>();
-            Ui.Fill(shade.rectTransform);
-            shade.raycastTarget = false; // the game's camera still reads the mouse
-            for (int i = 0; i < 10; i++) // bottom fade under the unit card
-            {
-                Image f = MenuKit.Box(t, "Fade", -400, 740 + i * 34, 2720, 34, new Color(8 / 255f, 10 / 255f, 12 / 255f, 0.07f * (i + 1)));
-                f.raycastTarget = false;
-            }
+            MenuKit.Strips(t, 108, 962); // the scene stays clear between them, and the game's camera still reads the mouse
 
             headBack = MenuKit.Box(t, "HeadBack", 80, 44, 44, 44, MenuKit.Card);
             MissionsScreen.Chevron(headBack.transform, 22, 22, MenuKit.Text, true);
@@ -167,7 +165,7 @@ namespace NOWT.UI
             for (int i = 0; i < CatNames.Length; i++)
             {
                 int idx = i;
-                var r = new Row { bg = MenuKit.Box(t, "Cat", 80, 140 + i * 56, 300, 52, MenuKit.Card) };
+                var r = new Row { bg = MenuKit.Box(t, "Cat", 80, 140 + i * 56, 300, 52, BoxFill) };
                 r.bar = MenuKit.Box(r.bg.transform, "Bar", 0, 0, 4, 52, Color.clear);
                 r.label = MenuKit.Label(r.bg.transform, "L", 21, MenuKit.Body, 20, 0, 270, 52);
                 r.label.text = $"<cspace=0.04em>{CatNames[i]}</cspace>";
@@ -175,7 +173,7 @@ namespace NOWT.UI
                 cats.Add(r);
             }
 
-            Image list = MenuKit.Box(t, "Units", 80, 444, 300, 506, MenuKit.Panel);
+            Image list = MenuKit.Box(t, "Units", 80, 444, 300, 506, BoxFill);
             catTitle = MenuKit.Label(list.transform, "Title", 11, MenuKit.Sub, 16, 0, 268, 42);
             MenuKit.Box(list.transform, "Rule", 0, 42, 300, 2, MenuKit.Amber);
             Image vp = MenuKit.Box(list.transform, "Viewport", 0, 44, 300, 462, Color.clear);
@@ -190,7 +188,7 @@ namespace NOWT.UI
             unitScroll.movementType = ScrollRect.MovementType.Clamped;
             unitScroll.scrollSensitivity = 42f;
 
-            Image card = MenuKit.Box(t, "Unit", CardX, 790, CardW, 160, MenuKit.A(MenuKit.Panel, 0.78f));
+            Image card = MenuKit.Box(t, "Unit", CardX, 790, CardW, 160, BoxFill);
             unitCard = card.rectTransform;
             prevBtn = MenuKit.Box(card.transform, "Prev", 0, 0, 64, 62, MenuKit.A(MenuKit.Text, 0.06f));
             MissionsScreen.Chevron(prevBtn.transform, 32, 31, MenuKit.Amber, true, 1.25f);
@@ -207,13 +205,13 @@ namespace NOWT.UI
             descText.lineSpacing = 0f;
             descRt = descText.rectTransform;
 
-            Image spec = MenuKit.Box(t, "Specs", SpecX, 140, SpecW, 44, MenuKit.A(MenuKit.Panel, 0.78f));
+            Image spec = MenuKit.Box(t, "Specs", SpecX, 140, SpecW, 44, BoxFill);
             specCard = spec.rectTransform;
             MenuKit.Box(spec.transform, "Bar", 0, 0, 4, 42, MenuKit.Blue);
             MenuKit.Label(spec.transform, "Title", 18, MenuKit.Text, 14, 0, 300, 42).text = "<cspace=0.1em>SPECIFICATIONS</cspace>";
             MenuKit.Box(spec.transform, "Rule", 0, 42, SpecW, 2, MenuKit.Blue);
 
-            Image wc = MenuKit.Box(t, "Weapons", SpecX, 600, SpecW, 44, MenuKit.A(MenuKit.Panel, 0.78f));
+            Image wc = MenuKit.Box(t, "Weapons", SpecX, 600, SpecW, 44, BoxFill);
             weaponCard = wc.rectTransform;
             MenuKit.Box(wc.transform, "Bar", 0, 0, 4, 42, MenuKit.Blue);
             MenuKit.Label(wc.transform, "Title", 18, MenuKit.Text, 14, 0, 300, 42).text = "<cspace=0.1em>WEAPONS</cspace>";
@@ -349,7 +347,7 @@ namespace NOWT.UI
             {
                 Row r = cats[i];
                 bool on = i == mode;
-                r.bg.color = on ? MenuKit.A(MenuKit.Amber, 0.16f) : r.hit.hover ? MenuKit.CardStrong : MenuKit.Card;
+                r.bg.color = on ? PickedFill : r.hit.hover ? HoverFill : BoxFill;
                 r.bar.color = on ? MenuKit.Amber : Color.clear;
                 r.label.color = on || r.hit.hover ? MenuKit.Text : MenuKit.Body;
             }

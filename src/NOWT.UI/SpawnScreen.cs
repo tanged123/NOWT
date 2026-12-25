@@ -18,7 +18,7 @@ namespace NOWT.UI
     /// "Spawn map · Select airbase" (board px x 1.4 on this 1920x1080 canvas):
     /// your side's airbases on the left, the game's own map moved into a lit box in the middle, the picked
     /// base with its hangar counts on the right, and under it the game's map panels as tabs (mission and
-    /// objectives, both sides' figures, map options). The world stays behind under the black wash.
+    /// objectives, both sides' figures, map options). The world stays clear behind the boxes.
     /// Picking a base works as clicking its map icon does (GameplayUI.SelectAirbase); TO HANGAR presses the
     /// game's own Select Aircraft (GameplayUI.SelectAircraft). The game's MFD buttons, clock and airbase
     /// prompt are hidden while this shows. Everything shown is read from the game.
@@ -398,14 +398,8 @@ namespace NOWT.UI
             frame = Ui.Place(Ui.Rect("Frame", root.transform), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1920, 1080));
             Transform t = frame;
 
-            // the world stays behind under the black wash, with a hole where the game's map sits
-            Color wash = new Color(0f, 0f, 0f, SS.SettingsWash);
-            const float Far = 4000f;
-            MenuKit.Box(t, "WashTop", -Far, -Far, 1920 + 2 * Far, Far + Top, wash).raycastTarget = false;
-            MenuKit.Box(t, "WashBottom", -Far, Bot, 1920 + 2 * Far, Far + 1080 - Bot, wash).raycastTarget = false;
-            MenuKit.Box(t, "WashLeft", -Far, Top, Far + MapX, MapS, wash).raycastTarget = false;
-            MenuKit.Box(t, "WashRight", MapX + MapS, Top, Far + 1920 - MapX - MapS, MapS, wash).raycastTarget = false;
-            RectTransform crt = MenuKit.TL(t, "Crt", -Far, -Far, 1920 + 2 * Far, 1080 + 2 * Far);
+            // the world stays clear behind the boxes; clicks beside them still reach the game's map
+            MenuKit.Strips(t, 82, FootY - 12);
 
             BuildHeader(t);
             BuildList(t);
