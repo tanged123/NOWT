@@ -25,6 +25,7 @@ namespace NOWT.UI
         private static KillLog killLog;
         private static GameMessages messages;
         private static RadioCaptions radio;
+        private static float killTop = LeftColumn.Top;
         private static bool failed;
 
         public static void LateUpdate()
@@ -51,9 +52,12 @@ namespace NOWT.UI
                 }
                 if (!root.activeSelf) root.SetActive(true);
                 Visible = true;
-                killLog.Update();
                 messages.Update();
-                radio.Update();
+                // The top left corner, from the top: Overwatch's radio panel (on the HUD's layer), the captions, the kill feed.
+                radio.Update(LeftColumn.CaptionsTop(OverwatchPanel.Bottom));
+                float want = LeftColumn.KillsTop(OverwatchPanel.Bottom, radio.Height);
+                killTop = Mathf.Abs(want - killTop) < 0.5f ? want : Mathf.Lerp(killTop, want, 1f - Mathf.Exp(-10f * Time.unscaledDeltaTime));
+                killLog.Update(killTop);
             }
             catch (System.Exception e)
             {

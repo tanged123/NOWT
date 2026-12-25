@@ -41,13 +41,10 @@ namespace NOWT.UI
         private readonly RectTransform root;
         private readonly List<Row> rows = new List<Row>();
 
-        public KillLog(Transform parent) : this(parent, new Vector2(32, -32)) { }
-
-        /// <summary>topLeft: offset from the screen's top-left corner (the spawn screen puts it at the top).</summary>
-        public KillLog(Transform parent, Vector2 topLeft)
+        public KillLog(Transform parent)
         {
             Vector2 tl = new Vector2(0, 1);
-            root = Ui.Place(Ui.Rect("KillLog", parent), tl, tl, topLeft, new Vector2(520, 200));
+            root = Ui.Place(Ui.Rect("KillLog", parent), tl, tl, new Vector2(LeftColumn.X, -LeftColumn.Top), new Vector2(520, 200));
         }
 
         internal static bool Replacing => Plugin.Cfg.HudKillLog.Value && Feeds.Active; // for the whole mission (see Feeds)
@@ -118,8 +115,11 @@ namespace NOWT.UI
             return r;
         }
 
-        public void Update()
+        /// <summary>top: board y to start at; the oldest lines that would reach past the column's end stay hidden.</summary>
+        public void Update(float top)
         {
+            root.anchoredPosition = new Vector2(LeftColumn.X, -top);
+            int fit = LeftColumn.Rows(top, H, Max);
             float now = Time.time;
             for (int i = entries.Count - 1; i >= 0; i--)
                 if (now - entries[i].time > Life) { entries.RemoveAt(i); dirty = true; }
@@ -130,7 +130,7 @@ namespace NOWT.UI
             {
                 float fade = Mathf.Clamp01((Life - (now - entries[i].time)) / Fade);
                 bool you = entries[i].youKiller || entries[i].youVictim;
-                rows[i].group.alpha = fade * StackFade[Mathf.Min(i, StackFade.Length - 1)] * (you ? 1f : 0.6f);
+                rows[i].group.alpha = i >= fit ? 0f : fade * StackFade[Mathf.Min(i, StackFade.Length - 1)] * (you ? 1f : 0.6f);
             }
         }
 

@@ -6,7 +6,7 @@ using UnityEngine;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Everything said on the radio as captions at the left, beside Overwatch's radio panel, clear of the sight: Overwatch's
+    /// Everything said on the radio as captions in the top left corner, under Overwatch's radio panel: Overwatch's
     /// calls and read-back prompts for as long as it shows them (see <see cref="OverwatchCaptions"/>), then the lines of NO
     /// Aces High's pilots (see <see cref="AcesRadio"/>) and WSO Yappinator's back-seater (see <see cref="WsoVoice"/>),
     /// newest first. Each is a small callsign with the words under it; an enemy's callsign shows inverse. They show and
@@ -30,8 +30,8 @@ namespace NOWT.UI
             public TextMeshProUGUI text;
         }
 
-        internal const float W = 400f, Size = 14f;
-        private const float X = 408f, Y = 262f, WhoSize = 12f, WhoH = 18f, LineH = 20f, Gap = 6f, Fade = 0.5f;
+        internal const float W = LeftColumn.W, Size = 14f;
+        private const float WhoSize = 12f, WhoH = 18f, LineH = 20f, Gap = 6f, Fade = 0.5f;
 
         private static readonly List<Entry> entries = new List<Entry>(); // oldest first
 
@@ -42,8 +42,11 @@ namespace NOWT.UI
 
         public RadioCaptions(Transform parent)
         {
-            root = HudB.ScreenBox(parent, "RadioCaptions", X, Y, W, 180f, anchorX: 0f);
+            root = HudB.ScreenBox(parent, "RadioCaptions", LeftColumn.X, LeftColumn.Top, W, 180f);
         }
+
+        /// <summary>Height of the captions showing now, 0 with none.</summary>
+        internal float Height { get; private set; }
 
         /// <summary>A line on the radio: who is talking, then what they say, for as long as it takes to read or hear.</summary>
         internal static void Add(string speaker, string line, bool enemy, float seconds = 0f)
@@ -71,8 +74,10 @@ namespace NOWT.UI
             return r;
         }
 
-        public void Update()
+        /// <summary>top: board y to start at.</summary>
+        public void Update(float top)
         {
+            root.anchoredPosition = new Vector2(root.anchoredPosition.x, -top);
             float now = Time.time;
             entries.RemoveAll(e => now - e.start > e.life);
 
@@ -132,6 +137,7 @@ namespace NOWT.UI
             }
             for (int i = shown.Count; i < rows.Count; i++)
                 if (rows[i].rt.gameObject.activeSelf) rows[i].rt.gameObject.SetActive(false);
+            Height = y;
         }
     }
 }
