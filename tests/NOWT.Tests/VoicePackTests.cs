@@ -86,6 +86,16 @@ namespace NOWT.Tests
         }
 
         [Fact]
+        public void Needed_LeavesOutVoicesTheSquadronNeverUses()
+        {
+            string[] Needed(string squadron, params string[] pilots) => Pack.Needed(squadron, pilots).Select(l => l.File).ToArray();
+            Assert.Equal(new[] { "w1.ogg", "w2.ogg", "a1.ogg", "c.ogg" }, Needed("grey wolves", "Viktor Halden", "Anya Sokolova"));
+            Assert.Equal(new[] { "g1.ogg", "c.ogg" }, Needed("Iron Bats", "Emil Falk"));
+            Assert.Equal(new[] { "g1.ogg", "g2.ogg", "c.ogg" }, Needed("Iron Bats", "Emil Falk", "Irina Haas"));
+            Assert.Equal(new[] { "c.ogg" }, Needed(null));
+        }
+
+        [Fact]
         public void Cast_GivesTheLeaderA1AndVariesTheRest()
         {
             Assert.Equal(new[] { "m1", "m2", "f2", "m1", "f1" }, Pack.Cast(new[] { "Viktor Halden", "Emil Falk", "Anya Lund", "Hugo Dahl", "Irina Haas" }, 0));
