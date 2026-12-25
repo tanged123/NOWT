@@ -60,12 +60,12 @@ namespace NOWT.UI
             private static bool Prepare()
             {
                 if (target != null) return true;
-                Type hud = AccessTools.TypeByName("Overwatch.Audio.SidecarStatusHud");
+                Type hud = ModTypes.Find("Overwatch.Audio.SidecarStatusHud");
                 if (hud == null) return false; // not installed
-                Type supervisor = AccessTools.TypeByName("Overwatch.Speech.SidecarSupervisor");
-                Type recordings = AccessTools.TypeByName("Overwatch.Speech.RecordedRadioLibrary");
-                Type health = AccessTools.TypeByName("Overwatch.Speech.RadioInputHealth");
-                Type microphone = AccessTools.TypeByName("UnityEngine.Microphone");
+                Type supervisor = ModTypes.Find("Overwatch.Speech.SidecarSupervisor");
+                Type recordings = ModTypes.Find("Overwatch.Speech.RecordedRadioLibrary");
+                Type health = ModTypes.Find("Overwatch.Speech.RadioInputHealth");
+                Type microphone = ModTypes.Find("UnityEngine.Microphone");
                 MethodInfo draw = AccessTools.Method(hud, "Draw");
                 state = supervisor != null ? AccessTools.Property(supervisor, "RecognitionState") : null;
                 library = recordings != null ? AccessTools.Field(recordings, "Current") : null;
@@ -119,9 +119,9 @@ namespace NOWT.UI
             private static bool Prepare()
             {
                 if (target != null) return true;
-                Type controller = AccessTools.TypeByName("Overwatch.Speech.VoiceCommandController");
+                Type controller = ModTypes.Find("Overwatch.Speech.VoiceCommandController");
                 if (controller == null) return false; // not installed
-                Type identity = AccessTools.TypeByName("Overwatch.Comms.PlayerRadioIdentity");
+                Type identity = ModTypes.Find("Overwatch.Comms.PlayerRadioIdentity");
                 MethodInfo draw = AccessTools.Method(controller, "DrawGui");
                 working = AccessTools.Property(controller, "CurrentWork");
                 held = AccessTools.Property(controller, "IsPushToTalkHeld");
@@ -159,7 +159,7 @@ namespace NOWT.UI
             private static bool Prepare()
             {
                 if (target != null) return true;
-                Type hud = AccessTools.TypeByName("Overwatch.Game.CounterBatteryHud");
+                Type hud = ModTypes.Find("Overwatch.Game.CounterBatteryHud");
                 if (hud == null) return false; // not installed
                 MethodInfo draw = AccessTools.Method(hud, "Draw");
                 active = AccessTools.Field(hud, "Active");

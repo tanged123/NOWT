@@ -25,7 +25,7 @@ namespace NOWT.UI
         private static CaptionFile captions;
 
         /// <summary>WSO Yappinator is loaded.</summary>
-        public static bool Present => AccessTools.TypeByName("WSOYappinator.AudioPlayer") != null;
+        public static bool Present => ModTypes.Find("WSOYappinator.AudioPlayer") != null;
 
         /// <summary>One of its lines is playing now.</summary>
         public static bool Talking => Time.unscaledTime < until;
@@ -40,7 +40,7 @@ namespace NOWT.UI
                 Plugin.Log.LogWarning("WSO Yappinator's voice can't be followed (renamed in an update?): no captions, and Overwatch won't make way for it.");
                 return false;
             }
-            Type plugin = AccessTools.TypeByName("WSOYappinator.Plugin"), manager = AccessTools.TypeByName("WSOYappinator.AudioSetManager");
+            Type plugin = ModTypes.Find("WSOYappinator.Plugin"), manager = ModTypes.Find("WSOYappinator.AudioSetManager");
             instance = plugin?.GetProperty("I", AccessTools.all);
             sets = plugin?.GetField("_setManager", AccessTools.all);
             folder = manager?.GetProperty("AudioSetFolder", AccessTools.all);

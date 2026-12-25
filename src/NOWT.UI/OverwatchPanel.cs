@@ -19,7 +19,7 @@ namespace NOWT.UI
 
         private static bool Prepare()
         {
-            Type t = AccessTools.TypeByName("Overwatch.Game.RadioNetPanel");
+            Type t = ModTypes.Find("Overwatch.Game.RadioNetPanel");
             target = t != null ? AccessTools.Method(t, "Draw", Type.EmptyTypes) : null;
             return target != null && OverwatchPanel.Look();
         }
@@ -59,7 +59,7 @@ namespace NOWT.UI
         {
             if (looked) return ok;
             looked = true;
-            Type T(string name) => AccessTools.TypeByName("Overwatch.Game." + name);
+            Type T(string name) => ModTypes.Find("Overwatch.Game." + name);
             Type panel = T("RadioNetPanel");
             if (panel == null) return false; // not installed
             Type compact = T("RadioHudCompactView"), reception = T("RadioReceptionWorld"), tower = T("TowerControlWorld"),

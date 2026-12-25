@@ -23,7 +23,7 @@ namespace NOWT.UI
 
         private static bool Prepare()
         {
-            Type t = AccessTools.TypeByName("NOAcesHigh.Chatter");
+            Type t = ModTypes.Find("NOAcesHigh.Chatter");
             if (t == null) return false;
             // speaker, colour, text, enemy; 1.7 has two more after them
             Type[] known = { typeof(string), typeof(Color), typeof(string), typeof(bool) };

@@ -23,7 +23,7 @@ namespace NOWT.UI
         private static bool Prepare()
         {
             if (target != null) return true;
-            Type player = AccessTools.TypeByName("Overwatch.Audio.RadioAudioPlayer");
+            Type player = ModTypes.Find("Overwatch.Audio.RadioAudioPlayer");
             if (player == null) return false;
             MethodInfo volume = AccessTools.Method(player, "VolumeForRole");
             ParameterInfo[] args = volume?.GetParameters();
@@ -36,7 +36,7 @@ namespace NOWT.UI
             if (Enum.IsDefined(role, "Game")) chatter = Enum.Parse(role, "Game");
             else Plugin.Log.LogWarning("Overwatch's chatter can't be told from its other calls (renamed in an update?): it stays as loud as the rest.");
 
-            Type voices = AccessTools.TypeByName("NOAcesHigh.VoiceLines");
+            Type voices = ModTypes.Find("NOAcesHigh.VoiceLines");
             MethodInfo until = voices == null ? null : AccessTools.PropertyGetter(voices, "PlayingUntil");
             if (until != null && until.ReturnType == typeof(float))
             {
@@ -71,7 +71,7 @@ namespace NOWT.UI
 
         private static bool Prepare()
         {
-            Type t = AccessTools.TypeByName("Overwatch.Game.GameAdapter");
+            Type t = ModTypes.Find("Overwatch.Game.GameAdapter");
             if (t == null) return false;
             target = AccessTools.Method(t, "ReadMode");
             if (target == null) Plugin.Log.LogWarning("Overwatch can't be kept quiet behind the main menu (renamed in an update?).");

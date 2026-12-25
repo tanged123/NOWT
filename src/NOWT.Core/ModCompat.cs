@@ -271,9 +271,9 @@ namespace NOWT
             private static void Look()
             {
                 looked = true;
-                controllerType = AccessTools.TypeByName("GroundControlRts.CommanderModeController");
+                controllerType = ModTypes.Find("GroundControlRts.CommanderModeController");
                 isActiveProp = controllerType != null ? AccessTools.Property(controllerType, "IsActive") : null;
-                Type settings = AccessTools.TypeByName("GroundControlRts.CommanderSettings");
+                Type settings = ModTypes.Find("GroundControlRts.CommanderSettings");
                 toggleKeyProp = settings != null ? AccessTools.Property(settings, "ToggleCommander") : null;
                 if (controllerType == null || isActiveProp == null)
                 {
@@ -490,10 +490,10 @@ namespace NOWT
                 looked = true;
                 var info = plugin.Info;
 
-                Type bridge = AccessTools.TypeByName("NOAcesHigh.HudLayoutBridge");
-                Type place = AccessTools.TypeByName("NOAcesHigh.HudPlace");
-                Type health = AccessTools.TypeByName("NOAcesHigh.SquadronHealth");
-                Type threat = AccessTools.TypeByName("NOAcesHigh.ThreatBar");
+                Type bridge = ModTypes.Find("NOAcesHigh.HudLayoutBridge");
+                Type place = ModTypes.Find("NOAcesHigh.HudPlace");
+                Type health = ModTypes.Find("NOAcesHigh.SquadronHealth");
+                Type threat = ModTypes.Find("NOAcesHigh.ThreatBar");
                 Type reading = threat != null ? AccessTools.Inner(threat, "Reading") : null;
                 healthPlace = bridge != null ? AccessTools.Property(bridge, "Health") : null;
                 threatPlace = bridge != null ? AccessTools.Property(bridge, "Threat") : null;
@@ -504,8 +504,8 @@ namespace NOWT
                 placeScale = place != null ? AccessTools.Field(place, "Scale") : null;
                 readingShow = reading != null ? AccessTools.Field(reading, "Show") : null;
 
-                Type director = AccessTools.TypeByName("NOAcesHigh.IntroDirector");
-                Type plan = AccessTools.TypeByName("NOAcesHigh.IntroPlan");
+                Type director = ModTypes.Find("NOAcesHigh.IntroDirector");
+                Type plan = ModTypes.Find("NOAcesHigh.IntroPlan");
                 introPlaying = director != null ? AccessTools.Property(director, "Playing") : null;
                 introCut = director != null ? AccessTools.Property(director, "CameraCut") : null;
                 introClock = director != null ? AccessTools.Property(director, "Clock") : null;

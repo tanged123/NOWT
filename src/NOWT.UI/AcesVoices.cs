@@ -47,7 +47,7 @@ namespace NOWT.UI
             {
                 if (looked) return pack != null;
                 looked = true;
-                Type voices = AccessTools.TypeByName("NOAcesHigh.VoiceLines");
+                Type voices = ModTypes.Find("NOAcesHigh.VoiceLines");
                 string dir = Path.Combine(Paths.PluginPath, "AcesVoices"), index = Path.Combine(dir, "voices.txt");
                 if (voices == null || !File.Exists(index)) return false;
                 try
@@ -70,7 +70,7 @@ namespace NOWT.UI
         {
             T Need<T>(T member, string name) where T : class => member ?? throw new MissingMemberException(name);
             FieldInfo Field(Type t, string name) => Need(AccessTools.Field(t, name), $"{t.Name}.{name}");
-            Type Named(string name) => Need(AccessTools.TypeByName("NOAcesHigh." + name), name);
+            Type Named(string name) => Need(ModTypes.Find("NOAcesHigh." + name), name);
 
             entries = (IList)Need(Field(voices, "Entries").GetValue(null), "Entries");
             entryType = Need(AccessTools.Inner(voices, "Entry"), "Entry");
@@ -229,7 +229,7 @@ namespace NOWT.UI
         {
             if (target != null) return true;
             if (!AcesVoices.Available) return false;
-            Type voices = AccessTools.TypeByName("NOAcesHigh.VoiceLines");
+            Type voices = ModTypes.Find("NOAcesHigh.VoiceLines");
             source = voices.GetField("_source", AccessTools.all);
             target = voices.GetMethod("Play", AccessTools.all, null, new[] { typeof(AudioClip), typeof(float), typeof(float) }, null);
             if (target != null && source != null) return true;

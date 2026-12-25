@@ -43,13 +43,13 @@ namespace NOWT.UI
         {
             if (looked) return ok;
             looked = true;
-            Type overlay = AccessTools.TypeByName("Overwatch.Audio.SubtitleOverlay");
+            Type overlay = ModTypes.Find("Overwatch.Audio.SubtitleOverlay");
             if (overlay == null) return false; // not installed
-            Type view = AccessTools.TypeByName("Overwatch.Audio.RadioCaptionCanvas");
-            Type data = AccessTools.TypeByName("Overwatch.Audio.RadioCaptionFrame");
-            Type card = AccessTools.TypeByName("Overwatch.Audio.RadioCaptionCard");
-            Type prompt = AccessTools.TypeByName("Overwatch.Audio.RadioCaptionPrompt");
-            Type surface = AccessTools.TypeByName("Overwatch.Game.HeadsetRadioSurface");
+            Type view = ModTypes.Find("Overwatch.Audio.RadioCaptionCanvas");
+            Type data = ModTypes.Find("Overwatch.Audio.RadioCaptionFrame");
+            Type card = ModTypes.Find("Overwatch.Audio.RadioCaptionCard");
+            Type prompt = ModTypes.Find("Overwatch.Audio.RadioCaptionPrompt");
+            Type surface = ModTypes.Find("Overwatch.Game.HeadsetRadioSurface");
             if (view != null && data != null && card != null && prompt != null && surface != null)
             {
                 tick = AccessTools.Method(overlay, "Tick", new[] { typeof(float) });
