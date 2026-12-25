@@ -94,7 +94,8 @@ namespace NOWT.MouseFlight
                 Log.LogInfo($"Mouse aim {(cfg.Enabled.Value ? "enabled" : "disabled")}");
             }
             if (cfg.ResetLearned.Value) { cfg.ResetLearned.Value = false; Learner.Reset(); }
-            if (cfg.TelemetryKey.Value != KeyCode.None && Input.GetKeyDown(cfg.TelemetryKey.Value)) Telemetry.Toggle();
+            if (cfg.TelemetryKey.Value != KeyCode.None && Input.GetKeyDown(cfg.TelemetryKey.Value)
+                && !ModCompat.Overwatch.ClaimsKey(cfg.TelemetryKey.Value, "flight telemetry")) Telemetry.Toggle();
             if (cfg.DebugOverlayKey.Value != KeyCode.None && Input.GetKeyDown(cfg.DebugOverlayKey.Value))
             {
                 Telemetry.OverlayOn = !Telemetry.OverlayOn;

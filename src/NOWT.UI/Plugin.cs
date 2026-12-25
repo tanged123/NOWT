@@ -14,6 +14,8 @@ namespace NOWT.UI
     [BepInPlugin(Guid, Name, NowtCore.Version)]
     [BepInDependency(NowtCore.Guid)]
     [BepInDependency(ModCompat.UiPlus.Guid, BepInDependency.DependencyFlags.SoftDependency)] // load after UI Plus when present
+    [BepInDependency(ModCompat.AcesHigh.Guid, BepInDependency.DependencyFlags.SoftDependency)] // patched at startup, so their types must be there
+    [BepInDependency(ModCompat.Overwatch.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nowt.ui";

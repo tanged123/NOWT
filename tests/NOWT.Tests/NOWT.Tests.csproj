@@ -14,6 +14,7 @@
     <Compile Include="../../src/NOWT.Core/Ui/GunLeadMath.cs" Link="Linked/GunLeadMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/MissileThreatMath.cs" Link="Linked/MissileThreatMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/ForeignHudMath.cs" Link="Linked/ForeignHudMath.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/RadioText.cs" Link="Linked/RadioText.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/RwrMath.cs" Link="Linked/RwrMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/NotchMath.cs" Link="Linked/NotchMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/HangarText.cs" Link="Linked/HangarText.cs" />
