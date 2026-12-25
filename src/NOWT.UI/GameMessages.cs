@@ -15,7 +15,8 @@ namespace NOWT.UI
     /// Feeds layer). Chat stays in the game's box. Centred 15px capitals near the top of the screen (top 235, under
     /// the kill camera): newest on top, older ones under it, fainter. Long lines wrap. Alerts (the nuclear launch,
     /// lines the game colours whole) show inverse (green block, dark text). NO Aces High's radio lines join the stack
-    /// with the speaker's callsign in front, inverse for an enemy ace (see <see cref="AcesRadio"/>).
+    /// with the speaker's callsign in front, inverse for an enemy ace (see <see cref="AcesRadio"/>). Overwatch's live
+    /// captions sit on top of the stack for as long as Overwatch shows them (see <see cref="OverwatchCaptions"/>).
     /// </summary>
     internal class GameMessages
     {
@@ -25,6 +26,7 @@ namespace NOWT.UI
             public string text;
             public bool warn;      // the line is an alert; on a radio line, the speaker is an enemy
             public float start, life;
+            public float alpha = 1f; // a live radio caption's own fade
         }
 
         private class Row
@@ -45,6 +47,7 @@ namespace NOWT.UI
         private readonly RectTransform root;
         private readonly List<Row> rows = new List<Row>();
         private List<Entry> current; // what the rows hold
+        private readonly List<Entry> live = new List<Entry>(); // Overwatch's captions this frame
 
         public GameMessages(Transform parent)
         {
@@ -134,9 +137,11 @@ namespace NOWT.UI
             float now = Time.time;
             entries.RemoveAll(e => now - e.start > e.life);
 
-            // Shown: started, newest first; at most Max.
-            var shown = new List<Entry>(Max);
-            for (int i = entries.Count - 1; i >= 0 && shown.Count < Max; i--)
+            // Shown: what the radio is saying, then the messages that started, newest first; at most Max of those.
+            UpdateLive();
+            var shown = new List<Entry>(live);
+            int most = live.Count + (live.Count > 0 ? RadioText.MessagesUnder(live.Count, Max) : Max);
+            for (int i = entries.Count - 1; i >= 0 && shown.Count < most; i--)
                 if (entries[i].start <= now) shown.Add(entries[i]);
 
             // The whole list: lines last longer the longer they are, so one in the middle can go first.
@@ -145,8 +150,28 @@ namespace NOWT.UI
             for (int i = 0; i < shown.Count; i++)
             {
                 Entry e = shown[i];
+                if (i < live.Count) { rows[i].group.alpha = e.alpha; continue; }
                 float fade = Mathf.Clamp01((e.life - (now - e.start)) / Fade);
-                rows[i].group.alpha = fade * StackFade[Mathf.Min(i, StackFade.Length - 1)];
+                rows[i].group.alpha = fade * StackFade[Mathf.Min(i - live.Count, StackFade.Length - 1)];
+            }
+        }
+
+        /// <summary>
+        /// Overwatch's captions as entries. A caption that reads the same as last frame keeps its entry, so the rows are
+        /// laid out again only when a line changes.
+        /// </summary>
+        private void UpdateLive()
+        {
+            List<OverwatchCaptions.Line> lines = OverwatchCaptions.Current;
+            while (live.Count > lines.Count) live.RemoveAt(live.Count - 1);
+            for (int i = 0; i < lines.Count; i++)
+            {
+                OverwatchCaptions.Line l = lines[i];
+                string text = (l.Text ?? "").ToUpperInvariant();
+                if (i == live.Count) live.Add(null);
+                if (live[i] == null || live[i].text != text || live[i].speaker != l.Speaker || live[i].warn != l.Inverse)
+                    live[i] = new Entry { speaker = l.Speaker, text = text, warn = l.Inverse };
+                live[i].alpha = l.Alpha;
             }
         }
 

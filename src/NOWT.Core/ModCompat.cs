@@ -33,6 +33,7 @@ namespace NOWT
         private static IEnumerable<Plugin> KeyCheckedMods()
         {
             yield return CnoEvil.Mod;
+            if (Overwatch.Installed) yield return Overwatch.Mod;
         }
 
         /// <summary>
@@ -53,7 +54,7 @@ namespace NOWT
                 if (!mod.Installed) continue;
                 foreach (var theirs in Keys(mod.Info))
                     foreach (var mine in ours)
-                        if (mine.key == theirs.key)
+                        if (mine.key == theirs.key && !Overwatch.Settles(mine.entry, theirs.entry))
                             clashes.Add(new KeyClash { Key = mine.key, Ours = mine.name, Theirs = theirs.name, OursEntry = mine.entry, TheirsEntry = theirs.entry });
             }
             return clashes;
@@ -304,6 +305,57 @@ namespace NOWT
                 broken = true;
                 NowtCore.Log.LogWarning($"Ground Control integration off for this session: failed {what}: {e.Message}");
             }
+        }
+
+        // =====================================================================================================
+
+        /// <summary>
+        /// Overwatch (github.com/tommad/OVERWATCH) puts a voiced radio in the game: tower, AWACS, ground units and
+        /// wingmen on four channels, which you answer by voice or with its radio menu. Its panel and captions become part
+        /// of NOWT's HUD (OverwatchPanel, OverwatchCaptions), it stays quiet behind NOWT's main menu, and it makes way for
+        /// NO Aces High's recorded lines (OverwatchMix). Its keys are checked against ours; the one that clashes out of
+        /// the box, F10 (its radio menu, our flight telemetry recorder), is left to it.
+        /// Off with "Overwatch Integration" (nowt.core.cfg).
+        /// </summary>
+        internal static class Overwatch
+        {
+            public const string Guid = "com.tommad.overwatch";
+
+            private static readonly Plugin plugin = new Plugin(Guid, "Overwatch | Dynamic Radio Network", "Overwatch", "Overwatch", () =>
+                "its captions and radio panel are part of NOWT's HUD, and it stays quiet behind NOWT's main menu.");
+
+            private const string TelemetryKey = "Telemetry Key"; // NOWT-MouseFlight's setting
+            private static KeyCode claimLogged;
+
+            public static Plugin Mod => plugin;
+
+            /// <summary>Overwatch is loaded and the integration is on in settings.</summary>
+            public static bool Installed => NowtCore.Cfg.OverwatchIntegration.Value && plugin.Installed;
+
+            /// <summary>One of its settings, or the fallback if it isn't there (it only binds them once its radio starts).</summary>
+            public static T Option<T>(string section, string key, T fallback)
+            {
+                ConfigFile cfg = (plugin.Info?.Instance as BaseUnityPlugin)?.Config;
+                return cfg != null && cfg.TryGetEntry(section, key, out ConfigEntry<T> e) ? e.Value : fallback;
+            }
+
+            private static KeyCode MenuKey => Option("DigitalRadio", "Open", KeyboardShortcut.Empty).MainKey;
+
+            /// <summary>True if this NOWT key also opens Overwatch's radio menu, so NOWT leaves it alone. Logs that once per key.</summary>
+            public static bool ClaimsKey(KeyCode ours, string action)
+            {
+                if (ours == KeyCode.None || !Installed || ours != MenuKey) return false;
+                if (claimLogged != ours)
+                {
+                    claimLogged = ours;
+                    NowtCore.Log.LogInfo($"{ours} opens Overwatch's radio menu, so NOWT's {action} doesn't use it. Give {action} another key in the NOWT settings to have both.");
+                }
+                return true;
+            }
+
+            /// <summary>A clash <see cref="ClaimsKey"/> already takes care of, so the player needn't be told.</summary>
+            public static bool Settles(ConfigEntryBase ours, ConfigEntryBase theirs) =>
+                ours.Definition.Key == TelemetryKey && theirs.Definition.Section == "DigitalRadio" && theirs.Definition.Key == "Open";
         }
 
         // =====================================================================================================

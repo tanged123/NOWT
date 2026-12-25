@@ -38,6 +38,7 @@ namespace NOWT.UI
         private static GunPip gunPip;
         private static NotchCue notchCue;
         private static AcesHud aces;
+        private static OverwatchPanel overwatch;
         private static RectTransform bottomDock, mapDock, topDock;
         private static float bottomInset, mapInset, topInset;
 
@@ -97,6 +98,7 @@ namespace NOWT.UI
                 { long t0 = UiPerf.Mark(); killFeed.Update(); UiPerf.Add("killFeed", t0); }
                 { long t0 = UiPerf.Mark(); actionLog.Update(); UiPerf.Add("actionLog", t0); }
                 { long t0 = UiPerf.Mark(); aces.Update(); UiPerf.Add("aces", t0); } // NO Aces High's gauge, health bars and squadron down card, restyled
+                { long t0 = UiPerf.Mark(); overwatch.Update(); UiPerf.Add("overwatch", t0); } // Overwatch's radio panel, restyled
                 { long t0 = UiPerf.Mark(); GameHudHider.Hide(); UiPerf.Add("gameHudHider", t0); }
                 KaceyRwrHider.Update(); // KaceyTronic RWR's display: the missile radar shows the same threats
             }
@@ -188,6 +190,7 @@ namespace NOWT.UI
             actionLog = new ActionLog(mapDock);
             missileRadar = new MissileRadar(t);
             aces = new AcesHud(t);
+            overwatch = new OverwatchPanel(t);
             rangeBar = new RangeBar(t);
             killFeed = new KillFeed(t);
             // The impact camera hangs from the top centre; its dock drops when another mod draws there

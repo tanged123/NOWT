@@ -1,0 +1,47 @@
+using NOWT;
+using Xunit;
+
+namespace NOWT.Tests
+{
+    public class RadioTextTests
+    {
+        [Theory]
+        [InlineData("Larix Tower", "TWR", false, "LARIX TOWER")]
+        [InlineData("Arrow 2-1", "TAC", true, "ARROW 2-1 [TAC]")]
+        [InlineData("You / Falcon 1-1", "CMD", false, "YOU")]
+        [InlineData("Radio", "", true, "RADIO")] // no channel of its own
+        [InlineData(" ", "CMD", false, "RADIO")]
+        [InlineData(null, null, false, "RADIO")]
+        public void Speaker_NamesWhoAndWhere(string speaker, string net, bool monitored, string expected)
+        {
+            Assert.Equal(expected, RadioText.Speaker(speaker, net, monitored));
+        }
+
+        [Theory]
+        [InlineData(1, "CMD")]
+        [InlineData(4, "TWR")]
+        [InlineData(0, "")]
+        [InlineData(9, "")]
+        public void Net_ShortNames(int net, string expected) => Assert.Equal(expected, RadioText.Net(net));
+
+        [Fact]
+        public void Controller_OnlyRenamesAwacs()
+        {
+            Assert.Equal("OVERWATCH", RadioText.Controller("AWACS"));
+            Assert.Equal("OVERWATCH", RadioText.Controller(" Awacs"));
+            Assert.Equal("MISTER X", RadioText.Controller("MISTER X"));
+            Assert.Null(RadioText.Controller(null));
+        }
+
+        [Theory]
+        [InlineData(0, 3)]
+        [InlineData(1, 3)]
+        [InlineData(2, 2)]
+        [InlineData(4, 1)] // two instructions and two speakers still leave room for a message
+        [InlineData(6, 1)]
+        public void MessagesUnder_KeepsTheStackShort(int radio, int expected)
+        {
+            Assert.Equal(expected, RadioText.MessagesUnder(radio, 3));
+        }
+    }
+}

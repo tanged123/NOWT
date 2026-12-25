@@ -5,7 +5,7 @@ namespace NOWT
     /// <summary>Settings shared by every module (BepInEx/config/nowt.core.cfg).</summary>
     internal class CoreSettings
     {
-        public ConfigEntry<bool> AllowInMultiplayer, DeferToUiPlus, FixBindConflicts, LimitHudWidth, GroundControlIntegration, AcesHighIntegration, AceCombatReloadsIntegration,
+        public ConfigEntry<bool> AllowInMultiplayer, DeferToUiPlus, FixBindConflicts, LimitHudWidth, GroundControlIntegration, AcesHighIntegration, OverwatchIntegration, AceCombatReloadsIntegration,
             MouseFlightModule, LockOverhaulModule;
         public ConfigEntry<float> HudScale, MaxHudAspect;
 
@@ -44,6 +44,11 @@ namespace NOWT
                 "With NO Aces High installed: its Aces menu is an entry on NOWT's main menu, in NOWT's style, and its threat gauge and squadron health bars are part of NOWT's HUD (\"Restyle NO Aces High\" in nowt.ui.cfg; " +
                 "with that off, NOWT's panels move clear of them wherever its own config puts them). While its cinematic squadron intro has the camera, NOWT's HUD, crosshair and throttle readout stand down. " +
                 "NO Aces High's own settings only change when you change them on the Aces screen.");
+
+            OverwatchIntegration = cfg.Bind(m, "Overwatch Integration", true,
+                "With Overwatch (the radio mod) installed: its captions and radio panel are part of NOWT's HUD (\"Restyle Overwatch\" in nowt.ui.cfg), it stays quiet behind NOWT's main menu, " +
+                "NOWT's flight telemetry leaves its radio menu key to it (F10 by default for both), and with NO Aces High too, the two share the radio: Overwatch lowers its voice while an ace talks, " +
+                "and NO Aces High's AWACS goes by Overwatch's name.");
 
             const string mo = "4. Modules";
             MouseFlightModule = cfg.Bind(mo, "Mouse Flight", true,
