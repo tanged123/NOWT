@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
@@ -24,7 +25,10 @@ namespace NOWT.UI
         {
             Type t = AccessTools.TypeByName("NOAcesHigh.Chatter");
             if (t == null) return false;
-            target = AccessTools.Method(t, "ShowLocal", new[] { typeof(string), typeof(Color), typeof(string), typeof(bool) });
+            // speaker, colour, text, enemy; 1.7 has two more after them
+            Type[] known = { typeof(string), typeof(Color), typeof(string), typeof(bool) };
+            target = AccessTools.GetDeclaredMethods(t).Find(m => m.Name == "ShowLocal"
+                && m.GetParameters().Select(p => p.ParameterType).Take(known.Length).SequenceEqual(known));
             if (target == null) Plugin.Log.LogWarning("NO Aces High's radio lines can't be read: they stay in the game's message box.");
             return target != null;
         }

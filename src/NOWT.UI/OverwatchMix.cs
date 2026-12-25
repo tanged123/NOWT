@@ -37,8 +37,12 @@ namespace NOWT.UI
             else Plugin.Log.LogWarning("Overwatch's chatter can't be told from its other calls (renamed in an update?): it stays as loud as the rest.");
 
             Type voices = AccessTools.TypeByName("NOAcesHigh.VoiceLines");
-            MethodInfo busy = voices == null ? null : AccessTools.PropertyGetter(voices, "Busy");
-            if (busy != null) aceTalking = (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>), busy);
+            MethodInfo until = voices == null ? null : AccessTools.PropertyGetter(voices, "PlayingUntil");
+            if (until != null && until.ReturnType == typeof(float))
+            {
+                var end = (Func<float>)Delegate.CreateDelegate(typeof(Func<float>), until);
+                aceTalking = () => UnityEngine.Time.unscaledTime < end();
+            }
             else if (voices != null) Plugin.Log.LogWarning("Overwatch won't make way for NO Aces High's voices (renamed in an update?).");
             target = volume;
             return true;
