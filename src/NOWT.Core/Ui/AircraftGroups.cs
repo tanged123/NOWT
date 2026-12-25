@@ -40,8 +40,8 @@ namespace NOWT
             (AircraftGroup.Bombers, "SFB-81 AB-4 PB-22 MRB-100 SB-150"),
             (AircraftGroup.Drones, "Q-4 FQ-102 FQ-106"),
             (AircraftGroup.Helicopters, "UH-90 SAH-24 SAH-46 RAH-72 AH-16"),
-            // transports, gunships, radar and jamming aircraft
-            (AircraftGroup.Support, "VL-49 EW-1 EW-25 C-31 C-75 MC-260"));
+            // transports, gunships, radar, jamming and patrol aircraft, the laser 747
+            (AircraftGroup.Support, "VL-49 EW-1 EW-25 C-31 C-75 MC-260 E-9 P-5 YAL-1"));
 
         private static Dictionary<string, AircraftGroup> Table(params (AircraftGroup group, string designations)[] rows)
         {
