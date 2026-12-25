@@ -36,15 +36,16 @@ namespace NOWT.UI
     /// </summary>
     internal static partial class HangarScreen
     {
-        private const float SavedY = GridY + GridH + 20f, SavedH = BodyY + BodyH - SavedY, SavedRowH = 80f;
+        private const float SavedRowH = 80f, SavedHead = 56f, SavedFoot = 24f, SavedEmptyH = 64f;
+        private const int SavedMostRows = 4; // then the list scrolls
         private const string FilePrefix = "Loadout - ";
 
         private static readonly List<SavedHangarLoadout> saved = new List<SavedHangarLoadout>();
         private static AircraftDefinition savedFor;
         private static bool savedDirty = true;
-        private static RectTransform savedContent;
+        private static RectTransform savedBox, savedContent;
         private static ScrollRect savedScroll;
-        private static TextMeshProUGUI savedSide, savedEmpty;
+        private static TextMeshProUGUI savedSide;
         private static readonly List<SavedRow> savedRows = new List<SavedRow>();
         private static string pendingDelete;
         private static float pendingDeleteUntil, statusUntil;
@@ -66,17 +67,15 @@ namespace NOWT.UI
 
         private static void BuildSavedList(RectTransform p)
         {
-            // bottom-right corner cut at 45°
-            RectTransform box = SBox(p, "SavedLoadouts", Pad, SavedY, S1LeftW, SavedH, 40f, 40f);
-            Lbl(box, "SAVED LOADOUTS", 24, 18);
-            savedSide = Cut(box, "Side", Fc.Text, 24, S.Dim, 300, 8, S1LeftW - 324, 40, TextAlignmentOptions.MidlineRight);
-            savedScroll = Scroller(box, "Rows", 0, 56, S1LeftW, SavedH - 56 - 40, out savedContent);
-            savedEmpty = S.Label(box, "Empty", Fc.Text, 24, S.Dim, 24, 70, S1LeftW - 48, 80, 0f, TextAlignmentOptions.TopLeft);
-            savedEmpty.enableWordWrapping = true;
-            savedEmpty.text = "No saved loadouts for this aircraft yet. Save one on step 3.";
+            // sits at the bottom of the column, as tall as its rows (DrawSavedList); bottom-right corner cut at 45°
+            savedBox = SBox(p, "SavedLoadouts", Pad, 0, S1LeftW, SavedEmptyH, 24f, 24f);
+            Lbl(savedBox, "SAVED LOADOUTS", 24, 20);
+            savedSide = Cut(savedBox, "Side", Fc.Text, 24, S.Dim, 300, 12, S1LeftW - 324, 40, TextAlignmentOptions.MidlineRight);
+            savedScroll = Scroller(savedBox, "Rows", 0, SavedHead, S1LeftW, SavedRowH, out savedContent);
         }
 
-        private static void DrawSavedList(AircraftDefinition def)
+        /// <summary>Draws the list and returns where its top edge is: it takes only the height its rows need.</summary>
+        private static float DrawSavedList(AircraftDefinition def)
         {
             if (def != savedFor || savedDirty) { savedFor = def; savedDirty = false; ReadSaved(def); }
             if (pendingDelete != null && Time.unscaledTime > pendingDeleteUntil) pendingDelete = null;
@@ -89,11 +88,15 @@ namespace NOWT.UI
             }
             else
             {
-                Ui.SetText(savedSide, saved.Count > 0 ? $"for {code} · {saved.Count}" : $"for {code}");
+                Ui.SetText(savedSide, saved.Count > 0 ? $"for {code} · {saved.Count}" : def != null ? $"none for {code} yet, save one on step 3" : "");
                 savedSide.color = S.Dim;
             }
-            bool none = saved.Count == 0;
-            if (savedEmpty.gameObject.activeSelf != none) savedEmpty.gameObject.SetActive(none);
+
+            float rowsH = Mathf.Min(saved.Count, SavedMostRows) * SavedRowH;
+            float h = saved.Count == 0 ? SavedEmptyH : SavedHead + rowsH + SavedFoot, top = BodyY + BodyH - h;
+            MenuKit.Move(savedBox, Pad, top, S1LeftW, h);
+            savedScroll.viewport.sizeDelta = new Vector2(S1LeftW, rowsH);
+            ((RectTransform)savedScroll.verticalScrollbar.transform).sizeDelta = new Vector2(6f, rowsH);
 
             for (int i = 0; i < saved.Count; i++)
             {
@@ -126,6 +129,7 @@ namespace NOWT.UI
             for (int i = saved.Count; i < savedRows.Count; i++)
                 if (savedRows[i].rt.gameObject.activeSelf) savedRows[i].rt.gameObject.SetActive(false);
             savedContent.sizeDelta = new Vector2(S1LeftW, saved.Count * SavedRowH);
+            return top;
         }
 
         private static SavedRow MakeSavedRow(int i)

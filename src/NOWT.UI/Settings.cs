@@ -13,6 +13,7 @@ namespace NOWT.UI
         public ConfigEntry<int> ImpactCamPanels;
         public ConfigEntry<bool> ImpactCamUnguided;
         public ConfigEntry<KeyCode> MinimapZoomKey, ObjectiveMarkersKey, HudDumpKey;
+        public ConfigEntry<string> AircraftGroups;
         public ConfigEntry<bool> MainMenuWorld, ControlsScreen;
 
         public Settings(ConfigFile cfg)
@@ -43,6 +44,9 @@ namespace NOWT.UI
                 "On the spawn map (big map, no aircraft): a Style C list of your side's airbases on the left (click one to slide the map to it and select it if it has a free hangar) and the mod's kill feed in place of the game's.");
             HangarScreen = cfg.Bind(h, "Hangar Screen", true,
                 "Style C aircraft selection / loadout screen (hangar). Replaces the game's panels; every button still uses the game's own buy, sell, requisition, loadout and fly logic.");
+            AircraftGroups = cfg.Bind(h, "Aircraft Groups", "",
+                "Hangar screen: moves aircraft to another group of the list, by designation, e.g. \"KR-44 = Attack, F-16M = Fighters\". " +
+                "Groups: Fighters, Superplanes, Attack, Bombers, Drones, Helicopters, Support. Empty: NOWT sorts them, modded ones too.");
             HudMissileRadar = cfg.Bind(h, "Missile Radar", true,
                 "Small top-down radar warning scope at the top right, always on with the HUD: incoming missiles (direction, distance, seeker type, time to impact) and each radar sweeping you " +
                 "(a strobe on the rim toward it and its label, AIR type code / SAM / RDR / EW / SHP, on a ring by threat: outer = sweeping you, middle = has you targeted or locked, inner = guiding a missile at you). " +

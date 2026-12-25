@@ -11,13 +11,15 @@ using S = NOWT.UI.SortieKit;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Hangar step 1, Aircraft: search and the roster tiles on the left; on the right the flat display, the name,
+    /// Hangar step 1, Aircraft: on the left the search, the group filter and the roster tiles under their groups'
+    /// headings (AircraftGroups), down to the saved loadouts, which take only the height they need; on the right the flat display, the name,
     /// the description (fixed size, scrolls), the figures and Requisition / Purchase / Sell.
     /// </summary>
     internal static partial class HangarScreen
     {
-        private const float S1LeftW = 760f, S1RightX = Pad + S1LeftW + Gap, S1RightW = W - Pad - S1RightX;
-        private const float TileW = 177f, TileH = 128f, TileGap = 12f, GridY = BodyY + 68f + 20f, GridH = 3 * TileH + 2 * TileGap; // three rows, then it scrolls; saved loadouts below
+        private const float S1LeftW = TileCols * TileW + (TileCols - 1) * TileGap + 16f, S1RightX = Pad + S1LeftW + Gap, S1RightW = W - Pad - S1RightX;
+        private const float TileW = 177f, TileH = 96f, TileGap = 10f, HeadH = 40f, FilterY = BodyY + 68f + 14f, FilterH = 48f, GridY = FilterY + FilterH + 14f;
+        private const int TileCols = 6;
         private const float GlowM = 22f, GlowV = 10f; // the roster's clip reaches this far round the tiles so their glow shows (less than a row gap up and down, or the next row peeks in)
         // the right column stacks up from the bottom of the body; the display takes what's left at the top
         private const float S1Bottom = BodyY + BodyH, AboutH = 190f, AboutY = S1Bottom - 416f, NameY = S1Bottom - 504f;
@@ -35,6 +37,18 @@ namespace NOWT.UI
         private static readonly TextMeshProUGUI[] statVals = new TextMeshProUGUI[5];
         private static TextMeshProUGUI pwLabel;
         private static SBtn requestBtn, buyBtn, sellBtn, backBtn, toLoadoutBtn;
+
+        // the groups: which one each aircraft is in, the headings and the filter over the list
+        private static readonly Dictionary<AircraftDefinition, AircraftGroup> groupOf = new Dictionary<AircraftDefinition, AircraftGroup>();
+        private static Dictionary<string, AircraftGroup> ownGroups;
+        private static string ownGroupsText;
+        private static readonly RectTransform[] heads = new RectTransform[AircraftGroups.Count];
+        private static readonly TextMeshProUGUI[] headCounts = new TextMeshProUGUI[AircraftGroups.Count];
+        private static readonly SBtn[] filters = new SBtn[AircraftGroups.Count + 1]; // the first is ALL
+        private static readonly int[] groupSize = new int[AircraftGroups.Count], groupShown = new int[AircraftGroups.Count];
+        private static readonly float[] groupY = new float[AircraftGroups.Count];
+        private static int filter = -1; // a group, or -1 for all; kept for the session
+        private static AircraftDefinition scrolledTo;
 
         private class Tile
         {
@@ -76,10 +90,13 @@ namespace NOWT.UI
                 if (tilesScroll != null) tilesScroll.verticalNormalizedPosition = 1f;
             });
 
-            // tiles, scrolling
+            BuildFilters(p);
+
+            // tiles, scrolling; the height is set as the saved loadouts under them grow and shrink
             // the bar sits 10 right of the last tile column (ending at the column's edge), level with the tiles
-            tilesScroll = Scroller(p, "Roster", Pad - GlowM, GridY - GlowV, S1LeftW + 2 * GlowM, GridH + 2 * GlowV, out tilesContent,
-                Pad + 4 * TileW + 3 * TileGap + 10f, GridY, GridH);
+            tilesScroll = Scroller(p, "Roster", Pad - GlowM, GridY - GlowV, S1LeftW + 2 * GlowM, 100f, out tilesContent,
+                Pad + S1LeftW - 6f, GridY, 100f);
+            for (int g = 0; g < AircraftGroups.Count; g++) heads[g] = MakeHead(g);
             noMatch = S.Label(p, "NoMatch", Fc.Text, 28, S.Dim, Pad, GridY, S1LeftW, 80, 0f, TextAlignmentOptions.Center);
             noMatch.text = "No aircraft match";
             BuildSavedList(p);
@@ -116,8 +133,10 @@ namespace NOWT.UI
 
         private static void DrawAircraft(AircraftInventoryMenu inv, Player player, AircraftDefinition selected)
         {
+            float gridH = DrawSavedList(selected) - 20f - GridY;
+            tilesScroll.viewport.sizeDelta = new Vector2(S1LeftW + 2 * GlowM, gridH + 2 * GlowV);
+            ((RectTransform)tilesScroll.verticalScrollbar.transform).sizeDelta = new Vector2(6f, gridH);
             DrawTiles(inv, player, selected);
-            DrawSavedList(selected);
 
             // name: the code big, the rest of the name small in gold ("CI-22  CRICKET")
             string code = selected != null ? selected.code ?? "" : "";
@@ -181,17 +200,22 @@ namespace NOWT.UI
         private static void DrawTiles(AircraftInventoryMenu inv, Player player, AircraftDefinition selected)
         {
             var buttons = F<List<AircraftSelectionButton>>(inv, "listAircraftButtons");
-            int n = buttons?.Count ?? 0, shown = 0;
+            int n = buttons?.Count ?? 0;
+            float bottom = LayOutGroups(buttons, n);
+            Array.Clear(groupShown, 0, groupShown.Length);
+            float selectedY = -1f;
             for (int i = 0; i < n; i++)
             {
                 if (i >= tiles.Count) tiles.Add(MakeTile(i));
                 Tile t = tiles[i];
                 AircraftDefinition def = buttons[i] != null ? buttons[i].definition : null;
-                bool show = def != null && Matches(def);
+                bool show = def != null && Listed(def);
                 if (t.rt.gameObject.activeSelf != show) t.rt.gameObject.SetActive(show);
                 if (!show) continue;
-                t.rt.anchoredPosition = new Vector2(GlowM + (shown % 4) * (TileW + TileGap), -GlowV - (shown / 4) * (TileH + TileGap));
-                shown++;
+                int group = (int)GroupOf(def), at = groupShown[group]++;
+                float y = groupY[group] + HeadH + (at / TileCols) * (TileH + TileGap);
+                t.rt.anchoredPosition = new Vector2(GlowM + (at % TileCols) * (TileW + TileGap), -GlowV - y);
+                if (def == selected) selectedY = y;
                 if (t.def != def)
                 {
                     t.def = def;
@@ -232,10 +256,135 @@ namespace NOWT.UI
             }
             for (int i = n; i < tiles.Count; i++)
                 if (tiles[i].rt.gameObject.activeSelf) tiles[i].rt.gameObject.SetActive(false);
-            int rows = Mathf.CeilToInt(shown / 4f);
-            tilesContent.sizeDelta = new Vector2(S1LeftW + 2 * GlowM, Mathf.Max(0f, rows * (TileH + TileGap) - TileGap) + 2 * GlowV);
-            bool none = shown == 0 && n > 0;
+            tilesContent.sizeDelta = new Vector2(S1LeftW + 2 * GlowM, bottom + 2 * GlowV);
+            bool none = bottom <= 0f && n > 0;
             if (noMatch.gameObject.activeSelf != none) noMatch.gameObject.SetActive(none);
+            if (selected != scrolledTo && selectedY >= 0f) { scrolledTo = selected; ShowTile(selectedY); }
+        }
+
+        /// <summary>
+        /// Counts the groups' aircraft and stacks the ones with any to show; sets the headings and the filter over
+        /// the list. Returns the height it all takes, 0 with nothing to show.
+        /// </summary>
+        private static float LayOutGroups(List<AircraftSelectionButton> buttons, int n)
+        {
+            string own = Plugin.Cfg.AircraftGroups.Value;
+            if (ownGroups == null || own != ownGroupsText)
+            {
+                ownGroupsText = own;
+                var bad = new List<string>();
+                ownGroups = AircraftGroups.Parse(own, bad);
+                groupOf.Clear();
+                foreach (string b in bad) Plugin.Log.LogWarning($"Aircraft Groups: can't read \"{b}\"; write it as \"KR-44 = Attack\".");
+            }
+
+            Array.Clear(groupSize, 0, groupSize.Length);
+            Array.Clear(groupShown, 0, groupShown.Length);
+            for (int i = 0; i < n; i++)
+            {
+                AircraftDefinition def = buttons[i] != null ? buttons[i].definition : null;
+                if (def == null) continue;
+                int g = (int)GroupOf(def);
+                groupSize[g]++;
+                if (Listed(def)) groupShown[g]++;
+            }
+
+            float y = 0f;
+            for (int g = 0; g < heads.Length; g++)
+            {
+                bool any = groupShown[g] > 0;
+                if (heads[g].gameObject.activeSelf != any) heads[g].gameObject.SetActive(any);
+                if (any)
+                {
+                    groupY[g] = y;
+                    heads[g].anchoredPosition = new Vector2(GlowM, -GlowV - y);
+                    Ui.SetText(headCounts[g], groupShown[g].ToString());
+                    y += HeadH + (groupShown[g] + TileCols - 1) / TileCols * (TileH + TileGap);
+                }
+            }
+
+            // typing searches every group, so the filter rests meanwhile
+            for (int f = 0; f < filters.Length; f++)
+            {
+                bool on = query.Length == 0 && filter == f - 1, any = f == 0 || groupSize[f - 1] > 0;
+                Paint(filters[f], any);
+                if (any)
+                {
+                    filters[f].neon.SetGold(on);
+                    filters[f].label.color = on ? S.Gold : filters[f].hit.hover ? S.White : S.Body;
+                }
+            }
+            return Mathf.Max(0f, y - TileGap);
+        }
+
+        /// <summary>Scrolls just far enough to show the whole row at this height (and its group's heading).</summary>
+        private static void ShowTile(float y)
+        {
+            float view = tilesScroll.viewport.sizeDelta.y, most = Mathf.Max(0f, tilesContent.sizeDelta.y - view);
+            float from = tilesContent.anchoredPosition.y;
+            float to = Mathf.Clamp(Mathf.Clamp(from, y + TileH + 2 * GlowV - view, Mathf.Max(0f, y - HeadH)), 0f, most);
+            if (to == from) return;
+            tilesScroll.StopMovement();
+            tilesContent.anchoredPosition = new Vector2(tilesContent.anchoredPosition.x, to);
+        }
+
+        private static AircraftGroup GroupOf(AircraftDefinition def)
+        {
+            if (groupOf.TryGetValue(def, out AircraftGroup g)) return g;
+            var t = new AircraftTraits
+            {
+                antiSurface = def.roleIdentity.antiSurface,
+                antiAir = def.roleIdentity.antiAir,
+                mass = def.mass,
+                maxSpeed = def.aircraftParameters != null ? def.aircraftParameters.maxSpeed : 0f
+            };
+            GameObject prefab = def.unitPrefab;
+            if (prefab != null)
+            {
+                t.helicopter = prefab.GetComponentInChildren<AutopilotHelo>(true) != null;
+                t.cargo = prefab.GetComponentInChildren<AutopilotTiltwing>(true) != null || prefab.GetComponentInChildren<CargoRamp>(true) != null;
+            }
+            return groupOf[def] = AircraftGroups.Of(def.code, def.unitName, t, ownGroups);
+        }
+
+        /// <summary>In the list now: fits the search, or with none typed the chosen group.</summary>
+        private static bool Listed(AircraftDefinition def) => query.Length > 0 ? Matches(def) : filter < 0 || (int)GroupOf(def) == filter;
+
+        /// <summary>ALL and one button per group, side by side across the column.</summary>
+        private static void BuildFilters(RectTransform p)
+        {
+            const float gap = 8f;
+            float text = 0f;
+            for (int f = 0; f < filters.Length; f++)
+            {
+                int group = f - 1;
+                filters[f] = MakeBtn(p, "Filter" + f, Pad, FilterY, FilterH, f == 0 ? "ALL" : ((AircraftGroup)group).ToString().ToUpperInvariant(), false, () =>
+                {
+                    filter = group;
+                    search.text = "";
+                    tilesScroll.verticalNormalizedPosition = 1f;
+                }, 10f, 14f, 0.06f);
+                text += S.Width(filters[f].label);
+            }
+            float pad = (S1LeftW - gap * (filters.Length - 1) - text) / filters.Length, x = Pad;
+            foreach (SBtn b in filters)
+            {
+                float w = S.Width(b.label) + pad;
+                MenuKit.Move(b.rt, x, FilterY, w, FilterH);
+                b.label.rectTransform.sizeDelta = new Vector2(w, FilterH);
+                x += w + gap;
+            }
+        }
+
+        /// <summary>A group's heading in the list: its name, how many it shows, and a rule to the edge.</summary>
+        private static RectTransform MakeHead(int g)
+        {
+            RectTransform rt = MenuKit.TL(tilesContent, "Head" + g, 0, 0, S1LeftW, HeadH);
+            var name = Lbl(rt, ((AircraftGroup)g).ToString().ToUpperInvariant(), 2, 5);
+            float x = 2f + S.Width(name) + 14f;
+            headCounts[g] = S.Label(rt, "N", Fc.TextBold, 20, S.Body, x, 5, 40, 24);
+            MenuKit.Box(rt, "Rule", x + 44f, 17f, S1LeftW - 16f - x - 44f, 2f, S.Line);
+            return rt;
         }
 
         /// <summary>Search: the typed text anywhere in the aircraft's code (F-4E) or name, any case.</summary>
@@ -258,9 +407,9 @@ namespace NOWT.UI
             });
             t.neon = Neon.Add(t.rt, behind: true);
             t.neon.SetFill(S.BoxBg);
-            t.icon = MenuKit.Box(t.rt, "Icon", 40, 22, TileW - 80, 54, S.Body);
+            t.icon = MenuKit.Box(t.rt, "Icon", 40, 9, TileW - 80, 46, S.Body);
             t.icon.preserveAspect = true;
-            t.code = Cut(t.rt, "Code", Fc.TextMedium, 28, S.White, 16, TileH - 52, TileW - 24, 46);
+            t.code = Cut(t.rt, "Code", Fc.TextMedium, 28, S.White, 16, TileH - 45, TileW - 24, 46);
 
             t.ownedChip = MenuKit.Box(t.rt, "Owned", 8, 8, 28, 28, S.Gold);
             t.owned = S.Label(t.ownedChip.transform, "N", Fc.TextBold, 20, S.Black, 0, 0, 10, 10, 0f, TextAlignmentOptions.Center);
