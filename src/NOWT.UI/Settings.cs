@@ -9,7 +9,7 @@ namespace NOWT.UI
         public ConfigEntry<bool> NewHud, HudFunds, HudMarkerSync, HudMissileRadar, HudRestyleAces, HudRestyleOverwatch, HudCnoTsd, HudHideKaceyRwr, HudMinimapV2, MinimapMissiles, SpawnScreen, HangarScreen, ShowObjectiveMarkers, RestyleObjectiveMarkers;
         public ConfigEntry<bool> HudMoveMinimap, HudHideGameWeapons, HudHideGameFlight, HudHideBackdrops, HudMoveDamage, HudDamageAlwaysOn,
             HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight, HudRestyleGunSight, HudGunPip, HudNotchCue, HudImpactCam, HudKillCam, HudStutterLog;
-        public ConfigEntry<float> MissileRadarRange, MinimapZoom, ImpactCamLead;
+        public ConfigEntry<float> MissileRadarRange, MinimapZoom, ImpactCamLead, RadioChatterVolume;
         public ConfigEntry<int> ImpactCamPanels;
         public ConfigEntry<bool> ImpactCamUnguided;
         public ConfigEntry<KeyCode> MinimapZoomKey, ObjectiveMarkersKey, HudDumpKey;
@@ -48,9 +48,12 @@ namespace NOWT.UI
                 "(a strobe on the rim toward it and its label, AIR type code / SAM / RDR / EW / SHP, on a ring by threat: outer = sweeping you, middle = has you targeted or locked, inner = guiding a missile at you). " +
                 "Beam lines through you for the radar guiding a missile, and SEEN / TGT / MSL / HI-LO lights under the scope. Heat-seeking (IR) missiles are amber with a pulsing arc on the rim toward each.");
             HudRestyleAces = cfg.Bind(h, "Restyle NO Aces High", true,
-                "With NO Aces High: its threat gauge and squadron health bars become one block of NOWT's HUD, under the countermeasures at the bottom right, its squadron destroyed card follows the HUD's style, and its radio lines join NOWT's game messages (with \"Game Messages\" on). Off: they keep NO Aces High's look and the spots set in its config.");
+                "With NO Aces High: its threat gauge and squadron health bars become one block of NOWT's HUD, under the countermeasures at the bottom right, its squadron destroyed card follows the HUD's style, and its radio lines show at the left of NOWT's HUD (with \"Game Messages\" on). Off: they keep NO Aces High's look and the spots set in its config.");
             HudRestyleOverwatch = cfg.Bind(h, "Restyle Overwatch", true,
-                "With Overwatch (the radio mod): its captions and read-back prompts join NOWT's game messages (with \"Game Messages\" on), and its radio panel becomes a block of NOWT's HUD on the left, in chase view too. Its \"Radio services\" box stays hidden: a real problem (no voice recordings, or no microphone once you use push-to-talk) shows in that block instead. Off: they keep Overwatch's look and the spots set in its config.");
+                "With Overwatch (the radio mod): its captions and read-back prompts show at the left of NOWT's HUD (with \"Game Messages\" on), and its radio panel becomes a block of NOWT's HUD on the left, in chase view too. Its \"Radio services\" box stays hidden: a real problem (no voice recordings, or no microphone once you use push-to-talk) shows in that block instead. Off: they keep Overwatch's look and the spots set in its config.");
+            RadioChatterVolume = cfg.Bind(h, "Radio Chatter Volume", 0.45f, new ConfigDescription(
+                "With Overwatch: how loud friendly pilots, ground units and ships talking among themselves are, as a share of Overwatch's volume. The controller and the tower aren't affected. 1 = as loud as them.",
+                new AcceptableValueRange<float>(0f, 1f)));
             HudCnoTsd = cfg.Bind(h, "CNO-EVIL TSD", true,
                 "With CNO-EVIL on and its cockpit screens set to PortalMFD: its tactical display (TSD) shows in the missile radar's place, with its own tracks and threat data. It follows the range of a cockpit screen showing the TSD.");
             HudHideKaceyRwr = cfg.Bind(h, "Hide KaceyTronic RWR Display", true,
@@ -88,7 +91,7 @@ namespace NOWT.UI
             HudActionLog = cfg.Bind(h, "Status Messages", true,
                 "Move the game's top-centre status messages (Stability Assist, cleared to taxi, rearmed, failures ...) to style C cards at the bottom centre.");
             HudGameMessages = cfg.Bind(h, "Game Messages", true,
-                "Move the game's top-left message box (airbase captures, nuclear launch warnings, donations, mission messages) to NOWT's own lines near the top centre. Player chat stays in the game's box.");
+                "Move the game's top-left message box (airbase captures, nuclear launch warnings, donations, mission messages) to NOWT's own lines near the top centre, and show what is said on the radio at the left (Overwatch, NO Aces High, WSO Yappinator). Player chat stays in the game's box.");
             HudKillLog = cfg.Bind(h, "Kill Feed", true,
                 "Replace the game's top-left kill feed with the style C one below-right of the crosshair (still uses the game's kill feed filter settings).");
             HudRangeBar = cfg.Bind(h, "Missile Range Bar", true,

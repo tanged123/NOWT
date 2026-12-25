@@ -14,30 +14,27 @@ namespace NOWT.UI
     /// (airbase captures, nuclear launch warnings, donations, mission messages) for the whole mission (drawn on the
     /// Feeds layer). Chat stays in the game's box. Centred 15px capitals near the top of the screen (top 235, under
     /// the kill camera): newest on top, older ones under it, fainter. Long lines wrap. Alerts (the nuclear launch,
-    /// lines the game colours whole) show inverse (green block, dark text). NO Aces High's radio lines join the stack
-    /// with the speaker's callsign in front, inverse for an enemy ace (see <see cref="AcesRadio"/>). Overwatch's live
-    /// captions sit on top of the stack for as long as Overwatch shows them (see <see cref="OverwatchCaptions"/>).
+    /// lines the game colours whole) show inverse (green block, dark text). What is said on the radio shows at the side
+    /// instead (see <see cref="RadioCaptions"/>).
     /// </summary>
     internal class GameMessages
     {
         private class Entry
         {
-            public string speaker; // a radio line's callsign; null for a game message
             public string text;
-            public bool warn;      // the line is an alert; on a radio line, the speaker is an enemy
+            public bool warn; // the line is an alert
             public float start, life;
-            public float alpha = 1f; // a live radio caption's own fade
         }
 
         private class Row
         {
             public RectTransform rt;
             public CanvasGroup group;
-            public HudB.Tag who, tag;
+            public HudB.Tag tag;
         }
 
         private const int Max = 3;
-        private const float Y = 235f, W = 900f, Size = 15f, LineH = 24f, Gap = 2f, WhoGap = 6f, Fade = 0.5f;
+        private const float Y = 235f, W = 900f, Size = 15f, LineH = 24f, Gap = 2f, Fade = 0.5f;
         private static readonly float[] StackFade = { 1f, 0.75f, 0.55f };
         private static readonly Regex AnyTag = new Regex("<[^>]*>");
         private static readonly Regex Captured = new Regex(@"^(.+?) has been captured by (.+)$");
@@ -47,7 +44,6 @@ namespace NOWT.UI
         private readonly RectTransform root;
         private readonly List<Row> rows = new List<Row>();
         private List<Entry> current; // what the rows hold
-        private readonly List<Entry> live = new List<Entry>(); // Overwatch's captions this frame
 
         public GameMessages(Transform parent)
         {
@@ -73,25 +69,14 @@ namespace NOWT.UI
                 string text = Format(lines[i], out bool warn);
                 if (text == null) continue;
                 float start = now + (lineDelay > 0f ? lineDelay * (i + 1) : 0f);
-                entries.RemoveAll(e => e.speaker == null && e.text == text); // the same line again: refresh it
+                entries.RemoveAll(e => e.text == text); // the same line again: refresh it
                 entries.Add(new Entry { text = text, warn = warn, start = start, life = life });
             }
             while (entries.Count > 8) entries.RemoveAt(0);
         }
 
-        /// <summary>A radio line: who is talking, then what they say. An enemy's callsign shows inverse.</summary>
-        internal static void AddRadio(string speaker, string line, bool enemy)
-        {
-            string text = Format((line ?? "").Replace('\n', ' '), out _);
-            if (text == null) return;
-            string who = (speaker ?? "").Trim().ToUpperInvariant();
-            entries.RemoveAll(e => e.speaker == who && e.text == text);
-            entries.Add(new Entry { speaker = who, text = text, warn = enemy, start = Time.time, life = 8f + (who.Length + text.Length) * 0.1f });
-            while (entries.Count > 8) entries.RemoveAt(0);
-        }
-
         /// <summary>One line to plain capitals; null if empty.</summary>
-        private static string Format(string line, out bool warn)
+        internal static string Format(string line, out bool warn)
         {
             string raw = line.Trim();
             string plain = AnyTag.Replace(raw, "").Trim();
@@ -116,20 +101,12 @@ namespace NOWT.UI
             r.rt = Ui.Place(Ui.Rect("Row" + i, root), tc, tc, Vector2.zero, new Vector2(W, LineH));
             r.group = r.rt.gameObject.AddComponent<CanvasGroup>();
             r.group.blocksRaycasts = false;
-            r.who = MakeTag(r.rt, "Speaker");
-            r.who.Text.enableWordWrapping = false;
-            r.tag = MakeTag(r.rt, "Line");
+            r.tag = new HudB.Tag(r.rt, "Line", Size, TextAlignmentOptions.Top);
+            HudB.At(r.tag.Rect, 0f, 0f, W, LineH);
+            r.tag.Text.richText = false; // game text (player and unit names) shown as typed
             r.tag.Text.enableWordWrapping = true;
+            Ui.Fill(r.tag.Text.rectTransform, 6, 2, 6, 0);
             return r;
-        }
-
-        private static HudB.Tag MakeTag(RectTransform parent, string name)
-        {
-            var t = new HudB.Tag(parent, name, Size, TextAlignmentOptions.Top);
-            HudB.At(t.Rect, 0f, 0f, W, LineH);
-            t.Text.richText = false; // game text (player and unit names) shown as typed
-            Ui.Fill(t.Text.rectTransform, 6, 2, 6, 0);
-            return t;
         }
 
         public void Update()
@@ -137,11 +114,9 @@ namespace NOWT.UI
             float now = Time.time;
             entries.RemoveAll(e => now - e.start > e.life);
 
-            // Shown: what the radio is saying, then the messages that started, newest first; at most Max of those.
-            UpdateLive();
-            var shown = new List<Entry>(live);
-            int most = live.Count + (live.Count > 0 ? RadioText.MessagesUnder(live.Count, Max) : Max);
-            for (int i = entries.Count - 1; i >= 0 && shown.Count < most; i--)
+            // Shown: the messages that started, newest first.
+            var shown = new List<Entry>();
+            for (int i = entries.Count - 1; i >= 0 && shown.Count < Max; i--)
                 if (entries[i].start <= now) shown.Add(entries[i]);
 
             // The whole list: lines last longer the longer they are, so one in the middle can go first.
@@ -150,28 +125,8 @@ namespace NOWT.UI
             for (int i = 0; i < shown.Count; i++)
             {
                 Entry e = shown[i];
-                if (i < live.Count) { rows[i].group.alpha = e.alpha; continue; }
                 float fade = Mathf.Clamp01((e.life - (now - e.start)) / Fade);
-                rows[i].group.alpha = fade * StackFade[Mathf.Min(i - live.Count, StackFade.Length - 1)];
-            }
-        }
-
-        /// <summary>
-        /// Overwatch's captions as entries. A caption that reads the same as last frame keeps its entry, so the rows are
-        /// laid out again only when a line changes.
-        /// </summary>
-        private void UpdateLive()
-        {
-            List<OverwatchCaptions.Line> lines = OverwatchCaptions.Current;
-            while (live.Count > lines.Count) live.RemoveAt(live.Count - 1);
-            for (int i = 0; i < lines.Count; i++)
-            {
-                OverwatchCaptions.Line l = lines[i];
-                string text = (l.Text ?? "").ToUpperInvariant();
-                if (i == live.Count) live.Add(null);
-                if (live[i] == null || live[i].text != text || live[i].speaker != l.Speaker || live[i].warn != l.Inverse)
-                    live[i] = new Entry { speaker = l.Speaker, text = text, warn = l.Inverse };
-                live[i].alpha = l.Alpha;
+                rows[i].group.alpha = fade * StackFade[i];
             }
         }
 
@@ -185,26 +140,12 @@ namespace NOWT.UI
                 Row r = rows[i];
                 Entry e = shown[i];
                 if (!r.rt.gameObject.activeSelf) r.rt.gameObject.SetActive(true);
-                bool radio = !string.IsNullOrEmpty(e.speaker);
-                float left = 0f; // what the speaker takes in front of the line
-                if (r.who.Rect.gameObject.activeSelf != radio) r.who.Rect.gameObject.SetActive(radio);
-                if (radio)
-                {
-                    r.who.SetInverse(e.warn);
-                    r.who.Text.text = e.warn ? e.speaker : e.speaker + ":";
-                    left = r.who.Text.GetPreferredValues(r.who.Text.text).x + 12f;
-                    r.who.Rect.sizeDelta = new Vector2(left, LineH);
-                    if (e.warn) left += WhoGap;
-                }
-                r.tag.SetInverse(e.warn && !radio);
-                r.tag.Text.alignment = radio ? TextAlignmentOptions.TopLeft : TextAlignmentOptions.Top;
+                r.tag.SetInverse(e.warn);
                 r.tag.Text.text = e.text;
-                // One line: the block hugs the text; wrapped: full width. Speaker and line are centred as one piece.
-                float w = Mathf.Min(W - left, r.tag.Text.GetPreferredValues(e.text).x + 12f);
-                float h = Mathf.Max(LineH, r.tag.Text.GetPreferredValues(e.text, W - left - 12f, 0f).y + 4f);
-                float x = (W - left - w) / 2f;
-                r.who.Rect.anchoredPosition = new Vector2(x, 0f);
-                HudB.At(r.tag.Rect, x + left, 0f, w, h);
+                // One line: the block hugs the text; wrapped: full width.
+                float w = Mathf.Min(W, r.tag.Text.GetPreferredValues(e.text).x + 12f);
+                float h = Mathf.Max(LineH, r.tag.Text.GetPreferredValues(e.text, W - 12f, 0f).y + 4f);
+                HudB.At(r.tag.Rect, (W - w) / 2f, 0f, w, h);
                 r.rt.sizeDelta = new Vector2(W, h);
                 r.rt.anchoredPosition = new Vector2(0f, -y);
                 y += h + Gap;

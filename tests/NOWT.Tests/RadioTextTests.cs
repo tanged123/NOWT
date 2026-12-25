@@ -46,14 +46,23 @@ namespace NOWT.Tests
         }
 
         [Theory]
-        [InlineData(0, 3)]
-        [InlineData(1, 3)]
-        [InlineData(2, 2)]
-        [InlineData(4, 1)] // two instructions and two speakers still leave room for a message
-        [InlineData(6, 1)]
-        public void MessagesUnder_KeepsTheStackShort(int radio, int expected)
+        [InlineData(false, 0.4f, false, 1f)] // the controller talks to you: never background
+        [InlineData(true, 0.4f, false, 0.4f)]
+        [InlineData(false, 0.4f, true, RadioText.UnderVoices)]
+        [InlineData(true, 0.5f, true, 0.5f * RadioText.UnderVoices)]
+        [InlineData(true, 0f, false, 0f)]
+        [InlineData(true, 3f, false, 1f)] // out of range in the cfg file
+        [InlineData(true, -1f, false, 0f)]
+        public void Share_ChatterIsBackground(bool chatter, float volume, bool underVoice, float expected)
         {
-            Assert.Equal(expected, RadioText.MessagesUnder(radio, 3));
+            Assert.Equal(expected, RadioText.Share(chatter, volume, underVoice), 4);
+        }
+
+        [Fact]
+        public void ReadingTime_GrowsWithTheLine()
+        {
+            Assert.Equal(3f, RadioText.ReadingTime(null), 4);
+            Assert.True(RadioText.ReadingTime("FOX TWO.") < RadioText.ReadingTime("GOOD SEPARATION! BOMBS AWAY!"));
         }
     }
 }

@@ -4,15 +4,15 @@ namespace NOWT
 {
     /// <summary>
     /// The wording and shares behind Overwatch's radio in NOWT's HUD (no Unity types, so it is unit tested):
-    /// how a caption names its speaker, how many lines the radio may take, and how loud it is under another mod's voice.
+    /// how a caption names its speaker, how many show and for how long, and how loud each voice is.
     /// </summary>
     internal static class RadioText
     {
         /// <summary>Overwatch's name on the radio, as its captions write it.</summary>
         public const string Overwatch = "OVERWATCH";
 
-        /// <summary>Lines the message stack may hold in all while the radio is talking, so it stays above the sight.</summary>
-        public const int StackLines = 4;
+        /// <summary>Captions on screen at once; more would reach down to the speed and throttle readouts.</summary>
+        public const int CaptionRows = 3;
 
         /// <summary>Share of its volume Overwatch keeps while an ace's or the WSO's recorded line plays, or a squadron's intro runs.</summary>
         public const float UnderVoices = 0.3f;
@@ -64,8 +64,14 @@ namespace NOWT
             return string.IsNullOrEmpty(inputError) ? null : "SPEECH RECOGNITION FAILED";
         }
 
-        /// <summary>Game messages that still fit under this many radio lines (at most max; always room for one).</summary>
-        public static int MessagesUnder(int radioLines, int max) =>
-            Math.Max(1, Math.Min(max, StackLines - Math.Max(0, radioLines)));
+        /// <summary>
+        /// Share of Overwatch's volume a call gets: background chatter its own setting (0 to 1), and everything
+        /// <see cref="UnderVoices"/> of its share while another mod's voice talks.
+        /// </summary>
+        public static float Share(bool chatter, float chatterVolume, bool underVoice) =>
+            (chatter ? Math.Max(0f, Math.Min(1f, chatterVolume)) : 1f) * (underVoice ? UnderVoices : 1f);
+
+        /// <summary>Seconds a caption without a time of its own stays up: enough to notice it and read it.</summary>
+        public static float ReadingTime(string text) => 3f + (text ?? "").Length * 0.06f;
     }
 }

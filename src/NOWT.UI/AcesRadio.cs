@@ -6,7 +6,7 @@ using UnityEngine;
 namespace NOWT.UI
 {
     /// <summary>
-    /// NO Aces High's radio lines (the aces' and controllers' chatter) in NOWT's game messages. It writes them straight
+    /// NO Aces High's radio lines (the aces' and controllers' chatter) with NOWT's radio captions. It writes them straight
     /// into the game's message box (MessageUI), past the GameplayUI calls <see cref="GameMessageRedirect"/> takes, so
     /// they stayed in the game's grey box. This notes who is talking while it shows a line, and
     /// <see cref="AcesRadioRedirect"/> takes the line it then sends to the box. Its recorded voices, its "show subtitles"
@@ -48,7 +48,7 @@ namespace NOWT.UI
         internal static bool Take()
         {
             if (!talking || !GameMessages.Replacing || !Plugin.Cfg.HudRestyleAces.Value || !NowtCore.Cfg.AcesHighIntegration.Value) return false;
-            GameMessages.AddRadio(ModCompat.Overwatch.Installed ? RadioText.Controller(speaker) : speaker, line, enemy);
+            RadioCaptions.Add(ModCompat.Overwatch.Installed ? RadioText.Controller(speaker) : speaker, line, enemy);
             return true;
         }
     }
