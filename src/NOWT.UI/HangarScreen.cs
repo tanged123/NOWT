@@ -169,13 +169,11 @@ namespace NOWT.UI
         // ---------- hiding the game's menu ----------
 
         private static readonly List<Hidden> hiddenGroups = new List<Hidden>();
-        private static readonly List<Canvas> raised = new List<Canvas>();
         private static AircraftSelectionMenu hiddenFor;
 
         /// <summary>
         /// Fades the game's hangar panels to nothing (and lets clicks through) by putting a CanvasGroup on the
-        /// top-level object under the canvas that holds each of the menu's parts. Its pop-ups opt out and get a
-        /// canvas of their own sorted above this screen.
+        /// top-level object under the canvas that holds each of the menu's parts. GameNotices shows its pop-ups.
         /// </summary>
         private static void HideGameMenu()
         {
@@ -206,27 +204,15 @@ namespace NOWT.UI
                     var c = F<CargoManagerUI>(s, "cargoManagerUI");
                     if (c != null && cargoUis.Add(c)) hiddenGroups.Add(Group(c.gameObject, 0f, false, true));
                 }
-            foreach (GameObject keep in new[]
-            {
-                F<GameObject>(menu, "contributePanel"), F<GameObject>(menu, "noHangarsPanel"),
-                F<GameObject>(menu, "reserveNotice"), F<GameObject>(inv, "reserveNotice")
-            })
-            {
-                if (keep == null) continue;
-                hiddenGroups.Add(Group(keep, 1f, true, true));
-                Raise(keep);
-            }
         }
 
-        /// <summary>Puts a pop-up above this screen: its own canvas, sorted over ours.</summary>
-        private static void Raise(GameObject go)
+        /// <summary>One of the game menu's popups while this screen covers it, for GameNotices; null otherwise.</summary>
+        internal static GameObject GamePanel(string name)
         {
-            if (go.GetComponent<Canvas>() != null) return;
-            var c = go.AddComponent<Canvas>();
-            c.overrideSorting = true;
-            c.sortingOrder = 110;
-            go.AddComponent<GraphicRaycaster>();
-            raised.Add(c);
+            if (!Visible || menu == null) return null;
+            return name == "inventoryNotice"
+                ? F<GameObject>(F<AircraftInventoryMenu>(menu, "aircraftInventoryMenu"), "reserveNotice")
+                : F<GameObject>(menu, name);
         }
 
         private static Transform TopUnderCanvas(Component c)
@@ -275,14 +261,6 @@ namespace NOWT.UI
                 else Apply(h.g, h.oldAlpha, h.oldRaycasts, h.oldIgnore);
             }
             hiddenGroups.Clear();
-            foreach (Canvas c in raised)
-            {
-                if (c == null) continue;
-                var gr = c.GetComponent<GraphicRaycaster>();
-                if (gr != null) UnityEngine.Object.DestroyImmediate(gr); // it requires the canvas: goes first
-                UnityEngine.Object.Destroy(c);
-            }
-            raised.Clear();
             hiddenFor = null;
         }
 
@@ -639,6 +617,7 @@ namespace NOWT.UI
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             FitAspect();
             root.AddComponent<GraphicRaycaster>();
+            root.AddComponent<MenuMark>();
 
             MenuKit.Clicks(root.transform); // the game's own hangar view stays clear behind the boxes
             frame = Ui.Place(Ui.Rect("Frame", root.transform), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, H));

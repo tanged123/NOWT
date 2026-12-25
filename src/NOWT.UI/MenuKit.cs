@@ -57,8 +57,11 @@ namespace NOWT.UI
         /// <summary>Right edge of the menu screens' content: 80 from the side, like the left.</summary>
         public static float Right => Wide - 80f;
 
-        /// <summary>A menu canvas, as wide as the screen; wide: false keeps it 1920 (built before the resolution is settled).</summary>
-        public static GameObject Canvas(string name, int order, float scale = 1f, bool wide = true)
+        /// <summary>
+        /// A menu canvas, as wide as the screen; wide: false keeps it 1920 (built before the resolution is settled).
+        /// menu: false for one that isn't a menu itself, so the game's popups aren't handled for it (MenuMark).
+        /// </summary>
+        public static GameObject Canvas(string name, int order, float scale = 1f, bool wide = true, bool menu = true)
         {
             var root = new GameObject(name);
             UnityEngine.Object.DontDestroyOnLoad(root);
@@ -73,6 +76,7 @@ namespace NOWT.UI
             scaler.matchWidthOrHeight = 0.5f;
             root.AddComponent<AspectFit>();
             root.AddComponent<GraphicRaycaster>();
+            if (menu) root.AddComponent<MenuMark>();
             return root;
         }
 
@@ -115,13 +119,15 @@ namespace NOWT.UI
         }
 
         /// <summary>
-        /// What a full-screen menu has behind it: the world, untouched, with a clear layer over it that takes the clicks.
+        /// What a full-screen menu has behind it: the world, untouched, with a clear layer over it that takes the clicks
+        /// (except on a game or mod button that can be seen there: MenuClicks).
         /// </summary>
         public static Image Clicks(Transform root)
         {
             Image img = Ui.Image(root, "Clicks", Color.clear);
             Ui.Fill(img.rectTransform);
             img.raycastTarget = true;
+            MenuClicks.Register(img);
             return img;
         }
 
