@@ -118,13 +118,13 @@ KaceyTronic RWR's scope, redrawn in NOWT's style.
 
 ## Screen shapes (ultrawide, 16:10, 4:3)
 
-The HUD is laid out on a 1920x1080 board and scaled so the whole board fits any screen: wider screens get extra
-width, taller screens extra height, and every panel keeps its distance from the edge or centre it belongs to.
-In `nowt.core.cfg` (or the NOWT settings page, "HUD Layout"):
-
 The menus (hangar, spawn map, settings, missions, Workshop and the rest) reach the sides of a wider screen too: the
 hangar fits more aircraft in a row. They take the width when the game starts, so restart it after changing the
 resolution.
+
+The HUD is laid out on a 1920x1080 board and scaled so the whole board fits any screen: wider screens get extra
+width, taller screens extra height, and every panel keeps its distance from the edge or centre it belongs to.
+In `nowt.core.cfg` (or the NOWT settings page, "HUD Layout"):
 
 | Setting | What it does |
 |---|---|
