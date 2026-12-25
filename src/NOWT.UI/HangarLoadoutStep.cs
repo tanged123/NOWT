@@ -19,10 +19,11 @@ namespace NOWT.UI
     /// </summary>
     internal static partial class HangarScreen
     {
-        private const float HpW = 420f, S2RightX = Pad + HpW + Gap, S2RightW = W - Pad - S2RightX, InGap = 24f;
+        private const float HpW = 420f, S2RightX = Pad + HpW + Gap, InGap = 24f;
         private const float TypeW = 260f, TypeRowH = 60f, WListX = S2RightX + TypeW + InGap, WListW = 540f;
         private const float QtyW = 68f, ValueW = 124f, ColGap = 16f, HeadRowH = 40f;
-        private const float DispW = 720f, DispH = 800f, DispX = W - Pad - DispW; // a fixed window, top right of the screen (360x400 on the board)
+        private const float DispW = 720f, DispH = 800f; // a fixed window, top right of the screen (360x400 on the board)
+        private static float DispX => W - Pad - DispW;
         private const float OptH = 52f, GroupH = 40f, StripH = 148f;
         private const float CardH = 92f, CardGap = 8f, CardStripH = 34f, CardCutX = 52f;
         private const float MenuCutX = 40f, MenuCutY = 56f, MenuPadB = 48f, NoteH = 60f;

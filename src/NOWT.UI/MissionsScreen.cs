@@ -214,8 +214,14 @@ namespace NOWT.UI
         private static float rescanFlash = -10f;
 
         private const float X0 = 80, Top = 112, Bot = 952, ListH = Bot - Top, GW = 300;
-        private const float ListX = 414, ListW = 832, VpX = 16, VpW = ListW - 32, RowW = VpW - 12, RowH = 56, Pad = 30;
-        private const float DetX = 1280, DetW = 560, ImgH = 274;
+        private const float ListX = 414, VpX = 16, RowH = 56, Pad = 30;
+        // a wider screen gives a quarter of its extra width to the details, the rest to the list
+        private static float DetW => 560 + Mathf.Min(240f, MenuKit.Extra * 0.25f);
+        private static float DetX => MenuKit.Right - DetW;
+        private static float ImgH => Mathf.Round((DetW - 44) * 274f / 516f);
+        private static float ListW => DetX - 34 - ListX;
+        private static float VpW => ListW - 32;
+        private static float RowW => VpW - 12;
 
         private static void Build()
         {
@@ -228,8 +234,8 @@ namespace NOWT.UI
             var crumb = SS.W(t, "Crumb", 13, S.Dim, X0, 22, 400, 50);
             crumb.text = "MENU /";
             SS.W(t, "Title", 13, S.Gold, X0 + S.Width(crumb) + 16, 22, 600, 50).text = "MISSIONS";
-            status = SS.W(t, "Status", 12, S.Dim, 1040, 22, 800, 50, TextAlignmentOptions.MidlineRight, 0.18f);
-            NeonRule.Add(t, X0, 84, 1760);
+            status = SS.W(t, "Status", 12, S.Dim, MenuKit.Right - 800, 22, 800, 50, TextAlignmentOptions.MidlineRight, 0.18f);
+            NeonRule.Add(t, X0, 84, MenuKit.Right - X0);
 
             // groups
             groupFrame = SS.NBox(t, "Groups", X0, Top, GW, 200, out _, SS.Cut).rectTransform;
@@ -251,17 +257,17 @@ namespace NOWT.UI
             backB = HangarScreen.MakeBtn(t, "Back", X0, 980, 56, "‹ MAIN MENU", false, Close, size: 15f, shape: HangarScreen.Shape.Back);
             startB = HangarScreen.MakeBtn(t, "Start", 0, 980, 56, "START MISSION ›", true, () => HandOver(true), size: 15f, shape: HangarScreen.Shape.Next);
             float sw = startB.rt.sizeDelta.x;
-            MenuKit.Move(startB.rt, 1840 - sw, 980, sw, 56);
+            MenuKit.Move(startB.rt, MenuKit.Right - sw, 980, sw, 56);
             custB = HangarScreen.MakeBtn(t, "Customize", 0, 980, 56, "CUSTOMIZE", false, () => HandOver(false), size: 15f);
             float cw = custB.rt.sizeDelta.x;
-            MenuKit.Move(custB.rt, 1840 - sw - 16 - cw, 980, cw, 56);
+            MenuKit.Move(custB.rt, MenuKit.Right - sw - 16 - cw, 980, cw, 56);
             RectTransform hints = MenuKit.TL(t, "Hints", 0, 980, 10, 56);
             float hx = 0;
             string updown = S.Has(F.Wide, "↑↓") ? "↑ ↓" : "UP DOWN";
             foreach (var (key, what) in new[] { (updown, "SELECT"), ("ENTER", "START"), ("C", "CUSTOMIZE"), ("ESC", "BACK") })
                 hx = KeyHint(hints, hx, key, what) + 30;
             hx -= 30;
-            float left = X0 + backB.rt.sizeDelta.x, right = 1840 - sw - 16 - cw;
+            float left = X0 + backB.rt.sizeDelta.x, right = MenuKit.Right - sw - 16 - cw;
             MenuKit.Move(hints, (left + right - hx) / 2f, 980, hx, 56);
 
             Plugin.Log.LogInfo("Missions screen built.");

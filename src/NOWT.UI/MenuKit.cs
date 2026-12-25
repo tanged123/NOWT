@@ -32,10 +32,33 @@ namespace NOWT.UI
         public static readonly Color KeyEdge = new Color(242 / 255f, 245 / 255f, 247 / 255f, 0.18f);
         public static Color A(Color c, float a) { c.a = a; return c; }
 
-        /// <summary>Narrowest the menu canvas gets (AspectFit keeps the full 1920 width on 16:9 and taller).</summary>
-        public const float RefWidth = 1920f;
+        /// <summary>
+        /// The menu canvas's width at scale 1: 1920 up to 16:9, wider on an ultrawide screen, so the menus reach its
+        /// sides. Taken once, when the first menu is built: the screens are built for one width and stay that way. If
+        /// the resolution changes later, AspectFit keeps them whole and centred until the game is started again.
+        /// </summary>
+        public static float Wide
+        {
+            get
+            {
+                if (wide <= 0f)
+                {
+                    wide = WideLayout.Width(Screen.width, Screen.height);
+                    Plugin.Log.LogInfo($"Menus laid out {wide:0} wide for a {Screen.width}x{Screen.height} screen.");
+                }
+                return wide;
+            }
+        }
+        private static float wide;
 
-        public static GameObject Canvas(string name, int order, float scale = 1f)
+        /// <summary>What the screen has over 16:9, in canvas units.</summary>
+        public static float Extra => Wide - WideLayout.BaseWidth;
+
+        /// <summary>Right edge of the menu screens' content: 80 from the side, like the left.</summary>
+        public static float Right => Wide - 80f;
+
+        /// <summary>A menu canvas, as wide as the screen; wide: false keeps it 1920 (built before the resolution is settled).</summary>
+        public static GameObject Canvas(string name, int order, float scale = 1f, bool wide = true)
         {
             var root = new GameObject(name);
             UnityEngine.Object.DontDestroyOnLoad(root);
@@ -45,7 +68,7 @@ namespace NOWT.UI
             canvas.sortingOrder = order;
             var scaler = root.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f / scale, 1080f / scale);
+            scaler.referenceResolution = new Vector2((wide ? Wide : WideLayout.BaseWidth) / scale, WideLayout.BaseHeight / scale);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
             root.AddComponent<AspectFit>();
@@ -53,7 +76,7 @@ namespace NOWT.UI
             return root;
         }
 
-        /// <summary>Wider than 16:9 keeps the full 1080 height; narrower keeps the 1920 width (nothing is cut off).</summary>
+        /// <summary>Scales by height, or by width on a screen narrower than the canvas was built for (nothing is cut off).</summary>
         internal sealed class AspectFit : MonoBehaviour
         {
             private CanvasScaler scaler;
@@ -62,10 +85,13 @@ namespace NOWT.UI
             private void Fit()
             {
                 if (scaler == null) return;
-                float m = Screen.width >= Screen.height * (16f / 9f) - 1f ? 1f : 0f;
+                float m = MatchFor(scaler.referenceResolution);
                 if (scaler.matchWidthOrHeight != m) scaler.matchWidthOrHeight = m;
             }
         }
+
+        /// <summary>CanvasScaler.matchWidthOrHeight that keeps a canvas of this size whole on the current screen.</summary>
+        public static float MatchFor(Vector2 size) => WideLayout.MatchHeight(Screen.width, Screen.height, size.x, size.y) ? 1f : 0f;
 
         public static RectTransform TL(Transform parent, string name, float x, float y, float w, float h)
         {

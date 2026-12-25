@@ -21,13 +21,16 @@ namespace NOWT.UI
     /// </summary>
     internal static class PauseScreen
     {
-        private const float W = S.RefW, H = S.RefH, Pad = 48f, HeadH = 120f, BtnH = 80f;
+        private const float H = S.RefH, Pad = 48f, HeadH = 120f, BtnH = 80f;
+        private static float W => S.RefW;
         private const float FootY = H - 40f - BtnH;
         private const float NavW = 520f, NavH = 616f, ItemH = 88f;
-        private const float BoardX = Pad + NavW + 80f, BoardGap = 32f, BoardW = (W - Pad - BoardX - BoardGap) / 2f;
+        private const float BoardX = Pad + NavW + 80f, BoardGap = 32f;
+        private static float BoardW => (W - Pad - BoardX - BoardGap) / 2f;
         private const float BoardHeadH = 178f, ColsH = 60f, RowH = 58f;
         private const float BoardMinH = NavH, BoardMaxH = FootY - HeadH - 48f;
-        private const float RankR = BoardW * 0.78f - 32f, ScoreR = BoardW - 32f;
+        private static float RankR => BoardW * 0.78f - 32f;
+        private static float ScoreR => BoardW - 32f;
 
         private static readonly Color Label = new Color32(0xA6, 0xAA, 0xB0, 255);
         private static readonly Color DescC = new Color32(0xD0, 0xD3, 0xD7, 255);

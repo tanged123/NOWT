@@ -17,12 +17,20 @@ namespace NOWT.UI
     /// </summary>
     internal static partial class HangarScreen
     {
-        private const float S1LeftW = TileCols * TileW + (TileCols - 1) * TileGap + 16f, S1RightX = Pad + S1LeftW + Gap, S1RightW = W - Pad - S1RightX;
+        // the roster keeps its share of the screen, so a wider one gets more tiles in a row
+        private static int TileCols => WideLayout.Columns(W * 0.355f, TileW, TileGap, 6);
+        private static float S1LeftW => TileCols * TileW + (TileCols - 1) * TileGap + 16f;
+        // the information box fills the rest at 16:9; on an ultrawide screen it stands at the right, narrower and
+        // taller, and the aircraft shows between the two
+        private static float S1RightW => WideLayout.SidePanel(W - 2 * Pad - S1LeftW - Gap, ExtraW, 1360f); // 1360: the three buttons at their longest
+        private static float S1RightX => W - Pad - S1RightW;
         private const float TileW = 177f, TileH = 96f, TileGap = 10f, HeadH = 40f, FilterY = BodyY + 68f + 14f, FilterH = 48f, GridY = FilterY + FilterH + 14f;
-        private const int TileCols = 6;
         private const float GlowM = 22f, GlowV = 10f; // the roster's clip reaches this far round the tiles so their glow shows (less than a row gap up and down, or the next row peeks in)
         // the right column stacks up from the bottom of the body; the display takes what's left at the top
-        private const float S1Bottom = BodyY + BodyH, AboutH = 190f, AboutY = S1Bottom - 416f, NameY = S1Bottom - 504f;
+        private const float S1Bottom = BodyY + BodyH;
+        private static float AboutH => 190f + 110f * Mathf.Clamp01(ExtraW / 1000f); // the narrower box needs more lines
+        private static float AboutY => S1Bottom - 226f - AboutH;
+        private static float NameY => AboutY - 88f;
         private const float StatY = S1Bottom - 202f, BuyY = S1Bottom - 100f;
 
         private static TMP_InputField search;

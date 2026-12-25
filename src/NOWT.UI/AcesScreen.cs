@@ -91,8 +91,9 @@ namespace NOWT.UI
         private class NavBtn { public Image bg; public Neon neon; public TextMeshProUGUI label, note; public Hit hit; }
 
         private const float X0 = 80, Top = 112, Bot = 952, ListH = Bot - Top, GW = 300;
-        private const float PanelX = 414, PanelW = 1840 - PanelX, Pad = 30, HeadH = 74;
-        private const float CW = PanelW - 2 * Pad; // the page's width
+        private const float PanelX = 414, Pad = 30, HeadH = 74;
+        private static float PanelW => MenuKit.Right - PanelX;
+        private static float CW => PanelW - 2 * Pad; // the page's width
         private const float Gap = 14;
 
         private static readonly Color CardFill = new Color32(0x10, 0x12, 0x14, 255);
@@ -113,8 +114,8 @@ namespace NOWT.UI
             var crumb = SS.W(t, "Crumb", 13, S.Dim, X0, 22, 400, 50);
             crumb.text = "MENU /";
             SS.W(t, "Title", 13, S.Gold, X0 + S.Width(crumb) + 16, 22, 600, 50).text = "ACES";
-            SS.W(t, "Status", 12, S.Dim, 1040, 22, 800, 50, TextAlignmentOptions.MidlineRight, 0.18f).text = $"NO ACES HIGH {ModCompat.AcesHigh.Version}";
-            NeonRule.Add(t, X0, 84, 1760);
+            SS.W(t, "Status", 12, S.Dim, MenuKit.Right - 800, 22, 800, 50, TextAlignmentOptions.MidlineRight, 0.18f).text = $"NO ACES HIGH {ModCompat.AcesHigh.Version}";
+            NeonRule.Add(t, X0, 84, MenuKit.Right - X0);
 
             // pages
             Transform box = SS.NBox(t, "Show", X0, Top, GW, 50 + Pages.Length * 50 + 8 + SS.Cut, out _, SS.Cut).transform;
@@ -151,10 +152,10 @@ namespace NOWT.UI
             backB = HangarScreen.MakeBtn(t, "Back", X0, 980, 56, "‹ MAIN MENU", false, Close, size: 15f, shape: HangarScreen.Shape.Back);
             settingsB = HangarScreen.MakeBtn(t, "Settings", 0, 980, 56, "ACES SETTINGS", false, OpenSettings, size: 15f);
             float sw = settingsB.rt.sizeDelta.x;
-            MenuKit.Move(settingsB.rt, 1840 - sw, 980, sw, 56);
+            MenuKit.Move(settingsB.rt, MenuKit.Right - sw, 980, sw, 56);
             ownB = HangarScreen.MakeBtn(t, "OwnMenu", 0, 980, 56, "OWN MENU", false, AcesBridge.OpenOwnMenu, size: 15f);
             float ow = ownB.rt.sizeDelta.x;
-            MenuKit.Move(ownB.rt, 1840 - sw - 16 - ow, 980, ow, 56);
+            MenuKit.Move(ownB.rt, MenuKit.Right - sw - 16 - ow, 980, ow, 56);
             ownB.rt.gameObject.SetActive(AcesBridge.CanOpenOwnMenu);
             hints = MenuKit.TL(t, "Hints", 0, 980, 10, 56);
             hintW = MissionsScreen.KeyHint(hints, 0, "ESC", "BACK");
@@ -254,7 +255,8 @@ namespace NOWT.UI
                 ("TIMES THEY GOT YOU", N("TimesDowned").ToString(), ""),
                 ("FASTEST WIN", AcesBridge.Mmss(best), best > 0f ? AcesBridge.Get<string>(r, "FastestWinSquadron") : ""),
             };
-            const float tw = (CW - 3 * Gap) / 4f, th = 92f;
+            const float th = 92f;
+            float tw = (CW - 3 * Gap) / 4f;
             float y = 0f;
             for (int i = 0; i < tiles.Length; i++)
             {
@@ -269,7 +271,8 @@ namespace NOWT.UI
             object[] medals = AcesBridge.Medals;
             var won = AcesBridge.Get<Dictionary<string, string>>(r, "Medals") ?? new Dictionary<string, string>();
             y = Heading(y, "MEDALS", $"{medals.Count(m => won.ContainsKey(AcesBridge.Get<string>(m, "Id") ?? ""))} OF {medals.Length}");
-            const float mw = (CW - 4 * Gap) / 5f, mh = 104f;
+            const float mh = 104f;
+            float mw = (CW - 4 * Gap) / 5f;
             for (int i = 0; i < medals.Length; i++)
             {
                 bool has = won.TryGetValue(AcesBridge.Get<string>(medals[i], "Id") ?? "", out string when);

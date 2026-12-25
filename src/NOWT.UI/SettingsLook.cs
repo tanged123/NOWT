@@ -12,8 +12,9 @@ namespace NOWT.UI
     /// </summary>
     internal static partial class SettingsScreen
     {
-        private const float PW = 1416f;     // option panel width (424 to 1840, the right edge)
-        private const float CX = PW - 322f; // the control column: 300 wide, 22 from the panel's right side
+        private static float PW => MenuKit.Right - 424f; // option panel width (from 424 to the right edge)
+        private static float CX => PW - 322f; // the control column: 300 wide, 22 from the panel's right side
+        private static float BindW => MenuKit.Right - 452f - 24f - 404f; // the key list: up to the detail box at the right edge
         internal const float Cut = 56f;      // the panels' 45° bottom-right cut (40 px on the board)
 
         /// <summary>60% black as it looks: the game blends in linear space, where 0.6 darkens far less.</summary>

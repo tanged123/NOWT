@@ -182,9 +182,16 @@ namespace NOWT.UI
         private static float noticeUntil, hintW;
 
         private const float X0 = 80, Top = 112, Bot = 952, ListH = Bot - Top, GW = 300;
-        private const float GridX = 414, GridW = 832, Pad = 30, VpX = 16, VpW = GridW - 32;
-        private const float CardGap = 14, CardW = (VpW - 18 - 3 * CardGap) / 4f, PicH = 104, CardH = 2 + PicH + 10 + 46 + 4 + 22 + 10;
-        private const float DetX = 1280, DetW = 560, ImgH = 274, BtnY = ListH - 42 - 40;
+        private const float GridX = 414, Pad = 30, VpX = 16, CardGap = 14, PicH = 104, CardH = 2 + PicH + 10 + 46 + 4 + 22 + 10;
+        private const float BtnY = ListH - 42 - 40;
+        // a wider screen gives a quarter of its extra width to the details, the rest to more cards in a row
+        private static float DetW => 560 + Mathf.Min(240f, MenuKit.Extra * 0.25f);
+        private static float DetX => MenuKit.Right - DetW;
+        private static float ImgH => Mathf.Round((DetW - 44) * 274f / 516f);
+        private static float GridW => DetX - 34 - GridX;
+        private static float VpW => GridW - 32;
+        private static int Cols => WideLayout.Columns(VpW - 18, 185f, CardGap, 4);
+        private static float CardW => (VpW - 18 - (Cols - 1) * CardGap) / Cols;
 
         private static void Build()
         {
@@ -197,8 +204,8 @@ namespace NOWT.UI
             var crumb = SS.W(t, "Crumb", 13, S.Dim, X0, 22, 400, 50);
             crumb.text = "MENU /";
             SS.W(t, "Title", 13, S.Gold, X0 + S.Width(crumb) + 16, 22, 600, 50).text = "WORKSHOP";
-            status1 = SS.W(t, "Status", 12, S.Dim, 1040, 22, 800, 50, TextAlignmentOptions.MidlineRight, 0.18f);
-            NeonRule.Add(t, X0, 84, 1760);
+            status1 = SS.W(t, "Status", 12, S.Dim, MenuKit.Right - 800, 22, 800, 50, TextAlignmentOptions.MidlineRight, 0.18f);
+            NeonRule.Add(t, X0, 84, MenuKit.Right - X0);
 
             BuildNav(t);
 
@@ -425,6 +432,7 @@ namespace NOWT.UI
                 : subscribedCount >= 0 ? $"STEAM WORKSHOP  ·  {subscribedCount} SUBSCRIBED" : "STEAM WORKSHOP");
 
             while (cards.Count < items.Count) MakeCard();
+            int cols = Cols;
             for (int i = 0; i < cards.Count; i++)
             {
                 Card c = cards[i];
@@ -432,7 +440,7 @@ namespace NOWT.UI
                 if (c.bg.gameObject.activeSelf != use) c.bg.gameObject.SetActive(use);
                 if (!use) { c.item = null; continue; }
                 SteamWorkshopItem it = items[i];
-                MenuKit.Move(c.bg.rectTransform, 6 + (i % 4) * (CardW + CardGap), 6 + (i / 4) * (CardH + CardGap), CardW, CardH);
+                MenuKit.Move(c.bg.rectTransform, 6 + (i % cols) * (CardW + CardGap), 6 + (i / cols) * (CardH + CardGap), CardW, CardH);
                 if (c.item != it)
                 {
                     c.item = it;
@@ -442,7 +450,7 @@ namespace NOWT.UI
                     LoadImage(c, it).Forget();
                 }
             }
-            int rows = (items.Count + 3) / 4;
+            int rows = (items.Count + Cols - 1) / Cols;
             float y = 6 + rows * (CardH + CardGap) + 6;
             bool pager = items.Count > 0 && (page > 1 || morePages);
             prevB.rt.gameObject.SetActive(pager);
@@ -746,9 +754,9 @@ namespace NOWT.UI
             HangarScreen.Paint(subB, has && !busy && SteamReady());
             HangarScreen.Paint(unsubB, has && !busy);
             float rw = right.rt.sizeDelta.x;
-            MenuKit.Move(right.rt, 1840 - rw, 980, rw, 56);
+            MenuKit.Move(right.rt, MenuKit.Right - rw, 980, rw, 56);
             float uw = uploadB.rt.sizeDelta.x;
-            MenuKit.Move(uploadB.rt, 1840 - rw - 16 - uw, 980, uw, 56);
+            MenuKit.Move(uploadB.rt, MenuKit.Right - rw - 16 - uw, 980, uw, 56);
             HangarScreen.Paint(uploadB, gamePopup == null && SteamReady());
             HangarScreen.Paint(backB, true);
 
