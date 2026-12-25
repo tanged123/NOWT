@@ -30,7 +30,7 @@ namespace NOWT.UI
     }
 
     /// <summary>
-    /// Overwatch's radio as a block of NOWT's HUD, in style B, on the left under the kill feed and in chase view too:
+    /// Overwatch's radio as a block of NOWT's HUD, in style B, in the top left corner and in chase view too:
     /// • the channel you are tuned to and its signal; on the right TX, RX or STBY (inverse while anyone transmits);
     /// • who is talking, and on the right the bearing of a radar warning, or the channel they are on;
     /// • the four channels with what you hear of each (SEL, MON, RX, PRI, OFF): yours underlined, receiving inverse;
@@ -41,7 +41,7 @@ namespace NOWT.UI
     /// </summary>
     internal class OverwatchPanel
     {
-        private const float X = 32, Y = 262, W = 360;
+        private const float X = LeftColumn.X, Y = LeftColumn.Top, W = LeftColumn.W;
         private const float Size = 14, LineH = 20, Small = 12, SmallH = 18, Gap = 10;
         private const float ChipY = 44, ChipH = 18, LinkY = 66;
         private const float Every = 0.1f; // seconds between readings
@@ -122,6 +122,10 @@ namespace NOWT.UI
         /// <summary>True while the block is on screen.</summary>
         internal static bool Showing => shown && Restyling;
         private static bool shown;
+
+        /// <summary>Board y under the last line showing (0 while the block is hidden), for what stacks under it.</summary>
+        internal static float Bottom => Showing ? Y + LinkY + lines * SmallH : 0f;
+        private static int lines = 1; // of the small ones from the relay down
 
         private readonly TextMeshProUGUI title, speech, context, link, task_, search;
         private readonly HudB.Tag badge;
@@ -218,6 +222,7 @@ namespace NOWT.UI
                 : reception ? connection.Invoke(null, new[] { net }) as string ?? "" : ""));
             Ui.SetText(task_, task.GetValue(null) as string ?? "");
             Ui.SetText(search, OverwatchNotices.CounterBattery ?? "");
+            lines = search.text.Length > 0 ? 3 : task_.text.Length > 0 ? 2 : 1;
         }
     }
 }
