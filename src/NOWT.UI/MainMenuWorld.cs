@@ -218,7 +218,7 @@ namespace NOWT.UI
         }
 
         /// <summary>The menu screen is up: in the world, nothing over it.</summary>
-        internal static bool MenuVisible => WorldShown && settings == null && !MissionsScreen.IsOpen && !WorkshopScreen.IsOpen;
+        internal static bool MenuVisible => WorldShown && settings == null && !MissionsScreen.IsOpen && !WorkshopScreen.IsOpen && !AcesScreen.IsOpen;
 
         /// <summary>The world is up with nothing loading over it: menu screens can draw.</summary>
         internal static bool WorldShown => phase == Phase.InWorld && !failed && !WantsCurtain;

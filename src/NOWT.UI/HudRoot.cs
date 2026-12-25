@@ -38,11 +38,11 @@ namespace NOWT.UI
         private static GunPip gunPip;
         private static NotchCue notchCue;
         private static AcesHud aces;
-        private static RectTransform bottomDock, topDock;
-        private static float bottomInset, topInset;
+        private static RectTransform bottomDock, mapDock, topDock;
+        private static float bottomInset, mapInset, topInset;
 
-        /// <summary>How far the bottom dock (minimap, weapons, ...) is currently raised to clear another mod's HUD.</summary>
-        public static float BottomInset => bottomInset;
+        /// <summary>How far the minimap's column is currently raised, to clear another mod's HUD or the aces block under it.</summary>
+        public static float MapInset => mapInset;
         private static bool failed;
 
         /// <summary>Called every frame after the cameras have moved (Runner.LateUpdate).</summary>
@@ -96,7 +96,7 @@ namespace NOWT.UI
                 { long t0 = UiPerf.Mark(); damage.Update(ac); UiPerf.Add("damage", t0); }
                 { long t0 = UiPerf.Mark(); killFeed.Update(); UiPerf.Add("killFeed", t0); }
                 { long t0 = UiPerf.Mark(); actionLog.Update(); UiPerf.Add("actionLog", t0); }
-                { long t0 = UiPerf.Mark(); aces.Update(); UiPerf.Add("aces", t0); } // NO Aces High's gauge and health bars, restyled
+                { long t0 = UiPerf.Mark(); aces.Update(); UiPerf.Add("aces", t0); } // NO Aces High's gauge, health bars and squadron down card, restyled
                 { long t0 = UiPerf.Mark(); GameHudHider.Hide(); UiPerf.Add("gameHudHider", t0); }
                 KaceyRwrHider.Update(); // KaceyTronic RWR's display: the missile radar shows the same threats
             }
@@ -179,11 +179,13 @@ namespace NOWT.UI
             headingTape = new HeadingTape(bottomDock);
             weapons = new WeaponsPanel(bottomDock);
             capacitor = new CapacitorCard(bottomDock);
-            systems = new SystemsLine(bottomDock);
-            minimap = new MinimapFrame(bottomDock);
-            minimapV2 = new MinimapV2(bottomDock);
             damage = new StatusDisplayMover(bottomDock);
-            actionLog = new ActionLog(bottomDock);
+            // The minimap's column (bottom right) has its own dock: it also makes room for the aces block under it.
+            mapDock = Dock(t, "MapDock");
+            systems = new SystemsLine(mapDock);
+            minimap = new MinimapFrame(mapDock);
+            minimapV2 = new MinimapV2(mapDock);
+            actionLog = new ActionLog(mapDock);
             missileRadar = new MissileRadar(t);
             aces = new AcesHud(t);
             rangeBar = new RangeBar(t);
@@ -238,15 +240,21 @@ namespace NOWT.UI
         private static void UpdateDocks()
         {
             float canvasH = HudCanvas.Rect != null ? HudCanvas.Rect.rect.height : HudLayoutMath.RefHeight;
-            // Each bottom piece passes the band check on its own, so one out of band can't cancel another's clearance.
-            float wantBottom = Mathf.Max(
-                ForeignHudMath.BottomInset(ModCompat.AcesHigh.HealthTop, ModCompat.AcesHigh.BottomBand, canvasH),
-                ForeignHudMath.BottomInset(ModCompat.AcesHigh.ThreatTop, ModCompat.AcesHigh.BottomBand, canvasH));
-            float wantTop = ForeignHudMath.TopInset(ModCompat.AcesHigh.ThreatBottom, ModCompat.AcesHigh.TopBand, canvasH);
+            float wantBottom = 0f, wantTop = 0f;
+            if (!AcesHud.Restyling) // else its gauge and bars aren't at NO Aces High's own spots: nothing there to clear
+            {
+                // Each bottom piece passes the band check on its own, so one out of band can't cancel another's clearance.
+                wantBottom = Mathf.Max(
+                    ForeignHudMath.BottomInset(ModCompat.AcesHigh.HealthTop, ModCompat.AcesHigh.BottomBand, canvasH),
+                    ForeignHudMath.BottomInset(ModCompat.AcesHigh.ThreatTop, ModCompat.AcesHigh.BottomBand, canvasH));
+                wantTop = ForeignHudMath.TopInset(ModCompat.AcesHigh.ThreatBottom, ModCompat.AcesHigh.TopBand, canvasH);
+            }
             float ease = 1f - Mathf.Exp(-10f * Time.unscaledDeltaTime);
             bottomInset = Ease(bottomInset, wantBottom, ease);
+            mapInset = Ease(mapInset, wantBottom + aces.Room, ease);
             topInset = Ease(topInset, wantTop, ease);
             bottomDock.offsetMin = new Vector2(0f, bottomInset);
+            mapDock.offsetMin = new Vector2(0f, mapInset);
             topDock.offsetMax = new Vector2(0f, -topInset);
         }
 

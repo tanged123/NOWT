@@ -41,9 +41,9 @@ namespace NOWT
                 "With Ace Combat Reloads installed: NOWT's weapons and countermeasure line shows each reserve (\"12+24\") and RLD while one reloads, " +
                 "which the mod otherwise draws only on the game's own HUD that NOWT replaces.");
             AcesHighIntegration = cfg.Bind(m, "NO Aces High Integration", true,
-                "With NO Aces High installed: while its squadron health bars show along the bottom, NOWT's bottom panels (weapons, minimap, action log...) rise above them, " +
-                "and while its threat gauge shows at the top centre, NOWT's target camera moves below it. While its cinematic squadron intro has the camera, NOWT's HUD, crosshair and throttle readout stand down. " +
-                "Its plain threat gauge text stays on one line. NO Aces High's own settings are not changed.");
+                "With NO Aces High installed: its Aces menu is an entry on NOWT's main menu, in NOWT's style, and its threat gauge and squadron health bars are part of NOWT's HUD (\"Restyle NO Aces High\" in nowt.ui.cfg; " +
+                "with that off, NOWT's panels move clear of them wherever its own config puts them). While its cinematic squadron intro has the camera, NOWT's HUD, crosshair and throttle readout stand down. " +
+                "NO Aces High's own settings only change when you change them on the Aces screen.");
 
             const string mo = "4. Modules";
             MouseFlightModule = cfg.Bind(mo, "Mouse Flight", true,

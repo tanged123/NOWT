@@ -100,18 +100,58 @@ namespace NOWT.Tests
         }
 
         [Theory]
-        [InlineData("ACES INBOUND  \u00B7  AIST  4/4", "ACES", "INBOUND \u00B7 AIST 4/4")]
-        [InlineData("ACES ENGAGED  \u00B7  AIST  2/4", "ACES", "ENGAGED \u00B7 AIST 2/4")]
-        [InlineData("ACE THREAT  62%", "ACE THREAT", "62%")]
-        [InlineData("ACE THREAT  \u00B7  QUIET", "ACE THREAT", "QUIET")]
-        [InlineData("ACE THREAT  \u00B7  HIGH  \u00B7  ACES MAY LAUNCH", "ACE THREAT", "HIGH \u00B7 ACES MAY LAUNCH")]
-        [InlineData("SOMETHING ELSE", "", "SOMETHING ELSE")]
-        [InlineData(null, "", "")]
-        public void AcesThreatKey_SplitsLeadWord(string text, string key, string rest)
+        [InlineData("ACES INBOUND  \u00B7  AIST  4/4", "ACES INBOUND", "AIST", "4/4")]
+        [InlineData("ACES ENGAGED  \u00B7  MISTER X  1/1", "ACES ENGAGED", "MISTER X", "1/1")]
+        [InlineData("ACES ENGAGED  \u00B7  GREY WOLVES  3/12  \u00B7  +2 MORE", "ACES ENGAGED", "GREY WOLVES", "3/12 +2")]
+        [InlineData("ACES ENGAGED  \u00B7  A \u00B7 B  2/4", "ACES ENGAGED", "A \u00B7 B", "2/4")]
+        [InlineData("ACES ENGAGED", "ACES ENGAGED", "", "")]
+        [InlineData("ACE THREAT  62%", "ACE THREAT", "", "62%")]
+        [InlineData("ACE THREAT  \u00B7  QUIET", "ACE THREAT", "", "QUIET")]
+        [InlineData("ACE THREAT  \u00B7  HIGH", "ACE THREAT", "", "HIGH")]
+        [InlineData("ACE THREAT  \u00B7  HIGH  \u00B7  ACES MAY LAUNCH", "ACE THREAT", "ACES MAY LAUNCH", "HIGH")]
+        [InlineData("ACES OFF THIS MISSION", "ACES OFF THIS MISSION", "", "")]
+        [InlineData("SOMETHING \u00B7 ELSE", "SOMETHING \u00B7 ELSE", "", "")]
+        [InlineData(null, "", "", "")]
+        public void AcesThreatParts_SplitsTheReading(string text, string state, string detail, string reading)
         {
-            ForeignHudMath.AcesThreatKey(text, out string k, out string r);
-            Assert.Equal(key, k);
-            Assert.Equal(rest, r);
+            ForeignHudMath.AcesThreatParts(text, out string s, out string d, out string r);
+            Assert.Equal(state, s);
+            Assert.Equal(detail, d);
+            Assert.Equal(reading, r);
         }
+
+        [Fact]
+        public void AcesBar_OneAceSpansTheBlock()
+        {
+            ForeignHudMath.AcesBar(0, 1, 340f, 6f, out int row, out float x, out float w);
+            Assert.Equal(0, row);
+            Assert.Equal(0f, x, 3);
+            Assert.Equal(340f, w, 3);
+        }
+
+        [Theory]
+        [InlineData(4)]
+        [InlineData(8)]
+        [InlineData(16)]
+        public void AcesBar_FillsEachRowInsideTheBlock(int count)
+        {
+            float right = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                ForeignHudMath.AcesBar(i, count, 340f, 6f, out int row, out float x, out float w);
+                Assert.Equal(i / 8, row);
+                Assert.True(w > 0f && x >= 0f && x + w <= 340.01f, $"bar {i}: x {x}, w {w}");
+                right = System.Math.Max(right, x + w);
+            }
+            Assert.Equal(340f, right, 2);
+        }
+
+        [Theory]
+        [InlineData(0, 1)]
+        [InlineData(1, 1)]
+        [InlineData(8, 1)]
+        [InlineData(9, 2)]
+        [InlineData(16, 2)]
+        public void AcesRows_WrapsAfterEight(int count, int rows) => Assert.Equal(rows, ForeignHudMath.AcesRows(count));
     }
 }

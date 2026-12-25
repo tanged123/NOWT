@@ -58,6 +58,7 @@ namespace NOWT.UI
             Hooks.OnLateUpdate("Main menu screen", 122, MainMenuScreen.LateUpdate);
             Hooks.OnLateUpdate("Missions screen", 123, MissionsScreen.LateUpdate);
             Hooks.OnLateUpdate("Workshop screen", 124, WorkshopScreen.LateUpdate);
+            Hooks.OnLateUpdate("Aces screen", 124, AcesScreen.LateUpdate);
             Hooks.OnLateUpdate("Encyclopedia screen", 126, EncyclopediaScreen.LateUpdate);
             Hooks.OnLateUpdate("Settings screen", 125, SettingsScreen.LateUpdate);
             Hooks.OnLateUpdate("Boot curtain", 130, BootCurtain.LateUpdate); // after the menu world has moved on this frame

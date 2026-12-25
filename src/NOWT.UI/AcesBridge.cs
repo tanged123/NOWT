@@ -1,0 +1,217 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using HarmonyLib;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace NOWT.UI
+{
+    /// <summary>
+    /// What NOWT's Aces screen reads from and asks of NO Aces High (its types are internal, so by reflection): the
+    /// record, medals, squadrons, rivals, difficulty presets and the one-mission switch. All data and saving stay
+    /// NO Aces High's; this only calls the same methods its own menu's buttons call. If a member it needs is missing
+    /// (renamed in an update), <see cref="Ready"/> is false and the ACES entry opens NO Aces High's own menu.
+    /// </summary>
+    internal static class AcesBridge
+    {
+        private static bool looked, ready;
+        private static MethodInfo openOwn;
+        private static FieldInfo ownOpen;
+
+        private static PropertyInfo statsCurrent, rivalsAll, userFolder, musicFolder;
+        private static FieldInfo medals, handmade, failedFiles, skipMission, presetNotes;
+        private static MethodInfo resetRecord, mmss, markingFor, inRotation, setInRotation, reload, thumb, forget, rivalEmblem, matching, apply, airframe;
+
+        private static void Look()
+        {
+            if (looked) return;
+            looked = true;
+            if (!ModCompat.AcesHigh.Installed) return;
+            Type T(string name) => AccessTools.TypeByName("NOAcesHigh." + name);
+            Type menu = T("AcesMenu"), stats = T("Stats"), squadrons = T("Squadrons"), sqMenu = T("SquadronMenu"), rivals = T("Rivals"),
+                settings = T("SettingsMenu"), preset = T("DifficultyPreset"), check = T("SquadronCheck"), spawner = T("AceSpawner"),
+                def = T("SquadronDef"), music = T("Music");
+            if (menu != null)
+            {
+                openOwn = AccessTools.Method(menu, "Open", Type.EmptyTypes);
+                ownOpen = AccessTools.Field(menu, "_open");
+            }
+            if (stats == null || squadrons == null || sqMenu == null || rivals == null || settings == null || preset == null
+                || check == null || spawner == null || def == null || music == null || menu == null)
+            {
+                Plugin.Log.LogWarning("Aces screen: NO Aces High's classes changed, using its own menu.");
+                return;
+            }
+            statsCurrent = AccessTools.Property(stats, "Current");
+            medals = AccessTools.Field(stats, "Medals");
+            resetRecord = AccessTools.Method(stats, "ResetAll");
+            mmss = AccessTools.Method(stats, "Mmss");
+            markingFor = AccessTools.Method(stats, "MarkingFor");
+            handmade = AccessTools.Field(squadrons, "Handmade");
+            inRotation = AccessTools.Method(squadrons, "IsInRotation");
+            setInRotation = AccessTools.Method(squadrons, "SetInRotation");
+            reload = AccessTools.Method(squadrons, "Reload");
+            userFolder = AccessTools.Property(squadrons, "UserFolder");
+            musicFolder = AccessTools.Property(music, "Folder");
+            failedFiles = AccessTools.Field(check, "FailedFiles");
+            thumb = AccessTools.Method(sqMenu, "Thumb");
+            airframe = AccessTools.Method(spawner, "InstalledAirframe", new[] { def });
+            rivalsAll = AccessTools.Property(rivals, "All");
+            forget = AccessTools.Method(rivals, "Forget");
+            rivalEmblem = AccessTools.Method(menu, "RivalEmblem");
+            skipMission = AccessTools.Field(settings, "SkipThisMission");
+            presetNotes = AccessTools.Field(settings, "PresetNotes");
+            matching = AccessTools.Method(settings, "Matching");
+            apply = AccessTools.Method(settings, "Apply", new[] { preset });
+            var all = new Dictionary<string, MemberInfo>
+            {
+                { "Stats.Current", statsCurrent }, { "Stats.Medals", medals }, { "Stats.ResetAll", resetRecord }, { "Stats.Mmss", mmss },
+                { "Stats.MarkingFor", markingFor }, { "Squadrons.Handmade", handmade }, { "Squadrons.IsInRotation", inRotation },
+                { "Squadrons.SetInRotation", setInRotation }, { "Squadrons.Reload", reload }, { "Squadrons.UserFolder", userFolder },
+                { "Music.Folder", musicFolder }, { "SquadronCheck.FailedFiles", failedFiles }, { "SquadronMenu.Thumb", thumb },
+                { "AceSpawner.InstalledAirframe", airframe }, { "Rivals.All", rivalsAll }, { "Rivals.Forget", forget },
+                { "AcesMenu.RivalEmblem", rivalEmblem }, { "SettingsMenu.SkipThisMission", skipMission },
+                { "SettingsMenu.PresetNotes", presetNotes }, { "SettingsMenu.Matching", matching }, { "SettingsMenu.Apply", apply },
+            };
+            string missing = string.Join(", ", all.Where(m => m.Value == null).Select(m => m.Key));
+            ready = missing.Length == 0;
+            if (!ready) Plugin.Log.LogWarning($"Aces screen: not found in NO Aces High {ModCompat.AcesHigh.Version}: {missing}. Using its own menu.");
+        }
+
+        /// <summary>NO Aces High is there with a menu to show (NOWT's or its own).</summary>
+        public static bool HasMenu { get { Look(); return ModCompat.AcesHigh.Installed && (ready || openOwn != null); } }
+
+        /// <summary>Everything NOWT's Aces screen needs was found.</summary>
+        public static bool Ready { get { Look(); return ready; } }
+
+        /// <summary>NO Aces High's own menu window is up (IMGUI, over everything): it has the keys, Esc included.</summary>
+        public static bool OwnMenuOpen
+        {
+            get
+            {
+                try { if (ownOpen != null && (bool)ownOpen.GetValue(null)) ownOpenFrame = Time.frameCount; }
+                catch { return false; }
+                return Time.frameCount - ownOpenFrame <= 1; // the Esc that closed it, before our Update, isn't for our screens
+            }
+        }
+
+        private static int ownOpenFrame = -10;
+
+        public static bool CanOpenOwnMenu { get { Look(); return openOwn != null; } }
+
+        public static void OpenOwnMenu()
+        {
+            if (CanOpenOwnMenu) openOwn.Invoke(null, null);
+        }
+
+        // ---------- reading its objects ----------
+
+        private static readonly Dictionary<(Type, string), MemberInfo> members = new Dictionary<(Type, string), MemberInfo>();
+
+        /// <summary>A field or property of one of NO Aces High's objects; default(T) if it is missing or of another type.</summary>
+        public static T Get<T>(object o, string name)
+        {
+            if (o == null) return default;
+            var key = (o.GetType(), name);
+            if (!members.TryGetValue(key, out MemberInfo m))
+            {
+                m = (MemberInfo)AccessTools.Field(key.Item1, name) ?? AccessTools.Property(key.Item1, name);
+                members[key] = m;
+            }
+            object v = m is FieldInfo f ? f.GetValue(o) : (m as PropertyInfo)?.GetValue(o, null);
+            return v is T t ? t : default;
+        }
+
+        /// <summary>One squadron's bad emblem or aircraft leaves that piece out, not the whole screen.</summary>
+        private static T Try<T>(Func<T> read) where T : class
+        {
+            try { return read(); }
+            catch (Exception e) { Plugin.Log.LogWarning($"Aces screen: {(e.InnerException ?? e).Message}"); return null; }
+        }
+
+        private static Texture2D Frame(object emblem)
+        {
+            if (emblem == null) return null;
+            return AccessTools.Method(emblem.GetType(), "FrameAt")?.Invoke(emblem, new object[] { 0f }) as Texture2D;
+        }
+
+        public static object Record => statsCurrent.GetValue(null, null);
+        public static object[] Medals => ((IEnumerable)medals.GetValue(null)).Cast<object>().ToArray();
+        public static string Mmss(float seconds) => (string)mmss.Invoke(null, new object[] { seconds });
+        public static void ResetRecord() => resetRecord.Invoke(null, null);
+
+        /// <summary>The squadrons you have met: name and record, most met first.</summary>
+        public static List<(string name, object rec)> MetSquadrons()
+        {
+            var list = new List<(string name, object rec)>();
+            if (Get<IDictionary>(Record, "Squadrons") is IDictionary d)
+                foreach (DictionaryEntry e in d) list.Add(((string)e.Key, e.Value));
+            return list.OrderByDescending(x => Get<int>(x.rec, "Met")).ThenBy(x => x.name, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        public static Texture2D MetEmblem(string name, object rec) => Try(() => markingFor.Invoke(null, new[] { name, rec }) as Texture2D);
+
+        public static List<object> Squadrons => ((IEnumerable)handmade.GetValue(null)).Cast<object>().ToList();
+        public static List<string> FailedFiles => ((IEnumerable<string>)failedFiles.GetValue(null)).ToList();
+        public static bool InRotation(object def) => (bool)inRotation.Invoke(null, new[] { def });
+        public static void SetInRotation(object def, bool on) => setInRotation.Invoke(null, new[] { def, on });
+        public static void ReloadSquadrons() => reload.Invoke(null, null);
+        public static string SquadronFolder => (string)userFolder.GetValue(null, null);
+        public static string MusicFolder => (string)musicFolder.GetValue(null, null);
+        public static Texture2D SquadronEmblem(object def) => Try(() => thumb.Invoke(null, new[] { def }) as Texture2D);
+
+        /// <summary>The installed aircraft this squadron flies, null if none of its choices is installed.</summary>
+        public static string Airframe(object def) => Try(() => (airframe.Invoke(null, new[] { def }) as AircraftDefinition)?.unitName);
+
+        public static List<object> Rivals => ((IEnumerable)rivalsAll.GetValue(null, null)).Cast<object>().ToList();
+        public static void Forget(string rival) => forget.Invoke(null, new object[] { rival });
+        public static Texture2D RivalEmblem(object rival) => Try(() => Frame(rivalEmblem.Invoke(null, new[] { rival })));
+
+        /// <summary>The difficulty the settings match ("Ace"), or "Custom".</summary>
+        public static string Difficulty => matching.Invoke(null, null).ToString();
+
+        /// <summary>The difficulty presets and what each is like, in NO Aces High's order.</summary>
+        public static List<(object preset, string name, string note)> Presets()
+        {
+            var list = new List<(object, string, string)>();
+            foreach (DictionaryEntry e in (IDictionary)presetNotes.GetValue(null)) list.Add((e.Key, e.Key.ToString(), (string)e.Value));
+            return list;
+        }
+
+        public static void ApplyPreset(object preset) => apply.Invoke(null, new[] { preset });
+
+        /// <summary>No aces in the next mission (NO Aces High clears it when that mission ends).</summary>
+        public static bool SkipNextMission
+        {
+            get => (bool)skipMission.GetValue(null);
+            set => skipMission.SetValue(null, value);
+        }
+    }
+
+    /// <summary>
+    /// NO Aces High switches aces back on when a mission ends. The 3D world behind NOWT's main menu is a mission to it,
+    /// so aces switched off "for the next mission" on the menu came back on as the menu world closed, just before
+    /// that mission. This keeps its check from seeing the menu world as a mission.
+    /// </summary>
+    [HarmonyPatch]
+    internal static class AcesSkipKeeper
+    {
+        private static MethodBase target;
+
+        private static bool Prepare()
+        {
+            Type t = AccessTools.TypeByName("NOAcesHigh.SettingsMenu");
+            target = t != null ? AccessTools.Method(t, "TickMissionSwitch") : null;
+            return target != null;
+        }
+
+        private static MethodBase TargetMethod() => target;
+
+        /// <summary>The second case is the frames around the world's start and stop: the main menu scene, not yet (or no longer) in the menu state.</summary>
+        private static bool Prefix() =>
+            !NowtCore.MenuWorld && (GameManager.gameState == GameState.Menu || SceneManager.GetActiveScene().path != GameScenes.MainMenu);
+    }
+}

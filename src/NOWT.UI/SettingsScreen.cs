@@ -253,6 +253,9 @@ namespace NOWT.UI
         /// <summary>Open the Controls tab on Conflicts next time (the main menu's key clash card).</summary>
         public static bool OpenOnConflicts;
 
+        /// <summary>Open the Mods tab on this mod's group next time (its label in the list), e.g. from the Aces screen.</summary>
+        public static string OpenOnMod;
+
         private static void FillConflicts()
         {
             if (conflictsGroup == null) return;
@@ -358,7 +361,13 @@ namespace NOWT.UI
                 if (search != null) search.SetTextWithoutNotify("");
                 root.SetActive(true);
                 CursorManager.SetFlag(CursorFlags.GameMenu, value: true);
-                SetTab(start);
+                SetTab(OpenOnMod != null ? STab.Mods : start);
+                if (OpenOnMod != null)
+                {
+                    int mi = groups.FindIndex(x => x.Label == OpenOnMod);
+                    if (mi >= 0) { groupIndex = mi; layoutDirty = true; }
+                }
+                OpenOnMod = null;
                 if (OpenOnConflicts && tab == STab.Controls && conflictsGroup != null)
                 {
                     int ci = groups.IndexOf(conflictsGroup);

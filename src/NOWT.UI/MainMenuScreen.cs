@@ -22,17 +22,20 @@ namespace NOWT.UI
     /// </summary>
     internal static class MainMenuScreen
     {
-        private enum Item { Missions, Multiplayer, Editor, Encyclopedia, Workshop, Settings }
+        private enum Item { Missions, Aces, Multiplayer, Editor, Encyclopedia, Workshop, Settings }
 
-        private static readonly (Item item, string label, string desc)[] Items =
+        private static readonly (Item item, string label, string desc)[] AllItems =
         {
             (Item.Missions, "MISSIONS", "Single-player missions and skirmishes"),
+            (Item.Aces, "ACES", "Enemy ace squadrons: your record, rivals and difficulty"), // only with NO Aces High
             (Item.Multiplayer, "MULTIPLAYER", "Browse servers or host your own"),
             (Item.Editor, "MISSION EDITOR", "Build your own missions"),
             (Item.Encyclopedia, "ENCYCLOPEDIA", "Aircraft, weapons and vehicles"),
             (Item.Workshop, "WORKSHOP", "Steam Workshop missions and liveries"),
             (Item.Settings, "SETTINGS", "Graphics, audio, controls and key bindings"),
         };
+
+        private static (Item item, string label, string desc)[] Items = AllItems; // the ones on the menu, set when it is built
 
         private enum Link { ChangeLog, ControlChanges, Community, Merch }
 
@@ -122,7 +125,7 @@ namespace NOWT.UI
 
         private static void Keys()
         {
-            if (pending != null) return;
+            if (pending != null || AcesBridge.OwnMenuOpen) return;
             if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject != null
                 && EventSystem.current.currentSelectedGameObject.GetComponent<TMP_InputField>() != null) return;
             if (Input.GetKeyDown(KeyCode.H)) hidden = !hidden;
@@ -142,6 +145,7 @@ namespace NOWT.UI
                 switch (it)
                 {
                     case Item.Missions: MissionsScreen.Open(); break;
+                    case Item.Aces: AcesScreen.Open(); break;
                     case Item.Multiplayer: MainMenuWorld.Go(MainMenuWorld.Dest.Multiplayer); break;
                     case Item.Editor: MainMenuWorld.Go(MainMenuWorld.Dest.Editor); break;
                     case Item.Encyclopedia: MainMenuWorld.Go(MainMenuWorld.Dest.Encyclopedia); break;
@@ -194,6 +198,7 @@ namespace NOWT.UI
 
         private static void Build()
         {
+            Items = AllItems.Where(i => i.item != Item.Aces || AcesBridge.HasMenu).ToArray();
             root = MenuKit.Canvas("NOWT.MainMenu", 120, S.Scale);
             Transform t = root.transform;
             top = Band(t, "TopBand", true, TopH);
