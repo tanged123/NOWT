@@ -135,6 +135,11 @@ namespace NOWT.UI
                 p.y = Mathf.Clamp(p.y, area.yMin + 26f, area.yMax - 26f);
                 m.rt.anchoredPosition = p;
 
+                // Its text starts past the radio and kill feed in the top left corner instead of running through them.
+                float left = p.x - area.xMin + TextX, y = area.yMax - p.y;
+                float shift = LeftColumn.ShiftClear(Feeds.CornerBottom, left, left + tw, y - 22f, y + 22f);
+                m.text.rectTransform.anchoredPosition = new Vector2(TextX + shift, 0f);
+
                 // Fade to 50% while the aim ring (screen centre) or the nose marker is over it.
                 Rect box = new Rect(p.x - D / 2f - 12f, p.y - 34f, D / 2f + TextX + tw + 24f, 68f);
                 bool over = aimShown && (box.Contains(Vector2.zero) || (noseShown && box.Contains(nose)));
@@ -143,6 +148,30 @@ namespace NOWT.UI
             }
             for (int k = i; k < pool.Count; k++)
                 if (pool[k].rt.gameObject.activeSelf) pool[k].rt.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// The game's own marker labels: one that would run through the text in the top left corner (radio, captions,
+        /// kill feed) goes to the right of it. The arrow or dot stays on its point. The game places its labels anew
+        /// before this each frame, so nothing has to be put back.
+        /// </summary>
+        internal static void KeepGameLabelsClear()
+        {
+            if (Feeds.CornerBottom <= 0f) return;
+            Vector2 corner = Feeds.Corner(out float scale);
+            if (scale <= 0f) return;
+            foreach (object key in Live.Keys)
+            {
+                TextMeshProUGUI label = key is ObjectiveOverlay o && o != null ? ObjectiveOverlayPatch.Label(o)
+                    : key is AirbaseOverlay a && a != null ? AirbaseOverlayPatch.Label(a) : null;
+                if (label == null || !label.enabled) continue;
+                Bounds b = label.textBounds;
+                if (b.size.x <= 0f || b.size.x > 10000f) continue; // nothing drawn yet
+                Vector3 min = label.transform.TransformPoint(b.min), max = label.transform.TransformPoint(b.max);
+                float shift = LeftColumn.ShiftClear(Feeds.CornerBottom, (min.x - corner.x) / scale, (max.x - corner.x) / scale,
+                    (corner.y - max.y) / scale, (corner.y - min.y) / scale);
+                if (shift > 0f) label.transform.position += new Vector3(shift * scale, 0f, 0f);
+            }
         }
 
         public void HideAll()
@@ -183,6 +212,8 @@ namespace NOWT.UI
         private static readonly AccessTools.FieldRef<ObjectiveOverlay, TextMeshProUGUI> InfoRef = AccessTools.FieldRefAccess<ObjectiveOverlay, TextMeshProUGUI>("objectiveInfo");
 
         private static readonly AccessTools.FieldRef<ObjectiveOverlay, bool> HiddenRef = AccessTools.FieldRefAccess<ObjectiveOverlay, bool>("hidden");
+
+        internal static TextMeshProUGUI Label(ObjectiveOverlay o) => InfoRef(o);
 
         /// <summary>False once the game has hidden the overlay (HideOverlay); else where its pointer sits on screen.</summary>
         internal static bool Shown(ObjectiveOverlay o, out Vector3 screen)
@@ -241,6 +272,8 @@ namespace NOWT.UI
         private static readonly AccessTools.FieldRef<AirbaseOverlay, string> RunwayRef = AccessTools.FieldRefAccess<AirbaseOverlay, string>("runwayName");
         private static readonly AccessTools.FieldRef<AirbaseOverlay, Airbase> AirbaseRef = AccessTools.FieldRefAccess<AirbaseOverlay, Airbase>("nearestAirbase");
         private const string Taxi = "Taxi to ";
+
+        internal static TextMeshProUGUI Label(AirbaseOverlay o) => LabelRef(o);
 
         private static void Postfix(AirbaseOverlay __instance, bool __runOriginal)
         {

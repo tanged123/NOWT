@@ -26,6 +26,17 @@ namespace NOWT
             return Math.Max(under, panelBottom > 0f ? KillsUnderRadio : Top);
         }
 
+        /// <summary>
+        /// How far right a label has to move to stay out of the column's text: 0 when it is clear of it, else enough to
+        /// start just past it. In board pixels from the top left corner of the screen.
+        /// </summary>
+        /// <param name="bottom">Where the column's text ends now; Top or less while it is empty.</param>
+        public static float ShiftClear(float bottom, float left, float right, float top, float labelBottom)
+        {
+            bool over = bottom > Top && right > X - Gap && left < X + W + Gap && labelBottom > Top - Gap && top < bottom + Gap;
+            return over ? X + W + 2f * Gap - left : 0f;
+        }
+
         /// <summary>How many rows fit from there to the end of the column: at least one, at most max.</summary>
         public static int Rows(float top, float rowHeight, int max) =>
             Math.Max(1, Math.Min(max, (int)Math.Floor((End - top) / rowHeight + 0.01f)));

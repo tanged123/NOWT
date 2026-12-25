@@ -134,6 +134,13 @@ namespace NOWT.UI
             }
         }
 
+        /// <summary>Height of the rows showing from there, 0 with none.</summary>
+        internal static float Height(float top)
+        {
+            int n = Mathf.Min(entries.Count, LeftColumn.Rows(top, H, Max));
+            return n > 0 ? n * (H + Gap) - Gap : 0f;
+        }
+
         private void Rebuild()
         {
             dirty = false;

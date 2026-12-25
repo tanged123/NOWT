@@ -28,9 +28,23 @@ namespace NOWT.UI
         private static float killTop = LeftColumn.Top;
         private static bool failed;
 
+        /// <summary>Board y where the text in the top left corner ends; 0 while there is none.</summary>
+        internal static float CornerBottom { get; private set; }
+
+        /// <summary>The screen's top left corner in screen pixels, and how many of them a board pixel takes.</summary>
+        internal static Vector2 Corner(out float scale)
+        {
+            var rt = (RectTransform)root.transform;
+            rt.GetWorldCorners(corners);
+            scale = rt.lossyScale.x;
+            return corners[1];
+        }
+        private static readonly Vector3[] corners = new Vector3[4];
+
         public static void LateUpdate()
         {
             if (failed) return;
+            CornerBottom = 0f;
             try
             {
                 Active = Plugin.Cfg.NewHud.Value && !ModCompat.UiPlus.OwnsHud && Plugin.AllowedHere();
@@ -58,6 +72,11 @@ namespace NOWT.UI
                 float want = LeftColumn.KillsTop(OverwatchPanel.Bottom, radio.Height);
                 killTop = Mathf.Abs(want - killTop) < 0.5f ? want : Mathf.Lerp(killTop, want, 1f - Mathf.Exp(-10f * Time.unscaledDeltaTime));
                 killLog.Update(killTop);
+
+                float kills = KillLog.Height(killTop);
+                CornerBottom = kills > 0f ? killTop + kills
+                    : radio.Height > 0f ? LeftColumn.CaptionsTop(OverwatchPanel.Bottom) + radio.Height : OverwatchPanel.Bottom;
+                ObjectiveMarkers.KeepGameLabelsClear();
             }
             catch (System.Exception e)
             {
