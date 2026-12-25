@@ -79,13 +79,14 @@ namespace NOWT
         }
 
         /// <summary>
-        /// Where the aircraft sits on its diagram, from parts seen on both: u = scale·x, v = scale·z + offset. Pairs far
-        /// off the rest are left out (a part drawn elsewhere than its model). error: the typical miss, in diagram units.
+        /// Where the aircraft sits on its diagram, from parts seen on both: u = scale·x + offsetU, v = scale·z + offsetV.
+        /// The diagram's units can start anywhere (the game's start at a corner), so both offsets are found. Pairs far off
+        /// the rest are left out (a part drawn elsewhere than its model). error: the typical miss, in diagram units.
         /// False with too few pairs to tell.
         /// </summary>
-        public static bool Fit(IReadOnlyList<Pair> pairs, out float scale, out float offset, out float error)
+        public static bool Fit(IReadOnlyList<Pair> pairs, out float scale, out float offsetU, out float offsetV, out float error)
         {
-            scale = offset = 0f;
+            scale = offsetU = offsetV = 0f;
             error = float.MaxValue;
             int n = pairs.Count;
             if (n < 4) return false;
@@ -94,25 +95,26 @@ namespace NOWT
             var miss = new float[n];
             for (int pass = 0; pass < 6; pass++)
             {
-                float zm = 0f, vm = 0f;
+                float xm = 0f, zm = 0f, um = 0f, vm = 0f;
                 int m = 0;
                 for (int i = 0; i < n; i++)
-                    if (use[i]) { zm += pairs[i].Z; vm += pairs[i].V; m++; }
-                zm /= m; vm /= m;
+                    if (use[i]) { xm += pairs[i].X; zm += pairs[i].Z; um += pairs[i].U; vm += pairs[i].V; m++; }
+                xm /= m; zm /= m; um /= m; vm /= m;
                 float top = 0f, bottom = 0f;
                 for (int i = 0; i < n; i++)
                 {
                     if (!use[i]) continue;
                     Pair p = pairs[i];
-                    top += p.X * p.U + (p.Z - zm) * (p.V - vm);
-                    bottom += p.X * p.X + (p.Z - zm) * (p.Z - zm);
+                    top += (p.X - xm) * (p.U - um) + (p.Z - zm) * (p.V - vm);
+                    bottom += (p.X - xm) * (p.X - xm) + (p.Z - zm) * (p.Z - zm);
                 }
                 if (bottom < 1e-4f) return false;
                 scale = top / bottom;
-                offset = vm - scale * zm;
+                offsetU = um - scale * xm;
+                offsetV = vm - scale * zm;
                 for (int i = 0; i < n; i++)
                 {
-                    float du = scale * pairs[i].X - pairs[i].U, dv = scale * pairs[i].Z + offset - pairs[i].V;
+                    float du = scale * pairs[i].X + offsetU - pairs[i].U, dv = scale * pairs[i].Z + offsetV - pairs[i].V;
                     miss[i] = (float)Math.Sqrt(du * du + dv * dv);
                 }
                 var sorted = (float[])miss.Clone();
