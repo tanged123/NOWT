@@ -28,6 +28,20 @@ namespace NOWT
         /// Where dogfight opponent number i of n flies in from, sideways of the line to you (m): spread evenly about it.
         /// </summary>
         public static float SideOffset(int i, int n, float spacing) => (i - (n - 1) * 0.5f) * spacing;
+
+        /// <summary>How fast an opponent flies in (m/s): well inside what it can do, and no faster than a jet's cruise.</summary>
+        public static float EntrySpeed(float maxSpeed) => maxSpeed <= 0f ? 150f : Math.Max(50f, Math.Min(250f, maxSpeed * 0.6f));
+
+        /// <summary>How far ahead of you it starts (m): slow ones nearer, or you would wait minutes for them.</summary>
+        public static float EntryDistance(float entrySpeed) => entrySpeed < 120f ? 6000f : 12000f;
+
+        /// <summary>
+        /// The height it starts at (m above the sea): yours, but clear of the ground below, and for a helicopter low
+        /// enough to fly.
+        /// </summary>
+        public static float EntryHeight(float yours, float ground, bool helicopter) => helicopter
+            ? Math.Max(ground + 200f, Math.Min(ground + 1000f, yours))
+            : Math.Max(yours, Math.Max(2500f, ground + 1000f));
     }
 
     /// <summary>
