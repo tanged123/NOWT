@@ -167,14 +167,18 @@ namespace NOWT.UI
             };
             // the ones switched off in the Aces menu can still be picked by hand, but never come up at random
             List<object> on = named.Where(AcesBridge.InRotation).ToList(), off = named.Except(on).ToList();
+            // nor is one listed that has been replaced: switched off, with another of its name on
+            string NameOf(object d) => AcesBridge.Get<string>(d, "Squadron");
+            var replaced = new HashSet<string>(on.Select(NameOf).Where(n => n != null), StringComparer.OrdinalIgnoreCase);
+            off.RemoveAll(d => NameOf(d) is string n && replaced.Contains(n));
             void Named(string heading, List<object> squadrons)
             {
                 if (squadrons.Count == 0) return;
                 rows.Add(new Row { name = heading });
                 rows.AddRange(squadrons.Select(d => new Row
                 {
-                    name = AcesBridge.Get<string>(d, "Squadron"),
-                    tag = AcesBridge.Airframe(d).ToUpperInvariant(),
+                    name = NameOf(d),
+                    tag = AcesBridge.Airframe(d).ToUpperInvariant() + (AcesBridge.Mixed(d) ? " AND OTHERS" : ""),
                     start = () => TestRange.CallAces(d),
                 }));
             }
