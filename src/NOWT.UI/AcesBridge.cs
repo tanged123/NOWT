@@ -26,7 +26,7 @@ namespace NOWT.UI
         private static MethodInfo resetRecord, mmss, markingFor, inRotation, setInRotation, reload, thumb, forget, rivalEmblem, matching, apply, airframe;
         private static MethodInfo callNow, endAll; // the test range's; the Aces screen works without them
         private static PropertyInfo hasActive;
-        private static MethodInfo airframeAllowed;
+        private static MethodInfo airframeAllowed, airframeOf;
         private static Type squadronDef;
 
         private static void Look()
@@ -63,6 +63,7 @@ namespace NOWT.UI
             failedFiles = AccessTools.Field(check, "FailedFiles");
             thumb = AccessTools.Method(sqMenu, "Thumb");
             airframe = AccessTools.Method(spawner, "InstalledAirframe", new[] { def });
+            airframeOf = AccessTools.Method(spawner, "InstalledAirframe", new[] { typeof(List<string>) });
             rivalsAll = AccessTools.Property(rivals, "All");
             forget = AccessTools.Method(rivals, "Forget");
             rivalEmblem = AccessTools.Method(menu, "RivalEmblem");
@@ -176,6 +177,15 @@ namespace NOWT.UI
 
         /// <summary>The installed aircraft this squadron flies, null if none of its choices is installed.</summary>
         public static string Airframe(object def) => Try(() => (airframe.Invoke(null, new[] { def }) as AircraftDefinition)?.unitName);
+
+        /// <summary>Some of its members fly another installed aircraft than <see cref="Airframe"/>.</summary>
+        public static bool Mixed(object def) => airframeOf != null && Try(() =>
+        {
+            object own = airframe.Invoke(null, new[] { def });
+            return (Get<IEnumerable>(def, "Members")?.Cast<object>() ?? Enumerable.Empty<object>())
+                .Select(m => Get<List<string>>(m, "Aircraft")).Where(a => a != null && a.Count > 0)
+                .Select(a => airframeOf.Invoke(null, new object[] { a })).FirstOrDefault(a => a != null && !Equals(a, own));
+        }) != null;
 
         public static List<object> Rivals => ((IEnumerable)rivalsAll.GetValue(null, null)).Cast<object>().ToList();
         public static void Forget(string rival) => forget.Invoke(null, new object[] { rival });
