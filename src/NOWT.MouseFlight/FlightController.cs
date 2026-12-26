@@ -57,16 +57,24 @@ namespace NOWT.MouseFlight
         /// How far the thrust points down, 0..1: full hover from VTOL Hover Angle (45 deg) of nozzle / wing,
         /// blending in over the 10 deg before it; -1 if unknown. It used to blend over 30-75 deg, so at 45 deg
         /// two thirds of the jet logic (bank up to 90 deg toward the aim) was still flying a hovering aircraft.
-        /// Nozzles read 0 = straight back, but tilt wings read 0 = rotors up, so theirs is turned round.
+        /// Nozzles read 0 = straight back, but tilt wings read 0 = rotors up, so theirs is turned round,
+        /// and they blend over 20-45 deg down.
         /// </summary>
-        private static float ThrustDown(VtolInfo v)
+        /// <param name="wingDown">Tilt wings only: how far down (deg) the thrust points, 90 = rotors up; otherwise -1.</param>
+        private static float ThrustDown(VtolInfo v, out float wingDown)
         {
+            wingDown = -1f;
             float full = Mathf.Clamp(Plugin.Cfg.HoverAngle.Value, 15f, 90f);
             try
             {
                 if (v.Nozzle != null) return Mathf.InverseLerp(full - 10f, full, v.Nozzle.GetNozzleAngle());
                 if (v.Wing != null)
-                    return Mathf.InverseLerp(full - 10f, full, HeliKeysMath.TiltThrustDown(v.Wing.GetWingAngle(), v.Wing.GetUpperAngleLimit()));
+                {
+                    // A tiltrotor hangs on its rotors for longer than a jet on its nozzles: same hand-over as the easy keys.
+                    float down = HeliKeysMath.TiltThrustDown(v.Wing.GetWingAngle(), v.Wing.GetUpperAngleLimit());
+                    wingDown = Mathf.Max(down, 0f);
+                    return HeliKeysMath.RotorShare(down);
+                }
             }
             catch { }
             return -1f;
@@ -179,6 +187,9 @@ namespace NOWT.MouseFlight
             // nozzles / wings point (or, with no gauge, by low airspeed): hold position with small
             // tilts, wings held level, turn with the yaw (below).
             float hover = 0f;
+            // Tilt wings: how far down the rotors' thrust points (deg), -1 for everything else. While they hover
+            // they are flown like helicopters: the nose follows the mouse (below, and TiltrotorMath).
+            float wingDown = -1f, wingSpeed = 20f;
             if (!heli)
             {
                 VtolInfo vi = Vtol(ac);
@@ -187,12 +198,13 @@ namespace NOWT.MouseFlight
                     AircraftParameters ap = ac.GetAircraftParameters();
                     float ts = ap != null && ap.takeoffSpeed > 1f ? ap.takeoffSpeed : 60f;
                     float vFwd = Vector3.Dot(ac.rb.velocity, fwd);
-                    hover = ThrustDown(vi);
+                    hover = ThrustDown(vi, out wingDown);
                     if (hover < 0f)
                         hover = 1f - Mathf.InverseLerp(0.5f * ts, 0.9f * ts, vFwd);
                     else
                         // Nozzles angled down but flying fast: the wings carry it, so fly it like a jet.
                         hover *= 1f - Mathf.InverseLerp(0.8f * ts, 1.2f * ts, vFwd);
+                    if (wingDown >= 0f) wingSpeed = 0.8f * ts;
                 }
             }
             // The game's auto-hover holds the attitude itself: it adds its own pitch / roll corrections to
@@ -200,6 +212,8 @@ namespace NOWT.MouseFlight
             // other, and with the nozzles read under the hover angle ours flew it as a jet and banked toward
             // the aim: barrel rolls. While it is on, it's a hover, and pitch / roll are left to the game (below).
             bool gameHover = !heli && ac.IsAutoHoverEnabled();
+            bool tiltrotor = wingDown >= 0f && !gameHover;
+            float tiltFollow = 0f; // how much of the mark's own movement a tiltrotor's nose follows
             if (gameHover) hover = 1f;
 
             // On the ground: low, or any wheel carrying weight (the game's own nosewheel test). The
@@ -320,6 +334,29 @@ namespace NOWT.MouseFlight
                 float targetBank = Mathf.Clamp(-vs * gain + hoverBankTrim, -maxBank, maxBank);             // + = bank right
                 float hoverPitchErr = targetNose - nosePitch;
 
+                if (tiltrotor)
+                {
+                    // The nose goes where the mouse points, up to a steepest angle; only a mouse near the horizon
+                    // at low speed holds position. With speed it banks into turns, with the helicopters' settings.
+                    float hold = TiltrotorMath.HoldShare(aimElev, vf, wingDown);
+                    hoverPitchTrim *= Mathf.Lerp(Mathf.Exp(-dt), 1f, hold); // learned standing still, so forget it in motion
+                    float holdNose = Mathf.Clamp(vf * gain + hoverPitchTrim, -maxNose, maxNose);
+                    float maxPitch = TiltrotorMath.MaxPitch(cfg.TiltrotorMaxPitch.Value, vf, HeliKeysMath.RotorShare(wingDown));
+                    float turn = Mathf.InverseLerp(cfg.HeliBankStartSpeed.Value,
+                        Mathf.Max(cfg.HeliBankFullSpeed.Value, cfg.HeliBankStartSpeed.Value + 0.1f), vf);
+                    float lead = Mathf.Clamp(hoverYawErr, -TiltrotorMath.MaxTurnLead, TiltrotorMath.MaxTurnLead) * turn;
+                    hoverPitchErr = TiltrotorMath.PitchError(nosePitch, -bankToLevel,
+                        TiltrotorMath.NoseTarget(aimElev, maxPitch, holdNose, hold), lead);
+                    if (Mathf.Abs(aimElev) < maxPitch) tiltFollow = 1f - hold;
+
+                    float cruiseBank = Mathf.Clamp(hoverYawErr * cfg.HeliBankPerDegree.Value, -cfg.HeliMaxBank.Value, cfg.HeliMaxBank.Value);
+                    targetBank = Mathf.Lerp(targetBank, cruiseBank, turn);
+                    // Big turns: the bank does the turning, and the yaw only keeps the nose on the flight path.
+                    Vector3 bodyVel = t.InverseTransformDirection(ac.rb.velocity);
+                    float slip = bodyVel.z > 1f ? Mathf.Atan2(bodyVel.x, bodyVel.z) * Mathf.Rad2Deg : 0f;
+                    hoverYawErr = Mathf.Lerp(hoverYawErr, slip, turn * Mathf.InverseLerp(8f, 20f, Mathf.Abs(hoverYawErr)));
+                }
+
                 pitchErr = Mathf.Lerp(pitchErr, hoverPitchErr, hover);
                 bankErr = Mathf.Lerp(bankErr, bankToLevel + targetBank, hover);
                 yawErr = Mathf.Lerp(yawErr, hoverYawErr, hover);
@@ -349,6 +386,7 @@ namespace NOWT.MouseFlight
                 prevAim = aim;
             }
             float ff = Mathf.Clamp01(cfg.AimFeedForward.Value) * (1f - hover) * (onGround ? 0f : 1f);
+            float ffTilt = Mathf.Clamp01(cfg.AimFeedForward.Value) * tiltFollow; // pitch only, 0 unless a tiltrotor hovers
 
             // High-speed pitch authority: the game's G limiter caps the pull, so the pitch rate a given
             // input buys falls off as 1/speed (rate = g*G / v). Fixed gains then ask for only part of
@@ -362,7 +400,7 @@ namespace NOWT.MouseFlight
                 pitchK = Mathf.Lerp(1f, Mathf.Clamp(vFwdP / vRef, 1f, Mathf.Max(cfg.PitchSpeedMaxGain.Value, 1f)), 1f - hover);
             }
             float pitchP = g.PitchP.Value * pitchK * osc.PitchK;
-            float pitchUp = (pitchP * pitchErr - g.PitchD.Value * pitchK * (noseUpRate - ff * markNoseUp)) * pitchScale;
+            float pitchUp = (pitchP * pitchErr - g.PitchD.Value * pitchK * (noseUpRate - Mathf.Max(ff, ffTilt) * markNoseUp)) * pitchScale;
             float rollRight = g.RollP.Value * osc.RollK * bankErr - g.RollD.Value * rollRightRate;
             float yawRight = (g.YawP.Value * osc.YawK * yawErr - g.YawD.Value * (yawRightRate - ff * osc.YawK * markYawRight)) * yawFade;
 
@@ -420,8 +458,9 @@ namespace NOWT.MouseFlight
 
             // Classic stall protection: stop pulling harder near the AoA limit, push past it. A hovering or
             // sinking VTOL reads as ~90 deg AoA, so with any hover blend it still needs real forward speed
-            // (it used to shove the nose down, then up again: the VTOL rocking bug).
-            if (!heli && !onGround && (hover <= 0f ? ac.speed > 15f : hover < 0.5f && lv.z > 20f))
+            // (it used to shove the nose down, then up again: the VTOL rocking bug). A tiltrotor hangs on its
+            // rotors until its wings carry it, so there it waits for that speed.
+            if (!heli && !onGround && (hover <= 0f ? ac.speed > 15f : hover < 0.5f && lv.z > wingSpeed))
             {
                 float headroom = g.MaxAoA.Value - aoa;
                 if (headroom < 5f) pitchUp = Mathf.Min(pitchUp, headroom * 0.2f);
@@ -445,7 +484,10 @@ namespace NOWT.MouseFlight
             }
 
             // The push limit grows with the same factor (the game's own G limiter still guards negative G).
-            pitchUp = Mathf.Clamp(pitchUp, -Mathf.Min(1f, g.MaxNegativePitch.Value * pitchK), 1f);
+            // A tiltrotor on its rotors gets the whole stick both ways: pushing is how it speeds up.
+            float maxPush = Mathf.Min(1f, g.MaxNegativePitch.Value * pitchK);
+            if (tiltrotor && hover > 0f) maxPush = Mathf.Lerp(maxPush, 1f, hover);
+            pitchUp = Mathf.Clamp(pitchUp, -maxPush, 1f);
             rollRight = Mathf.Clamp(rollRight, -1f, 1f);
             yawRight = Mathf.Clamp(yawRight, -g.YawMax.Value, g.YawMax.Value);
             if (hover > 0f)
