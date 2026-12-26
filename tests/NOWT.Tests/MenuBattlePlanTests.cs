@@ -110,8 +110,8 @@ namespace NOWT.Tests
         {
             const float LongestShip = 400f;
             Assert.True(MenuBattlePlan.Spacing >= 1.5f * LongestShip);
-            Assert.True(2f * MenuBattlePlan.NarrowHalfGap >= 4f * LongestShip);
-            Assert.True(MenuBattlePlan.HalfGap > MenuBattlePlan.NarrowHalfGap);
+            Assert.All(MenuBattlePlan.Gaps, g => Assert.True(g >= 6000f)); // 3 km was much too close
+            Assert.Equal(MenuBattlePlan.Gaps.OrderByDescending(g => g), MenuBattlePlan.Gaps); // widest first
         }
 
         [Fact]
