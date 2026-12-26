@@ -101,6 +101,7 @@ namespace NOWT.UI
             manager = null;
             areas.Clear();
             bandits.Clear();
+            AirStart.Clear();
             RangeSubmarines.Forget();
             RangeShips.Forget();
         }
@@ -367,7 +368,7 @@ namespace NOWT.UI
             for (int i = 0; i < flight.Count; i++)
             {
                 AircraftDefinition d = flight[i].def;
-                bool helicopter = d.unitPrefab.GetComponentInChildren<AutopilotHelo>(true) != null || d.unitPrefab.GetComponentInChildren<AutopilotTiltwing>(true) != null;
+                bool helicopter = LikeHelicopter(d);
                 Vector3 off = ahead * RangePlan.EntryDistance(slowest) + side * RangePlan.SideOffset(i, flight.Count, Spacing);
                 var pos = new GlobalPosition(at.x + off.x, 0f, at.z + off.z);
                 pos.y = RangePlan.EntryHeight(at.y, GroundAt(pos), helicopter);
@@ -412,6 +413,10 @@ namespace NOWT.UI
             Plugin.Log.LogInfo($"Test range: hunting {taken.Count} x {boats[0].def.unitName}, skill {skill}.");
             return null;
         }
+
+        /// <summary>A helicopter or tiltrotor.</summary>
+        internal static bool LikeHelicopter(AircraftDefinition d) =>
+            d.unitPrefab.GetComponentInChildren<AutopilotHelo>(true) != null || d.unitPrefab.GetComponentInChildren<AutopilotTiltwing>(true) != null;
 
         /// <summary>The land's height there (m above the sea), 0 over water.</summary>
         internal static float GroundAt(GlobalPosition p)
