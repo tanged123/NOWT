@@ -96,21 +96,40 @@ namespace NOWT.Tests
         [InlineData(24, 12, 8, 4, 5, 5, 8, 8, 4)]
         public void Fit_ShowsTheWholeList(params int[] tiles)
         {
-            RosterSizes s = RosterLayout.Fit(tiles, 8, Normal, Tight, 1203f, 1299f);
+            RosterSizes s = RosterLayout.Fit(tiles, 8, Normal, Tight, true, 1203f, 1299f);
             float h = RosterLayout.Place(tiles, 8, s, new GroupPlace[tiles.Length]);
             Assert.InRange(h, 0f, 1299.01f);
             Assert.InRange(s.tile, Tight.tile, Normal.tile);
+        }
+
+        // the hangar's list by rank, on Dec 26 and with ten more aircraft; 8 columns at 3440x1440, 6 at 16:9
+        [Theory]
+        [InlineData(8, 4, 9, 6, 10, 12, 9, 6, 8)]
+        [InlineData(6, 4, 9, 6, 10, 12, 9, 6, 8)]
+        [InlineData(8, 5, 10, 7, 12, 14, 10, 8, 8)]
+        [InlineData(8, 4, 9, 6, 10, 12, 9, 11, 10)]
+        public void Fit_ShowsEveryRank_InOrder(int columns, params int[] tiles)
+        {
+            RosterSizes normal = new RosterSizes(8f, 96f, 10f), tight = new RosterSizes(3f, 84f, 6f);
+            RosterSizes s = RosterLayout.Fit(tiles, columns, normal, tight, false, 1203f, 1299f);
+            var places = new GroupPlace[tiles.Length];
+            Assert.InRange(RosterLayout.Place(tiles, columns, s, places, false), 0f, 1299.01f);
+            for (int g = 1; g < places.Length; g++)
+            {
+                Assert.Equal((0, columns), (places[g].column, places[g].columns));
+                Assert.True(places[g].y > places[g - 1].y);
+            }
         }
 
         [Fact]
         public void Fit_TightensOnlyAsFarAsNeeded_AndNotForAListThatScrollsAnyway()
         {
             int[] tiles = { 20, 10 }; // 3 + 2 rows
-            Assert.Equal(Normal, RosterLayout.Fit(tiles, 8, Normal, Tight, 600f));
-            RosterSizes s = RosterLayout.Fit(tiles, 8, Normal, Tight, 560f);
+            Assert.Equal(Normal, RosterLayout.Fit(tiles, 8, Normal, Tight, true, 600f));
+            RosterSizes s = RosterLayout.Fit(tiles, 8, Normal, Tight, true, 560f);
             Assert.Equal(560f, RosterLayout.Place(tiles, 8, s, new GroupPlace[2]), 2);
-            Assert.Equal(560f, RosterLayout.Place(tiles, 8, RosterLayout.Fit(tiles, 8, Normal, Tight, 400f, 560f), new GroupPlace[2]), 2);
-            Assert.Equal(Normal, RosterLayout.Fit(tiles, 8, Normal, Tight, 400f));
+            Assert.Equal(560f, RosterLayout.Place(tiles, 8, RosterLayout.Fit(tiles, 8, Normal, Tight, true, 400f, 560f), new GroupPlace[2]), 2);
+            Assert.Equal(Normal, RosterLayout.Fit(tiles, 8, Normal, Tight, true, 400f));
         }
 
         [Fact]

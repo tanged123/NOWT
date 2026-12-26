@@ -55,5 +55,21 @@ namespace NOWT.Tests
             Assert.False(f.Any);
             Assert.True(f.Passes(T("Fodder", "China")));
         }
+
+        [Fact]
+        public void Filter_RanksGoWithTheNations()
+        {
+            var f = new TagFilter();
+            f.ToggleRank(3);
+            f.ToggleRank(4);
+            Assert.True(f.Any);
+            Assert.True(f.Passes(T("Elite", "US"), 4));
+            Assert.False(f.Passes(T("Elite", "US"), 5));
+            f.ToggleNation(T("", "Russia").Nation);
+            Assert.False(f.Passes(T("Elite", "US"), 4));
+            f.Clear();
+            Assert.False(f.HasRank(3));
+            Assert.True(f.Passes(T("Elite", "US"), 5));
+        }
     }
 }

@@ -204,7 +204,7 @@ namespace NOWT.UI
             // for the whole list, so that a filter doesn't change the tiles' size
             var inGroup = new int[AircraftGroups.Count];
             foreach (Family f in families) inGroup[f.group]++;
-            sizes = RosterLayout.Fit(inGroup, Cols, NormalSizes, TightSizes, h);
+            sizes = RosterLayout.Fit(inGroup, Cols, NormalSizes, TightSizes, true, h);
         }
 
         // ---------- draw ----------
