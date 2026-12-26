@@ -43,6 +43,9 @@ namespace NOWT.Tests
         [InlineData(6, 4, 9, 6, 10, 12, 9, 6, 8)]
         [InlineData(8, 5, 10, 7, 12, 14, 10, 8, 8)]
         [InlineData(8, 4, 9, 6, 10, 12, 9, 11, 10)]
+        [InlineData(8, 4, 9, 6, 10, 12, 9, 6, 9)]  // without the submarines, with the Courier family
+        [InlineData(6, 4, 9, 6, 10, 12, 9, 6, 9)]
+        [InlineData(8, 5, 10, 9, 10, 12, 9, 6, 9)] // and two helicopters, with rank 2 on a second line
         public void Fit_ShowsEveryRank(int columns, params int[] tiles)
         {
             RosterSizes normal = new RosterSizes(8f, 96f, 10f), tight = new RosterSizes(3f, 84f, 6f);
