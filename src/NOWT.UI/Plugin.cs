@@ -48,7 +48,6 @@ namespace NOWT.UI
             BindFixer.Register(Name, Config, Keys, null,
                 Cfg.ObjectiveMarkersKey, Cfg.MinimapZoomKey, Cfg.NewHud, Cfg.HudMinimapV2);
 
-            HudBlinkLog.Init(); // "HUD blink:" lines when the game's world markers blink
             Hooks.OnUpdate(Name, 0, HotkeysTick);
             Hooks.OnUpdate("Test range", 10, TestRange.Tick);
             Hooks.OnUpdate("Chase-view weapon sights", 5, ChaseFlatWeapons.Tick); // flat sight outside the cockpit, 3D one inside
