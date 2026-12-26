@@ -26,6 +26,8 @@ namespace NOWT.UI
         private static MethodInfo resetRecord, mmss, markingFor, inRotation, setInRotation, reload, thumb, forget, rivalEmblem, matching, apply, airframe;
         private static MethodInfo callNow, endAll; // the test range's; the Aces screen works without them
         private static PropertyInfo hasActive;
+        private static MethodInfo airframeAllowed;
+        private static Type squadronDef;
 
         private static void Look()
         {
@@ -72,6 +74,9 @@ namespace NOWT.UI
             callNow = encounters == null ? null : AccessTools.Method(encounters, "DebugSpawnNow", new[] { def });
             endAll = encounters == null ? null : AccessTools.Method(encounters, "EndAll", new[] { typeof(bool) });
             hasActive = encounters == null ? null : AccessTools.Property(encounters, "HasActive");
+            Type checklist = T("AirframeChecklist");
+            airframeAllowed = checklist == null ? null : AccessTools.Method(checklist, "IsAirframeAllowed", new[] { typeof(AircraftDefinition) });
+            squadronDef = def;
             var all = new Dictionary<string, MemberInfo>
             {
                 { "Stats.Current", statsCurrent }, { "Stats.Medals", medals }, { "Stats.ResetAll", resetRecord }, { "Stats.Mmss", mmss },
@@ -204,6 +209,21 @@ namespace NOWT.UI
 
         /// <summary>Launches a squadron at you now, a random one for null. Returns what NO Aces High says about it.</summary>
         public static string Call(object def) => callNow.Invoke(null, new[] { def }) as string ?? "";
+
+        /// <summary>Its settings let aces fly this aircraft.</summary>
+        public static bool AirframeAllowed(AircraftDefinition d) => CanCall && airframeAllowed != null && (bool)airframeAllowed.Invoke(null, new object[] { d });
+
+        /// <summary>
+        /// A squadron to call that NO Aces High names and crews: of this tier (1 to 3), 0 to leave that to it, and
+        /// flying the aircraft with this key, null to leave that to it too.
+        /// </summary>
+        public static object NewSquadron(int tier, string aircraft)
+        {
+            object def = Activator.CreateInstance(squadronDef, true);
+            if (tier > 0) AccessTools.Field(squadronDef, "Tier").SetValue(def, (int?)tier);
+            if (aircraft != null) AccessTools.Field(squadronDef, "Aircraft").SetValue(def, new List<string> { aircraft });
+            return def;
+        }
 
         /// <summary>Takes every ace out of the sky.</summary>
         public static void EndCalls() { if (AcesFlying) endAll.Invoke(null, new object[] { true }); }

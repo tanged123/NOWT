@@ -48,10 +48,7 @@ namespace NOWT.UI
         private static TextMeshProUGUI pwLabel;
         private static SBtn requestBtn, buyBtn, sellBtn, backBtn, toLoadoutBtn;
 
-        // the groups: which one each aircraft is in, the headings and the filter over the list
-        private static readonly Dictionary<AircraftDefinition, AircraftGroup> groupOf = new Dictionary<AircraftDefinition, AircraftGroup>();
-        private static Dictionary<string, AircraftGroup> ownGroups;
-        private static string ownGroupsText;
+        // the groups: the headings and the filter over the list
         private static readonly RectTransform[] heads = new RectTransform[AircraftGroups.Count];
         private static readonly TextMeshProUGUI[] headCounts = new TextMeshProUGUI[AircraftGroups.Count];
         private static readonly SBtn[] filters = new SBtn[AircraftGroups.Count + 1]; // the first is ALL
@@ -228,7 +225,7 @@ namespace NOWT.UI
                 bool show = def != null && Listed(def);
                 if (t.rt.gameObject.activeSelf != show) t.rt.gameObject.SetActive(show);
                 if (!show) continue;
-                int group = (int)GroupOf(def), at = groupShown[group]++;
+                int group = (int)AircraftSorting.GroupOf(def), at = groupShown[group]++;
                 float y = groupY[group] + HeadH + (at / TileCols) * (TileH + TileGap);
                 t.rt.anchoredPosition = new Vector2(GlowM + (at % TileCols) * (TileW + TileGap), -GlowV - y);
                 if (def == selected) selectedY = y;
@@ -284,23 +281,13 @@ namespace NOWT.UI
         /// </summary>
         private static float LayOutGroups(List<AircraftSelectionButton> buttons, int n)
         {
-            string own = Plugin.Cfg.AircraftGroups.Value;
-            if (ownGroups == null || own != ownGroupsText)
-            {
-                ownGroupsText = own;
-                var bad = new List<string>();
-                ownGroups = AircraftGroups.Parse(own, bad);
-                groupOf.Clear();
-                foreach (string b in bad) Plugin.Log.LogWarning($"Aircraft Groups: can't read \"{b}\"; write it as \"KR-44 = Attack\".");
-            }
-
             Array.Clear(groupSize, 0, groupSize.Length);
             Array.Clear(groupShown, 0, groupShown.Length);
             for (int i = 0; i < n; i++)
             {
                 AircraftDefinition def = buttons[i] != null ? buttons[i].definition : null;
                 if (def == null) continue;
-                int g = (int)GroupOf(def);
+                int g = (int)AircraftSorting.GroupOf(def);
                 groupSize[g]++;
                 if (Listed(def)) groupShown[g]++;
             }
@@ -344,27 +331,8 @@ namespace NOWT.UI
             tilesContent.anchoredPosition = new Vector2(tilesContent.anchoredPosition.x, to);
         }
 
-        private static AircraftGroup GroupOf(AircraftDefinition def)
-        {
-            if (groupOf.TryGetValue(def, out AircraftGroup g)) return g;
-            var t = new AircraftTraits
-            {
-                antiSurface = def.roleIdentity.antiSurface,
-                antiAir = def.roleIdentity.antiAir,
-                mass = def.mass,
-                maxSpeed = def.aircraftParameters != null ? def.aircraftParameters.maxSpeed : 0f
-            };
-            GameObject prefab = def.unitPrefab;
-            if (prefab != null)
-            {
-                t.helicopter = prefab.GetComponentInChildren<AutopilotHelo>(true) != null;
-                t.cargo = prefab.GetComponentInChildren<AutopilotTiltwing>(true) != null || prefab.GetComponentInChildren<CargoRamp>(true) != null;
-            }
-            return groupOf[def] = AircraftGroups.Of(def.code, def.unitName, t, ownGroups);
-        }
-
         /// <summary>In the list now: fits the search, or with none typed the chosen group.</summary>
-        private static bool Listed(AircraftDefinition def) => query.Length > 0 ? Matches(def) : filter < 0 || (int)GroupOf(def) == filter;
+        private static bool Listed(AircraftDefinition def) => query.Length > 0 ? Matches(def) : filter < 0 || (int)AircraftSorting.GroupOf(def) == filter;
 
         /// <summary>ALL and one button per group, side by side across the column.</summary>
         private static void BuildFilters(RectTransform p)

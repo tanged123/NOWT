@@ -20,17 +20,19 @@ namespace NOWT.UI
         private const string EnemyFaction = "Primeva";
         private const float TickEvery = 0.25f, AmmoEvery = 5f;
 
-        /// <summary>
-        /// Who can be fought: jets with an AI pilot and an air-to-air loadout (checked in each mod's files). Ones that
-        /// aren't installed are left out of the list.
-        /// </summary>
-        private static readonly string[] Fighters =
+        /// <summary>No more opponents than this at once: each new type also loads its textures and weapons.</summary>
+        private const int MostBandits = 8;
+
+        /// <summary>Weapons this good against aircraft (0..1) count as air-to-air.</summary>
+        private const float GoodAntiAir = 0.5f;
+
+        /// <summary>An installed aircraft as an opponent.</summary>
+        internal sealed class Opponent
         {
-            "ASFX_ShindenII", "CFA44_Nosferatu", "X02S_StrikeWyvern", "XFA27_Scarface", "XFA33B_Fenrir", "ADF01_FALKEN", "ADFX02_Morgan",
-            "Aryx_F16M_KingViper", "Aryx_F22E_StrikeRaptor", "Aryx_LightFighter1", "Aryx_Interceptor1", "PALA_KR44_Revenant",
-            "J20_NativeMinimum", "F35A_Vector2080", "F15EX_MTD", "F16XL", "MiG31B", "RafaleM_AC8", "Su33_FlankerD", "Su57_Felon",
-            "Fighter1", "SmallFighter1", "Multirole1",
-        };
+            public AircraftDefinition def;
+            public RangePlane plane;
+            public bool aiFlies, armed;
+        }
 
         private class Target
         {
@@ -213,61 +215,161 @@ namespace NOWT.UI
 
         // ---------- fights ----------
 
-        /// <summary>The installed aircraft to fight, by name.</summary>
-        public static List<AircraftDefinition> Opponents()
-        {
-            var list = new List<AircraftDefinition>();
-            foreach (string key in Fighters)
-                if (Encyclopedia.Lookup.TryGetValue(key, out UnitDefinition d) && d is AircraftDefinition a && AirLoadout(a, null) != null) list.Add(a);
-            return list.OrderBy(a => a.unitName, StringComparer.OrdinalIgnoreCase).ToList();
-        }
+        private static readonly RangePicker picker = new RangePicker(new System.Random());
 
-        /// <summary>The aircraft's standard loadout that is best against aircraft, null when it has none that is any good.</summary>
-        private static StandardLoadout AirLoadout(AircraftDefinition d, FactionHQ hq)
+        /// <summary>Every installed aircraft, by hangar group and name.</summary>
+        public static List<Opponent> Opponents()
         {
-            StandardLoadout best = null;
-            float bestScore = 0f;
-            WeaponManager wm = d.unitPrefab.GetComponent<Aircraft>().weaponManager;
-            foreach (StandardLoadout l in d.aircraftParameters.StandardLoadouts ?? new StandardLoadout[0])
+            var list = new List<Opponent>();
+            foreach (AircraftDefinition d in Encyclopedia.i.aircraft)
             {
-                if (l == null || l.disabled || l.loadout == null || hq != null && !l.AllowedByHQ(wm, hq)) continue;
-                float score = l.loadout.mounts.Where(m => m.WeaponMount != null && m.WeaponMount.info != null)
-                    .Sum(m => m.WeaponMount.info.effectiveness.antiAir);
-                if (score > bestScore) { bestScore = score; best = l; }
+                if (d == null || d.unitPrefab == null || d.aircraftParameters == null || !d.IsAllowed(false)) continue;
+                try
+                {
+                    Loadout load = LoadoutFor(d, null, out _, out bool airToAir);
+                    list.Add(new Opponent
+                    {
+                        def = d,
+                        plane = new RangePlane { key = d.jsonKey, group = AircraftSorting.GroupOf(d), modded = RangePicker.IsModded(d.jsonKey), airToAir = airToAir },
+                        aiFlies = AiFlies(d),
+                        armed = Weapons(load).Any(),
+                    });
+                }
+                catch (Exception e) { Plugin.Log.LogWarning($"Test range: {d.unitName} can't be an opponent: {e.Message}"); } // one broken mod
             }
-            return best;
+            return list.OrderBy(o => o.plane.group).ThenBy(o => o.def.unitName, StringComparer.OrdinalIgnoreCase).ToList();
         }
 
-        /// <summary>Opponents fly in head-on from ahead of you. Returns why not, or null once they are up.</summary>
-        public static string Dogfight(AircraftDefinition d, int count, float skill)
+        /// <summary>The game has an AI for its kind of pilot, and it has the autopilot that AI steers with.</summary>
+        private static bool AiFlies(AircraftDefinition d)
         {
-            const float Ahead = 12000f, Spacing = 600f, Speed = 250f, Lowest = 2500f;
-            if (!GameManager.GetLocalAircraft(out Aircraft me) || me.disabled) return "Take off first.";
+            Pilot[] pilots = d.unitPrefab.GetComponent<Aircraft>().pilots;
+            return pilots != null && pilots.Length > 0 && pilots[0] != null && pilots[0].pilotType != Pilot.PilotType.VTOL
+                && d.unitPrefab.GetComponentInChildren<Autopilot>(true) != null;
+        }
+
+        private static IEnumerable<WeaponMount> Weapons(Loadout l) =>
+            l.mounts.Where(m => m.MountType == MountType.Weapon && m.WeaponMount != null && m.WeaponMount.info != null
+                && (m.WeaponMount.info.missile || m.WeaponMount.info.gun || m.WeaponMount.info.bomb || m.WeaponMount.info.energy)).Select(m => m.WeaponMount);
+
+        private static float AntiAir(Loadout l) => Weapons(l).Sum(w => w.info.effectiveness.antiAir);
+
+        /// <summary>
+        /// What it carries into a fight: its standard loadout that is best against aircraft, else air-to-air weapons
+        /// picked from its own lists (several mods have no standard loadouts), else any standard loadout with weapons,
+        /// else nothing. Never nuclear.
+        /// </summary>
+        private static Loadout LoadoutFor(AircraftDefinition d, FactionHQ hq, out float fuel, out bool airToAir)
+        {
+            WeaponManager wm = d.unitPrefab.GetComponent<Aircraft>().weaponManager;
+            List<StandardLoadout> standard = (d.aircraftParameters.StandardLoadouts ?? new StandardLoadout[0])
+                .Where(l => l != null && !l.disabled && l.loadout != null && Weapons(l.loadout).Any() && !Weapons(l.loadout).Any(w => w.info.nuclear)
+                    && l.loadout.mounts.All(m => m.MountType != MountType.Cargo) && (hq == null || l.AllowedByHQ(wm, hq)))
+                .OrderByDescending(l => AntiAir(l.loadout)).ToList();
+            fuel = 0.7f;
+            airToAir = true;
+            StandardLoadout best = standard.FirstOrDefault();
+            if (best != null && AntiAir(best.loadout) >= GoodAntiAir) { fuel = Mathf.Max(best.FuelRatio, 0.5f); return best.loadout; }
+            Loadout own = AirToAirFrom(wm, hq);
+            if (Weapons(own).Any()) return own;
+            airToAir = false;
+            if (best == null) return own; // empty pylons
+            fuel = Mathf.Max(best.FuelRatio, 0.5f);
+            return best.loadout;
+        }
+
+        /// <summary>On each pylon the weapon it may carry that is best against aircraft, if any is good.</summary>
+        private static Loadout AirToAirFrom(WeaponManager wm, FactionHQ hq)
+        {
+            HardpointSet[] sets = wm.hardpointSets;
+            var load = new Loadout(Enumerable.Repeat(Loadout.Mount.Empty, sets.Length).ToList());
+            for (int i = 0; i < sets.Length; i++)
+            {
+                HardpointSet set = sets[i];
+                if (set.BlockedByOtherHardpoint(load)) continue;
+                bool blocksOther = false;
+                for (int k = 0; k < i; k++) blocksOther |= load.mounts[k].MountType != MountType.Empty && sets[k].precludingHardpointSets.Contains((byte)i);
+                if (blocksOther) continue;
+                WeaponMount best = set.weaponOptions
+                    .Where(w => w != null && w.info != null && !w.Cargo && w.IsAllowed(false) && !w.info.nuclear && (w.info.missile || w.info.gun)
+                        && w.info.effectiveness.antiAir >= GoodAntiAir && (hq == null || !hq.restrictedWeapons.Contains(w.name)))
+                    .OrderByDescending(w => w.info.effectiveness.antiAir * (w.info.missile ? Mathf.Clamp(w.ammo, 1, 6) : 1)).FirstOrDefault();
+                if (best != null) load.mounts[i] = new Loadout.Mount(best);
+            }
+            return load;
+        }
+
+        /// <summary>One aircraft of your choice, some number of times. Returns why not, or null once they are up.</summary>
+        public static string Dogfight(Opponent o, int count, float skill)
+        {
+            if (!o.aiFlies) return $"The game's AI can't fly the {o.def.unitName}.";
+            picker.Note(o.plane.key);
+            return SendIn(Enumerable.Repeat(o, count).ToList(), skill);
+        }
+
+        /// <summary>A random fight. Returns why not, or null once they are up.</summary>
+        public static string Dogfight(RangeFight kind, List<Opponent> all, int count, float skill)
+        {
+            string why = WhyNotNow();
+            if (why != null) return why; // before picking, so nothing counts as seen
+            List<RangePlane> flight = picker.Fight(kind, count, all.Where(o => o.aiFlies).Select(o => o.plane).ToList());
+            if (flight.Count == 0) return "No installed aircraft fits that.";
+            return SendIn(flight.Select(p => all.First(o => o.plane == p)).ToList(), skill);
+        }
+
+        private static string WhyNotNow()
+        {
+            if (!Flying) return "Take off first.";
+            return FactionRegistry.HqFromName(EnemyFaction) == null ? "The enemy side is missing from this mission." : null;
+        }
+
+        /// <summary>Opponents fly in head-on from ahead of you, side by side.</summary>
+        private static string SendIn(List<Opponent> flight, float skill)
+        {
+            const float Spacing = 600f;
+            string why = WhyNotNow();
+            if (why != null) return why;
+            if (bandits.Count(Up) + flight.Count > MostBandits) return "Too many opponents already. End the fights first.";
+            GameManager.GetLocalAircraft(out Aircraft me);
             FactionHQ hq = FactionRegistry.HqFromName(EnemyFaction);
-            if (hq == null) return "The enemy side is missing from this mission.";
-            StandardLoadout load = AirLoadout(d, hq) ?? AirLoadout(d, null);
-            if (load == null) return $"{d.unitName} has no air-to-air loadout.";
 
             Vector3 ahead = Vector3.ProjectOnPlane(me.transform.forward, Vector3.up).normalized;
             if (ahead == Vector3.zero) ahead = Vector3.forward; // nose straight up or down
             Vector3 side = Vector3.Cross(Vector3.up, ahead);
             GlobalPosition at = me.GlobalPosition();
             Quaternion facing = Quaternion.LookRotation(-ahead);
-            var livery = new LiveryKey(d.aircraftParameters.GetRandomLiveryForFaction(hq.faction));
-            for (int i = 0; i < count; i++)
+            float slowest = flight.Min(o => RangePlan.EntrySpeed(o.def.aircraftParameters.maxSpeed)); // together, whatever leads them
+            int up = 0;
+            for (int i = 0; i < flight.Count; i++)
             {
-                Vector3 off = ahead * Ahead + side * RangePlan.SideOffset(i, count, Spacing);
-                var pos = new GlobalPosition(at.x + off.x, Mathf.Max(at.y, Lowest), at.z + off.z);
-                Aircraft b = NetworkSceneSingleton<Spawner>.i.SpawnAircraft(null, d.unitPrefab, load.loadout, Mathf.Max(load.FuelRatio, 0.5f), livery, pos,
-                    facing, -ahead * Speed, null, hq, $"Range opponent {++banditCount}", skill, 1f);
-                if (b != null) bandits.Add(b);
+                AircraftDefinition d = flight[i].def;
+                bool helicopter = d.unitPrefab.GetComponentInChildren<AutopilotHelo>(true) != null || d.unitPrefab.GetComponentInChildren<AutopilotTiltwing>(true) != null;
+                Vector3 off = ahead * RangePlan.EntryDistance(slowest) + side * RangePlan.SideOffset(i, flight.Count, Spacing);
+                var pos = new GlobalPosition(at.x + off.x, 0f, at.z + off.z);
+                pos.y = RangePlan.EntryHeight(at.y, GroundAt(pos), helicopter);
+                float speed = RangePlan.EntrySpeed(d.aircraftParameters.maxSpeed);
+                Loadout load = LoadoutFor(d, hq, out float fuel, out _);
+                Aircraft b = NetworkSceneSingleton<Spawner>.i.SpawnAircraft(null, d.unitPrefab, load, fuel,
+                    new LiveryKey(d.aircraftParameters.GetRandomLiveryForFaction(hq.faction)), pos, facing, -ahead * speed, null, hq,
+                    $"Range opponent {++banditCount}", skill, 1f);
+                if (b == null) continue;
+                bandits.Add(b);
+                up++;
             }
+            if (up == 0) return "The game refused to launch them.";
             hq.RpcUpdateTrackingInfo(me.persistentID); // they know where you are
-            Plugin.Log.LogInfo($"Test range: dogfight, {count} x {d.unitName} ({load.Name}), skill {skill}.");
+            Plugin.Log.LogInfo($"Test range: dogfight, {string.Join(", ", flight.GroupBy(o => o.def).Select(g => $"{g.Count()} x {g.Key.unitName}"))}, skill {skill}.");
             return null;
         }
 
-        /// <summary>Calls a squadron in, a random one for null. Returns why not, or null once it is up.</summary>
+        /// <summary>The land's height there (m above the sea), 0 over water.</summary>
+        private static float GroundAt(GlobalPosition p)
+        {
+            Vector3 at = p.ToLocalPosition();
+            return Physics.Linecast(at + Vector3.up * 8000f, at, out RaycastHit hit, PhysicsLayers.StaticsMask) ? hit.point.y - Datum.LocalSeaY : 0f;
+        }
+
+        /// <summary>Calls a squadron in, one NO Aces High picks for null. Returns why not, or null once it is up.</summary>
         public static string CallAces(object squadron)
         {
             if (!AcesBridge.CanCall) return "NO Aces High can't be asked for a squadron.";
@@ -275,6 +377,26 @@ namespace NOWT.UI
             string said = AcesBridge.Call(squadron);
             Plugin.Log.LogInfo($"Test range: aces: {said}");
             return AcesBridge.AcesFlying ? null : said;
+        }
+
+        /// <summary>
+        /// A squadron of a random modded fighter, or of a superplane at the highest tier, out of the aircraft NO Aces
+        /// High's settings let aces fly.
+        /// </summary>
+        public static string CallRandomAces(bool superplanes, List<Opponent> all)
+        {
+            if (!Flying) return "Take off first.";
+            Opponent o = picker.Fresh(all.Where(x => x.aiFlies && x.plane.modded && AcesBridge.AirframeAllowed(x.def)
+                && x.plane.group == (superplanes ? AircraftGroup.Superplanes : AircraftGroup.Fighters)), x => x.plane.key);
+            return o == null ? "NO Aces High's settings allow no such aircraft." : CallAces(AcesBridge.NewSquadron(superplanes ? 3 : 0, o.plane.key));
+        }
+
+        /// <summary>One of the named squadrons, not one that came lately.</summary>
+        public static string CallNamedAces(List<object> named)
+        {
+            if (!Flying) return "Take off first.";
+            object def = picker.Fresh(named, d => "squadron " + AcesBridge.Get<string>(d, "Squadron"));
+            return def == null ? "No named squadron can fly here." : CallAces(def);
         }
 
         /// <summary>Takes every opponent and ace out of the sky.</summary>
