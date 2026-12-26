@@ -517,8 +517,24 @@ namespace NOWT.UI
             vp.gameObject.AddComponent<RectMask2D>();
             content = MenuKit.TL(vp.transform, "Content", 0, 0, w, 0);
 
-            Image track = MenuKit.Box(p, name + "Bar", float.IsNaN(barX) ? x + w - 6 : barX, float.IsNaN(barY) ? y : barY,
-                6, float.IsNaN(barH) ? h : barH, S.Line);
+            Scrollbar bar = MakeScrollbar(p, name + "Bar", float.IsNaN(barX) ? x + w - 6 : barX, float.IsNaN(barY) ? y : barY,
+                float.IsNaN(barH) ? h : barH);
+
+            var sr = vp.gameObject.AddComponent<ScrollRect>();
+            sr.content = content;
+            sr.viewport = vp.rectTransform;
+            sr.horizontal = false;
+            sr.movementType = ScrollRect.MovementType.Clamped;
+            sr.scrollSensitivity = 40f;
+            sr.verticalScrollbar = bar;
+            sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            return sr;
+        }
+
+        /// <summary>The thin vertical bar of a scroll area, 6 wide.</summary>
+        private static Scrollbar MakeScrollbar(Transform p, string name, float x, float y, float h)
+        {
+            Image track = MenuKit.Box(p, name, x, y, 6, h, S.Line);
             track.raycastTarget = true;
             Image handle = Ui.Image(track.rectTransform, "Handle", S.Edge);
             handle.raycastTarget = true;
@@ -534,16 +550,7 @@ namespace NOWT.UI
             cb.selectedColor = Color.white;
             bar.colors = cb;
             bar.navigation = new Navigation { mode = Navigation.Mode.None };
-
-            var sr = vp.gameObject.AddComponent<ScrollRect>();
-            sr.content = content;
-            sr.viewport = vp.rectTransform;
-            sr.horizontal = false;
-            sr.movementType = ScrollRect.MovementType.Clamped;
-            sr.scrollSensitivity = 40f;
-            sr.verticalScrollbar = bar;
-            sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
-            return sr;
+            return bar;
         }
 
         /// <summary>A slider: a 4-unit track, gold up to the value, a white thumb. Drag or click anywhere on it.</summary>

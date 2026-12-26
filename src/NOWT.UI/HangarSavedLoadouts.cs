@@ -20,12 +20,17 @@ namespace NOWT.UI
     {
         private const float SavedRowH = 80f, SavedHead = 56f, SavedFoot = 24f, SavedEmptyH = 64f;
         private const int SavedMostRows = 4; // then the list scrolls
+        private const float SavedLaneW = 60f; // the scroll bar's lane, right of the buttons
 
         private static List<SavedLoadout> saved = new List<SavedLoadout>();
         private static AircraftDefinition savedFor;
         private static int savedVersion = -1; // SavedLoadouts.Version of the list read
         private static RectTransform savedBox, savedContent;
         private static ScrollRect savedScroll;
+        private static RectTransform savedLane;
+        private static Image savedLaneLine;
+        private static SBtn savedUp, savedDown;
+        private static HudB.Caret savedUpMark, savedDownMark;
         private static TextMeshProUGUI savedSide;
         private static readonly List<SavedRow> savedRows = new List<SavedRow>();
         private static string pendingDelete;
@@ -36,6 +41,7 @@ namespace NOWT.UI
         private class SavedRow
         {
             public RectTransform rt;
+            public NeonRule rule;
             public TextMeshProUGUI name, summary, value;
             public SBtn load, delete;
             public GameObject cross;
@@ -51,6 +57,68 @@ namespace NOWT.UI
             Lbl(savedBox, "SAVED LOADOUTS", 24, 20);
             savedSide = Cut(savedBox, "Side", Fc.Text, 24, S.Dim, 300, 12, S1LeftW - 324, 40, TextAlignmentOptions.MidlineRight);
             savedScroll = Scroller(savedBox, "Rows", 0, SavedHead, S1LeftW, SavedRowH, out savedContent);
+            StyleSavedBar(savedScroll.verticalScrollbar);
+            BuildSavedLane(); // after the rows, whose wheel area would take the arrows' clicks
+        }
+
+        /// <summary>The scroll bar's lane (canvas, "Saved loadouts · B"): a line, and an arrow button over and under the bar.</summary>
+        private static void BuildSavedLane()
+        {
+            savedLane = MenuKit.TL(savedBox, "Lane", S1LeftW - SavedLaneW, SavedHead, SavedLaneW, SavedRowH);
+            savedLaneLine = MenuKit.Box(savedLane, "Line", 0, 0, 2, SavedRowH, S.Line);
+            savedUp = MakeBtn(savedLane, "Up", 10, 10, 40, "", false, () => StepSaved(-1), 40f);
+            savedDown = MakeBtn(savedLane, "Down", 10, 0, 40, "", false, () => StepSaved(1), 40f);
+            savedUpMark = Arrow(savedUp.rt, 90f);
+            savedDownMark = Arrow(savedDown.rt, -90f);
+            savedLane.gameObject.SetActive(false);
+        }
+
+        private static HudB.Caret Arrow(Transform p, float turn)
+        {
+            HudB.Caret c = HudB.CaretAt(p, "Arrow", 0, 0, 10, 14);
+            var mid = new Vector2(0.5f, 0.5f);
+            Ui.Place(c.rectTransform, mid, mid, Vector2.zero, new Vector2(10f, 14f));
+            c.rectTransform.localEulerAngles = new Vector3(0f, 0f, turn);
+            c.raycastTarget = false;
+            return c;
+        }
+
+        /// <summary>A gold handle, 2 in from the edges of a black track.</summary>
+        private static void StyleSavedBar(Scrollbar bar)
+        {
+            bar.GetComponent<Image>().color = Color.clear; // still the pointer target
+            Neon.Add(bar.transform, behind: true).SetFill(new Color32(0x08, 0x09, 0x0A, 255));
+            Ui.Fill(bar.handleRect, 2, 2, 2, 2);
+            bar.handleRect.GetComponent<Image>().color = S.Gold;
+            ColorBlock cb = bar.colors;
+            cb.highlightedColor = new Color(1.15f, 1.15f, 1.15f, 1f);
+            cb.pressedColor = Color.white;
+            bar.colors = cb;
+        }
+
+        /// <summary>An arrow button: one row up or down, landing on a whole row.</summary>
+        private static void StepSaved(int by)
+        {
+            float at = savedContent.anchoredPosition.y / SavedRowH;
+            int row = by > 0 ? Mathf.FloorToInt(at + 0.01f) + 1 : Mathf.CeilToInt(at - 0.01f) - 1;
+            savedScroll.StopMovement();
+            savedContent.anchoredPosition = new Vector2(0f, Mathf.Clamp(row, 0, Mathf.Max(0, saved.Count - SavedMostRows)) * SavedRowH);
+        }
+
+        private static void DrawSavedLane(bool scrolls, float rowsH)
+        {
+            if (savedLane.gameObject.activeSelf != scrolls) savedLane.gameObject.SetActive(scrolls);
+            if (!scrolls) return;
+            float x = S1LeftW - SavedLaneW, at = savedContent.anchoredPosition.y;
+            MenuKit.Move(savedLane, x, SavedHead, SavedLaneW, rowsH);
+            savedLaneLine.rectTransform.sizeDelta = new Vector2(2f, rowsH);
+            savedDown.rt.anchoredPosition = new Vector2(10f, -(rowsH - 50f));
+            MenuKit.Move((RectTransform)savedScroll.verticalScrollbar.transform, x + 18f, SavedHead + 56f, 24f, rowsH - 112f);
+            bool up = at > 0.5f, down = at < saved.Count * SavedRowH - rowsH - 0.5f;
+            Paint(savedUp, up);
+            Paint(savedDown, down);
+            savedUpMark.color = up ? S.Gold : S.Faint;
+            savedDownMark.color = down ? S.Gold : S.Faint;
         }
 
         private static float SavedHeight(int rows) => rows == 0 ? SavedEmptyH : SavedHead + Mathf.Min(rows, SavedMostRows) * SavedRowH + SavedFoot;
@@ -77,7 +145,11 @@ namespace NOWT.UI
             float h = SavedHeight(saved.Count), top = BodyY + BodyH - h;
             MenuKit.Move(savedBox, Pad, top, S1LeftW, h);
             savedScroll.viewport.sizeDelta = new Vector2(S1LeftW, rowsH);
-            ((RectTransform)savedScroll.verticalScrollbar.transform).sizeDelta = new Vector2(6f, rowsH);
+            bool scrolls = saved.Count > SavedMostRows;
+            DrawSavedLane(scrolls, rowsH);
+            // the texts and buttons end before the lane
+            float ruleW = scrolls ? S1LeftW - SavedLaneW : S1LeftW, right = scrolls ? ruleW - 16f : S1LeftW - 24f;
+            savedSide.rectTransform.sizeDelta = new Vector2(right - 300f, 40f);
 
             for (int i = 0; i < saved.Count; i++)
             {
@@ -86,6 +158,7 @@ namespace NOWT.UI
                 if (!r.rt.gameObject.activeSelf) r.rt.gameObject.SetActive(true);
                 r.rt.anchoredPosition = new Vector2(0f, -i * SavedRowH);
                 r.data = saved[i];
+                r.rule.rectTransform.sizeDelta = new Vector2(ruleW, 12f);
                 Ui.SetText(r.name, r.data.name);
                 Ui.SetText(r.summary, r.data.summary);
                 Ui.SetText(r.value, r.data.value);
@@ -96,7 +169,7 @@ namespace NOWT.UI
                 if (!confirm && dw != 52f) { r.delete.rt.sizeDelta = new Vector2(52f, 52f); r.delete.label.rectTransform.sizeDelta = r.delete.rt.sizeDelta; dw = 52f; }
                 r.delete.tubeOverride = confirm ? S.Red : (Color?)null;
                 if (r.cross.activeSelf == confirm) r.cross.SetActive(!confirm);
-                float dx = S1LeftW - 24f - dw;
+                float dx = right - dw;
                 r.delete.rt.anchoredPosition = new Vector2(dx, -14f);
                 float lx = dx - 16f - r.load.rt.sizeDelta.x;
                 r.load.rt.anchoredPosition = new Vector2(lx, -14f);
@@ -116,7 +189,7 @@ namespace NOWT.UI
         private static SavedRow MakeSavedRow(int i)
         {
             var r = new SavedRow { rt = MenuKit.TL(savedContent, "Saved" + i, 0, 0, S1LeftW, SavedRowH) };
-            NeonRule.Add(r.rt, 0, 0, S1LeftW);
+            r.rule = NeonRule.Add(r.rt, 0, 0, S1LeftW);
             r.name = Cut(r.rt, "Name", Fc.Text, 28, S.White, 24, 6, 300, 40);
             r.summary = Cut(r.rt, "Summary", Fc.Text, 22, S.Dim, 24, 42, 300, 32);
             r.value = Cut(r.rt, "Value", Fc.Text, 24, S.Body, 0, 0, 150, SavedRowH, TextAlignmentOptions.MidlineRight);
