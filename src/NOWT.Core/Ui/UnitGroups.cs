@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 
 namespace NOWT
 {
@@ -43,7 +44,7 @@ namespace NOWT
         public static readonly UnitGroup[] Ships =
         {
             new UnitGroup("CARRIERS"), new UnitGroup("BATTLESHIPS"), new UnitGroup("CRUISERS"), new UnitGroup("DESTROYERS"),
-            new UnitGroup("FRIGATES AND CORVETTES", "FRIGATES"), new UnitGroup("PATROL BOATS", "PATROL"),
+            new UnitGroup("FRIGATES AND CORVETTES", "FRIGATES"), new UnitGroup("PATROL BOATS", "PATROL"), new UnitGroup("SUBMARINES"),
             new UnitGroup("LANDING AND SUPPLY", "SUPPORT"), new UnitGroup("AIRBORNE CARRIERS", "AIRBORNE"),
         };
 
@@ -104,10 +105,10 @@ namespace NOWT
         // in this order: a battlecruiser isn't a cruiser, and an escort carrier isn't an escort
         private static readonly (string word, int group, string label)[] shipWords =
         {
-            ("airborne", 7, "Airborne carrier"), ("carrier", 0, "Carrier"), ("battlecruiser", 1, "Battlecruiser"), ("battleship", 1, "Battleship"),
+            ("submarine", 6, "Submarine"), ("airborne", 8, "Airborne carrier"), ("carrier", 0, "Carrier"), ("battlecruiser", 1, "Battlecruiser"), ("battleship", 1, "Battleship"),
             ("cruiser", 2, "Cruiser"), ("destroyer", 3, "Destroyer"), ("frigate", 4, "Frigate"), ("corvette", 4, "Corvette"),
-            ("patrol", 5, "Patrol boat"), ("gunboat", 5, "Patrol boat"), ("attack craft", 5, "Patrol boat"), ("landing", 6, "Landing craft"),
-            ("supply", 6, "Supply ship"), ("support", 6, "Support ship"),
+            ("patrol", 5, "Patrol boat"), ("gunboat", 5, "Patrol boat"), ("attack craft", 5, "Patrol boat"), ("landing", 7, "Landing craft"),
+            ("supply", 7, "Supply ship"), ("support", 7, "Support ship"),
         };
 
         private static readonly Dictionary<string, string> shipTypes = new Dictionary<string, string>
@@ -123,7 +124,21 @@ namespace NOWT
             foreach (string text in new[] { guideClass, name, byType })
                 foreach ((string word, int group, string label) in shipWords)
                     if (text != null && text.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0) return new UnitKind(group, label);
-            return new UnitKind(6, "Ship");
+            return new UnitKind(7, "Ship");
+        }
+
+        private static readonly Regex boatArms = new Regex(@"(\d+) VLS\W+(\d+) tubes", RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// The Submarine Pack describes its boats for whoever steers them ("16 VLS • 8 tubes. G surface/dive ..."). Only
+        /// computers do here, so this keeps what the boat has and leaves the keys out. Any other text stays as it is.
+        /// </summary>
+        public static string BoatDescription(string text)
+        {
+            Match m = boatArms.Match(text ?? "");
+            if (!m.Success) return text ?? "";
+            string tubes = m.Groups[2].Value + " torpedo tubes";
+            return m.Groups[1].Value == "0" ? $"A submarine with {tubes}." : $"A submarine with {m.Groups[1].Value} missile silos and {tubes}.";
         }
 
         /// <param name="type">The name of the game's BuildingType.</param>

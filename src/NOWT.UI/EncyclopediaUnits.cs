@@ -145,7 +145,7 @@ namespace NOWT.UI
         {
             card.name.text = MissionsScreen.Esc(NameOf(current.def));
             card.SetChips(MidW - NameCard.CardPad, current.kind.label.ToUpperInvariant(), MadeBy(current.facts.Known, current.facts.Modded, current.facts.Author));
-            card.SetAbout(current.def.description, NameCard.ChipY + NameCard.ChipH + 14f);
+            card.SetAbout(SubHunt.IsBoat(current.def) ? UnitGroups.BoatDescription(current.def.description) : current.def.description, NameCard.ChipY + NameCard.ChipH + 14f);
         }
 
         // ---------- the view ----------

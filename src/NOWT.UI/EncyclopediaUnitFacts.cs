@@ -112,10 +112,13 @@ namespace NOWT.UI
             Unit unit = UnitToRead(d);
             if (unit is GroundVehicle v) add("Top speed", UnitConverter.SpeedReadingGround(v.GetTopSpeed() / 3.6f));
             if (d is ShipDefinition s && s.shipInfo != null) add("Top speed", UnitConverter.SpeedReading(s.shipInfo.topSpeed / 3.6f));
+            var boat = d as AircraftDefinition; // a submarine
+            if (boat != null) add("Top speed", UnitConverter.SpeedReading(boat.aircraftInfo.maxSpeed / 3.6f));
             float radar = unit != null && unit.radar != null ? unit.radar.GetRadarRange() : 0f;
             if (radar > 0f) add("Radar range", UnitConverter.DistanceReading(radar));
-            add("Armour tier", d.armorTier.ToString("0.#"));
-            if (d.mass > 0f && !(d is BuildingDefinition)) add("Weight", UnitConverter.WeightReading(d.mass));
+            if (boat == null) add("Armour tier", d.armorTier.ToString("0.#")); // a boat's is left over from the plane it was made from
+            float mass = boat != null ? boat.aircraftInfo.emptyWeight : d.mass;
+            if (mass > 0f && !(d is BuildingDefinition)) add("Weight", UnitConverter.WeightReading(mass));
             if (d is VehicleDefinition)
             {
                 bool drop = d.IsAirdroppable, sling = d.CanSlingLoad;
@@ -133,17 +136,18 @@ namespace NOWT.UI
         /// <summary>One line per weapon, the longest reach first: how many rounds, how far, against what.</summary>
         private static float ShowWeapons(float y)
         {
-            Unit unit = UnitToRead(current.def);
-            if (unit == null || unit.weaponStations == null) return y;
             var order = new List<WeaponInfo>();
             var rounds = new Dictionary<WeaponInfo, int>();
-            foreach (WeaponStation s in unit.weaponStations)
+            void Add(WeaponInfo w, int count)
             {
-                WeaponInfo w = s?.WeaponInfo;
-                if (w == null) continue;
                 if (!rounds.ContainsKey(w)) { rounds[w] = 0; order.Add(w); }
-                rounds[w] += s.FullAmmo;
+                rounds[w] += count;
             }
+            if (current.def is AircraftDefinition boat)
+                foreach ((WeaponInfo weapon, int count) in SubHunt.ArmsOf(boat)) Add(weapon, count);
+            else
+                foreach (WeaponStation s in UnitToRead(current.def)?.weaponStations ?? new List<WeaponStation>())
+                    if (s?.WeaponInfo != null) Add(s.WeaponInfo, s.FullAmmo);
             if (order.Count == 0) return y;
             order.Sort((a, b) => b.targetRequirements.maxRange.CompareTo(a.targetRequirements.maxRange));
             y = sheet.Section("WEAPONS", y);

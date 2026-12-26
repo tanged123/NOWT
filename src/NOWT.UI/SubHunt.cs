@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
 using NuclearOption.SavedMission;
@@ -7,7 +8,7 @@ using UnityEngine;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Puts the Submarine Pack's boats in the water for the test range. The pack only launches its own near an airbase
+    /// Puts the Submarine Pack's boats in the water, for the test range and the encyclopedia. The pack only launches its own near an airbase
     /// of their side, which the range's enemy doesn't have, so this launches one the same way with the pack's own code
     /// (by reflection: it isn't a dependency). If a member it needs is missing, <see cref="Ready"/> is false.
     /// </summary>
@@ -15,10 +16,44 @@ namespace NOWT.UI
     {
         private const float FromSurface = 1.55f; // m the deck starts above the water, as the pack launches them
 
-        private static bool looked, ready;
+        private static bool looked, ready, lookedForController;
         private static Type controller, captain;
         private static MethodInfo findWater, conventionalLoadout, bind;
         private static FieldInfo deckY, controllerAi;
+
+        private static Type Controller
+        {
+            get
+            {
+                if (!lookedForController) controller = LoadedTypes.Find("Akula941.SubController");
+                lookedForController = true;
+                return controller;
+            }
+        }
+
+        /// <summary>One of the pack's submarines, which the game takes for aircraft.</summary>
+        public static bool IsBoat(UnitDefinition d) =>
+            d is AircraftDefinition && Controller != null && d.unitPrefab != null && d.unitPrefab.GetComponent(controller) != null;
+
+        /// <summary>What the pack arms a computer's boat with, by weapon and rounds. Empty if its classes changed.</summary>
+        public static IEnumerable<(WeaponInfo weapon, int rounds)> ArmsOf(AircraftDefinition d)
+        {
+            if (!Ready) yield break;
+            foreach (Loadout.Mount m in ((Loadout)conventionalLoadout.Invoke(null, new object[] { d })).mounts)
+                if (m.WeaponMount != null && m.WeaponMount.info != null) yield return (m.WeaponMount.info, m.WeaponMount.ammo);
+        }
+
+        /// <summary>
+        /// For a boat that is only looked at: it lies on the sea, where the pack would otherwise put it on a cradle above
+        /// the ground. Call before its first frame.
+        /// </summary>
+        public static void ShowAfloat(Aircraft boat)
+        {
+            boat.networked = false; // as the game marks an aircraft on show; the pack then leaves its engines and sonar off
+            Component c = boat.GetComponent(controller);
+            FieldInfo afloat = AccessTools.Field(controller, "WaterPreview");
+            if (c != null && afloat != null) afloat.SetValue(c, true);
+        }
 
         /// <summary>The pack is installed and its boats can be launched.</summary>
         public static bool Ready
@@ -27,8 +62,7 @@ namespace NOWT.UI
             {
                 if (looked) return ready;
                 looked = true;
-                controller = LoadedTypes.Find("Akula941.SubController");
-                if (controller == null) return false; // not installed
+                if (Controller == null) return false; // not installed
                 captain = LoadedTypes.Find("Akula941.SubAIController");
                 Type spawn = LoadedTypes.Find("Akula941.Spawn"), director = LoadedTypes.Find("Akula941.FactionSubDirector");
                 findWater = spawn == null ? null : AccessTools.Method(spawn, "FindWaterNear");

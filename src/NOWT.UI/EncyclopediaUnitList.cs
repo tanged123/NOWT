@@ -51,7 +51,7 @@ namespace NOWT.UI
         private class Heading { public RectTransform rt, rule; public CanvasGroup group; public TextMeshProUGUI name, count; public float y; }
         private static readonly List<Heading> headings = new List<Heading>();
 
-        private static string NameOf(UnitDefinition d) => string.IsNullOrEmpty(d.unitName) ? d.name : d.unitName;
+        private static string NameOf(UnitDefinition d) => string.IsNullOrEmpty(d.unitName) ? d.name : d.unitName.Replace("  ", " ");
 
         private static void ReadEntries(int cat)
         {
@@ -81,7 +81,8 @@ namespace NOWT.UI
                 return e;
             }
             e.facts = ModCompat.ModpackBalance.UnitFactsOf(d.jsonKey);
-            if (d is ShipDefinition s) e.kind = UnitGroups.Ship(e.facts.Kind, d.unitName, s.shipType.ToString());
+            if (d is AircraftDefinition) e.kind = UnitGroups.Ship("Submarine", null, null); // see EncyclopediaSubmarines
+            else if (d is ShipDefinition s) e.kind = UnitGroups.Ship(e.facts.Kind, d.unitName, s.shipType.ToString());
             else if (d is BuildingDefinition b) e.kind = UnitGroups.Building(b.buildingType.ToString(), Armed(d));
             else e.kind = UnitGroups.Vehicle(e.facts.Kind, d.code, d is VehicleDefinition v ? v.vehicleType.ToString() : "");
             return e;
