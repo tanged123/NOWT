@@ -380,6 +380,7 @@ namespace NOWT.UI
             {
                 r.name = S.Label(r.rt, "Name", Fc.Wide, 18, S.White, 44, 0, TypeW - 124, TypeRowH, 0.14f);
                 r.name.overflowMode = TextOverflowModes.Ellipsis;
+                r.name.enableAutoSizing = true; r.name.fontSizeMin = 13; r.name.fontSizeMax = 18;
                 r.name.text = key;
             }
             r.count = S.Label(r.rt, "Count", Fc.Text, 24, S.Faint, TypeW - 116, 0, 56, TypeRowH, 0f, TextAlignmentOptions.MidlineRight);
@@ -428,7 +429,12 @@ namespace NOWT.UI
             r.dot.enabled = fitted;
             if (r.key != null) r.name.color = sel ? S.Gold : S.White;
             else r.name.color = fitted ? S.Gold : usable ? S.Dim : S.Faint;
-            Ui.SetText(r.count, count);
+            if (r.count.text != count)
+            {
+                Ui.SetText(r.count, count);
+                // the name gets what the count leaves: "OPTICAL" beside a three-digit count shrinks a little
+                if (r.key != null) r.name.rectTransform.sizeDelta = new Vector2(TypeW - 60f - 44f - 10f - r.count.preferredWidth, TypeRowH);
+            }
             r.count.color = sel ? S.Gold : S.Faint;
             r.chev.color = sel ? S.Gold : (Color)new Color32(0x55, 0x59, 0x5E, 255);
         }
