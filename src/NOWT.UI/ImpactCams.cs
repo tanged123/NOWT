@@ -76,13 +76,14 @@ namespace NOWT.UI
 
             for (int i = 0; i < MaxPanels; i++) panels[i].Tick(ac);
             Arrange();
-            for (int i = 0; i < MaxPanels; i++) panels[i].Animate();
+            for (int i = 0; i < MaxPanels; i++) panels[i].Fade();
         }
 
         /// <summary>Close every panel at once and stop rendering.</summary>
         public void Close()
         {
             for (int i = 0; i < MaxPanels; i++) panels[i].Close();
+            arranged = 0;
         }
 
         // ---- weapons ----
@@ -200,20 +201,40 @@ namespace NOWT.UI
 
         // ---- layout ----
 
-        /// <summary>Give each panel on screen its place: alone at full size, else side by side or two by two.</summary>
+        /// <summary>
+        /// Give each panel its place when one opens or has gone: alone at full size, else side by side or two by two.
+        /// Panels change place in one step, and a closing one keeps its place until it has faded out, so none ever
+        /// covers another.
+        /// </summary>
         private void Arrange()
         {
-            int count = 0;
-            foreach (var p in panels) if (p.Wanted) count++;
-            int k = 0;
-            foreach (var p in panels)
+            int now = 0;
+            for (int i = 0; i < MaxPanels; i++) if (panels[i].OnScreen) now |= 1 << i;
+            if (now == arranged) return;
+
+            open.Clear();
+            openX.Clear();
+            openY.Clear();
+            for (int i = 0; i < MaxPanels; i++)
             {
-                if (!p.Wanted) continue;
-                Layout(count, k++, out float x, out float y, out float s);
-                p.SetPlace(new Vector2(x, y + Top), s);
+                if (!panels[i].OnScreen) continue;
+                bool placed = (arranged & (1 << i)) != 0;
+                open.Add(panels[i]);
+                openX.Add(placed ? panels[i].Place.x : float.NaN);
+                openY.Add(placed ? panels[i].Place.y - Top : float.NaN);
+            }
+            arranged = now;
+            int[] places = AssignPlaces(openX, openY);
+            for (int i = 0; i < open.Count; i++)
+            {
+                Layout(open.Count, places[i], out float x, out float y, out float s);
+                open[i].SetPlace(new Vector2(x, y + Top), s);
             }
         }
 
+        private int arranged; // which panels (bits) the current layout is for
+        private readonly List<ImpactCamPanel> open = new List<ImpactCamPanel>();
+        private readonly List<float> openX = new List<float>(), openY = new List<float>();
         private const float Top = -6f; // first row 6 px from the top (the funds counter sits right of it)
 
         /// <summary>Missiles compared by reference (Unity's == calls every destroyed object equal to null).</summary>
