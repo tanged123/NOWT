@@ -758,14 +758,22 @@ namespace NOWT.UI
             preview.transform.SetSiblingIndex(1); // over the map name, under the fade and title
         }
 
-        private static string MapName(Entry en)
+        /// <summary>The map's name as the game's mission list tags it; null if the map isn't known (yet).</summary>
+        internal static string MapName(MapKey key)
         {
             try
             {
                 MapLoader ml = FindMapLoader();
-                if (ml != null && ml.TryResolveKey(en.quick.MapKey, out MapDetails d) && d != null) return d.GetMissionTag().Tag;
+                if (ml != null && ml.TryResolveKey(key, out MapDetails d) && d != null) return d.GetMissionTag().Tag;
             }
             catch { }
+            return null;
+        }
+
+        private static string MapName(Entry en)
+        {
+            string map = MapName(en.quick.MapKey);
+            if (map != null) return map;
             MissionTag t = en.tags.FirstOrDefault(x => MissionTag.IsMissionSelectTag(x) && !x.Equals(MissionTag.SinglePlayer) && !x.Equals(MissionTag.Multiplayer)
                                                        && !x.Equals(MissionTag.PVE) && !x.Equals(MissionTag.PVP));
             return t.Tag;
@@ -793,6 +801,9 @@ namespace NOWT.UI
             int h = Mathf.FloorToInt(t), m = Mathf.FloorToInt((t - h) * 60f);
             return $"{h:00}:{m:00}";
         }
+
+        /// <summary>"Dusk 18:00".</summary>
+        internal static string TimeOfDay(float t) => TimeName(t) + " " + Clock(t);
 
         private static string TimeName(float t) => t < 5f ? "Night" : t < 8f ? "Dawn" : t < 16.5f ? "Day" : t < 18.5f ? "Dusk" : "Night";
 

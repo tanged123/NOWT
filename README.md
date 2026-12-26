@@ -93,6 +93,8 @@ in the air, with Battle Size already counted, so Escalation opens at 12, not 4. 
 multiplier and the 16 a side don't apply to it. Below the minimum frame rate new aircraft wait at that number divided by
 the multiplier (at most 16).
 
+While a mission loads, its name, map, time and description stand under the loading picture, with the progress bar.
+
 Multiplayer is a NOWT server browser: search by name, mission or map, filter chips, columns that sort, and the picked
 server's mission, players and ping beside the list, with its password field when it needs one. Enter or a double click
 joins, R looks again. **Host a game** (H) picks the mission on the Missions page, where it can be customized too, then asks
