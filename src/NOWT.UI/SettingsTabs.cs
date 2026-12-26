@@ -164,6 +164,28 @@ namespace NOWT.UI
                 V("RadarWarningVolume", "Radar warning", "The radar warning receiver's tones.", true),
                 V("MissileAlertVolume", "Missile alert", "The missile launch warning.", true),
                 V("JammedNoiseVolume", "Jammed noise", "The static when your radar is jammed.", true));
+            BuildWso(list);
+        }
+
+        /// <summary>Who sits in the back seat: WSO Yappinator's voice packs, when it is installed with any.</summary>
+        private static void BuildWso(List<Group> list)
+        {
+            string[] packs = WsoPacks.All;
+            if (packs.Length == 0) return;
+            string makers = string.Join(", ", packs.Select(WsoPackNames.Maker).Where(m => m != null).Distinct());
+            FuncOpt pack = FS(() => WsoPacks.Current + 1, v => WsoPacks.Current = v - 1, null,
+                new[] { "Off" }.Concat(WsoPackNames.Short(packs)).ToArray(), "WSO",
+                "Who talks to you from the back seat." + (makers.Length > 0 ? $" Voice packs by {makers}." : ""));
+            pack.Def = pack.Read(); // Reset leaves your choice alone: the mod's own default is just the first folder
+            FuncOpt volume = WsoPacks.HasVolume
+                ? FF(() => WsoPacks.Volume, v => WsoPacks.Volume = v, 1f, 0f, 1f, 0.01f, v => $"{v * 100f:F0}%", "WSO volume", "How loud the back-seater is.") : null;
+            AddGroup(list, "WSO Voice", "The back-seater's voice pack, from WSO Yappinator", pack,
+                Btn("Hear the WSO", "One of the lines of the WSO picked above.", "PLAY", () =>
+                {
+                    if (!WsoPacks.Hear((int)Value(pack) - 1, volume != null ? (float)Value(volume) : 1f)) Say("NO LINE TO PLAY");
+                }, enabled: () => (int)Value(pack) > 0),
+                volume,
+                Note("New voice packs go in the mod's folder, BepInEx/plugins/WSOYappinator, each in a folder of its own. They show here after a restart."));
         }
 
         // ---------- Graphics ----------

@@ -75,6 +75,13 @@ namespace NOWT.UI
             if (source.volume != want) source.volume = Mathf.MoveTowards(source.volume, want, loud * 6f * Time.unscaledDeltaTime);
         }
 
+        /// <summary>Cut the line off that is playing, if any.</summary>
+        internal static void Stop()
+        {
+            if (Talking && source) source.Stop();
+            until = 0f;
+        }
+
         /// <summary>The captions of the voice pack in use, read when the pack changes; null without any.</summary>
         private static CaptionFile Captions()
         {
