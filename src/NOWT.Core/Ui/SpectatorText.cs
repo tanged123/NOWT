@@ -34,13 +34,56 @@ namespace NOWT
         public static string Condition(float left, bool gone) =>
             gone ? "Destroyed" : $"{(int)Math.Floor(Math.Max(0f, Math.Min(1f, left)) * 100f + 0.001f)}%";
 
-        /// <summary>The missile warning; empty when there is none. distance: how far off the nearest one is, or null.</summary>
-        public static string Incoming(int missiles, string distance)
+        /// <summary>
+        /// The missile warning; empty when there is none. distance: how far off the nearest one is, or null.
+        /// from: where that one comes from, as <see cref="From"/> says it, or null.
+        /// </summary>
+        public static string Incoming(int missiles, string distance, string from = null)
         {
             if (missiles <= 0) return "";
             string s = missiles == 1 ? "1 MISSILE INCOMING" : $"{missiles} MISSILES INCOMING";
-            if (string.IsNullOrEmpty(distance)) return s;
-            return missiles == 1 ? $"{s}, {distance}" : $"{s}, NEAREST {distance}";
+            if (!string.IsNullOrEmpty(distance)) s += missiles == 1 ? $", {distance}" : $", NEAREST {distance}";
+            return string.IsNullOrEmpty(from) ? s : $"{s}, {from}";
+        }
+
+        /// <summary>Where something is, seen from a unit's own nose: bearing in degrees, clockwise, 0 dead ahead.</summary>
+        public static string From(float bearing)
+        {
+            string[] sides = { "FROM AHEAD", "FROM AHEAD RIGHT", "FROM THE RIGHT", "FROM BEHIND RIGHT", "FROM BEHIND", "FROM BEHIND LEFT", "FROM THE LEFT", "FROM AHEAD LEFT" };
+            return sides[(((int)Math.Round(bearing / 45f)) % 8 + 8) % 8];
+        }
+
+        /// <summary>
+        /// Seconds until a missile reaches its target at the speed it closes in now; empty while it isn't getting
+        /// nearer or is too far off for a guess to mean anything.
+        /// </summary>
+        public static string Impact(float distance, float closing)
+        {
+            if (!(closing > 1f) || !(distance >= 0f)) return "";
+            float seconds = distance / closing;
+            return seconds > 300f ? "" : seconds < 10f ? $"{seconds.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)} s" : $"{(int)Math.Round(seconds)} s";
+        }
+
+        /// <summary>An ace's line: "ACE, VERMILION TEAM, TIER 3, 2 OF 4 LEFT". Leaves out what isn't known.</summary>
+        public static string Ace(string squadron, int tier, int left, int total)
+        {
+            string s = "ACE";
+            if (!string.IsNullOrEmpty(squadron)) s += $", {squadron.ToUpperInvariant()}";
+            if (tier > 0) s += $", TIER {tier}";
+            if (total > 1) s += $", {left} OF {total} LEFT";
+            return s;
+        }
+
+        /// <summary>Splits "Fuel Exchange 60%" into the words and the share done (0 to 1); -1 without a percentage at the end.</summary>
+        public static string Work(string text, out float done)
+        {
+            done = -1f;
+            string s = (text ?? "").Trim();
+            if (!s.EndsWith("%", StringComparison.Ordinal)) return s;
+            int space = s.LastIndexOf(' ');
+            if (space <= 0 || !int.TryParse(s.Substring(space + 1, s.Length - space - 2), out int percent)) return s;
+            done = Math.Max(0, Math.Min(100, percent)) / 100f;
+            return s.Substring(0, space).TrimEnd(',', ':', ' ');
         }
 
         /// <summary>
@@ -52,21 +95,6 @@ namespace NOWT
             if (count <= 0) return -1;
             if (current < 0 || current >= count) return dir < 0 ? count - 1 : 0;
             return ((current + dir) % count + count) % count;
-        }
-
-        /// <summary>Left edges of cells that share a width by weight; a weight of 0 leaves the cell out (NaN).</summary>
-        public static float[] Columns(float width, params float[] weights)
-        {
-            float sum = 0f, x = 0f;
-            foreach (float w in weights) sum += Math.Max(0f, w);
-            var left = new float[weights.Length];
-            for (int i = 0; i < weights.Length; i++)
-            {
-                if (!(weights[i] > 0f)) { left[i] = float.NaN; continue; }
-                left[i] = x;
-                x += width * weights[i] / sum;
-            }
-            return left;
         }
     }
 }
