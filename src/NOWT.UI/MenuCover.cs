@@ -179,7 +179,8 @@ namespace NOWT.UI
                 if (info?.Instance != null) assemblies.Add(info.Instance.GetType().Assembly);
             foreach (Assembly a in assemblies)
             {
-                if (a.GetName().Name.StartsWith("NOWT") || !DrawsGui(a)) continue;
+                // an RTS mod is drawn or not as a whole (CommanderView): its command view needs every piece
+                if (a.GetName().Name.StartsWith("NOWT") || ModCompat.GroundControl.Owns(a) || !DrawsGui(a)) continue;
                 // NOWT draws these two mods' pieces around the big map itself, from what their OnGUI hands over
                 bool beside = a == ModCompat.Overwatch.Mod.Info?.Instance?.GetType().Assembly || a.GetName().Name == "NOAcesHigh";
                 foreach (MethodBase m in Pieces(a))

@@ -37,19 +37,6 @@ namespace NOWT.UI
         private const float FootY = H - 40f - BtnH;     // footer buttons
         private const float BodyH = FootY - 8f - BodyY; // steps 1 and 2
 
-        /// <summary>Right edge of the current step's left column (roster, hardpoints, or fuel and weight), in screen
-        /// pixels; 0 when hidden. Ground Control moves its CMD button just past it.</summary>
-        internal static float LeftColumnRight
-        {
-            get
-            {
-                if (!Visible || frame == null) return 0f;
-                float leftW = step == 0 ? S1LeftW : step == 1 ? HpW : S3LeftW;
-                frame.GetWorldCorners(corners); // overlay canvas: world units are screen pixels
-                float scale = (corners[2].x - corners[0].x) / W;
-                return corners[0].x + (Pad + leftW) * scale;
-            }
-        }
         private static readonly Vector3[] corners = new Vector3[4];
 
         private static GameObject root;
@@ -120,7 +107,7 @@ namespace NOWT.UI
 
         private static bool ShouldShow()
         {
-            if (!Wanted) return false;
+            if (!Wanted || ModCompat.GroundControl.CommanderActive) return false;
             if (menu == null || !menu.isActiveAndEnabled || GameplayUI.GameIsPaused) return false;
             return CameraStateManager.cameraMode == CameraMode.selection;
         }
@@ -134,6 +121,14 @@ namespace NOWT.UI
             RestoreGameMenu();
             HidePreview();
             if (root != null) root.SetActive(false);
+        }
+
+        internal static bool Owns(Canvas c) => root != null && c != null && c.gameObject == root;
+
+        /// <summary>Puts the screen away at once: an RTS mod's command view is about to open.</summary>
+        internal static void StepAside()
+        {
+            if (Visible) Hide();
         }
 
         private static void GoTo(int s)

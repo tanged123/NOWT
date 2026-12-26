@@ -41,16 +41,6 @@ namespace NOWT.UI
 
         public static bool Visible { get; private set; }
 
-        /// <summary>Right edge of the airbase list, in screen pixels; 0 when hidden (Ground Control's CMD button moves past it).</summary>
-        internal static float ListRight
-        {
-            get
-            {
-                if (!Visible || leftBox == null) return 0f;
-                leftBox.GetWorldCorners(corners);
-                return corners[2].x; // overlay canvas: world units are screen pixels
-            }
-        }
         private static readonly Vector3[] corners = new Vector3[4];
 
         /// <summary>True while the pointer is on one of the panels (or a press started there), so the map's mouse drag ignores it.</summary>
@@ -115,7 +105,7 @@ namespace NOWT.UI
         private static RectTransform headRight, ring, card;
         private static AirStartIcon airIcon; // on the game's map
         internal static MapIcon AirIcon => airIcon;
-        private static HangarScreen.SBtn goBtn;
+        private static HangarScreen.SBtn goBtn, commandBtn;
         private static readonly List<Row> rows = new List<Row>();
         private static readonly List<TabBtn> tabs = new List<TabBtn>();
         private static readonly RectTransform[] panels = new RectTransform[4];
@@ -140,7 +130,7 @@ namespace NOWT.UI
                 Visible = true;
 
                 Vector3 mouse = Input.mousePosition;
-                overPanel = Over(leftBox, mouse) || Over(detBox, mouse) || Over(tabBox, mouse) || Over(headRight, mouse) || Over(goBtn.rt, mouse);
+                overPanel = Over(leftBox, mouse) || Over(detBox, mouse) || Over(tabBox, mouse) || Over(headRight, mouse) || Over(goBtn.rt, mouse) || Over(commandBtn.rt, mouse);
                 if (Input.GetMouseButtonDown(0)) pressOnPanel = overPanel;
                 if (!Input.GetMouseButton(0)) pressOnPanel = false;
 
@@ -170,7 +160,7 @@ namespace NOWT.UI
         {
             map = null;
             if (!Plugin.Cfg.SpawnScreen.Value || !Plugin.Cfg.NewHud.Value) return false;
-            if (ModCompat.UiPlus.OwnsHud || !Plugin.AllowedHere()) return false;
+            if (ModCompat.UiPlus.OwnsHud || !Plugin.AllowedHere() || ModCompat.GroundControl.CommanderActive) return false;
             if (!DynamicMap.mapMaximized || GameplayUI.GameIsPaused) return false;
             if (GameManager.GetLocalAircraft(out Aircraft ac) && ac != null && !ac.disabled) return false;
             if (!GameManager.GetLocalHQ(out hq) || hq == null) return false;
@@ -189,6 +179,14 @@ namespace NOWT.UI
             HideAirStart();
             RestoreMap();
             HideGameBits(false);
+        }
+
+        internal static bool Owns(Canvas c) => root != null && c != null && c.gameObject == root;
+
+        /// <summary>Puts the screen away and the map back at once: an RTS mod's command view is about to open and takes the map.</summary>
+        internal static void StepAside()
+        {
+            if (Visible) Hide();
         }
 
         private static bool Over(RectTransform rt, Vector3 mouse) =>
@@ -565,6 +563,11 @@ namespace NOWT.UI
             goBtn = HangarScreen.MakeBtn(t, "Go", 0, FootY, FootH, "TO HANGAR ›", true, GoHangar, size: 15f, shape: HangarScreen.Shape.Next);
             float gw = goBtn.rt.sizeDelta.x;
             MenuKit.Move(goBtn.rt, R - gw, FootY, gw, FootH);
+            // the way into an RTS mod's command view, in the missions made for it
+            string shortcut = ModCompat.GroundControl.ToggleCommanderKey.ToString();
+            commandBtn = HangarScreen.MakeBtn(t, "Command", 0, FootY, FootH, shortcut.Length > 0 ? $"COMMAND  [{shortcut}]" : "COMMAND", false, ModCompat.GroundControl.ToggleCommander, size: 15f);
+            float cw = commandBtn.rt.sizeDelta.x;
+            MenuKit.Move(commandBtn.rt, R - gw - 20f - cw, FootY, cw, FootH);
             RectTransform hints = MenuKit.TL(t, "Hints", 0, FootY, 10, FootH);
             float hx = 0;
             foreach (var (key, what) in new[] { ("DRAG", "PAN"), ("WHEEL", "ZOOM"), ("ENTER", "HANGAR"), ("ESC", "MENU") })
@@ -1198,6 +1201,9 @@ namespace NOWT.UI
                 if (tabs[i].under.enabled != (i == tab)) tabs[i].under.enabled = i == tab;
             }
             HangarScreen.Paint(goBtn, CanGo);
+            bool command = ModCompat.GroundControl.CommandMission;
+            if (commandBtn.rt.gameObject.activeSelf != command) commandBtn.rt.gameObject.SetActive(command);
+            if (command) HangarScreen.Paint(commandBtn, true);
         }
     }
 }
