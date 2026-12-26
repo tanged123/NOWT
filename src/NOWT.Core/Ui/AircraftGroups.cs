@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace NOWT
 {
     /// <summary>The hangar roster's groups, in the order they show.</summary>
-    internal enum AircraftGroup { Fighters, Superplanes, Attack, Bombers, Drones, Helicopters, Support }
+    internal enum AircraftGroup { Fighters, Superplanes, Attack, Bombers, Drones, Superheavies, Helicopters, Support, Subs }
 
     /// <summary>What sorting an aircraft nobody has listed goes by, read from its definition and prefab.</summary>
     internal struct AircraftTraits
@@ -23,7 +23,7 @@ namespace NOWT
     /// </summary>
     internal static class AircraftGroups
     {
-        public const int Count = 7;
+        public const int Count = 9;
 
         /// <summary>A bomber rather than an attack aircraft from this mass up (kg).</summary>
         private const float BomberMass = 30000f;
@@ -36,12 +36,16 @@ namespace NOWT
             // the Ace Combat aircraft (Macmillan-Albastru-Electrice)
             (AircraftGroup.Superplanes, "ADA-01 ADF-01 ADF-11 ADFX-02 ASF-X CFA-44 EA-36 X-02 XFA-27 XFA-33"),
             // light attack and trainers too
-            (AircraftGroup.Attack, "CI-22 T/A-30 VT-7 A-19 A-55 OA-27 SB-3"),
-            (AircraftGroup.Bombers, "SFB-81 AB-4 PB-22 MRB-100 SB-150"),
-            (AircraftGroup.Drones, "Q-4 FQ-102 FQ-106"),
-            (AircraftGroup.Helicopters, "UH-90 SAH-24 SAH-46 RAH-72 AH-16"),
+            (AircraftGroup.Attack, "CI-22 T/A-30 VT-7 A-19 A-55 OA-27 SB-3 A-10"),
+            (AircraftGroup.Bombers, "SFB-81 AB-4 PB-22"),
+            (AircraftGroup.Drones, "Q-4 FQ-102 FQ-106 QS-46"),
+            // the giants, whether they carry bombs or cargo: Centurion, Praetor, C-31F, Courier, Bastion
+            (AircraftGroup.Superheavies, "MRB-100 SB-150 C-31 JFD-28 BG-280"),
+            (AircraftGroup.Helicopters, "UH-90 SAH-24 SAH-46 RAH-72 AH-16 AH-31"),
             // transports, gunships, radar, jamming and patrol aircraft, the laser 747
-            (AircraftGroup.Support, "VL-49 EW-1 EW-25 C-31 C-75 MC-260 E-9 P-5 YAL-1"));
+            (AircraftGroup.Support, "VL-49 EW-1 EW-25 C-75 MC-260 E-9 P-5 YAL-1"),
+            // the Submarine Pack's boats, which are flown like aircraft: Borei, Ohio, Akula, Columbia, Belgorod
+            (AircraftGroup.Subs, "B955 OHIO A941 C826 K329"));
 
         private static Dictionary<string, AircraftGroup> Table(params (AircraftGroup group, string designations)[] rows)
         {
@@ -98,13 +102,13 @@ namespace NOWT
             return false;
         }
 
-        /// <summary>The longest listed designation the aircraft's code or name has.</summary>
-        private static bool Find(IReadOnlyDictionary<string, AircraftGroup> list, string code, string name, out AircraftGroup group)
+        /// <summary>The entry with the longest designation that the aircraft's code or name has.</summary>
+        internal static bool Find<T>(IReadOnlyDictionary<string, T> list, string code, string name, out T found)
         {
-            group = default;
+            found = default;
             int best = 0;
-            foreach (KeyValuePair<string, AircraftGroup> e in list)
-                if (e.Key.Length > best && (Has(code, e.Key) || Has(name, e.Key))) { best = e.Key.Length; group = e.Value; }
+            foreach (KeyValuePair<string, T> e in list)
+                if (e.Key.Length > best && (Has(code, e.Key) || Has(name, e.Key))) { best = e.Key.Length; found = e.Value; }
             return best > 0;
         }
 

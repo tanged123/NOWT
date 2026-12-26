@@ -15,7 +15,7 @@ namespace NOWT.UI
         public ConfigEntry<JamFlicker> JammingMarkerFlicker;
         public ConfigEntry<bool> ImpactCamUnguided;
         public ConfigEntry<KeyCode> MinimapZoomKey, ObjectiveMarkersKey, HudDumpKey;
-        public ConfigEntry<string> AircraftGroups;
+        public ConfigEntry<string> AircraftGroups, AircraftFamilies;
         public ConfigEntry<bool> MainMenuWorld, ControlsScreen;
 
         public Settings(ConfigFile cfg)
@@ -48,7 +48,10 @@ namespace NOWT.UI
                 "Style C aircraft selection / loadout screen (hangar). Replaces the game's panels; every button still uses the game's own buy, sell, requisition, loadout and fly logic.");
             AircraftGroups = cfg.Bind(h, "Aircraft Groups", "",
                 "Hangar screen: moves aircraft to another group of the list, by designation, e.g. \"KR-44 = Attack, F-16M = Fighters\". " +
-                "Groups: Fighters, Superplanes, Attack, Bombers, Drones, Helicopters, Support. Empty: NOWT sorts them, modded ones too.");
+                "Groups: Fighters, Superplanes, Attack, Bombers, Drones, Superheavies, Helicopters, Support, Subs. Empty: NOWT sorts them, modded ones too.");
+            AircraftFamilies = cfg.Bind(h, "Aircraft Families", "",
+                "Hangar screen: variants of one aircraft share a tile. Those with the same letters and number (F-16M, F-16XL) do so by themselves. Add relatives with another " +
+                "designation, or give one a tile of its own, e.g. \"Su-35 = Su-33, F-16XL = none\".");
             HudMissileRadar = cfg.Bind(h, "Missile Radar", true,
                 "Small top-down radar warning scope at the top right, always on with the HUD: incoming missiles (direction, distance, seeker type, time to impact) and each radar sweeping you " +
                 "(a strobe on the rim toward it and its label, AIR type code / SAM / RDR / EW / SHP, on a ring by threat: outer = sweeping you, middle = has you targeted or locked, inner = guiding a missile at you). " +

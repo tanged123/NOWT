@@ -138,6 +138,20 @@ In `nowt.core.cfg` (or the NOWT settings page, "HUD Layout"):
 | Limit HUD Width | On ultrawide screens, keep the HUD in a centred area so the corner panels stay near the centre of view. |
 | Max HUD Aspect | Widest shape of that area: 1.78 = 16:9, 2.39 = 21:9, 3.56 = 32:9. |
 
+## Aircraft list (hangar)
+
+Aircraft are listed under groups, from Fighters to Support. Variants of one aircraft share a tile (×3 means three of
+them); pick it and the others stand in a strip beside the aircraft. Those with the same letters and number, like the
+F-16M and F-16XL, find each other whichever mod they come from. Buttons over the list filter it by group and, with
+Modpack Balance 1.9 or later, by tier and nation. In `nowt.ui.cfg`:
+
+| Setting | What it does |
+|---|---|
+| Aircraft Groups | Moves aircraft to another group: `KR-44 = Attack`. |
+| Aircraft Families | Adds a relative with another designation, or gives one a tile of its own: `Su-35 = Su-33, F-16XL = none`. |
+
+A variant that the FS-20 Vortex or KR-67 Ifrit mod's settings switch off isn't listed.
+
 ## Test range
 
 In the single-player mission **Modpack Test Range** (from the modpack), the pause menu has a **TEST RANGE** entry:
@@ -159,6 +173,7 @@ NOWT works alongside these mods. Each integration can be turned off under **3. M
 | Ace Combat Reloads | The weapons and countermeasure line shows each reserve ("12+24") and RLD while one reloads. |
 | NO Aces High | Its Aces menu is an entry on NOWT's main menu, with its own screen in NOWT's style: your record and medals, the squadrons installed, your rivals, and difficulty. In flight, its threat gauge and squadron health bars are one block of NOWT's HUD under the countermeasures (the minimap rises a little to make room), and its "squadron destroyed" card follows the HUD's style. The aces' radio lines show with the other radio captions in the top left corner, an enemy's callsign in an inverse tag. With a voice pack in `BepInEx\plugins\AcesVoices` (not included), its pilots and controllers speak recorded lines, each pilot in their own voice, generated squadrons too; its own voice settings apply. Turn off **Restyle NO Aces High** in `nowt.ui.cfg` to keep its own look at the spots set in its config; NOWT's panels then move clear of them. During its cinematic squadron intro, NOWT's HUD, crosshair and throttle readout stand down. |
 | Overwatch | Its radio panel is a block of NOWT's HUD in the top left corner, in chase view too, with its captions under it and the kill feed below those (turn on **Radio Speaking Prompts** in `nowt.ui.cfg` if you talk to it and want to see what to say): tuned channel and signal, the channels you monitor and, while someone talks, who. The callsign of the friendly aircraft you look at joins the game's own label, and its task and assist points use the game's marker style. **Radio Calls** in `nowt.ui.cfg` sets how much it says without being asked: Low (the default), Normal (as Overwatch has it) or Off; missile warnings and other urgent calls always play. Its tower doesn't repeat itself (it used to say "hold position" for as long as you sat on a catapult). Its "Radio services" status box stays hidden; a real problem, such as missing voice recordings, shows in the panel. Turn off **Restyle Overwatch** in `nowt.ui.cfg` to keep its own look. It doesn't call you Falcon 1-1: the callsign is cut from its recordings as they play and from their captions (turn on **Radio Says Your Callsign** to have it back). It stays quiet behind NOWT's 3D main menu, and F10 opens its radio menu instead of recording NOWT's flight telemetry. With NO Aces High too, Overwatch's calls wait while an ace's or their AWACS's recorded line plays (missile warnings don't), and the aces' AWACS calls go by Overwatch's name. It lowers its voice for WSO Yappinator's back-seater as well. Friendly units' chatter plays in the background, at **Radio Chatter Volume** in `nowt.ui.cfg` (0.45 of Overwatch's volume); the controller and the tower keep theirs. Use an Overwatch build made for your game version. |
+| Modpack Balance | The hangar shows each aircraft's tier and nation and filters by them (see above). |
 | WSO Yappinator | Its back-seater's lines show with the other radio captions when the voice pack's folder has a `captions.txt` (not included): one recording per line, its file name, a tab and the words. It keeps quiet while one of NO Aces High's recorded lines plays. |
 | KaceyTronic RWR | Its scope and billboard hide while NOWT's HUD is up, since the missile radar shows the same threats (see above); its warning sound packs keep playing. Turn off with **Hide KaceyTronic RWR Display** in `nowt.ui.cfg`. |
 
