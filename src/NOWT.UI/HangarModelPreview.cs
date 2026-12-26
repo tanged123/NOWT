@@ -10,9 +10,9 @@ using S = NOWT.UI.SortieKit;
 namespace NOWT.UI
 {
     /// <summary>
-    /// The hangar's flat display on step 2: the hovered or fitted weapon's model drawn unlit, its textures at full
-    /// brightness with no lighting or shading, turning slowly under faint scanlines; drag to turn it by hand. A weapon
-    /// without a model shows its icon. Only the models' meshes are copied (no game scripts run) onto a private layer
+    /// The hangar's flat display on step 2: the hovered or fitted weapon's model, turning slowly under faint scanlines;
+    /// drag to turn it by hand. It is drawn unlit, so the map's sun and night don't matter; its shading is worked out
+    /// here and stored in the points of our copy of each mesh. A weapon without a model shows its icon. Only the models' meshes are copied (no game scripts run) onto a private layer
     /// far below the map, filmed by our own camera into a render texture the size of the box.
     /// Any failure turns the display off for the session and logs why; the hangar keeps working.
     /// </summary>
@@ -35,12 +35,12 @@ namespace NOWT.UI
         private static Image previewIcon; // for a weapon without a model, such as a built-in gun
         private static float previewInset, previewDragAt = -10f;
         private static Shader previewShader;
+        private static Shader previewShadedShader; // unlit too, but multiplies by the colour stored in each point; null: no shading
         private static bool previewFailed, previewGlow;
         private static readonly Dictionary<Material, Material> previewMats = new Dictionary<Material, Material>();
+        private static readonly Dictionary<Material, Material> previewShadedMats = new Dictionary<Material, Material>();
+        private static readonly List<Mesh> previewMeshes = new List<Mesh>(); // our copies for the model on show
         private static readonly HashSet<Shader> previewLogged = new HashSet<Shader>();
-
-        private static readonly string[] AlbedoNames = { "_BaseMap", "_MainTex", "_BaseColorMap", "_Albedo", "_AlbedoMap", "_Diffuse", "_DiffuseMap", "_ColorMap", "_Texture" };
-        private static readonly string[] NotAlbedo = { "normal", "bump", "mask", "metal", "rough", "occl", "emiss", "detail", "spec", "height", "noise" };
 
         /// <summary>A display box: dark green-black, hairline edge, scanlines, a small label top left. Drag spins.</summary>
         private static void BuildDisplay(Transform p, int i, float x, float y, float w, float h)
@@ -177,6 +177,8 @@ namespace NOWT.UI
             if (previewShader == null) { previewShader = FindShader("Universal Render Pipeline/Lit"); previewGlow = previewShader != null; }
             Plugin.Log.LogInfo($"Hangar model preview: using {(previewShader != null ? previewShader.name : "nothing")}{(previewGlow ? " (texture as emission, no lighting)" : "")}.");
             if (previewShader == null) throw new InvalidOperationException("no usable shader in the build");
+            previewShadedShader = FindShader("Universal Render Pipeline/Particles/Unlit");
+            if (previewShadedShader == null) Plugin.Log.LogWarning("Hangar model preview: no shader for shading, models are drawn flat.");
 
             previewStage = new GameObject("NOWT.ModelPreview");
             UnityEngine.Object.DontDestroyOnLoad(previewStage);
@@ -214,6 +216,8 @@ namespace NOWT.UI
         {
             if (previewModel != null) UnityEngine.Object.Destroy(previewModel);
             previewModel = null;
+            foreach (Mesh old in previewMeshes) if (old != null) UnityEngine.Object.Destroy(old);
+            previewMeshes.Clear();
             if (prefab == null) return false;
 
             Transform root = prefab.transform;
@@ -249,7 +253,8 @@ namespace NOWT.UI
                 // bake the bones into a plain mesh, at the renderer's own scale (raw bind-pose meshes come out ~100x)
                 var baked = new Mesh { name = sr.sharedMesh.name + " (baked)" };
                 try { sr.BakeMesh(baked, true); }
-                catch (Exception e) { Plugin.Log.LogWarning($"Hangar model preview: could not bake {sr.name}: {e.Message}"); continue; }
+                catch (Exception e) { UnityEngine.Object.Destroy(baked); Plugin.Log.LogWarning($"Hangar model preview: could not bake {sr.name}: {e.Message}"); continue; }
+                previewMeshes.Add(baked);
                 GameObject part = AddPart(model.transform, root, sr.transform, baked, sr.sharedMaterials);
                 part.transform.localScale = new Vector3(1f / root.lossyScale.x, 1f / root.lossyScale.y, 1f / root.lossyScale.z);
                 skinned++;
@@ -306,10 +311,11 @@ namespace NOWT.UI
             go.transform.localRotation = Quaternion.Inverse(root.rotation) * src.rotation;
             Vector3 rs = root.lossyScale, s = src.lossyScale;
             go.transform.localScale = new Vector3(s.x / rs.x, s.y / rs.y, s.z / rs.z);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            Mesh shaded = Shaded(mesh, go.transform.localRotation, go.transform.localScale);
+            go.AddComponent<MeshFilter>().sharedMesh = shaded != null ? shaded : mesh;
             var r = go.AddComponent<MeshRenderer>();
             var flat = new Material[mats.Length];
-            for (int i = 0; i < mats.Length; i++) flat[i] = Flat(mats[i]);
+            for (int i = 0; i < mats.Length; i++) flat[i] = Flat(mats[i], shaded != null);
             r.sharedMaterials = flat;
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;
@@ -318,36 +324,109 @@ namespace NOWT.UI
             return go;
         }
 
-        /// <summary>Unlit copy of a material: its albedo texture at full brightness (or its colour if it has none).</summary>
-        private static Material Flat(Material src)
+        /// <summary>
+        /// A copy of the mesh with the light on each point stored as its colour. Null, and the part is drawn flat, if
+        /// the shader is missing or the mesh can't be read.
+        /// </summary>
+        private static Mesh Shaded(Mesh mesh, Quaternion turn, Vector3 scale)
+        {
+            if (previewShadedShader == null) return null;
+            Mesh copy = null;
+            try
+            {
+                copy = mesh.isReadable ? UnityEngine.Object.Instantiate(mesh) : CopyFromCard(mesh);
+                Vector3[] normals = copy.normals;
+                if (normals.Length != copy.vertexCount) { copy.RecalculateNormals(); normals = copy.normals; }
+                if (normals.Length != copy.vertexCount || normals.Length == 0) throw new InvalidOperationException("it has no normals");
+                var light = new Color[normals.Length];
+                for (int i = 0; i < light.Length; i++)
+                {
+                    Vector3 n = normals[i];
+                    n = turn * new Vector3(n.x / Safe(scale.x), n.y / Safe(scale.y), n.z / Safe(scale.z));
+                    float v = PreviewPaint.Light(n.x, n.y, n.z);
+                    light[i] = new Color(v, v, v, 1f);
+                }
+                copy.colors = light;
+                previewMeshes.Add(copy);
+                return copy;
+            }
+            catch (Exception e)
+            {
+                if (copy != null) UnityEngine.Object.Destroy(copy);
+                Plugin.Log.LogInfo($"Hangar model preview: {mesh.name} is drawn flat: {e.Message}");
+                return null;
+            }
+        }
+
+        private static float Safe(float scale) => Mathf.Abs(scale) < 1e-5f ? 1e-5f : scale;
+
+        /// <summary>Most of the game's own meshes are kept on the graphics card only; this fetches one back from there.</summary>
+        private static Mesh CopyFromCard(Mesh mesh)
+        {
+            var copy = new Mesh { name = mesh.name + " (preview)", indexFormat = mesh.indexFormat };
+            try
+            {
+                copy.SetVertexBufferParams(mesh.vertexCount, mesh.GetVertexAttributes());
+                for (int stream = 0; stream < mesh.vertexBufferCount; stream++)
+                    using (GraphicsBuffer points = mesh.GetVertexBuffer(stream))
+                    {
+                        var data = new byte[points.count * points.stride];
+                        points.GetData(data);
+                        copy.SetVertexBufferData(data, 0, 0, data.Length, stream);
+                    }
+                using (GraphicsBuffer corners = mesh.GetIndexBuffer())
+                {
+                    var data = new byte[corners.count * corners.stride];
+                    corners.GetData(data);
+                    copy.SetIndexBufferParams(corners.count, mesh.indexFormat);
+                    copy.SetIndexBufferData(data, 0, 0, data.Length);
+                }
+                copy.subMeshCount = mesh.subMeshCount;
+                for (int i = 0; i < mesh.subMeshCount; i++) copy.SetSubMesh(i, mesh.GetSubMesh(i));
+                // a card that hands nothing back gives zeros, not an error: every point in one spot
+                copy.RecalculateBounds();
+                if (copy.bounds.size.magnitude < 0.5f * mesh.bounds.size.magnitude) throw new InvalidOperationException("the graphics card did not hand it back");
+                copy.bounds = mesh.bounds;
+                return copy;
+            }
+            catch
+            {
+                UnityEngine.Object.Destroy(copy);
+                throw;
+            }
+        }
+
+        /// <summary>Unlit copy of a material: its paint, or its colour if it has none. Glass is drawn solid and dark.</summary>
+        private static Material Flat(Material src, bool shaded)
         {
             if (src == null) src = new Material(previewShader) { mainTexture = Texture2D.grayTexture };
-            if (previewMats.TryGetValue(src, out Material m)) return m;
+            Dictionary<Material, Material> made = shaded ? previewShadedMats : previewMats;
+            if (made.TryGetValue(src, out Material m)) return m;
 
+            string[] textures = src.GetTexturePropertyNames();
             if (src.shader != null && previewLogged.Add(src.shader))
-                Plugin.Log.LogInfo($"Hangar model preview: shader '{src.shader.name}' textures [{string.Join(", ", src.GetTexturePropertyNames())}]");
+                Plugin.Log.LogInfo($"Hangar model preview: shader '{src.shader.name}' textures [{string.Join(", ", textures)}]");
 
             Texture tex = null;
-            foreach (string n in AlbedoNames)
-                if (src.HasProperty(n) && (tex = src.GetTexture(n)) != null) break;
-            if (tex == null)
-                foreach (string n in src.GetTexturePropertyNames())
-                {
-                    string low = n.ToLowerInvariant();
-                    bool bad = false;
-                    foreach (string x in NotAlbedo) if (low.Contains(x)) { bad = true; break; }
-                    if (!bad && (tex = src.GetTexture(n)) != null) break;
-                }
+            foreach (string n in PreviewPaint.PaintTextures(textures))
+                if ((tex = src.GetTexture(n)) != null) break;
+            Color c = src.HasColor("_BaseColor") ? src.GetColor("_BaseColor") : src.HasColor("_Color") ? src.GetColor("_Color") : Color.gray;
+            bool glass = src.shader != null && src.shader.name.EndsWith("/glass", StringComparison.OrdinalIgnoreCase);
+            if (glass || (tex == null && src.renderQueue >= (int)RenderQueue.AlphaTest + 100))
+            {
+                c = new Color(PreviewPaint.Glass(c.r, c.a), PreviewPaint.Glass(c.g, c.a), PreviewPaint.Glass(c.b, c.a));
+                tex = null;
+            }
+            Color tint = tex != null && src.HasTexture("_BaseMap") ? c : Color.white; // the Lit shader's colour goes over its picture
             if (tex == null)
             {
-                Color c = src.HasProperty("_BaseColor") ? src.GetColor("_BaseColor") : src.HasProperty("_Color") ? src.GetColor("_Color") : Color.gray;
                 var px = new Texture2D(1, 1);
-                px.SetPixel(0, 0, c);
+                px.SetPixel(0, 0, new Color(c.r, c.g, c.b, 1f));
                 px.Apply();
                 tex = px;
             }
-            m = new Material(previewShader) { name = src.name + " (flat)" };
-            if (previewGlow)
+            m = new Material(shaded ? previewShadedShader : previewShader) { name = src.name + " (flat)" };
+            if (previewGlow && !shaded)
             {
                 // Lit shader made flat: black base (no light picked up), the texture drawn as emission at full strength
                 m.SetTexture("_BaseMap", tex);
@@ -366,9 +445,10 @@ namespace NOWT.UI
             else
             {
                 m.mainTexture = tex;
-                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.white);
+                float bright = shaded ? PreviewPaint.Exposure : 1f;
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(tint.r * bright, tint.g * bright, tint.b * bright, 1f));
             }
-            previewMats[src] = m;
+            made[src] = m;
             return m;
         }
     }
