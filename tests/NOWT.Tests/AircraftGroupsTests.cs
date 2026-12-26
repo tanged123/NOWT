@@ -25,6 +25,13 @@ namespace NOWT.Tests
         [InlineData("BT-01", "BT-01 Thunderbolt", "Helicopters")]
         [InlineData("Ka50III", "Ka50III", "Helicopters")] // no autopilot to tell it by
         [InlineData("QS-46", "QS-46 Vandal", "Drones")]
+        [InlineData("MiG-29SMT", "MiG-29SMT", "Fighters")]
+        [InlineData("Su-25", "Su-25 Frogfoot", "Attack")]
+        [InlineData("Su-34", "Su-34 Fullback", "Attack")]
+        [InlineData("B-52J", "B-52J Stratofortress", "Bombers")]
+        [InlineData("MS-17", "MS-17 Poacher", "Drones")]
+        [InlineData("VL-85", "VL-85 Goliath", "Helicopters")]
+        [InlineData("P220", "P220 Primrose", "Support")]
         [InlineData("OHIO", "SSBN-726  /  OHIO MK II", "Subs")]
         [InlineData("K329", "PROJECT 09852  /  BELGOROD", "Subs")]
         [InlineData("MRB-100", "MRB-100 Centurion", "Superheavies")]
