@@ -13,7 +13,8 @@ namespace NOWT.UI
     /// Main menu with a 3D world behind it (experimental). When the game's main menu scene is up, this starts
     /// an offline single-player host on a built-in mission (Carrier Duel), the same way the game's
     /// single-player menu does, but nobody joins a side: the game's mission UI is hidden, every NOWT module sees
-    /// NowtCore.MenuWorld and stays off, and the camera circles a carrier. A placeholder menu is drawn over it.
+    /// NowtCore.MenuWorld and stays off. MenuBattle stages sea battles there and MenuCamera films them; should that fail,
+    /// the camera circles a ship. The menu (MainMenuScreen) is drawn over it.
     ///
     /// Picking an entry stops the host (the game then loads its own main menu scene, as after any mission) and,
     /// once that scene is up, runs the game's own MainMenu action for it (missions, multiplayer, encyclopedia ...).
@@ -135,6 +136,8 @@ namespace NOWT.UI
                         carrier = null;
                         lastCarrierSearch = -999;
                         orbit = 30f;
+                        uiListed = false;
+                        MenuBattle.Begin();
                         Plugin.Log.LogInfo($"Main menu world: loaded in {Time.unscaledTime - startedAt:0.0}s");
                         try { MusicManager.i?.PlayMenuMusic(); } catch { /* not important */ }
                         return;
@@ -147,13 +150,15 @@ namespace NOWT.UI
                     return;
 
                 case Phase.InWorld:
-                    if (inMainMenu) { phase = Phase.Idle; return; } // host stopped some other way
+                    if (inMainMenu) { phase = Phase.Idle; MenuBattle.Forget(); return; } // host stopped some other way
                     HideGameUi();
+                    ListOtherUi();
+                    MenuBattle.Tick();
                     DriveCamera();
                     return;
 
                 case Phase.Leaving:
-                    if (inMainMenu && !NetworkActive()) { phase = Phase.Idle; NowtCore.MenuWorld = false; }
+                    if (inMainMenu && !NetworkActive()) { phase = Phase.Idle; NowtCore.MenuWorld = false; MenuBattle.Forget(); }
                     return;
             }
         }
@@ -188,6 +193,12 @@ namespace NOWT.UI
             {
                 Fallback();
                 return;
+            }
+            try { MenuBattle.Prepare(mission); }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError($"Main menu battle can't be set up, showing the mission as it is: {e}");
+                if (!FindMission(name, out mission)) { Fallback(); return; } // a fresh copy, that one is half cleared
             }
             Plugin.Log.LogInfo($"Main menu world: starting '{name}' on {mission.MapKey}");
             NowtCore.MenuWorld = true;
@@ -226,7 +237,7 @@ namespace NOWT.UI
         /// <summary>Leave the world for one of the game's menus (MainMenuScreen's entries).</summary>
         internal static void Go(Dest dest) => Leave(dest);
 
-        /// <summary>The built-in mission the menu runs behind it, always this one.</summary>
+        /// <summary>The built-in mission whose map the menu's battles are on.</summary>
         private const string BackgroundMission = "Carrier Duel";
 
         private static void Leave(Dest dest)
@@ -338,17 +349,37 @@ namespace NOWT.UI
                 if (ui.enabled) ui.enabled = false; // its Update opens the pause menu on Esc
                 if (ui.menuCanvas != null && ui.menuCanvas.enabled) ui.menuCanvas.enabled = false;
                 if (ui.gameplayCanvas != null && ui.gameplayCanvas.enabled) ui.gameplayCanvas.enabled = false;
+                if (ui.chatCanvas != null && ui.chatCanvas.enabled) ui.chatCanvas.enabled = false; // the kill feed and messages
             }
             FlightHud.EnableCanvas(enable: false);
             if (DynamicMap.mapMaximized) SceneSingleton<DynamicMap>.i?.Minimize();
             if (!Cursor.visible) CursorManager.SetFlag(CursorFlags.GameMenu, value: true);
         }
 
-        /// <summary>Slow circle around a carrier, placed after the game's camera each frame.</summary>
+        private static bool uiListed;
+
+        /// <summary>Once per visit, the canvases on screen that aren't NOWT's: the log then names anything else that shows.</summary>
+        private static void ListOtherUi()
+        {
+            if (uiListed || Time.unscaledTime - inWorldSince < 15f) return;
+            uiListed = true;
+            var names = UnityEngine.Object.FindObjectsOfType<Canvas>()
+                .Where(c => c.isRootCanvas && c.enabled && c.renderMode != RenderMode.WorldSpace && !c.name.StartsWith("NOWT", StringComparison.Ordinal)
+                            && c.GetComponentsInChildren<UnityEngine.UI.Graphic>().Any(g => g.enabled && g.color.a > 0f))
+                .Select(c => c.name).ToList();
+            Plugin.Log.LogInfo($"Main menu world: other UI that may show: {(names.Count > 0 ? string.Join(", ", names) : "none")}");
+        }
+
+        /// <summary>Places the view after the game's camera each frame: the battle's camera, or without a battle a slow circle around a ship.</summary>
         private static void DriveCamera()
         {
             var cam = SceneSingleton<CameraStateManager>.i;
             if (cam == null) return;
+            if (MenuBattle.Running)
+            {
+                if (!MenuBattle.Ready) return; // under the curtain
+                if (MenuCamera.Drive(cam, MenuBattle.Current)) { if (cameraSince < 0f) cameraSince = Time.unscaledTime; return; }
+            }
 
             if (carrier == null || carrier.disabled)
             {

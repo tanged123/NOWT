@@ -158,6 +158,13 @@ Modpack Balance 1.9 or later, by tier and nation. In `nowt.ui.cfg`:
 
 A variant that the FS-20 Vortex or KR-67 Ifrit mod's settings switch off isn't listed.
 
+## Main menu battle
+
+With **3D World Background** on (`nowt.ui.cfg`, the default), a sea battle runs behind the main menu: two lines of ships
+and their fighters, picked from what you have installed, with the camera cutting between them. Each visit brings another
+battle and time of day, and a menu left open moves on to a new one when a side has lost or after eight minutes. Nothing
+nuclear is used. Press H to hide the menu and watch. `LogOutput.log` says who fights ("Main menu battle" lines).
+
 ## Test range
 
 In the single-player mission **Modpack Test Range** (from the modpack), the pause menu has a **TEST RANGE** entry:
