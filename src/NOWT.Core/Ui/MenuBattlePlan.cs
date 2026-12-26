@@ -55,6 +55,21 @@ namespace NOWT
         /// <summary>The fleets sail this long (s) before anyone shoots: time for the carrier and its first jets.</summary>
         public const float Calm = 25f;
 
+        /// <summary>A jet that has left a deck is watched for this long (s); one still flying then has made it.</summary>
+        public const float ClimbOut = 20f;
+
+        /// <summary>A jet lost from below this height (m) while climbing out fell into the sea. Decks are about 20 m up.</summary>
+        private const float DeckHeight = 30f;
+
+        /// <summary>
+        /// Whether a jet that left a deck <paramref name="since"/> seconds ago has gone into the sea instead of climbing:
+        /// it touches the water, or is no longer up and was last seen near it.
+        /// </summary>
+        public static bool FellIn(bool up, float overSea, float since)
+        {
+            return since <= ClimbOut && overSea < (up ? 2f : DeckHeight);
+        }
+
         /// <summary>A line's ships lie this far apart along it (m); ships start to avoid each other below 500 m.</summary>
         public const float Spacing = 800f;
 

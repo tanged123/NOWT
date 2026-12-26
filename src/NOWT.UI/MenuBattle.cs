@@ -48,6 +48,9 @@ namespace NOWT.UI
         /// <summary>A jet still on deck after this long (s) is stuck: it goes, and its type isn't launched again.</summary>
         private const float StuckAfter = 120f;
 
+        /// <summary>Fuel in the jets launched from a deck, as a share of full: enough for this fight, and a heavy jet drops into the sea past the bow.</summary>
+        private const float DeckFuel = 0.35f;
+
         /// <summary>The sides exist about half a second after the world is there; longer than this (s) and something is wrong.</summary>
         private const float LongestWait = 8f;
 
@@ -92,8 +95,10 @@ namespace NOWT.UI
         internal sealed class Launch
         {
             public Aircraft plane;
+            public AircraftDefinition type;
             public Ship from;
             public float at, offAt = -1f, height; // height: over the ship's origin, on deck
+            public float overSea; // when last seen flying (m)
             public bool Off => offAt >= 0f;
         }
 
@@ -125,7 +130,7 @@ namespace NOWT.UI
         private static readonly RangePicker picker = new RangePicker(new System.Random()); // kept, so a menu visit doesn't repeat the last
         private static readonly Queue<Unit> toClear = new Queue<Unit>();
         private static readonly List<Launch> launches = new List<Launch>();
-        private static readonly HashSet<string> grounded = new HashSet<string>(); // types that got stuck on a deck
+        private static readonly HashSet<string> grounded = new HashSet<string>(); // types that got stuck on a deck or fell into the sea
         private static readonly HashSet<Unit> rationed = new HashSet<Unit>();
         private static readonly Dictionary<Unit, float> heat = new Dictionary<Unit, float>();
         private static readonly List<Berth> berths = new List<Berth>();
@@ -592,7 +597,7 @@ namespace NOWT.UI
             try
             {
                 Loadout load = TestRange.LoadoutFor(d, s.hq, out float fuel, out _, noBigBursts: true);
-                if (!deck.TrySpawnAircraft(null, d, new LiveryKey(d.aircraftParameters.GetRandomLiveryForFaction(s.hq.faction)), load, null, fuel).Allowed) return;
+                if (!deck.TrySpawnAircraft(null, d, new LiveryKey(d.aircraftParameters.GetRandomLiveryForFaction(s.hq.faction)), load, null, Mathf.Min(fuel, DeckFuel)).Allowed) return;
                 s.launched++;
                 s.nextLaunch = now + LaunchEvery;
             }
@@ -603,7 +608,7 @@ namespace NOWT.UI
             }
         }
 
-        /// <summary>Finds the jets that have come up on the decks, notes when they are off, and removes stuck ones.</summary>
+        /// <summary>Finds the jets that have come up on the decks, notes when they are off, and drops the types that get stuck or fall into the sea.</summary>
         private static void WatchDecks(float now)
         {
             foreach (Aircraft a in UnitRegistry.allAircraft)
@@ -613,19 +618,26 @@ namespace NOWT.UI
                 {
                     if (!s.ships.Contains(from) || s.planes.Contains(a)) continue;
                     s.planes.Add(a);
-                    launches.Add(new Launch { plane = a, from = from, at = now, height = a.transform.position.y - from.transform.position.y });
+                    launches.Add(new Launch { plane = a, type = a.definition, from = from, at = now, height = a.transform.position.y - from.transform.position.y });
                 }
             }
             for (int i = launches.Count - 1; i >= 0; i--)
             {
                 Launch l = launches[i];
-                if (l.Off || l.from == null || !Up(l.plane)) { launches.RemoveAt(i); continue; }
+                if (l.Off)
+                {
+                    if (!FollowOut(l, now)) launches.RemoveAt(i);
+                    continue;
+                }
+                if (l.from == null || !Up(l.plane)) { launches.RemoveAt(i); continue; }
                 Vector3 off = l.plane.transform.position - l.from.transform.position;
                 float up = off.y - l.height;
                 off.y = 0f;
-                if (up > 12f || off.magnitude > l.from.maxRadius * 1.3f)
+                // some hangar lifts climb more than that, so it also has to be clear of the deck
+                if (up > 12f && l.plane.radarAlt > 5f || off.magnitude > l.from.maxRadius * 1.3f)
                 {
                     l.offAt = now;
+                    l.overSea = l.plane.transform.position.y - Datum.LocalSeaY;
                     Plugin.Log.LogInfo($"Main menu battle: {l.plane.definition.unitName} took off from the {l.from.definition.unitName} after {now - l.at:0} s");
                 }
                 else if (now - l.at > StuckAfter)
@@ -636,6 +648,19 @@ namespace NOWT.UI
                     launches.RemoveAt(i);
                 }
             }
+        }
+
+        /// <summary>Watches a jet that has left the deck until it is safely away. False when there is nothing more to watch.</summary>
+        private static bool FollowOut(Launch l, float now)
+        {
+            bool up = Up(l.plane);
+            if (up) l.overSea = l.plane.transform.position.y - Datum.LocalSeaY;
+            float since = now - l.offAt;
+            if (!MenuBattlePlan.FellIn(up, l.overSea, since)) return up && since < MenuBattlePlan.ClimbOut;
+            AircraftDefinition d = l.type;
+            Plugin.Log.LogWarning($"Main menu battle: {d.unitName} went into the sea {since:0} s after leaving the deck, at {1f / Mathf.Max(Time.smoothDeltaTime, 0.001f):0} fps, no more of those");
+            grounded.Add(d.jsonKey);
+            return false;
         }
 
         /// <summary>The jet that has been on a deck longest, null with none.</summary>
