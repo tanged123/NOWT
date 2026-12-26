@@ -796,7 +796,7 @@ namespace NOWT.UI
                 TMP_Dropdown dd = m == null ? SlotDropdown(selSlot) : null;
                 if (dd != null && dd.value >= 0) { option = dd.value; m = MountAt(selSlot, option); }
             }
-            previewHover = m != null && m.info != null ? m : null;
+            previewHover = m; // some have no weapon data: ECM pods, power modules, tail hooks
             bool show = previewHover != null;
             if (displays[1].gameObject.activeSelf != show) { displays[1].gameObject.SetActive(show); displayNeon[1].gameObject.SetActive(show); }
             if (!show)
@@ -812,18 +812,18 @@ namespace NOWT.UI
         private static void FillStrip(WeaponMount m, int option)
         {
             WeaponInfo info = m.info;
-            string name = !string.IsNullOrEmpty(info.weaponName) ? info.weaponName : m.mountName;
+            string name = info != null && !string.IsNullOrEmpty(info.weaponName) ? info.weaponName : m.mountName ?? m.name;
             Ui.SetText(displayLabels[1], $"{name.ToUpperInvariant()}  <color=#6FA8DC>{GroupOf(m) ?? "OTHER"}</color>");
 
             // the same sources as the game's own weapon card (AircraftSelectionMenu): the missile prefab when there
-            // is one, else the WeaponInfo; cargo, troops and sonobuoys have no figures
+            // is one, else the WeaponInfo; cargo, troops, sonobuoys and pods without weapon data have no figures
             string[] v = { "-", "-", "-", "-", "-", "-" };
             try
             {
                 IList mounts = F<IList>(slots[selSlot].sel, "dropdownOptions");
                 string price = Price(mounts, option, Hardpoints(selSlot));
                 if (price.Length > 0) v[3] = price;
-                if (!(info.cargo || info.troops || m.Cargo || m.Troops) && GroupOf(m) != NavalStores.Sonobuoy)
+                if (info != null && !(info.cargo || info.troops || m.Cargo || m.Troops) && GroupOf(m) != NavalStores.Sonobuoy)
                 {
                     Missile missile = info.weaponPrefab != null ? info.weaponPrefab.GetComponent<Missile>() : null;
                     if (info.targetRequirements.maxRange > 0f) v[0] = UnitConverter.DistanceReading(info.targetRequirements.maxRange);
