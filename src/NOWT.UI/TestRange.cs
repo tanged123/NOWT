@@ -18,7 +18,7 @@ namespace NOWT.UI
     internal static class TestRange
     {
         private const string EnemyFaction = "Primeva";
-        private const float TickEvery = 0.25f, AmmoEvery = 5f;
+        private const float TickEvery = 0.25f, AmmoEvery = 0.5f; // s; ammunition often, or a returning gun gets a shot off
 
         /// <summary>No more opponents than this at once: each new type also loads its textures and weapons.</summary>
         private const int MostBandits = 8;
@@ -228,11 +228,12 @@ namespace NOWT.UI
                 try
                 {
                     Loadout load = LoadoutFor(d, null, out _, out bool airToAir);
+                    AircraftGroup group = AircraftSorting.GroupOf(d);
                     list.Add(new Opponent
                     {
                         def = d,
-                        plane = new RangePlane { key = d.jsonKey, group = AircraftSorting.GroupOf(d), modded = RangePicker.IsModded(d.jsonKey), airToAir = airToAir },
-                        aiFlies = AiFlies(d),
+                        plane = new RangePlane { key = d.jsonKey, group = group, modded = RangePicker.IsModded(d.jsonKey), airToAir = airToAir },
+                        aiFlies = group == AircraftGroup.Subs ? SubHunt.Ready : AiFlies(d),
                         armed = Weapons(load).Any(),
                     });
                 }
@@ -335,6 +336,7 @@ namespace NOWT.UI
             const float Spacing = 600f;
             string why = WhyNotNow();
             if (why != null) return why;
+            if (flight.Count > 0 && flight[0].plane.group == AircraftGroup.Subs) return Hunt(flight, skill); // a fight is all boats or none
             if (bandits.Count(Up) + flight.Count > MostBandits) return "Too many opponents already. End the fights first.";
             GameManager.GetLocalAircraft(out Aircraft me);
             FactionHQ hq = FactionRegistry.HqFromName(EnemyFaction);
@@ -365,6 +367,33 @@ namespace NOWT.UI
             if (up == 0) return "The game refused to launch them.";
             hq.RpcUpdateTrackingInfo(me.persistentID); // they know where you are
             Plugin.Log.LogInfo($"Test range: dogfight, {string.Join(", ", flight.GroupBy(o => o.def).Select(g => $"{g.Count()} x {g.Key.unitName}"))}, skill {skill}.");
+            return null;
+        }
+
+        /// <summary>
+        /// Submarines, in deep water ahead of you. They dive at once, so your side is told where they went down.
+        /// </summary>
+        private static string Hunt(List<Opponent> boats, float skill)
+        {
+            const float Ahead = 8000f, Spacing = 2500f, TooClose = 900f;
+            if (bandits.Count(Up) + boats.Count > MostBandits) return "Too many opponents already. End the fights first.";
+            GameManager.GetLocalAircraft(out Aircraft me);
+            FactionHQ hq = FactionRegistry.HqFromName(EnemyFaction);
+            Vector3 ahead = Vector3.ProjectOnPlane(me.transform.forward, Vector3.up).normalized;
+            Vector3 side = Vector3.Cross(Vector3.up, ahead);
+            var taken = new List<Vector3>();
+            for (int i = 0; i < boats.Count; i++)
+            {
+                Vector3 near = me.transform.position + ahead * Ahead + side * RangePlan.SideOffset(i, boats.Count, Spacing);
+                if (!SubHunt.FindWater(near, out Vector3 at, out float yaw) || taken.Any(t => Vector3.Distance(t, at) < TooClose)) continue;
+                Aircraft b = SubHunt.Launch(boats[i].def, hq, at, yaw, $"Range submarine {++banditCount}", skill);
+                if (b == null) continue;
+                taken.Add(at);
+                bandits.Add(b);
+                if (me.NetworkHQ != null) me.NetworkHQ.RpcUpdateTrackingInfo(b.persistentID);
+            }
+            if (taken.Count == 0) return "No deep water ahead. Head out to sea.";
+            Plugin.Log.LogInfo($"Test range: hunting {taken.Count} x {boats[0].def.unitName}, skill {skill}.");
             return null;
         }
 

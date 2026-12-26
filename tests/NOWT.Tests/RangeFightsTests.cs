@@ -17,6 +17,7 @@ namespace NOWT.Tests
             P("vanilla", AircraftGroup.Fighters, modded: false), P("bare", AircraftGroup.Fighters, air: false),
             P("s1", AircraftGroup.Superplanes), P("s2", AircraftGroup.Superplanes),
             P("b1", AircraftGroup.Bombers, air: false), P("c1", AircraftGroup.Support, air: false), P("h1", AircraftGroup.Helicopters),
+            P("boat", AircraftGroup.Subs),
         };
 
         private static RangePicker Picker(int seed = 1) => new RangePicker(new Random(seed));
@@ -107,6 +108,16 @@ namespace NOWT.Tests
             Assert.Equal(4, f.Count);
             Assert.Contains(f[0].key, new[] { "b1", "c1" });
             Assert.All(f.Skip(1), e => Assert.True(e.Fighter));
+        }
+
+        [Fact]
+        public void Submarines_ComeOnlyWhenAskedFor()
+        {
+            RangePicker p = Picker();
+            Assert.All(p.Fight(RangeFight.Submarine, 2, Planes), f => Assert.Equal("boat", f.key));
+            foreach (RangeFight kind in Enum.GetValues(typeof(RangeFight)))
+                for (int i = 0; i < 50 && kind != RangeFight.Submarine; i++)
+                    Assert.DoesNotContain(p.Fight(kind, 3, Planes), f => f.group == AircraftGroup.Subs);
         }
 
         [Fact]

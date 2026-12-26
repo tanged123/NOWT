@@ -130,12 +130,13 @@ namespace NOWT.UI
             (RangeFight.Boss, "Superplane boss", "WITH ESCORTS"),
             (RangeFight.Intercept, "Bomber or support plane", "WITH ESCORTS"),
             (RangeFight.Anything, "Anything that flies", "ONE TYPE"),
+            (RangeFight.Submarine, "Submarine", "IN THE SEA AHEAD"),
         };
 
         private static List<Row> FightRows()
         {
             var rows = new List<Row> { new Row { name = "RANDOM" } };
-            foreach (var (fight, name, tag) in RandomFights)
+            foreach (var (fight, name, tag) in RandomFights.Where(f => f.fight != RangeFight.Submarine || opponents.Any(o => o.aiFlies && o.plane.group == AircraftGroup.Subs)))
                 rows.Add(new Row { name = name, tag = tag, start = () => TestRange.Dogfight(fight, opponents, count, Skills[skill].skill) });
             foreach (var group in opponents.GroupBy(o => o.plane.group))
             {
@@ -144,7 +145,7 @@ namespace NOWT.UI
                     rows.Add(new Row
                     {
                         name = o.def.unitName,
-                        tag = !o.aiFlies ? "AI CAN'T FLY IT" : !o.armed ? "UNARMED" : !o.plane.airToAir ? "NO AIR-TO-AIR" : "",
+                        tag = !o.aiFlies ? "AI CAN'T FLY IT" : o.plane.group == AircraftGroup.Subs ? "IN THE SEA" : !o.armed ? "UNARMED" : !o.plane.airToAir ? "NO AIR-TO-AIR" : "",
                         usable = o.aiFlies,
                         start = () => TestRange.Dogfight(o, count, Skills[skill].skill),
                     });
