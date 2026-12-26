@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.Serialization;
 using BepInEx;
 using HarmonyLib;
 using UnityEngine;
@@ -39,6 +40,9 @@ namespace NOWT.UI
         private static readonly Dictionary<VoicePack.Line, object> ready = new Dictionary<VoicePack.Line, object>();
         private static readonly List<object> encounters = new List<object>();
         private static readonly RecentPicks<object> picks = new RecentPicks<object>();
+
+        // not a squadron: the entries of the controllers' lines belong to it for a whole mission
+        private static object controllers;
 
         /// <summary>There is a pack, and the mod's side of it is as expected. Looks once.</summary>
         internal static bool Available
@@ -90,6 +94,11 @@ namespace NOWT.UI
             callsign = Field(member, "Callsign");
             pilotName = Field(member, "PilotName");
             lead = Field(member, "Lead");
+            if (entryEncounter != null)
+            {
+                controllers = FormatterServices.GetUninitializedObject(encounter);
+                squadronName.SetValue(controllers, "Central Command"); // for the mod's "ready for ..." log line
+            }
             var enabled = (BepInEx.Configuration.ConfigEntry<bool>)Need(plugin.GetField("VoiceEnabled", AccessTools.all)?.GetValue(null)
                 ?? plugin.GetProperty("VoiceEnabled", AccessTools.all)?.GetValue(null), "VoiceEnabled");
             wanted = () => enabled.Value;
@@ -97,6 +106,22 @@ namespace NOWT.UI
             MethodInfo getter = plugin.GetProperty("Instance", AccessTools.all)?.GetGetMethod(true);
             if (instance == null && getter == null) throw new MissingMemberException("Plugin.Instance");
             host = () => (MonoBehaviour)(getter != null ? getter.Invoke(null, null) : instance.GetValue(null));
+        }
+
+        /// <summary>
+        /// A mission starts and the mod dropped all its recordings: have the controllers' loaded now. The controller
+        /// announces a squadron the moment it launches, and with the squadron's own recordings, which take over ten
+        /// seconds the first time, that line's would always come too late.
+        /// </summary>
+        internal static void Reset()
+        {
+            ready.Clear();
+            encounters.Clear();
+            if (controllers == null || !wanted() || !ModCompat.AcesHigh.Installed) return;
+            MonoBehaviour plugin = host();
+            if (!plugin || !plugin.isActiveAndEnabled) return; // the game is closing
+            Add(pack.Lines.Where(l => l.Speaker == VoicePack.Controller), controllers);
+            plugin.StartCoroutine((IEnumerator)load.Invoke(null, new[] { controllers }));
         }
 
         /// <summary>
@@ -127,9 +152,15 @@ namespace NOWT.UI
             if (encounter == null || now == null || encounters.Contains(encounter) || !wanted() || !ModCompat.AcesHigh.Installed) return;
             encounters.Add(encounter);
             string squadron = squadronName.GetValue(encounter) as string;
-            int before = ready.Count;
             IEnumerable<string> pilots = ((IEnumerable)members.GetValue(encounter)).Cast<object>().Select(p => pilotName.GetValue(p) as string);
-            foreach (VoicePack.Line line in pack.Needed(squadron, pilots))
+            if (Add(pack.Needed(squadron, pilots), encounter)) host().StartCoroutine((IEnumerator)load.Invoke(null, new[] { now }));
+        }
+
+        /// <summary>Gives the mod entries to load for the lines that have none yet, in this order; false if all have.</summary>
+        private static bool Add(IEnumerable<VoicePack.Line> lines, object encounter)
+        {
+            int before = ready.Count;
+            foreach (VoicePack.Line line in lines)
             {
                 if (ready.ContainsKey(line)) continue;
                 object track = Activator.CreateInstance(trackType), entry = Activator.CreateInstance(entryType);
@@ -140,7 +171,7 @@ namespace NOWT.UI
                 entries.Add(entry);
                 ready[line] = entry;
             }
-            if (ready.Count > before) host().StartCoroutine((IEnumerator)load.Invoke(null, new[] { now }));
+            return ready.Count > before;
         }
 
         /// <summary>
@@ -185,6 +216,20 @@ namespace NOWT.UI
                 return;
             }
         }
+    }
+
+    /// <summary>A mission starts: <see cref="AcesVoices"/> has the controllers' recordings loaded before any squadron comes.</summary>
+    [HarmonyPatch]
+    internal static class AcesVoicesReset
+    {
+        private static MethodBase target;
+
+        private static bool Prepare() =>
+            AcesVoices.Available && (target ??= AccessTools.Method("NOAcesHigh.VoiceLines:Reset")) != null;
+
+        private static MethodBase TargetMethod() => target;
+
+        private static void Postfix() => AcesVoices.Reset();
     }
 
     /// <summary>A new squadron comes for the player: <see cref="AcesVoices"/> adds its recordings.</summary>

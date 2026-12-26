@@ -106,7 +106,8 @@ namespace NOWT
 
         /// <summary>
         /// The recordings a squadron with these pilots can use at all: its own and the controllers', and for a generated
-        /// one the pool's voices that its pilots' names allow. The rest needn't be loaded.
+        /// one the pool's voices that its pilots' names allow. The rest needn't be loaded. In the order to load them: the
+        /// controllers' first, because a controller announces the squadron, then as the index has them.
         /// </summary>
         public List<Line> Needed(string squadron, IEnumerable<string> pilotNames)
         {
@@ -114,7 +115,7 @@ namespace NOWT
             var kinds = own ? new HashSet<char>() : new HashSet<char>(Cast(new List<string>(pilotNames), 0).Select(v => v[0]));
             return Lines.FindAll(l => l.Squadron == Shared
                 ? l.Speaker == Controller || kinds.Contains(l.Speaker[0])
-                : own && Same(l.Squadron, squadron));
+                : own && Same(l.Squadron, squadron)).OrderBy(l => l.Speaker == Controller ? 0 : 1).ToList();
         }
 
         private static bool Is(string pattern, string callsign)
