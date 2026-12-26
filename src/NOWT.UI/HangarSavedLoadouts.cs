@@ -366,7 +366,6 @@ namespace NOWT.UI
                         if (want[i] >= 0 && s != null) s.value = Mathf.Clamp(want[i], s.minValue, s.maxValue);
                     }
                 }
-                RetakePreview(0.6f);
                 Status(missing == 0 ? $"Loaded {d.name}" : $"Loaded {d.name} · {missing} not available here", missing > 0);
             }
             catch (Exception e)
