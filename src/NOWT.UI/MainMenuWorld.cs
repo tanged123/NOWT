@@ -214,6 +214,7 @@ namespace NOWT.UI
                 if (!FindMission(name, out mission)) { Fallback(); return; } // a fresh copy, that one is half cleared
             }
             Plugin.Log.LogInfo($"Main menu world: starting '{name}' on {mission.MapKey}");
+            MenuQuiet.Install();
             NowtCore.MenuWorld = true;
             loadingDest = Dest.None;
             phase = Phase.Starting;
