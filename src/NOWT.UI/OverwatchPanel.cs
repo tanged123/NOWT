@@ -31,10 +31,11 @@ namespace NOWT.UI
 
     /// <summary>
     /// Overwatch's radio as a block of NOWT's HUD, in style B, in the top left corner and in chase view too:
-    /// • the channel you are tuned to and its signal; on the right TX, RX or STBY (inverse while anyone transmits);
+    /// • the channel you are tuned to and its signal; on the right TX or RX while anyone transmits;
+    /// • the four channels: yours underlined, receiving inverse, the ones you don't hear faded;
     /// • who is talking, and on the right the bearing of a radar warning, or the channel they are on;
-    /// • the four channels with what you hear of each (SEL, MON, RX, PRI, OFF): yours underlined, receiving inverse;
     /// • the relay or tower you are talking through, or what is wrong with the radio (no microphone, say);
+    /// The last two fold away while nobody talks, unless there is a warning, tower guidance or a problem to show.
     /// • under it what Overwatch last wants from you, and the counter-battery search, when there is any.
     /// <see cref="OverwatchNotices"/> brings the parts Overwatch would draw as boxes of its own.
     /// The readings and their wording are Overwatch's own (RadioHudCompactView). Follows its "ShowDisplay" setting.
@@ -43,7 +44,8 @@ namespace NOWT.UI
     {
         private const float X = LeftColumn.X, Y = LeftColumn.Top, W = LeftColumn.W;
         private const float Size = 14, LineH = 20, Small = 12, SmallH = 18, Gap = 10;
-        private const float ChipY = 44, ChipH = 18, LinkY = 66;
+        private const float ChipY = 22, ChipH = 18, SpeechY = 44, LinkY = 66;
+        private const float Linger = 8f; // seconds the block stays open after a call, so its caption doesn't jump
         private const float Every = 0.1f; // seconds between readings
 
         private static bool looked, ok, broken;
@@ -124,14 +126,14 @@ namespace NOWT.UI
         private static bool shown;
 
         /// <summary>Board y under the last line showing (0 while the block is hidden), for what stacks under it.</summary>
-        internal static float Bottom => Showing ? Y + LinkY + lines * SmallH : 0f;
-        private static int lines = 1; // of the small ones from the relay down
+        internal static float Bottom => Showing ? Y + height : 0f;
+        private static float height = SpeechY;
 
         private readonly TextMeshProUGUI title, speech, context, link, task_, search;
         private readonly HudB.Tag badge;
         private readonly HudB.Tag[] chips = new HudB.Tag[4];
         private readonly Image underline;
-        private float next;
+        private float next, openUntil;
 
         public OverwatchPanel(Transform parent)
         {
@@ -139,8 +141,8 @@ namespace NOWT.UI
             title = Line("Title", Size, 0, TextAlignmentOptions.MidlineLeft);
             badge = new HudB.Tag(root, "Badge", Size, TextAlignmentOptions.Midline);
             HudB.At(badge.Rect, 0, 0, 10, LineH);
-            speech = Line("Speech", Size, LineH + 1, TextAlignmentOptions.MidlineLeft);
-            context = Line("Context", Small, LineH + 1, TextAlignmentOptions.MidlineRight);
+            speech = Line("Speech", Size, SpeechY, TextAlignmentOptions.MidlineLeft);
+            context = Line("Context", Small, SpeechY, TextAlignmentOptions.MidlineRight);
             for (int i = 0; i < chips.Length; i++)
             {
                 chips[i] = new HudB.Tag(root, "Chip" + i, Small, TextAlignmentOptions.Midline);
@@ -195,12 +197,11 @@ namespace NOWT.UI
 
             Ui.SetText(title, vTitle.GetValue(view) + (reception ? "  " + signal.Invoke(null, new[] { net }) : ""));
             bool busy = badgeText != "STBY";
-            float bw = badge.Set(badgeText, busy, !busy);
+            float bw = badge.Set(busy ? badgeText : "", busy, !busy);
             HudB.At(badge.Rect, W - bw, 0, bw, LineH);
             title.rectTransform.sizeDelta = new Vector2(W - bw - Gap, LineH);
 
-            Ui.SetText(speech, vSpeech.GetValue(view) as string ?? "");
-            speech.alpha = busy ? 1f : HudB.InkDim.a;
+            Ui.SetText(speech, busy ? vSpeech.GetValue(view) as string ?? "" : "");
             Ui.SetText(context, warning ?? OverwatchNotices.Voice ?? vContext.GetValue(view) as string ?? "");
             context.alpha = warning != null || OverwatchNotices.Voice != null ? 1f : HudB.InkDim.a;
             float cw = context.text.Length > 0 ? context.GetPreferredValues(context.text).x + Gap : 0f;
@@ -211,19 +212,39 @@ namespace NOWT.UI
             {
                 if (i == chips.Length) break;
                 bool sel = (bool)chSelected.GetValue(c);
-                float w = chips[i].Set(chText.GetValue(c) as string ?? "", (bool)chReceiving.GetValue(c), !(bool)chEnabled.GetValue(c), 4f);
+                float w = chips[i].Set(RadioText.Channel(chText.GetValue(c) as string), (bool)chReceiving.GetValue(c), !(bool)chEnabled.GetValue(c), 4f);
                 if (sel) HudB.At(underline.rectTransform, i * W / chips.Length, ChipY + ChipH, w, 1.5f);
                 i++;
             }
 
             bool tower = Convert.ToInt32(net) == towerNet && (bool)towerThere.GetValue(null);
             string problem = OverwatchNotices.Problem;
-            link.alpha = problem != null ? 1f : HudB.InkDim.a;
-            Ui.SetText(link, problem ?? (tower ? towerGuidance.GetValue(null) as string ?? towerName.GetValue(null) as string ?? ""
+            string guidance = tower ? towerGuidance.GetValue(null) as string : null;
+            Ui.SetText(link, problem ?? guidance ?? (tower ? towerName.GetValue(null) as string ?? ""
                 : reception ? connection.Invoke(null, new[] { net }) as string ?? "" : ""));
+            link.alpha = problem != null ? 1f : HudB.InkDim.a;
             Ui.SetText(task_, task.GetValue(null) as string ?? "");
             Ui.SetText(search, OverwatchNotices.CounterBattery ?? "");
-            lines = search.text.Length > 0 ? 3 : task_.text.Length > 0 ? 2 : 1;
+
+            if (busy || OverwatchNotices.Voice != null) openUntil = Time.unscaledTime + Linger;
+            bool open = Time.unscaledTime < openUntil;
+            bool talk = open || warning != null, relay = open || problem != null || !string.IsNullOrEmpty(guidance);
+            speech.enabled = open;
+            context.enabled = talk;
+            link.enabled = relay;
+            float y = SpeechY;
+            if (talk) y += LinkY - SpeechY;
+            y = Stack(link, relay, y);
+            y = Stack(task_, task_.text.Length > 0, y);
+            height = Stack(search, search.text.Length > 0, y);
+        }
+
+        /// <summary>Puts a small line at y if it shows; returns where the next one goes.</summary>
+        private static float Stack(TextMeshProUGUI line, bool shows, float y)
+        {
+            if (!shows) return y;
+            HudB.At(line.rectTransform, 0, y, W, LineH);
+            return y + SmallH;
         }
     }
 }
