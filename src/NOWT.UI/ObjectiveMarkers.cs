@@ -160,7 +160,8 @@ namespace NOWT.UI
 
         /// <summary>
         /// The game's own marker labels: one that would run through the text in the top left corner (radio, captions,
-        /// kill feed) or the damage diagram and speed under it goes to the right of them. The arrow or dot stays on its point. The game places its labels anew
+        /// kill feed) or the damage diagram and speed under it goes to the right of them, and one that runs off the
+        /// screen's edge comes back onto it. The arrow or dot stays on its point. The game places its labels anew
         /// before this each frame, so nothing has to be put back.
         /// </summary>
         internal static void KeepGameLabelsClear()
@@ -176,11 +177,18 @@ namespace NOWT.UI
                 Bounds b = label.textBounds;
                 if (b.size.x <= 0f || b.size.x > 10000f) continue; // nothing drawn yet
                 Vector3 min = label.transform.TransformPoint(b.min), max = label.transform.TransformPoint(b.max);
-                float shift = ShiftClear((min.x - corner.x) / scale, (max.x - corner.x) / scale,
-                    (corner.y - max.y) / scale, (corner.y - min.y) / scale);
-                if (shift > 0f) label.transform.position += new Vector3(shift * scale, 0f, 0f);
+                float left = (min.x - corner.x) / scale, right = (max.x - corner.x) / scale;
+                // a long name at the edge of the screen comes back whole first, then moves clear of what is there
+                float shift = MarkerText.ShiftOnScreen(left, right, WidthOf(scale), EdgeMargin);
+                shift += ShiftClear(left + shift, right + shift, (corner.y - max.y) / scale, (corner.y - min.y) / scale);
+                if (shift != 0f) label.transform.position += new Vector3(shift * scale, 0f, 0f);
             }
         }
+
+        private const float EdgeMargin = 12f;
+
+        /// <summary>The screen's width in board pixels.</summary>
+        private static float WidthOf(float scale) => Screen.width / scale;
 
         public void HideAll()
         {
