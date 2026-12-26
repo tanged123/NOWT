@@ -15,7 +15,8 @@ namespace NOWT.UI
     /// left from the right edge). 15px, 28px apart:
     /// • each countermeasure station "FLR 60", "ECM 4" (the active one inverse, empty ones faded; both
     ///   inverse while they fire together). The one that answers the missile coming at you turns amber: pulsing
-    ///   while it isn't selected, steady once it is ("Countermeasure Advice");
+    ///   while it isn't selected, steady once it is ("Countermeasure Advice"). The FR-80's towed decoy reads
+    ///   "TOW OUT" while it is on its line (HuntsmanCompat);
     /// • GEAR DN / GEAR MOV / GEAR UP (UP hides 3 s after the gear locks up). Inverse when the gear is down
     ///   above the game's gear speed limit, and "GEAR UP" inverse when low, slow and sinking with the gear up
     ///   (the game's own lower-gear rule; held 4 s);
@@ -64,8 +65,10 @@ namespace NOWT.UI
                     bool tracked = AceCombatReloadsCompat.Countermeasure(ac, name, out int reserve, out float progress);
                     string count = AmmoText.Format(ammo, tracked, reserve) + (tracked && progress >= 0f ? " RLD" : "");
                     Kind kind = CmReflect.KindOf(station);
-                    Add(ShortCm(name) + " " + count, s == cm.activeIndex || together && kind != Kind.None,
-                        ammo <= 0 && !(tracked && reserve > 0), advised: ammo > 0 && (kind & advice) != 0);
+                    // FR-80's towed decoy: TOW OUT while it is on its line.
+                    string label = HuntsmanCompat.Tow(CmReflect.First(station), out string tow, out bool towed) ? tow : ShortCm(name);
+                    Add(label + " " + count, s == cm.activeIndex || together && kind != Kind.None,
+                        ammo <= 0 && !towed && !(tracked && reserve > 0), advised: ammo > 0 && (kind & advice) != 0);
                 }
 
             Gear(ac);
@@ -186,7 +189,7 @@ namespace NOWT.UI
         /// <summary>CountermeasureManager keeps its stations in a private list of a private class.</summary>
         private static class CmReflect
         {
-            private static FieldInfo listField, nameField, ammoField, threatsField;
+            private static FieldInfo listField, nameField, ammoField, threatsField, countermeasuresField;
             private static bool ready, broken;
 
             private static bool Init(object station)
@@ -199,6 +202,7 @@ namespace NOWT.UI
                     nameField = AccessTools.Field(t, "displayName");
                     ammoField = AccessTools.Field(t, "ammo");
                     threatsField = AccessTools.Field(t, "threatTypes"); // missing: no advice, the rest still shows
+                    countermeasuresField = AccessTools.Field(t, "countermeasures"); // missing: no TOW OUT
                     ready = nameField != null && ammoField != null;
                     if (!ready) Broken("station fields not found");
                 }
@@ -227,6 +231,8 @@ namespace NOWT.UI
 
             public static string Name(object s) => (nameField.GetValue(s) as string ?? "").ToUpperInvariant();
             public static Kind KindOf(object s) => CountermeasureAdvice.Of(threatsField?.GetValue(s) as List<string>);
+            public static Countermeasure First(object s) =>
+                countermeasuresField?.GetValue(s) is List<Countermeasure> l && l.Count > 0 ? l[0] : null;
             public static int Ammo(object s) => Convert.ToInt32(ammoField.GetValue(s));
         }
     }
