@@ -179,7 +179,7 @@ namespace NOWT.UI
         /// </summary>
         private void UpdateHover(Aircraft ac)
         {
-            if (hoverFor != ac)
+            if (hoverFor != ac || Array.Exists(hover, h => h == null))
             {
                 ShowHover();
                 hoverFor = ac;
@@ -205,8 +205,9 @@ namespace NOWT.UI
         public void HideAll()
         {
             Hide();
+            // hover is kept for the same aircraft: looking for it again took 17 ms each time the HUD came back,
+            // such as after the big map or the pause menu.
             ShowHover();
-            hoverFor = null;
         }
 
         public void Hide()
@@ -217,7 +218,7 @@ namespace NOWT.UI
                 if (g != null) g.alpha = 1f;
             hiddenGame.Clear();
             // hoverFor is kept: Hide runs every frame in a jet, and forgetting it re-ran UpdateHover's
-            // whole-scene FindObjectsOfType each frame (5-28 ms). HideAll forgets it with the HUD.
+            // whole-scene FindObjectsOfType each frame (5-28 ms).
         }
 
         // --- centre ---
