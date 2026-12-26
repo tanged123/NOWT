@@ -29,19 +29,22 @@ namespace NOWT.Tests
         public void AFixedPickIgnoresRank() => Assert.Equal(PilotSkill.Ace, PilotSkills.Level(PilotSkill.Ace, 0, 7));
 
         [Theory]
-        [InlineData((int)PilotSkill.Rookie, "Rookie · 5.6 G")]
-        [InlineData((int)PilotSkill.Experienced, "Experienced · 7 G")]
-        [InlineData((int)PilotSkill.Veteran, "Veteran · 8.4 G")]
-        [InlineData((int)PilotSkill.Ace, "Ace · 9.8 G")]
-        [InlineData((int)PilotSkill.ByRank, "Grows with rank")]
-        public void TextNamesTheLevelAndItsSteadyG(int pick, string text) => Assert.Equal(text, PilotSkills.Text((PilotSkill)pick));
+        [InlineData((int)PilotSkill.Experienced, "Can hold 7 G without blacking out (vanilla)")]
+        [InlineData((int)PilotSkill.Ace, "Can hold 10.5 G without blacking out (vanilla 7)")]
+        [InlineData((int)PilotSkill.ByRank, "Rookie at first, ace near the top rank")]
+        public void TheNoteSaysWhatTheNumberMeans(int pick, string text) => Assert.Equal(text, PilotSkills.Note((PilotSkill)pick));
+
+        [Fact]
+        public void ShortNamesTheLevelAndItsG() => Assert.Equal("Veteran, holds 8.5 G", PilotSkills.Short(PilotSkill.Veteran));
 
         [Theory]
-        [InlineData((int)PilotSkill.Rookie, 9f, 5f)]
+        [InlineData((int)PilotSkill.Rookie, 9f, 4.7f)]
         [InlineData((int)PilotSkill.Experienced, 9f, 10f)]
-        [InlineData((int)PilotSkill.Veteran, 9f, 40f)]
+        [InlineData((int)PilotSkill.Veteran, 9f, 48.6f)]
         [InlineData((int)PilotSkill.Ace, 9f, float.PositiveInfinity)]
-        [InlineData((int)PilotSkill.Ace, 12f, 12.7f)]
+        [InlineData((int)PilotSkill.Ace, 10.4f, float.PositiveInfinity)] // the full pull of most superplanes
+        [InlineData((int)PilotSkill.Experienced, 13f, 3.5f)]
+        [InlineData((int)PilotSkill.Ace, 13f, 12f)] // a hard pull, not for ever
         public void TimeToBlackout(int level, float g, float seconds)
         {
             float time = BlackoutAfter(g / PilotSkills.Tolerance((PilotSkill)level));

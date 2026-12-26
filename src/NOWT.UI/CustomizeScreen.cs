@@ -81,7 +81,7 @@ namespace NOWT.UI
         // ---------- build ----------
 
         private const float X0 = 80, Top = 112, Bot = 952, Gap = 20, Pad = 22;
-        private const float HeadH = 56, GroupH = 36, SliderH = 54, SwitchH = 44;
+        private const float HeadH = 56, GroupH = 36, SliderH = 54, SwitchH = 44, NoteH = 24;
         private static float ColW => (MenuKit.Right - X0 - 3 * Gap) / 4f;
         private static float InW => ColW - 2 * Pad;
 
@@ -90,7 +90,7 @@ namespace NOWT.UI
             public MissionOption option;
             public RectTransform rt, track;
             public Hit hit, onHit, offHit;
-            public TextMeshProUGUI label, value, onText, offText;
+            public TextMeshProUGUI label, value, note, onText, offText;
             public Image fill, thumb;
             public Neon on, off;
         }
@@ -197,7 +197,7 @@ namespace NOWT.UI
             foreach (MissionOption o in group)
             {
                 rows.Add(o.Toggle ? Switch(column, y, o) : Slider(column, y, o));
-                y += o.Toggle ? SwitchH : SliderH;
+                y += o.Toggle ? SwitchH : o.Note != null ? SliderH + NoteH : SliderH;
             }
             return y;
         }
@@ -213,6 +213,13 @@ namespace NOWT.UI
             MenuKit.Box(r.rt, "Track", 0, 38, InW, 3, S.Edge);
             r.fill = MenuKit.Box(r.rt, "Fill", 0, 37, 0, 5, S.Gold);
             r.thumb = MenuKit.Box(r.rt, "Thumb", 0, 32, 14, 14, S.Gold);
+            if (o.Note != null)
+            {
+                r.note = SS.L(r.rt, "Note", 16, S.Dim, 0, SliderH - 6, InW, NoteH);
+                r.note.enableAutoSizing = true;
+                r.note.fontSizeMin = 12f;
+                r.note.fontSizeMax = 16f;
+            }
             r.hit = MenuKit.Hit(hit, null);
             r.hit.drag = e => Drag(r, e);
             r.hit.rightClick = _ => o.Reset();
@@ -354,6 +361,7 @@ namespace NOWT.UI
                 r.thumb.color = r == hovered ? Neon.GoldCore : S.Gold;
                 Ui.SetText(r.value, M.Sides(sides.Select(i => o.Text(o.Get(i))).ToArray()));
                 r.value.color = changed ? S.Gold : S.White;
+                if (r.note != null) Ui.SetText(r.note, o.Note(o.Get(sides[0])));
             }
 
             foreach (SideChip c in chips)

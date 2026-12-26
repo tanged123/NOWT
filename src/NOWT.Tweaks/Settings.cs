@@ -70,7 +70,7 @@ namespace NOWT.Tweaks
                 "Off: the game's own curve in the cockpit. When you black out is Pilot Skill's business, not this setting's.");
 
             PilotSkill = cfg.Bind(p, "Pilot Skill", PilotSkills.Default,
-                "How much G your pilot takes before blacking out. Experienced is the game's own pilot, who holds 7 G for ever; Rookie holds 5.6, Veteran 8.4, Ace 9.8. " +
+                "How much G your pilot takes before blacking out. Experienced is the game's own pilot, who can hold 7 G for ever; Rookie holds 5.5, Veteran 8.5, Ace 10.5. " +
                 "ByRank: starts at Rookie and grows to Ace as you rank up in a mission. Also on the Customize Mission page. In a multiplayer game someone else hosts, the game's own pilot flies.");
 
             const string i = "4. Camera Inertia";

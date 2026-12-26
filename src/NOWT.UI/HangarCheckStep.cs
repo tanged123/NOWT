@@ -179,7 +179,7 @@ namespace NOWT.UI
             if (cm != null) items.Add(("Countermeasures", cm));
             var lv = F<TMP_Dropdown>(loadout, "liveryDropdown");
             if (lv != null && lv.options.Count > 0) items.Add(("Livery", lv.options[Mathf.Clamp(lv.value, 0, lv.options.Count - 1)].text));
-            if (Bridge.PilotLevel != null && HasLivingPilot()) items.Add(("Pilot", PilotSkills.Text(Bridge.PilotLevel(player))));
+            if (Bridge.PilotLevel != null && HasLivingPilot()) items.Add(("Pilot", PilotSkills.Short(Bridge.PilotLevel(player))));
 
             const float colGap = 48f, rowH = 56f;
             float colW = (S3RightW - 2 * CheckPad - colGap) / 2f;

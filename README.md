@@ -103,12 +103,14 @@ G effects show in every view, not just the cockpit, and build up gradually: the 
 
 Pilot skill (**3. Pilot > Pilot Skill** in `nowt.tweaks.cfg`, or **Your pilot** on the Customize Mission page) sets how much G your pilot takes:
 
-| Level | Holds for ever | Blacks out at a steady 9 G after |
-|---|---|---|
-| Rookie | 5.6 G | 5 s |
-| Experienced (default, the game's own pilot) | 7 G | 10 s |
-| Veteran | 8.4 G | 40 s |
-| Ace | 9.8 G | never |
+| Level | Can hold without blacking out | Blacks out at a steady 9 G after | At 13 G after |
+|---|---|---|---|
+| Rookie | 5.5 G | 5 s | 2 s |
+| Experienced (default, vanilla) | 7 G | 10 s | 4 s |
+| Veteran | 8.5 G | 49 s | 6 s |
+| Ace | 10.5 G | never | 12 s |
+
+The ADFX-02 Morgan, XFA-27 Scarface and CFA-44 Nosferatu slow the loss down by themselves: in those a pilot lasts about twice as long.
 
 **Grows with rank** starts at rookie and reaches ace near the top rank as you rank up in a mission. The pick stays for every mission until you change it, and the hangar's check step shows the level you fly at. Only your own pilot has a G limit: AI pilots never black out in this game. In a multiplayer game someone else hosts, the game's own pilot flies.
 

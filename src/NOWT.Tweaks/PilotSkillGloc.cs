@@ -39,7 +39,7 @@ namespace NOWT.Tweaks
                 if (level != logged)
                 {
                     logged = level;
-                    Plugin.Log.LogInfo($"Pilot skill: {PilotSkills.Text(level)} (picked {Plugin.Cfg.PilotSkill.Value})");
+                    Plugin.Log.LogInfo($"Pilot skill: {PilotSkills.Short(level)} (picked {Plugin.Cfg.PilotSkill.Value})");
                 }
                 gForce /= PilotSkills.Tolerance(level);
             }
