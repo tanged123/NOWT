@@ -53,8 +53,9 @@ namespace NOWT.UI
                     case Phase.Leaving:
                         return true;
                     case Phase.InWorld: // until the camera is on the carrier and has settled
+                        if (MenuBattle.Running && !MenuBattle.Ready) return true; // still an empty sea; the battle gives up by itself
                         float t = Time.unscaledTime;
-                        return t - inWorldSince < (MenuBattle.Running ? 10f : 4f) && (cameraSince < 0f || t - cameraSince < 0.6f);
+                        return (MenuBattle.Running || t - inWorldSince < 4f) && (cameraSince < 0f || t - cameraSince < 0.6f);
                     default:
                         if (MissionsScreen.HandingOff) return true; // a mission picked on the NOWT screen is being started in the game's
                         if (SceneManager.GetActiveScene().path != GameScenes.MainMenu) return false;

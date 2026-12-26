@@ -51,9 +51,6 @@ namespace NOWT.UI
         /// <summary>Fuel in the jets launched from a deck, as a share of full: enough for this fight, and a heavy jet drops into the sea past the bow.</summary>
         private const float DeckFuel = 0.35f;
 
-        /// <summary>The sides exist about half a second after the world is there; longer than this (s) and something is wrong.</summary>
-        private const float LongestWait = 8f;
-
         /// <summary>Missiles left in a ship's launchers, as a share of a full load: a salvo now and then, not two hundred at once.</summary>
         private const float FewMissiles = 0.1f;
 
@@ -137,6 +134,7 @@ namespace NOWT.UI
         private static readonly List<Berth> berths = new List<Berth>();
         private static Battle current, next;
         private static List<TestRange.Opponent> fighters;
+        private static readonly MenuPatience patience = new MenuPatience();
         private static float started, nextTick, nextTrack, nextAmmo, lastReport, nextReport;
         private static int battles, names, frames, viewSince;
 
@@ -163,8 +161,8 @@ namespace NOWT.UI
         /// <summary>No battle this time.</summary>
         internal static void Skip() => Running = false;
 
-        /// <summary>The first battle's ships are all there, each at its place.</summary>
-        internal static bool Ready => current != null && current.Assembled && berths.Count == 0;
+        /// <summary>The first battle's ships are all there, each at its place. Stays true while a later battle's ships are placed.</summary>
+        internal static bool Ready => current != null && current.Assembled && (current.shownAt >= 0f || berths.Count == 0);
 
         internal static bool Up(Unit u) => u != null && !u.disabled;
 
@@ -232,6 +230,7 @@ namespace NOWT.UI
         {
             Forget();
             started = Time.unscaledTime;
+            patience.Start();
             nextTick = nextTrack = nextAmmo = 0f;
             lastReport = Time.unscaledTime;
             nextReport = lastReport + FirstReport;
@@ -254,14 +253,16 @@ namespace NOWT.UI
 
         public static void Tick()
         {
-            if (!Running || NetworkSceneSingleton<Spawner>.i == null) return;
+            if (!Running) return;
+            if (!Ready && patience.RanOut(Time.unscaledDeltaTime, MapThere()))
+            {
+                Fail(current != null ? "its ships didn't all get to their places" : MapThere() ? "the mission didn't start" : "the map didn't load");
+                return;
+            }
+            if (NetworkSceneSingleton<Spawner>.i == null) return;
             try
             {
-                if (current == null && !SidesThere())
-                {
-                    if (Time.unscaledTime - started > LongestWait) Fail("the mission didn't start");
-                    return;
-                }
+                if (current == null && !SidesThere()) return;
                 float now = Time.timeSinceLevelLoad;
                 if (current == null)
                 {
@@ -286,6 +287,13 @@ namespace NOWT.UI
                 Run(now);
             }
             catch (Exception e) { Fail(e.ToString()); }
+        }
+
+        /// <summary>The game has loaded the map. Its world shows up seconds before that, still empty.</summary>
+        private static bool MapThere()
+        {
+            LevelInfo level = NetworkSceneSingleton<LevelInfo>.i;
+            return level != null && level.LoadedMapSettings != null;
         }
 
         /// <summary>The mission is under way and both sides are known. The world shows a few frames before that.</summary>
