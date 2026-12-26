@@ -27,7 +27,7 @@ namespace NOWT.UI
     {
         // ---------- game fields ----------
 
-        private static readonly AccessTools.FieldRef<DynamicMap, Dictionary<Airbase, AirbaseMapIcon>> AirbaseIconsRef =
+        internal static readonly AccessTools.FieldRef<DynamicMap, Dictionary<Airbase, AirbaseMapIcon>> AirbaseIconsRef =
             AccessTools.FieldRefAccess<DynamicMap, Dictionary<Airbase, AirbaseMapIcon>>("airbaseIconLookup");
         private static readonly AccessTools.FieldRef<DynamicMap, Vector2> PositionOffsetRef =
             AccessTools.FieldRefAccess<DynamicMap, Vector2>("positionOffset");
@@ -113,9 +113,8 @@ namespace NOWT.UI
         private static readonly TextMeshProUGUI[] detVals = new TextMeshProUGUI[6];
         private static readonly TextMeshProUGUI[] cardVals = new TextMeshProUGUI[6];
         private static RectTransform headRight, ring, card;
-        private static Image airTag;
-        private static TextMeshProUGUI airTagText;
-        private static Hit airTagHit;
+        private static AirStartIcon airIcon; // on the game's map
+        internal static MapIcon AirIcon => airIcon;
         private static HangarScreen.SBtn goBtn;
         private static readonly List<Row> rows = new List<Row>();
         private static readonly List<TabBtn> tabs = new List<TabBtn>();
@@ -141,8 +140,7 @@ namespace NOWT.UI
                 Visible = true;
 
                 Vector3 mouse = Input.mousePosition;
-                overPanel = Over(leftBox, mouse) || Over(detBox, mouse) || Over(tabBox, mouse) || Over(headRight, mouse) || Over(goBtn.rt, mouse)
-                    || Over(airTag.rectTransform, mouse);
+                overPanel = Over(leftBox, mouse) || Over(detBox, mouse) || Over(tabBox, mouse) || Over(headRight, mouse) || Over(goBtn.rt, mouse);
                 if (Input.GetMouseButtonDown(0)) pressOnPanel = overPanel;
                 if (!Input.GetMouseButton(0)) pressOnPanel = false;
 
@@ -188,6 +186,7 @@ namespace NOWT.UI
             sliding = false;
             overPanel = pressOnPanel = false;
             if (root != null) root.SetActive(false);
+            HideAirStart();
             RestoreMap();
             HideGameBits(false);
         }
@@ -373,7 +372,11 @@ namespace NOWT.UI
             // picking: exactly what clicking the base's map icon does (sets the game's home airbase)
             if (a.AnyHangarsAvailable() && AirbaseIconsRef(map).TryGetValue(a, out AirbaseMapIcon icon) && icon != null)
                 icon.ClickIcon(MapIcon.ClickSource.Mouse);
-            if (b.air) AirStart.Pick(); // after the icon's click, which picks the base itself
+            if (b.air) // after the icon's click, which picks the base itself
+            {
+                AirStart.Pick();
+                map.DeselectAllIcons();
+            }
             nextRefresh = 0f;
         }
 
@@ -513,14 +516,6 @@ namespace NOWT.UI
                 SS.W(card, "K", 10, S.Dim, 14, 10 + i * 26, 110, 26, TextAlignmentOptions.MidlineLeft, 0.12f).text = CountShort[i];
                 cardVals[i] = SS.L(card, "V", 19, S.White, 190 - 14 - 60, 10 + i * 26, 60, 26, TextAlignmentOptions.MidlineRight);
             }
-            // the test range's air start: a tag to click, where the bases have the game's icons
-            airTag = MenuKit.Box(mapOverlay, "AirStart", 0, 0, 104, 26, new Color(10 / 255f, 12 / 255f, 14 / 255f, 0.92f));
-            airTag.rectTransform.anchorMin = airTag.rectTransform.anchorMax = airTag.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            airTagText = SS.W(airTag.transform, "Text", 11, Neon.Green, 0, 0, 104, 26, TextAlignmentOptions.Center, 0.1f);
-            airTagText.text = "AIR START";
-            airTagHit = MenuKit.Hit(airTag, () => { if (bases.Count > 0 && bases[0].air) Click(bases[0]); });
-            airTag.gameObject.SetActive(false);
-
             mapGrid = SS.W(mapBox, "Grid", 12, S.Dim, MapS - 16 - 200, MapS - 14 - 28, 200, 28, TextAlignmentOptions.MidlineRight, 0.18f);
         }
 
@@ -1110,34 +1105,21 @@ namespace NOWT.UI
             for (int i = 0; i < sizeSegs.Count; i++) PaintSeg(sizeSegs[i], i == size);
         }
 
-        // ---------- the test range's air start on the map ----------
-
-        /// <summary>Its place on the map, in world units: an airbase's icon is placed the same way (AirbaseMapIcon.UpdateIcon).</summary>
-        private static Vector3 AirStartOnMap(DynamicMap map, AirbaseMapIcon icon)
-        {
-            Vector3 g = AirStart.At.AsVector3() * map.mapDisplayFactor;
-            return icon.iconImage.transform.parent.TransformPoint(g.x, g.z, 0f);
-        }
-
-        /// <summary>A place on the map measured from the overlay's centre; false when it is outside the box.</summary>
-        private static bool OnOverlay(DynamicMap map, Vector3 world, out Vector2 at)
-        {
-            Vector2 screen = RectTransformUtility.WorldToScreenPoint(MapCamera(map), world);
-            bool hit = RectTransformUtility.ScreenPointToLocalPointInRectangle(mapOverlay, screen, null, out at);
-            at -= mapOverlay.rect.center;
-            return hit && Mathf.Abs(at.x) < MapS / 2f && Mathf.Abs(at.y) < MapS / 2f;
-        }
-
+        /// <summary>The test range's air start on the map, beside the game's own airbase icons.</summary>
         private static void DrawAirStart(DynamicMap map)
         {
             BaseInfo b = bases.Count > 0 && bases[0].air ? bases[0] : null;
-            Vector2 at = default;
-            bool show = b != null && b.airbase != null && AirbaseIconsRef(map).TryGetValue(b.airbase, out AirbaseMapIcon icon)
-                && icon != null && icon.iconImage != null && OnOverlay(map, AirStartOnMap(map, icon), out at);
-            if (airTag.gameObject.activeSelf != show) airTag.gameObject.SetActive(show);
-            if (!show) return;
-            airTag.rectTransform.anchoredPosition = at;
-            airTagText.color = AirStart.On ? S.Gold : airTagHit.hover ? S.White : Neon.Green;
+            if (b != null && b.airbase != null && AirbaseIconsRef(map).TryGetValue(b.airbase, out AirbaseMapIcon like) && like != null && like.iconImage != null)
+            {
+                if (airIcon == null) airIcon = AirStartIcon.Make(like, () => { if (bases.Count > 0 && bases[0].air) Click(bases[0]); });
+                airIcon.Follow(map, like);
+            }
+            else HideAirStart();
+        }
+
+        private static void HideAirStart()
+        {
+            if (airIcon != null && airIcon.gameObject.activeSelf) airIcon.gameObject.SetActive(false);
         }
 
         // ---------- draw (every frame) ----------
@@ -1188,12 +1170,15 @@ namespace NOWT.UI
 
             // ring and card follow the picked base's icon on the map
             bool place = false;
-            if (sel != null && AirbaseIconsRef(map).TryGetValue(sel.airbase, out AirbaseMapIcon icon) && icon != null && icon.iconImage != null
-                && (sel.air || icon.isActiveAndEnabled))
+            if (sel != null && !sel.air && AirbaseIconsRef(map).TryGetValue(sel.airbase, out AirbaseMapIcon icon) && icon != null && icon.iconImage != null
+                && icon.isActiveAndEnabled)
             {
-                if (OnOverlay(map, sel.air ? AirStartOnMap(map, icon) : icon.iconImage.rectTransform.position, out Vector2 c))
+                Vector2 screen = RectTransformUtility.WorldToScreenPoint(MapCamera(map), icon.iconImage.rectTransform.position);
+                if (RectTransformUtility.ScreenPointToLocalPointInRectangle(mapOverlay, screen, null, out Vector2 local)
+                    && Mathf.Abs(local.x - mapOverlay.rect.center.x) < MapS / 2f && Mathf.Abs(local.y - mapOverlay.rect.center.y) < MapS / 2f)
                 {
                     place = true;
+                    Vector2 c = local - mapOverlay.rect.center; // relative to the overlay's centre (the anchors)
                     ring.anchoredPosition = c;
                     float cw = card.sizeDelta.x, ch = card.sizeDelta.y;
                     float cx = c.x + 62f, cy = c.y + ch / 2f;
@@ -1203,8 +1188,7 @@ namespace NOWT.UI
                 }
             }
             if (ring.gameObject.activeSelf != place) ring.gameObject.SetActive(place);
-            bool showCard = place && !sel.air; // the air start has no hangars to count
-            if (card.gameObject.activeSelf != showCard) card.gameObject.SetActive(showCard);
+            if (card.gameObject.activeSelf != place) card.gameObject.SetActive(place);
             DrawAirStart(map);
 
             // tabs hover, the button
