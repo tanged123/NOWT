@@ -32,11 +32,14 @@ namespace NOWT.MouseFlight
         private static float pitchTrim, bankTrim, airborne, nextShipCheck;
         private static Ship nearShip;
 
-        /// <summary>The game's tilt wing (rotors that swing forward), leaving out wings that only sweep back.</summary>
+        /// <summary>
+        /// The aircraft's tilt wing (rotors that swing forward), or null. Wings that sweep back or slide out use the
+        /// same gauge, and must not count: their thrust never points down.
+        /// </summary>
         internal static IWingAngleGauge TiltWing(Aircraft ac)
         {
             foreach (IWingAngleGauge w in ac.GetComponentsInChildren<IWingAngleGauge>(true))
-                if (!(w is SwingWingController)) return w;
+                if (w is TiltWingController || !(w is SwingWingController) && TiltrotorMath.IsTilt(w.GetUpperAngleLimit())) return w;
             return null;
         }
 

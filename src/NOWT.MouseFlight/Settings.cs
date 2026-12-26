@@ -72,7 +72,7 @@ namespace NOWT.MouseFlight
         public ConfigEntry<string> ThrottleUpKey, ThrottleDownKey;
         public ConfigEntry<float> ThrottleStep;
         public ConfigEntry<float> PitchSpeedRef, PitchSpeedMaxGain;
-        public ConfigEntry<float> HoverAngle, HoverRollP, HoverRollD;
+        public ConfigEntry<float> HoverAngle, TiltrotorMaxPitch, HoverRollP, HoverRollD;
         public ConfigEntry<float> HoverYawRate, HoverYawGain, AimFeedForward, FineBankPerDegree, FineBankMax;
         public ConfigEntry<float> HeliBankStartSpeed, HeliBankFullSpeed, HeliMaxBank, HeliBankPerDegree;
         public ConfigEntry<bool> HeliKeysOn, HeliKeysStop;
@@ -179,7 +179,9 @@ namespace NOWT.MouseFlight
             PitchSpeedMaxGain = cfg.Bind("4. Jet Tuning", "Pitch Speed Max Gain", 3f,
                 "Largest multiplier the high-speed pitch scaling may apply. 1 = off. Lower if the nose bobs up and down at high speed.");
             HoverAngle = cfg.Bind("4. Jet Tuning", "VTOL Hover Angle", 45f,
-                "Nozzle / wing angle (degrees down) from which a VTOL is flown as hovering: wings held level, turns made with the yaw. Blends in over the 10 degrees before it.");
+                "Nozzle angle (degrees down) from which a VTOL is flown as hovering: wings held level, turns made with the yaw. Blends in over the 10 degrees before it.");
+            TiltrotorMaxPitch = cfg.Bind("4. Jet Tuning", "Tiltrotor Max Pitch", 35f,
+                new ConfigDescription("Tiltrotors with their rotors up: steepest nose angle (degrees) the mouse asks for in the hover. It opens up with speed and as the rotors swing forward. Keep the mouse near the horizon to stop and hold position.", new AcceptableValueRange<float>(10f, 85f)));
             HoverRollP = cfg.Bind("4. Jet Tuning", "VTOL Hover Roll P", 0.03f,
                 "Hovering: roll input per degree away from wings level.");
             HoverRollD = cfg.Bind("4. Jet Tuning", "VTOL Hover Roll D", 0.015f,

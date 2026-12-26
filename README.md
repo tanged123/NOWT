@@ -25,6 +25,10 @@ and only the bank levels. It works with mouse aim off (F8) and while your keys o
 back to the game's own controls as its rotors swing forward. Angles, speed of response and an off switch are under
 "9. Helicopter Keys" in `nowt.mouseflight.cfg`.
 
+**Tiltrotors with mouse aim:** while the rotors point up, the nose goes where the mouse points: down to speed up, up
+to slow down. In the hover it goes to 35 degrees at most ("4. Jet Tuning > Tiltrotor Max Pitch"). With the mouse near
+the horizon and flying slowly, the aircraft stops and holds its position.
+
 Flights start in the chase (third-person) view. To start in the cockpit as the game does, turn off "3. Camera > Start In Chase View".
 
 If the plane ends up deep in a stall (angle of attack well past the controller's limit), mouse aim stops chasing the
