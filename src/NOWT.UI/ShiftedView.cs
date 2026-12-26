@@ -14,6 +14,8 @@ namespace NOWT.UI
         private Camera cam; // the camera whose projection is ours at the moment
         private Unit last;
         private Framing now;
+        private float shownAt;
+        private bool strayed;
 
         public bool Active => !ReferenceEquals(cam, null);
 
@@ -31,7 +33,7 @@ namespace NOWT.UI
                 UnitDefinition d = unit.definition;
                 ViewFraming.Need(d.length, d.width, d.height, Vector3.Distance(eye, pos), eye.y - pos.y, out halfW, out halfH);
                 Vector3 p = camera.WorldToViewportPoint(pos);
-                if (p.z > 0f) at = new Vector2(Mathf.Clamp(p.x * 2f - 1f, -1f, 1f), Mathf.Clamp(p.y * 2f - 1f, -1f, 1f));
+                if (p.z > 0f) at = new Vector2(HangarOrbit.Shift(p.x * 2f - 1f), HangarOrbit.Shift(p.y * 2f - 1f));
             }
             Framing goal = ViewFraming.Fit(free, canvas.x, canvas.y, 1f / m.m11, halfW, halfH);
 
@@ -49,6 +51,21 @@ namespace NOWT.UI
             m.m12 -= now.y - at.y * now.scale;
             camera.projectionMatrix = m;
             cam = camera;
+            Watch(unit, same, at, camera.fieldOfView);
+        }
+
+        /// <summary>
+        /// Logs a view that doesn't hold still in the second after a new unit, once for each: nothing but the menu's free
+        /// area should change it, so another mod is moving the camera.
+        /// </summary>
+        private void Watch(Unit unit, bool same, Vector2 at, float fieldOfView)
+        {
+            if (!same) { shownAt = Time.unscaledTime; strayed = false; }
+            if (strayed || unit == null || unit.definition == null || Time.unscaledTime - shownAt > 1f) return;
+            if (Mathf.Abs(at.x) < HangarOrbit.MaxShift && Mathf.Abs(at.y) < HangarOrbit.MaxShift && now.scale > 0.7f) return;
+            strayed = true;
+            Plugin.Log.LogInfo($"View of {unit.definition.unitName} strays {Time.unscaledTime - shownAt:F2} s after it was shown: off centre by ({at.x:F2}, {at.y:F2}), " +
+                $"picture size {now.scale:F2}, field of view {fieldOfView:F1}, {Vector3.Distance(cam.transform.position, unit.transform.position):F1} m away.");
         }
 
         /// <summary>Gives the camera its own projection back.</summary>

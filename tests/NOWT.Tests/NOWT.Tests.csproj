@@ -33,6 +33,7 @@
     <Compile Include="../../src/NOWT.Core/Ui/NotchMath.cs" Link="Linked/NotchMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/HangarText.cs" Link="Linked/HangarText.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/ViewFraming.cs" Link="Linked/ViewFraming.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/HangarOrbit.cs" Link="Linked/HangarOrbit.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/WideLayout.cs" Link="Linked/WideLayout.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/HelicopterKeys.cs" Link="Linked/HelicopterKeys.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/AircraftGroups.cs" Link="Linked/AircraftGroups.cs" />
