@@ -9,16 +9,15 @@ namespace NOWT.UI
     /// <summary>
     /// How loud Overwatch's calls are among the other voices. Friendly pilots, ground units and ships talking among
     /// themselves are background, at "Radio Chatter Volume"; the controller and the tower, who talk to you, keep
-    /// Overwatch's own volume. While one of NO Aces High's recorded lines plays, a squadron's intro has the camera, or WSO
-    /// Yappinator's back-seater talks, all of it drops to <see cref="RadioText.UnderVoices"/> of that, so they don't talk
-    /// over each other. Overwatch eases the change itself. Without Overwatch nothing is patched.
+    /// Overwatch's own volume. While WSO Yappinator's back-seater talks all of it drops to <see cref="RadioText.UnderWso"/>
+    /// of that, and to <see cref="RadioText.UnderAces"/> when one of NO Aces High's voices starts over it, so they don't
+    /// talk over each other. Overwatch eases the change itself. Without Overwatch nothing is patched.
     /// </summary>
     [HarmonyPatch]
     internal static class OverwatchVolume
     {
         private static MethodBase target;
         private static object chatter; // Overwatch's role for units that aren't the controller, the tower or you
-        private static Func<bool> aceTalking;
 
         private static bool Prepare()
         {
@@ -36,14 +35,6 @@ namespace NOWT.UI
             if (Enum.IsDefined(role, "Game")) chatter = Enum.Parse(role, "Game");
             else Plugin.Log.LogWarning("Overwatch's chatter can't be told from its other calls (renamed in an update?): it stays as loud as the rest.");
 
-            Type voices = LoadedTypes.Find("NOAcesHigh.VoiceLines");
-            MethodInfo until = voices == null ? null : AccessTools.PropertyGetter(voices, "PlayingUntil");
-            if (until != null && until.ReturnType == typeof(float))
-            {
-                var end = (Func<float>)Delegate.CreateDelegate(typeof(Func<float>), until);
-                aceTalking = () => UnityEngine.Time.unscaledTime < end();
-            }
-            else if (voices != null) Plugin.Log.LogWarning("Overwatch won't make way for NO Aces High's voices (renamed in an update?).");
             target = volume;
             return true;
         }
@@ -53,11 +44,45 @@ namespace NOWT.UI
         private static void Postfix(object[] __args, ref float __result)
         {
             if (!ModCompat.Overwatch.Installed) return;
-            __result *= RadioText.Share(__args[0].Equals(chatter), Plugin.Cfg.RadioChatterVolume.Value, AceTalking || WsoVoice.Talking);
+            __result *= RadioText.Share(__args[0].Equals(chatter), Plugin.Cfg.RadioChatterVolume.Value, AceVoice.Talking, WsoVoice.Talking);
+        }
+    }
+
+    /// <summary>
+    /// Overwatch starts no call while one of NO Aces High's voices has the radio (<see cref="AceVoice"/>): it waits in
+    /// Overwatch's own queue, where chatter that gets old is dropped. Missile warnings don't wait.
+    /// </summary>
+    [HarmonyPatch]
+    internal static class OverwatchWaits
+    {
+        private static MethodBase target;
+        private static FieldInfo type;
+        private static object missile;
+
+        private static bool Prepare()
+        {
+            if (target != null) return true;
+            Type player = LoadedTypes.Find("Overwatch.Audio.RadioAudioPlayer");
+            if (player == null || LoadedTypes.Find("NOAcesHigh.VoiceLines") == null) return false;
+            MethodInfo can = AccessTools.Method(player, "CanPlayNow");
+            ParameterInfo[] args = can?.GetParameters();
+            if (args?.Length == 1 && can.ReturnType == typeof(bool)) type = AccessTools.Field(args[0].ParameterType, "Type");
+            if (type == null || !type.FieldType.IsEnum)
+            {
+                Plugin.Log.LogWarning("Overwatch's calls can't wait for NO Aces High's voices (renamed in an update?): they only get quieter.");
+                return false;
+            }
+            if (Enum.IsDefined(type.FieldType, "MissileThreat")) missile = Enum.Parse(type.FieldType, "MissileThreat");
+            target = can;
+            return true;
         }
 
-        private static bool AceTalking =>
-            ModCompat.AcesHigh.Installed && ((aceTalking != null && aceTalking()) || ModCompat.AcesHigh.IntroCinematic);
+        private static MethodBase TargetMethod() => target;
+
+        private static void Postfix(object[] __args, ref bool __result)
+        {
+            if (__result && AceVoice.Talking && !type.GetValue(__args[0]).Equals(missile)) __result = false;
+        }
     }
 
     /// <summary>
