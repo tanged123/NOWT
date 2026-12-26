@@ -223,7 +223,8 @@ namespace NOWT.UI
             var list = new List<Opponent>();
             foreach (AircraftDefinition d in Encyclopedia.i.aircraft)
             {
-                if (d == null || d.unitPrefab == null || d.aircraftParameters == null || !d.IsAllowed(false)) continue;
+                // NotAllowed, as the hangar asks: the modpack hides variants there while missions may still place them
+                if (d == null || d.unitPrefab == null || d.aircraftParameters == null || d.NotAllowed(false)) continue;
                 try
                 {
                     Loadout load = LoadoutFor(d, null, out _, out bool airToAir);
