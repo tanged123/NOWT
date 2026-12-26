@@ -810,5 +810,22 @@ namespace NOWT
                 return !broken;
             }
         }
+
+        // =====================================================================================================
+
+        /// <summary>
+        /// Cargo CCIP / CCRP Reticle shows where dropped cargo will land, on a copy of the game's own bomb sight, for
+        /// both the flat and the 3D HUD. With the 3D HUD its sight was missing from the chase view, like the game's
+        /// (see ChaseFlatWeapons in NOWT-UI, which brings both back).
+        /// </summary>
+        internal static class CargoReticle
+        {
+            public const string Guid = "community.nuclearoption.cargoreticle";
+
+            private static readonly Plugin plugin = new Plugin(Guid, "Cargo CCIP / CCRP Reticle", "CargoReticle", "Cargo Reticle", () =>
+                "its sight also shows in the chase view with the 3D HUD.");
+
+            public static bool Installed => plugin.Installed;
+        }
     }
 }
