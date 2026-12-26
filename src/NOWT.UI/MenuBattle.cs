@@ -11,7 +11,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// The sea battle behind the main menu. It takes the built-in mission's map, clears its units and stages its own
-    /// battles there with whatever ships and fighters are installed: two lines of ships a couple of kilometres apart,
+    /// battles there with whatever ships and fighters are installed: two lines of ships some 12 km apart,
     /// one led by a carrier that launches jets, and fighters over them. When one is decided the next is set up out of sight, the camera (<see cref="MenuCamera"/>)
     /// cuts over to it and the old one is cleared away. Who fights and the rules are in <see cref="MenuBattlePlan"/>.
     /// </summary>
@@ -52,13 +52,16 @@ namespace NOWT.UI
         private const float LongestWait = 8f;
 
         /// <summary>Missiles left in a ship's launchers, as a share of a full load: a salvo now and then, not two hundred at once.</summary>
-        private const float FewMissiles = 0.06f;
+        private const float FewMissiles = 0.1f;
 
         /// <summary>A menu left open: about two hours of new battles, then the last one's survivors just sail on.</summary>
         private const int MostBattles = 15;
 
-        /// <summary>A new battle is this far (m) from the last. No further if possible: the game's joints strain far from the camera.</summary>
-        private const float FarAway = 12000f, TooFar = 22000f;
+        /// <summary>A new battle's lines are at least this far (m) from the last one's ships, and no further than need be: the game's joints strain far from the camera.</summary>
+        private const float FarAway = 8000f, TooFar = 22000f;
+
+        /// <summary>Fighters come in from this far (m) behind their side's ships.</summary>
+        private const float PlanesBehind = 4000f;
 
         /// <summary>Open, deep water on Terrain_naval (x, z in m), east and west; the way there is checked before use.</summary>
         private static readonly Vector2[] Sites =
@@ -106,9 +109,9 @@ namespace NOWT.UI
         internal sealed class Battle
         {
             public string name;
-            public float halfGap; // from the middle to each line (m)
+            public float gap; // between the lines (m)
             public bool fighting;
-            public Vector2 site;
+            public Vector2 site; // the left line's place; the right one is gap to the right
             public float heading;
             public float nextShip, nextPlane, shownAt = -1f;
             public Side left, right;
@@ -371,18 +374,21 @@ namespace NOWT.UI
                 .GroupBy(d => d.jsonKey).ToDictionary(g => g.Key, g => g.First());
             MenuCast cast = MenuBattlePlan.Next(ships.Keys, picker, first: from == null);
             if (cast == null) return null;
-            float halfGap = MenuBattlePlan.HalfGap;
-            if (!FindSite(from, halfGap, out Vector2 site, out float heading))
+            Vector2 site = default;
+            float heading = 0f, gap = 0f;
+            foreach (float wide in MenuBattlePlan.Gaps)
             {
-                halfGap = MenuBattlePlan.NarrowHalfGap;
-                if (!FindSite(from, halfGap, out site, out heading)) return null;
+                if (!FindSite(from, wide, out site, out heading)) continue;
+                gap = wide;
+                break;
             }
-            var b = new Battle { name = cast.name, site = site, heading = heading, halfGap = halfGap };
+            if (gap <= 0f) return null;
+            var b = new Battle { name = cast.name, site = site, heading = heading, gap = gap };
             b.left = NewSide(LeftSide, -1f, cast.left.Select(k => ships[k]));
             b.right = NewSide(RightSide, 1f, cast.right.Select(k => ships[k]));
             battles++;
             Plugin.Log.LogInfo($"Main menu battle {battles}: {cast.name}, {string.Join(", ", cast.left)} against {string.Join(", ", cast.right)}, "
-                               + $"at {site.x:0}, {site.y:0} heading {heading:0}, lines {2f * halfGap:0} m apart");
+                               + $"at {site.x:0}, {site.y:0} heading {heading:0}, lines {gap:0} m apart");
             return b;
         }
 
@@ -393,16 +399,15 @@ namespace NOWT.UI
         }
 
         /// <summary>A place with deep water all along both lines' way, in some direction.</summary>
-        private static bool FindSite(Battle from, float halfGap, out Vector2 site, out float heading)
+        private static bool FindSite(Battle from, float gap, out Vector2 site, out float heading)
         {
             foreach (Vector2 at in Sites.OrderBy(p => (from != null && Vector2.Distance(p, from.site) > TooFar ? 1f : 0f) + Random.value * 0.9f))
             {
-                if (from != null && Vector2.Distance(at, from.site) < FarAway) continue;
                 float first = Random.Range(0, 12) * 30f;
                 for (int i = 0; i < 12; i++)
                 {
                     float h = (first + i * 30f) % 360f;
-                    if (!DeepAlong(at, h, halfGap)) continue;
+                    if (!DeepAlong(at, h, gap) || from != null && !Clear(from, at, h, gap)) continue;
                     site = at;
                     heading = h;
                     return true;
@@ -413,16 +418,30 @@ namespace NOWT.UI
             return false;
         }
 
-        private static bool DeepAlong(Vector2 at, float heading, float halfGap)
+        private static bool DeepAlong(Vector2 at, float heading, float gap)
         {
-            const float Behind = 1800f, Before = 7500f, Step = 700f;
-            float aside = halfGap + 400f;
+            const float Behind = 1800f, Before = 7500f, Step = 700f, Aside = 500f;
             Quaternion turn = Quaternion.Euler(0f, heading, 0f);
             for (float z = -Behind; z <= Before; z += Step)
-                for (int side = -1; side <= 1; side++)
+                foreach (float x in new[] { -Aside, gap / 2f, gap + Aside }) // both lines, and no island between them
                 {
-                    Vector3 p = turn * new Vector3(side * aside, 0f, z);
+                    Vector3 p = turn * new Vector3(x, 0f, z);
                     if (!Deep(at.x + p.x, at.y + p.z)) return false;
+                }
+            return true;
+        }
+
+        /// <summary>Both lines would be well away from the ships of the battle still going on.</summary>
+        private static bool Clear(Battle from, Vector2 at, float heading, float gap)
+        {
+            Vector3 left = new Vector3(at.x, 0f, at.y), right = left + Quaternion.Euler(0f, heading, 0f) * Vector3.right * gap;
+            foreach (Side s in from.Sides)
+                foreach (Ship ship in s.ships)
+                {
+                    if (!Up(ship)) continue;
+                    GlobalPosition g = ship.GlobalPosition();
+                    var p = new Vector3(g.x, 0f, g.z);
+                    if (Vector3.Distance(p, left) < FarAway || Vector3.Distance(p, right) < FarAway) return false;
                 }
             return true;
         }
@@ -435,7 +454,7 @@ namespace NOWT.UI
             Side s = b.left.toCome.Count >= b.right.toCome.Count ? b.left : b.right; // in turn, the flagships first
             ShipDefinition d = s.toCome.Dequeue();
             MenuBattlePlan.Place(s.placed++, out float along, out float outward);
-            Vector3 off = b.Ahead * along + b.Right * (s.sign * (b.halfGap + outward));
+            Vector3 off = b.Ahead * along + b.Right * (s.sign < 0f ? -outward : b.gap + outward);
             var at = new GlobalPosition(b.site.x + off.x, Mathf.Clamp(d.spawnOffset.y, 0f, 30f), b.site.y + off.z);
             try
             {
@@ -518,8 +537,8 @@ namespace NOWT.UI
                 Plugin.Log.LogInfo($"Main menu battle: {s.plane.def.unitName} for {s.hq.faction.factionName}");
             }
             AircraftDefinition d = s.plane.def;
-            Vector3 away = b.Right * s.sign, middle = MiddleOf(b);
-            Vector3 off = middle + away * 5500f + b.Ahead * Random.Range(-1500f, 1500f);
+            Vector3 away = b.Right * s.sign;
+            Vector3 off = MiddleOf(s, b) + away * PlanesBehind + b.Ahead * Random.Range(-1500f, 1500f);
             var at = new GlobalPosition(off.x, 0f, off.z);
             at.y = Mathf.Max(TestRange.GroundAt(at), 0f) + Random.Range(700f, 1300f);
             try
@@ -625,20 +644,20 @@ namespace NOWT.UI
         /// <summary>The jet that has been on a deck longest, null with none.</summary>
         internal static Launch NextOff() => launches.FirstOrDefault(l => !l.Off && l.from != null && Up(l.plane));
 
-        /// <summary>The middle of the ships still afloat (x and z of the world, y 0).</summary>
-        private static Vector3 MiddleOf(Battle b)
+        /// <summary>The middle of a side's ships still afloat (x and z of the world, y 0).</summary>
+        private static Vector3 MiddleOf(Side s, Battle b)
         {
             Vector3 sum = Vector3.zero;
             int n = 0;
-            foreach (Side s in b.Sides)
-                foreach (Ship ship in s.ships)
-                {
-                    if (!Up(ship)) continue;
-                    GlobalPosition p = ship.GlobalPosition();
-                    sum += new Vector3(p.x, 0f, p.z);
-                    n++;
-                }
-            return n > 0 ? sum / n : new Vector3(b.site.x, 0f, b.site.y);
+            foreach (Ship ship in s.ships)
+            {
+                if (!Up(ship)) continue;
+                GlobalPosition p = ship.GlobalPosition();
+                sum += new Vector3(p.x, 0f, p.z);
+                n++;
+            }
+            if (n > 0) return sum / n;
+            return new Vector3(b.site.x, 0f, b.site.y) + (s.sign < 0f ? Vector3.zero : b.Right * b.gap);
         }
 
         /// <summary>Both sides know where the other is, so everyone has something to shoot at.</summary>

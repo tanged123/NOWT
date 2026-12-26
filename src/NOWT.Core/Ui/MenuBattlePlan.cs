@@ -39,18 +39,18 @@ namespace NOWT
 
     /// <summary>
     /// The main menu's battles (game-free, unit tested): who meets whom, where the ships go, how much damage they take
-    /// and how far the view tilts. Two lines of ships steam side by side and shoot it out.
+    /// and how far the view tilts. Two lines of ships steam the same way, far apart, and fight it out.
     /// </summary>
     internal static class MenuBattlePlan
     {
         /// <summary>Escorts beside each flagship.</summary>
         public const int Escorts = 3;
 
-        /// <summary>From the middle of the battle to each line (m): well apart, but near enough to have both lines in the picture.</summary>
-        public const float HalfGap = 1500f;
-
-        /// <summary>The same where the water isn't wide enough for that.</summary>
-        public const float NarrowHalfGap = 1000f;
+        /// <summary>
+        /// Between the two lines (m), the widest that fits the water. The fleets fight with missiles and jets, out of
+        /// sight of each other mostly: at 3 km it looked like a brawl.
+        /// </summary>
+        public static readonly float[] Gaps = { 12000f, 9000f, 6000f };
 
         /// <summary>The fleets sail this long (s) before anyone shoots: time for the carrier and its first jets.</summary>
         public const float Calm = 25f;

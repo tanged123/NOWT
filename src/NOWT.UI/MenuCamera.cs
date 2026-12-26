@@ -111,7 +111,7 @@ namespace NOWT.UI
         private static bool Start(CameraStateManager cam, MenuBattle.Battle battle)
         {
             List<Ship> ships = battle.Sides.SelectMany(s => s.ships).Where(MenuBattle.Up).ToList();
-            List<Aircraft> planes = battle.Sides.SelectMany(s => s.planes).Where(p => MenuBattle.Up(p) && Near(p, ships, 4500f)).ToList();
+            List<Aircraft> planes = battle.Sides.SelectMany(s => s.planes).Where(p => MenuBattle.Up(p) && Near(p, ships, 6000f)).ToList();
             List<Missile> missiles = UnitRegistry.allUnits.OfType<Missile>().Where(m => MenuBattle.Up(m) && WorthFollowing(m, ships)).ToList();
             if (ships.Count == 0) return false;
 
