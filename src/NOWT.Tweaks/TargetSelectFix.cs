@@ -74,7 +74,7 @@ namespace NOWT.Tweaks
         {
             if (unit == null || !Plugin.Cfg.LockRules.Value || !Plugin.AllowedHere()) return;
             if (!GameManager.GetLocalAircraft(out Aircraft ac) || ac.weaponManager == null) return;
-            if (LockRules.Classify(ac.weaponManager.currentWeaponStation?.WeaponInfo) == LockRules.WeaponKind.Surface
+            if (LockRules.Classify(ac.weaponManager.currentWeaponStation?.WeaponInfo) == WeaponKind.Surface
                 && LockRules.IsAirTarget(unit))
                 __result *= 1e-6f;
         }
