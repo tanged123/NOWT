@@ -32,7 +32,7 @@ namespace NOWT.UI
         /// <summary>True while the heli HUD shows (read by the crosshair and flight data this frame).</summary>
         public static bool Active { get; private set; }
 
-        public static bool IsHeli(Aircraft ac) => ac != null && ac.GetControlsFilter() is HeloControlsFilter;
+        public static bool IsHeli(Aircraft ac) => Helicopters.Is(ac);
 
         private static readonly AccessTools.FieldRef<CombatHUD, HUDWeaponState> WeaponStateRef =
             AccessTools.FieldRefAccess<CombatHUD, HUDWeaponState>("weaponState");

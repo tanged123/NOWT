@@ -46,6 +46,24 @@ namespace NOWT.Tests
         }
 
         [Theory]
+        [InlineData(110f)] // Ka-50 pitch: full stick, deg/s per second
+        [InlineData(145f)] // Ka-50 roll
+        public void LeanSettlesWithoutAFlyByWire(float fullStick)
+        {
+            // The stick tips the rotor directly, with the airframe's own damping of 1.2 per second.
+            float angle = 0f, rate = 0f, peak = 0f;
+            for (float t = 0; t < 3f; t += Dt)
+            {
+                float want = HeliKeysMath.PitchRate(1f, angle, 0f, 0f, 20f, 45f, Response, 40f);
+                rate += (HeliKeysMath.Stick(want, rate, 80f, 1.5f) * fullStick - 1.2f * rate) * Dt;
+                angle += rate * Dt;
+                peak = Math.Max(peak, angle);
+            }
+            Assert.InRange(angle, 18.5f, 21f);
+            Assert.True(peak < 21.5f, $"overshot to {peak}");
+        }
+
+        [Theory]
         [InlineData(0f)]
         [InlineData(4f)]
         [InlineData(-4f)]
