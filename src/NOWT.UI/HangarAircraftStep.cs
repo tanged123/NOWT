@@ -96,7 +96,7 @@ namespace NOWT.UI
             about.enableWordWrapping = true;
             about.lineSpacing = -8f;
 
-            string[] labels = { "VALUE", "PAYLOAD", "P/W", "RCS", "OWNED" };
+            string[] labels = { "LOADOUT", "PAYLOAD", "P/W", "RCS", "OWNED" };
             for (int i = 0; i < 5; i++)
             {
                 var l = Lbl(p, labels[i], FiguresX + i * 206, StatY, 196);
@@ -138,7 +138,7 @@ namespace NOWT.UI
             string full = Txt(menu, "aircraftName");
             if (string.IsNullOrEmpty(full) && selected != null) full = selected.unitName ?? "";
             string sub = full ?? "";
-            if (code.Length > 0 && sub.StartsWith(code, StringComparison.OrdinalIgnoreCase)) sub = sub.Substring(code.Length).Trim(' ', '-');
+            sub = AircraftFamilies.WithoutCode(code, sub);
             Ui.SetText(acName, code.Length == 0 ? full : sub.Length == 0 ? code
                 : $"{code}<size=46%><cspace=0.34em><color=#F2C14E>   {sub.ToUpperInvariant()}</color></cspace></size>");
 
@@ -188,7 +188,7 @@ namespace NOWT.UI
             Ui.SetText(playerLine, $"{who.ToUpperInvariant()} · RANK {player.PlayerRank}");
             Paint(backBtn, true);
             Paint(toLoadoutBtn, selected != null);
-            DrawFly(flyNowBtn, flyNowReason, player, selected, "");
+            DrawFly(flyNowBtn, flyNowReason, player, selected, "Requisition or purchase it first");
         }
     }
 }

@@ -218,7 +218,7 @@ namespace NOWT.UI
         {
             AircraftDefinition d = c.def;
             string code = d.code ?? "", rest = d.unitName ?? "";
-            if (code.Length > 0 && rest.StartsWith(code, StringComparison.OrdinalIgnoreCase)) rest = rest.Substring(code.Length).Trim(' ', '-');
+            rest = AircraftFamilies.WithoutCode(code, rest);
             card.name.text = code.Length == 0 ? MissionsScreen.Esc(rest) : rest.Length == 0 ? MissionsScreen.Esc(code)
                 : $"{MissionsScreen.Esc(code)}<size=54%><cspace=0.24em><color=#F2C14E>   {MissionsScreen.Esc(rest.ToUpperInvariant())}</color></cspace></size>";
 
