@@ -237,7 +237,7 @@ namespace NOWT.UI
         /// <summary>The notice and ESC BACK as one group, centred on the screen.</summary>
         private static void PlaceHints()
         {
-            bool say = notice.gameObject.activeSelf && notice.text.Length > 0;
+            bool say = notice.gameObject.activeSelf && !string.IsNullOrEmpty(notice.text); // null until first set
             float nw = say ? S.Width(notice) : 0f;
             float total = nw + (say ? 26f : 0f) + hintW;
             float x = 960f - total / 2f;
