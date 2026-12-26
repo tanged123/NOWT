@@ -77,7 +77,7 @@ namespace NOWT
         /// <summary>
         /// The picture for these healths (0 to 1, or <see cref="Lost"/>), PictureSize square, 4 bytes a point (red,
         /// green, blue, opacity), the bottom row first as Unity wants it. Each part has an outline; a part that is gone
-        /// is only a broken one. line: the outline's colour.
+        /// keeps its place, in the colour of a loss. line: the outline's colour.
         /// </summary>
         public byte[] Paint(float[] health, byte lineR, byte lineG, byte lineB)
         {
@@ -93,16 +93,11 @@ namespace NOWT
                         if (number == 0) continue;
                         float h = number <= health.Length ? health[number - 1] : 1f;
                         bool edge = Edge(column, row, number);
-                        if (h < 0f)
-                        {
-                            if (!edge || (column + row) / 12 % 2 != 0) continue;
-                            Mix(0xFF, 0x5A, 0x4D, 255, ref r, ref g, ref b, ref a);
-                        }
-                        else if (edge) Mix(lineR, lineG, lineB, 230, ref r, ref g, ref b, ref a);
+                        if (edge) Mix(lineR, lineG, lineB, 230, ref r, ref g, ref b, ref a);
                         else
                         {
-                            Fill(h, out byte fr, out byte fg, out byte fb);
-                            Mix(fr, fg, fb, 255, ref r, ref g, ref b, ref a);
+                            Tint(h, out byte fr, out byte fg, out byte fb, out byte fa);
+                            Mix(fr, fg, fb, fa, ref r, ref g, ref b, ref a);
                         }
                     }
                     if (a == 0) continue;
@@ -128,21 +123,18 @@ namespace NOWT
 
         private bool Other(int x, int y, int number) => x < 0 || y < 0 || x >= Size || y >= Size || parts[y * Size + x] != number;
 
-        /// <summary>A part's colour: grey green when whole, then yellow, orange and red as it is shot up.</summary>
-        public static void Fill(float health, out byte r, out byte g, out byte b)
+        /// <summary>
+        /// A part's colour over the outline, the same as in the game's own damage diagram of the pilot's aircraft: nothing
+        /// when whole, then yellow to red and ever stronger as it is shot up, and dark red once it is <see cref="Lost"/>.
+        /// </summary>
+        public static void Tint(float health, out byte r, out byte g, out byte b, out byte opacity)
         {
-            if (health >= 0.995f) { r = 0x3C; g = 0x4A; b = 0x42; return; }
-            float h = Math.Max(0f, Math.Min(1f, health));
-            // yellow 0.8 and up, orange at 0.45, red at 0.1 and below
-            if (h >= 0.45f) Between(Math.Min(1f, (h - 0.45f) / 0.35f), 0xD0, 0x7A, 0x28, 0xB0, 0x9A, 0x38, out r, out g, out b);
-            else Between(Math.Max(0f, (h - 0.1f) / 0.35f), 0xDC, 0x34, 0x2C, 0xD0, 0x7A, 0x28, out r, out g, out b);
-        }
-
-        private static void Between(float t, int r0, int g0, int b0, int r1, int g1, int b1, out byte r, out byte g, out byte b)
-        {
-            r = (byte)(r0 + (r1 - r0) * t);
-            g = (byte)(g0 + (g1 - g0) * t);
-            b = (byte)(b0 + (b1 - b0) * t);
+            if (health < 0f) { r = 0xB3; g = 0; b = 0x40; opacity = 255; return; }
+            float h = Math.Min(1f, health);
+            r = 255;
+            g = (byte)(255f * Math.Min(1f, h * 2f));
+            b = 0;
+            opacity = (byte)(255f * (1f - h));
         }
     }
 }

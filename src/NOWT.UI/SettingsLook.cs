@@ -64,7 +64,7 @@ namespace NOWT.UI
             if (f == null) return;
             var bg = f.GetComponent<Image>();
             if (bg != null) bg.color = MenuKit.A(S.BoxBg, 0.9f);
-            Neon.Add(f.transform, false, behind: true).SetTube(Neon.Green, Neon.GreenCore, 0.5f);
+            Neon.Add(f.transform, false, behind: true).SetGold(false);
             f.caretColor = S.Gold;
             f.selectionColor = MenuKit.A(S.Gold, 0.35f);
         }

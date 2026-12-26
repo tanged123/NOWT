@@ -214,7 +214,7 @@ namespace NOWT.UI
                 p.weapon.color = blocked < 0 && w != null ? S.White : S.Faint;
                 p.name.color = on ? S.Gold : p.hit.hover ? S.White : S.Dim;
                 p.neon.SetGold(on);
-                p.neon.SetFill(p.hit.hover && !on ? H.HoverFill : S.BoxBg);
+                p.neon.SetFill(p.hit.hover && !on ? S.Hover : S.BoxBg);
                 if (p.split.rt.gameObject.activeSelf != row.Pair) p.split.rt.gameObject.SetActive(row.Pair);
                 if (row.Pair) H.Paint(p.split, true);
                 p.name.rectTransform.sizeDelta = new Vector2(PylonW - 24f - (row.Pair ? 70f : 0f), 26f);
@@ -227,7 +227,7 @@ namespace NOWT.UI
             var p = new Pylon { rt = H.SBox(pylonContent, "Pylon" + i, 0, 0, PylonW, 100) };
             p.neon = H.NeonOf(p.rt);
             p.hit = MenuKit.Hit(p.rt.GetComponent<Image>(), () => { if (i < rows.Count) SelectStation(rows[i].first); });
-            p.head = MenuKit.Box(p.rt, "Head", 2, 2, PylonW - 4, 24, new Color32(0x1E, 0x21, 0x25, 255));
+            p.head = MenuKit.Box(p.rt, "Head", 2, 2, PylonW - 4, 24, S.Strip);
             p.name = S.Label(p.rt, "Name", Fc.Wide, 11.5f, S.Dim, 12, 0, PylonW - 24, 26, 0.08f);
             p.name.overflowMode = TextOverflowModes.Ellipsis;
             p.weapon = H.Cut(p.rt, "Weapon", Fc.Text, 23, S.White, 12, 26, PylonW - 24, 70);

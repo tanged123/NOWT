@@ -317,16 +317,14 @@ namespace NOWT.UI
             nextB = HangarScreen.MakeBtn(gridContent, "Next", 0, 0, 40, "NEXT PAGE ›", false, () => { if (morePages && !querying) { page++; needQuery = true; } }, size: 11f);
         }
 
-        private static readonly Color CardFill = new Color32(0x10, 0x12, 0x14, 255);
-        private static readonly Color PicFill = new Color32(0x1E, 0x22, 0x26, 255);
 
         private static Card MakeCard()
         {
             var c = new Card();
             c.bg = MenuKit.Box(gridContent, "Card", 0, 0, CardW, CardH, Color.clear);
             c.neon = Neon.Add(c.bg.transform, false, behind: true);
-            c.neon.SetFill(CardFill);
-            Image pic = MenuKit.Box(c.bg.transform, "Pic", 2, 2, CardW - 4, PicH, PicFill);
+            c.neon.SetFill(S.Inset);
+            Image pic = MenuKit.Box(c.bg.transform, "Pic", 2, 2, CardW - 4, PicH, S.Strip);
             pic.gameObject.AddComponent<RectMask2D>();
             c.caps = SS.W(pic.transform, "Caps", 9, MenuKit.A(S.White, 0.25f), 8, PicH - 24, CardW - 20, 20, TextAlignmentOptions.MidlineLeft, 0.1f);
             c.caps.overflowMode = TextOverflowModes.Ellipsis;
@@ -360,7 +358,7 @@ namespace NOWT.UI
             detail = (RectTransform)SS.NBox(t, "Detail", DetX, Top, DetW, ListH, out _, SS.Cut).transform;
 
             // the preview picture on a display: green tube, scanlines and the sweep over it
-            Image img = SS.NBox(detail, "Picture", 22, 22, DetW - 44, ImgH, out _, fill: CardFill);
+            Image img = SS.NBox(detail, "Picture", 22, 22, DetW - 44, ImgH, out _, fill: S.Inset);
             RectTransform pic = MenuKit.TL(img.transform, "Clip", 0, 0, DetW - 44, ImgH);
             pic.gameObject.AddComponent<RectMask2D>();
             imgNote = SS.W(pic, "Note", 14, MenuKit.A(S.White, 0.12f), 0, 0, DetW - 44, ImgH, TextAlignmentOptions.Center, 0.16f);
@@ -693,7 +691,7 @@ namespace NOWT.UI
                 if (on) c.neon.SetGold(true);
                 else
                 {
-                    Color tube = MenuKit.A(Neon.Green, c.hit.hover ? 0.55f : 0.22f);
+                    Color tube = Neon.Faint(c.hit.hover ? 0.55f : 0.22f);
                     c.neon.SetTube(tube, tube, 0f);
                 }
                 c.title.color = on ? S.Gold : c.hit.hover ? S.White : S.Body;

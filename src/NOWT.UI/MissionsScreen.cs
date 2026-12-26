@@ -339,20 +339,8 @@ namespace NOWT.UI
             return b;
         }
 
-        /// <summary>A key cap in a dim tube with its action after it; returns the right edge.</summary>
-        internal static float KeyHint(Transform p, float x, string key, string what)
-        {
-            Image cap = SS.NBtn(p, "Cap", x, 13, 40, 30, out Neon n);
-            n.SetTube(S.Edge, S.Edge, 0f);
-            var k = SS.W(cap.transform, "Key", 11, S.White, 0, 0, 40, 30, TextAlignmentOptions.Center, 0.08f);
-            k.text = key;
-            float kw = Mathf.Max(40f, S.Width(k) + 22f);
-            cap.rectTransform.sizeDelta = new Vector2(kw, 30);
-            k.rectTransform.sizeDelta = new Vector2(kw, 30);
-            var l = SS.W(p, "What", 12, S.Dim, x + kw + 10, 0, 300, 56, TextAlignmentOptions.MidlineLeft, 0.18f);
-            l.text = what;
-            return x + kw + 10 + S.Width(l);
-        }
+        /// <summary>A key and its action, centred in a 56 high footer; returns the right edge.</summary>
+        internal static float KeyHint(Transform p, float x, string key, string what) => S.KeyHint(p, x, 11, key, what, out _, 34f);
 
         private static void BuildList(Transform t)
         {
@@ -390,7 +378,7 @@ namespace NOWT.UI
             detail = SS.NBox(t, "Detail", DetX, Top, DetW, ListH, out _, SS.Cut).transform;
 
             // the mission picture on a display: green tube, scanlines and the sweep over it
-            Image img = SS.NBox(detail, "Picture", 22, 22, DetW - 44, ImgH, out _, fill: new Color32(0x10, 0x12, 0x14, 255));
+            Image img = SS.NBox(detail, "Picture", 22, 22, DetW - 44, ImgH, out _, fill: S.Inset);
             RectTransform pic = MenuKit.TL(img.transform, "Clip", 0, 0, DetW - 44, ImgH);
             pic.gameObject.AddComponent<RectMask2D>();
             imgNote = SS.W(pic, "Map", 30, MenuKit.A(S.White, 0.08f), 0, 0, DetW - 44, ImgH, TextAlignmentOptions.Center);
@@ -996,18 +984,6 @@ namespace NOWT.UI
 
         /// <summary>Names and errors come from files: show them as written, not as rich text.</summary>
         internal static string Esc(string s) => string.IsNullOrEmpty(s) ? s ?? "" : "<noparse>" + s.Replace("</noparse>", "") + "</noparse>";
-
-        internal static float Hint(Transform parent, float x, float y, string key, string what)
-        {
-            var k = SS.W(parent, "Key", 9, MenuKit.Text, x, y, 10, 18, TextAlignmentOptions.Center, 0f);
-            k.text = key;
-            float kw = S.Width(k) + 12;
-            k.rectTransform.sizeDelta = new Vector2(kw, 18);
-            MenuKit.Box(parent, "Cap", x, y, kw, 18, MenuKit.A(MenuKit.Text, 0.1f)).transform.SetSiblingIndex(k.transform.GetSiblingIndex());
-            var l = SS.W(parent, "What", 10, MenuKit.Dim, x + kw + 8, y, 200, 18);
-            l.text = what;
-            return x + kw + 8 + l.GetPreferredValues(l.text).x;
-        }
 
         internal static bool Has(string chars)
         {

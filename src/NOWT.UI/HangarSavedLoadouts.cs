@@ -87,7 +87,7 @@ namespace NOWT.UI
         private static void StyleSavedBar(Scrollbar bar)
         {
             bar.GetComponent<Image>().color = Color.clear; // still the pointer target
-            Neon.Add(bar.transform, behind: true).SetFill(new Color32(0x08, 0x09, 0x0A, 255));
+            Neon.Add(bar.transform, behind: true).SetFill(S.Inset);
             Ui.Fill(bar.handleRect, 2, 2, 2, 2);
             bar.handleRect.GetComponent<Image>().color = S.Gold;
             ColorBlock cb = bar.colors;

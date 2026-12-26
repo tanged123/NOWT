@@ -485,7 +485,7 @@ namespace NOWT.UI
 
             // left: the bay floor
             const float bodyH = CargoH - CargoBodyY - CargoFootH;
-            Image area = MenuKit.Box(cargoRoot, "Bay", CargoPad, CargoBodyY, BayAreaW, bodyH, new Color32(0x10, 0x12, 0x14, 255));
+            Image area = MenuKit.Box(cargoRoot, "Bay", CargoPad, CargoBodyY, BayAreaW, bodyH, S.Inset);
             bayArea = area.rectTransform;
             Lbl(bayArea, "BAY", 0, 10, BayAreaW, TextAlignmentOptions.Center);
             Image floor = Ui.Image(bayArea, "Floor", MenuKit.A(S.White, 0.05f));

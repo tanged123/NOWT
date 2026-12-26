@@ -14,22 +14,6 @@ namespace NOWT.UI
     /// </summary>
     internal static class MenuKit
     {
-        public static readonly Color Text = new Color32(0xF2, 0xF5, 0xF7, 255);
-        public static readonly Color Body = new Color32(0xDC, 0xE2, 0xE7, 255);
-        public static readonly Color Sub = new Color32(0xB8, 0xC3, 0xCC, 255);
-        public static readonly Color Dim = new Color32(0x8D, 0x99, 0xA3, 255);
-        public static readonly Color Amber = new Color32(0xFF, 0xB5, 0x47, 255);
-        public static readonly Color Orange = new Color32(0xFF, 0x7A, 0x45, 255);
-        public static readonly Color Blue = new Color32(0x6C, 0xB8, 0xFF, 255);
-        public static readonly Color Ink = new Color32(0x14, 0x11, 0x0A, 255);
-        public static readonly Color Panel = new Color(8 / 255f, 10 / 255f, 12 / 255f, 0.72f);
-        public static readonly Color Card = new Color(12 / 255f, 16 / 255f, 20 / 255f, 0.72f);
-        public static readonly Color CardStrong = new Color(20 / 255f, 24 / 255f, 28 / 255f, 0.92f);
-        public static readonly Color Line = new Color(1f, 1f, 1f, 0.16f);
-        public static readonly Color LineFaint = new Color(1f, 1f, 1f, 0.08f);
-        public static readonly Color KeyBg = new Color(242 / 255f, 245 / 255f, 247 / 255f, 0.08f);
-        public static readonly Color KeyEmpty = new Color(242 / 255f, 245 / 255f, 247 / 255f, 0.03f);
-        public static readonly Color KeyEdge = new Color(242 / 255f, 245 / 255f, 247 / 255f, 0.18f);
         public static Color A(Color c, float a) { c.a = a; return c; }
 
         /// <summary>
@@ -216,15 +200,15 @@ namespace NOWT.UI
         /// <summary>A one-line text field (search box).</summary>
         public static TMP_InputField Field(Transform parent, float x, float y, float w, float h, string placeholder)
         {
-            Image bg = Box(parent, "Field", x, y, w, h, Card);
+            Image bg = Box(parent, "Field", x, y, w, h, SortieKit.BoxBg);
             bg.raycastTarget = true;
             RectTransform area = Ui.Rect("Text Area", bg.transform);
             Ui.Fill(area, 40, 4, 12, 4);
             area.gameObject.AddComponent<RectMask2D>();
-            var ph = Label(area, "Placeholder", 19, Dim, 0, 0, w, h, bold: false);
+            var ph = Label(area, "Placeholder", 19, SortieKit.Dim, 0, 0, w, h, bold: false);
             Ui.Fill(ph.rectTransform);
             ph.text = placeholder;
-            var txt = Label(area, "Text", 19, Text, 0, 0, w, h, bold: false);
+            var txt = Label(area, "Text", 19, SortieKit.White, 0, 0, w, h, bold: false);
             Ui.Fill(txt.rectTransform);
             txt.overflowMode = TextOverflowModes.Overflow;
             var f = bg.gameObject.AddComponent<TMP_InputField>();
@@ -233,8 +217,8 @@ namespace NOWT.UI
             f.placeholder = ph;
             f.fontAsset = SortieKit.FontFor(SortieKit.Face.Text);
             f.pointSize = 19;
-            f.caretColor = Amber;
-            f.selectionColor = A(Amber, 0.35f);
+            f.caretColor = SortieKit.Gold;
+            f.selectionColor = A(SortieKit.Gold, 0.35f);
             f.lineType = TMP_InputField.LineType.SingleLine;
             return f;
         }

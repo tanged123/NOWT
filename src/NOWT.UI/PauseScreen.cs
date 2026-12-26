@@ -32,15 +32,6 @@ namespace NOWT.UI
         private static float RankR => BoardW * 0.78f - 32f;
         private static float ScoreR => BoardW - 32f;
 
-        private static readonly Color Label = new Color32(0xA6, 0xAA, 0xB0, 255);
-        private static readonly Color DescC = new Color32(0xD0, 0xD3, 0xD7, 255);
-        private static readonly Color ColsFill = new Color32(0x1E, 0x21, 0x25, 255);
-        private static readonly Color MeFill = new Color32(0x24, 0x23, 0x1C, 255);
-        private static readonly Color RowLine = new Color32(0x25, 0x28, 0x2C, 255);
-        private static readonly Color HotFill = new Color32(0x22, 0x25, 0x29, 255);
-        private static readonly Color EmblemFill = new Color32(0x10, 0x12, 0x14, 255);
-        private static readonly Color Good = new Color32(0x7B, 0xD8, 0x8F, 255);
-        private static readonly Color Bad = new Color32(0xF0, 0x8A, 0x5D, 255);
 
         private static LeaderboardMenu Menu => FactionScreen.menu;
 
@@ -205,7 +196,7 @@ namespace NOWT.UI
 
         private static TextMeshProUGUI Small(Transform p, string text, float x, float y, float w, TextAlignmentOptions a = TextAlignmentOptions.MidlineLeft)
         {
-            var l = S.Label(p, "Lbl " + text, Fc.Wide, 18, Label, x, y, w, 26, 0.18f, a);
+            var l = S.Label(p, "Lbl " + text, Fc.Wide, 18, S.Dim, x, y, w, 26, 0.18f, a);
             l.text = text;
             return l;
         }
@@ -270,7 +261,7 @@ namespace NOWT.UI
             AddItem(() => "RESTART MISSION", "Start this mission again from the beginning", () => On(F<GameObject>("restartButton")), PressRestart);
 
             descBox = MenuKit.Box(frame, "DescBox", Pad, 0, NavW, 68, S.BoxBg).rectTransform;
-            desc = S.Label(descBox, "Desc", Fc.Text, 30, DescC, 40, 12, NavW - 40, 44);
+            desc = S.Label(descBox, "Desc", Fc.Text, 30, S.Body, 40, 12, NavW - 40, 44);
         }
 
         private static void AddItem(Func<string> text, string desc, Func<bool> shown, Action click)
@@ -291,7 +282,7 @@ namespace NOWT.UI
             Neon.Add(b.rt, false, true).SetFill(S.BoxBg);
 
             Image eb = MenuKit.Box(b.rt, "EmblemBox", 32, 34, 112, 112, Color.clear);
-            Neon.Add(eb.transform, false, true).SetFill(EmblemFill);
+            Neon.Add(eb.transform, false, true).SetFill(S.Inset);
             b.emblem = MenuKit.Box(eb.transform, "Emblem", 10, 10, 92, 92, Color.white);
             b.emblem.preserveAspect = true;
             b.name = S.Label(b.rt, "Name", Fc.Wide, 24, S.White, 176, 34, BoardW - 176 - 230, 112, 0.14f);
@@ -299,7 +290,7 @@ namespace NOWT.UI
             Small(b.rt, "SCORE", ScoreR - 220, 46, 220, TextAlignmentOptions.MidlineRight);
             b.score = S.Label(b.rt, "Score", Fc.TextBold, 48, S.White, ScoreR - 220, 76, 220, 56, 0f, TextAlignmentOptions.MidlineRight);
 
-            b.cols = MenuKit.Box(b.rt, "Columns", 2, BoardHeadH, BoardW - 4, ColsH, ColsFill);
+            b.cols = MenuKit.Box(b.rt, "Columns", 2, BoardHeadH, BoardW - 4, ColsH, S.Strip);
             MenuKit.Box(b.cols.transform, "Top", 0, 0, BoardW - 4, 2, S.Line);
             MenuKit.Box(b.cols.transform, "Bottom", 0, ColsH - 2, BoardW - 4, 2, S.Line);
             Small(b.cols.transform, "PLAYER", 30, 17, 300);
@@ -317,7 +308,7 @@ namespace NOWT.UI
         {
             var r = new Row();
             r.bg = MenuKit.Box(b.content, "Row", 0, i * RowH, BoardW - 4, RowH, Color.clear);
-            MenuKit.Box(r.bg.transform, "Line", 0, RowH - 2, BoardW - 4, 2, RowLine);
+            MenuKit.Box(r.bg.transform, "Line", 0, RowH - 2, BoardW - 4, 2, SettingsScreen.RowLine);
             r.name = S.Label(r.bg.transform, "Name", Fc.Text, 30, S.White, 30, 0, BoardW * 0.62f, RowH - 2);
             r.name.overflowMode = TextOverflowModes.Ellipsis;
             r.name.richText = true;
@@ -394,7 +385,7 @@ namespace NOWT.UI
             bool won = On(F<GameObject>("missionSucceededPanel")), lost = On(F<GameObject>("missionFailedPanel"));
             Ui.SetText(kind, won ? "MISSION SUCCEEDED" : lost ? "MISSION FAILED"
                 : multi && name != MissionManager.CurrentMission?.Name ? "SERVER" : "MISSION");
-            kind.color = won ? Good : lost ? Bad : Label;
+            kind.color = won ? S.Good : lost ? S.Red : S.Dim;
 
             string q = Q<TMP_Text>("buttonText")?.text; // "return to editor" when the mission runs from the editor
             HangarScreen.Relabel(quitBtn, "‹ " + (string.IsNullOrEmpty(q) ? "QUIT MISSION" : q.ToUpperInvariant()));
@@ -435,7 +426,7 @@ namespace NOWT.UI
                 if (!it.bg.gameObject.activeSelf) continue;
                 Ui.SetText(it.label, it.text());
                 it.label.color = it == selected ? S.Gold : S.White;
-                it.bg.color = it.hit.hover ? HotFill : Color.clear;
+                it.bg.color = it.hit.hover ? S.Hover : Color.clear;
             }
             Ui.SetText(desc, selected.desc);
         }
@@ -501,9 +492,9 @@ namespace NOWT.UI
             Ui.SetText(r.name, (EntryName(e).text ?? "").TrimStart()); // with the game's (M) / (B) marks
             Ui.SetText(r.rank, EntryRank(e).text);
             Ui.SetText(r.score, EntryScore(e).text);
-            Color c = voted ? Bad : me ? S.Gold : S.White;
+            Color c = voted ? S.Red : me ? S.Gold : S.White;
             r.name.color = r.rank.color = r.score.color = c;
-            r.bg.color = r.hit.hover ? HotFill : me ? MeFill : Color.clear;
+            r.bg.color = r.hit.hover ? S.Hover : me ? S.Picked : Color.clear;
 
             bool vote = On(EntryVote(e));
             if (r.yes.rt.gameObject.activeSelf != vote)
@@ -572,8 +563,8 @@ namespace NOWT.UI
                 y += 68f;
                 Ui.SetText(o.label, o.text ?? (m.Field(o.textField).GetValue<TextMeshProUGUI>()?.text ?? "").ToUpperInvariant());
                 bool hot = b.interactable && o.hit.hover;
-                o.label.color = !b.interactable ? S.Faint : hot ? S.Gold : o.field == "banButton" ? Bad : S.White;
-                o.bg.color = hot ? HotFill : Color.clear;
+                o.label.color = !b.interactable ? S.Faint : hot ? S.Gold : o.field == "banButton" ? S.Red : S.White;
+                o.bg.color = hot ? S.Hover : Color.clear;
             }
             optBox.sizeDelta = new Vector2(360, y + 2);
 
@@ -591,7 +582,7 @@ namespace NOWT.UI
             Ui.SetText(askText, Q<TMP_Text>("leaveWarning")?.text ?? "");
             HangarScreen.Paint(askCancel, true);
             HangarScreen.Paint(askEnd, true);
-            askEnd.label.color = Bad;
+            askEnd.label.color = S.Red;
         }
     }
 

@@ -538,7 +538,7 @@ namespace NOWT.UI
                 bool reach = AircraftRanks.InReach(atBase, have > 0, player.PlayerRank, rank, player.Allocation, def.value);
                 bool bright = sel || (!filteredOut && reach);
 
-                neon.SetFill(hit.hover && !sel ? HoverFill : S.BoxBg);
+                neon.SetFill(hit.hover && !sel ? S.Hover : S.BoxBg);
                 neon.SetGold(sel);
                 code.color = bright ? S.White : S.Faint;
                 if (note != null) { Ui.SetText(note, c.note); note.color = bright ? S.Dim : S.Faint; }
