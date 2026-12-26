@@ -194,8 +194,9 @@ namespace NOWT.UI
                 .ThenBy(e => NameOf(e.def), StringComparer.OrdinalIgnoreCase));
             var tiles = new int[groups.Length];
             foreach (Entry e in listed) tiles[e.kind.group]++;
-            var places = new GroupPlace[groups.Length];
-            float height = RosterLayout.Place(tiles, Columns, Sizes, places), step = RowW + LineGap;
+            var tops = new float[groups.Length];
+            int columns = Columns;
+            float height = RosterLayout.Place(tiles, columns, Sizes, tops), step = RowW + LineGap;
 
             for (int g = 0; g < headings.Count; g++)
             {
@@ -203,26 +204,25 @@ namespace NOWT.UI
                 bool any = g < groups.Length && tiles[g] > 0;
                 h.rt.gameObject.SetActive(any);
                 if (!any) continue;
-                h.y = places[g].y;
-                h.rt.anchoredPosition = new Vector2(places[g].column * step, -h.y);
+                h.y = tops[g];
+                h.rt.anchoredPosition = new Vector2(0f, -h.y);
                 h.name.text = groups[g].heading;
                 h.count.text = tiles[g].ToString();
                 float x = 2f + S.Width(h.name) + 12f;
                 h.count.rectTransform.anchoredPosition = new Vector2(x, h.count.rectTransform.anchoredPosition.y);
                 x += S.Width(h.count) + 14f;
                 h.rule.anchoredPosition = new Vector2(x, h.rule.anchoredPosition.y);
-                h.rule.sizeDelta = new Vector2(Mathf.Max(0f, places[g].columns * step - LineGap - x), 2f);
+                h.rule.sizeDelta = new Vector2(Mathf.Max(0f, ListW - x), 2f);
             }
 
             var at = new int[groups.Length];
             for (int i = 0; i < listed.Count; i++)
             {
                 Entry e = listed[i];
-                GroupPlace p = places[e.kind.group];
                 int n = at[e.kind.group]++;
-                e.y = p.y + HeadingH + n / p.columns * (RowH + RowGap);
+                e.y = tops[e.kind.group] + HeadingH + n / columns * (RowH + RowGap);
                 if (i >= rows.Count) rows.Add(new Row(i));
-                rows[i].rt.anchoredPosition = new Vector2((p.column + n % p.columns) * step, -e.y);
+                rows[i].rt.anchoredPosition = new Vector2(n % columns * step, -e.y);
                 rows[i].Set(e);
             }
             for (int i = 0; i < rows.Count; i++) rows[i].rt.gameObject.SetActive(i < listed.Count);
