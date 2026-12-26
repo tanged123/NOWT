@@ -12,6 +12,7 @@ namespace NOWT.UI
     {
         private const float Speed = 6f; // about a third of a second from one place to the next
         private Camera cam; // the camera whose projection is ours at the moment
+        private Unit last;
         private Framing now;
 
         public bool Active => !ReferenceEquals(cam, null);
@@ -34,7 +35,10 @@ namespace NOWT.UI
             }
             Framing goal = ViewFraming.Fit(free, canvas.x, canvas.y, 1f / m.m11, halfW, halfH);
 
-            float k = cam == camera ? 1f - Mathf.Exp(-Speed * Time.unscaledDeltaTime) : 1f; // the first frame starts in place
+            // the first frame and every new unit start in place; only a change of the free area is eased
+            bool same = cam == camera && ReferenceEquals(last, unit);
+            last = unit;
+            float k = same ? 1f - Mathf.Exp(-Speed * Time.unscaledDeltaTime) : 1f;
             now.x = Mathf.Lerp(now.x, goal.x, k);
             now.y = Mathf.Lerp(now.y, goal.y, k);
             now.scale = Mathf.Lerp(now.scale, goal.scale, k);
@@ -52,6 +56,7 @@ namespace NOWT.UI
         {
             if (cam != null) cam.ResetProjectionMatrix();
             cam = null;
+            last = null;
         }
     }
 }

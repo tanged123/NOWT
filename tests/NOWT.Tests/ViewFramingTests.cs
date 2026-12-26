@@ -36,6 +36,16 @@ namespace NOWT.Tests
         }
 
         [Fact]
+        public void SeenFromASmallerAircraftsDistance_ThePictureIsFarWider()
+        {
+            // why SettledCamera sets the distance at once: a fighter from its own distance and from a small drone's
+            ViewFraming.Need(16.5f, 10.4f, 5f, 18.4f, 1.75f, out float ownW, out float ownH);
+            ViewFraming.Need(16.5f, 10.4f, 5f, 11.7f, 1.75f, out float nearW, out float nearH);
+            Assert.InRange(ViewFraming.Fit(StepWide, WWide, H, TanV, ownW, ownH).scale, 0.95f, 1f);
+            Assert.InRange(ViewFraming.Fit(StepWide, WWide, H, TanV, nearW, nearH).scale, 0.5f, 0.6f);
+        }
+
+        [Fact]
         public void AWholeFreeScreenChangesNothing()
         {
             Framing f = ViewFraming.Fit(new[] { new FreeArea(0, 0, 1920, 1080) }, 1920, 1080, TanV, 0.1f, 0.1f);

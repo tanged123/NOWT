@@ -17,6 +17,7 @@ namespace NOWT.UI
     {
         private static GameObject root;
         private static bool failed, visible, wasTyping;
+        internal static bool Visible => visible;
         private static int category = -1; // as EncyclopediaScreen.CatNames has them
         private static Entry current;      // what the page is drawn for
         private static Unit shown;         // the game's spawned unit
