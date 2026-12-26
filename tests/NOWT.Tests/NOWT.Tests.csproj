@@ -18,6 +18,7 @@
     <Compile Include="../../src/NOWT.Core/Ui/ForeignHudMath.cs" Link="Linked/ForeignHudMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/RadioText.cs" Link="Linked/RadioText.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/TowerRepeats.cs" Link="Linked/TowerRepeats.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/RadioCalls.cs" Link="Linked/RadioCalls.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/CallsignCut.cs" Link="Linked/CallsignCut.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/CaptionFile.cs" Link="Linked/CaptionFile.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/LeftColumn.cs" Link="Linked/LeftColumn.cs" />

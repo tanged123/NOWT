@@ -10,6 +10,7 @@ namespace NOWT.UI
         public ConfigEntry<bool> HudMoveMinimap, HudHideGameWeapons, HudHideGameFlight, HudHideBackdrops, HudMoveDamage, HudDamageAlwaysOn,
             HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight, HudRestyleGunSight, HudGunPip, HudNotchCue, HudImpactCam, HudKillCam, HudStutterLog;
         public ConfigEntry<float> MissileRadarRange, MinimapZoom, ImpactCamLead, RadioChatterVolume;
+        public ConfigEntry<RadioCallLevel> RadioCalls;
         public ConfigEntry<int> ImpactCamPanels;
         public ConfigEntry<bool> ImpactCamUnguided;
         public ConfigEntry<KeyCode> MinimapZoomKey, ObjectiveMarkersKey, HudDumpKey;
@@ -55,6 +56,8 @@ namespace NOWT.UI
                 "With NO Aces High: its threat gauge and squadron health bars become one block of NOWT's HUD, under the countermeasures at the bottom right (under the map while the big map is open), its squadron destroyed card follows the HUD's style, and its radio lines show in the top left corner (with \"Game Messages\" on). Off: they keep NO Aces High's look and the spots set in its config.");
             HudRestyleOverwatch = cfg.Bind(h, "Restyle Overwatch", true,
                 "With Overwatch (the radio mod): its captions show under it (with \"Game Messages\" on), and its radio panel becomes a block of NOWT's HUD in the top left corner, in chase view and beside the big map too. Its \"Radio services\" box stays hidden: a real problem (no voice recordings, or no microphone once you use push-to-talk) shows in that block instead. Friendly callsigns join the game's own aircraft label, and its task and assist points use the game's marker style. Off: they keep Overwatch's look and the spots set in its config.");
+            RadioCalls = cfg.Bind(h, "Radio Calls", RadioCallLevel.Low,
+                "With Overwatch: how much it says without being asked. Low: at least a minute of quiet between routine calls, each hostile reported once, picture calls only for new hostile aircraft within 40 km, and less chatter and fewer calls for help. Normal: as Overwatch has it. Off: no routine calls. Missile warnings, attacks on bases, pilots hit, low fuel, the tower and answers to what you ask always play.");
             RadioChatterVolume = cfg.Bind(h, "Radio Chatter Volume", 0.45f, new ConfigDescription(
                 "With Overwatch: how loud friendly pilots, ground units and ships talking among themselves are, as a share of Overwatch's volume. The controller and the tower aren't affected. 1 = as loud as them.",
                 new AcceptableValueRange<float>(0f, 1f)));
