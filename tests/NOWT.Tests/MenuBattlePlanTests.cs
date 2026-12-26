@@ -23,13 +23,13 @@ namespace NOWT.Tests
         [Fact]
         public void Next_WithoutMods_IsTheGamesShips()
         {
-            MenuCast c = MenuBattlePlan.Next(new HashSet<string>(GameShips), Picker());
+            MenuCast c = MenuBattlePlan.Next(new HashSet<string>(GameShips), Picker(), true);
             Assert.Equal(MenuBattlePlan.Vanilla.name, c.name);
             Assert.All(c.left.Concat(c.right), k => Assert.Contains(k, GameShips));
         }
 
         [Fact]
-        public void Next_NothingInstalled_IsNull() => Assert.Null(MenuBattlePlan.Next(new HashSet<string>(), Picker()));
+        public void Next_NothingInstalled_IsNull() => Assert.Null(MenuBattlePlan.Next(new HashSet<string>(), Picker(), true));
 
         [Fact]
         public void Next_FullSides_FlagshipFirst_NoRepeatBackToBack()
@@ -40,7 +40,7 @@ namespace NOWT.Tests
             var seen = new HashSet<string>();
             for (int i = 0; i < 100; i++)
             {
-                MenuCast c = MenuBattlePlan.Next(all, p);
+                MenuCast c = MenuBattlePlan.Next(all, p, false);
                 MenuBattleKind k = MenuBattlePlan.Kinds.Single(x => x.name == c.name);
                 Assert.NotEqual(last, c.name);
                 Assert.Equal(1 + MenuBattlePlan.Escorts, c.left.Count);
@@ -60,7 +60,7 @@ namespace NOWT.Tests
             RangePicker p = Picker();
             for (int i = 0; i < 100; i++)
             {
-                MenuCast c = MenuBattlePlan.Next(some, p);
+                MenuCast c = MenuBattlePlan.Next(some, p, false);
                 Assert.All(c.left.Concat(c.right), k => Assert.Contains(k, some));
             }
         }
@@ -86,15 +86,38 @@ namespace NOWT.Tests
         [Fact]
         public void DamageShare_GrowsToFull()
         {
-            float last = MenuBattlePlan.DamageShare(0f);
+            float last = MenuBattlePlan.DamageShare(0f, false);
             Assert.InRange(last, 0.1f, 0.3f);
             for (float t = 10f; t <= MenuBattlePlan.LongestBattle; t += 10f)
             {
-                float s = MenuBattlePlan.DamageShare(t);
+                float s = MenuBattlePlan.DamageShare(t, false);
                 Assert.True(s >= last);
                 last = s;
             }
             Assert.Equal(1f, last);
+            Assert.Equal(MenuBattlePlan.DamageShare(0f, false), MenuBattlePlan.DamageShare(400f, true)); // a launching carrier lasts
+        }
+
+        [Fact]
+        public void Next_First_OpensOnTheProvenCarrier()
+        {
+            HashSet<string> all = Everything();
+            RangePicker p = Picker();
+            for (int i = 0; i < 50; i++) Assert.Equal(MenuBattlePlan.OpeningCarrier, MenuBattlePlan.Next(all, p, true).left[0]);
+        }
+
+        [Fact]
+        public void Kinds_AllHaveACarrierToWatch() =>
+            Assert.All(MenuBattlePlan.Kinds, k => Assert.Contains(MenuBattlePlan.OpeningCarrier, k.left.flagships));
+
+        [Fact]
+        public void Shots_TakeOffFirst_ButNotTwiceRunning()
+        {
+            var p = new MenuShotPicker(new Random(3));
+            p.Opening();
+            Assert.Equal(MenuShot.Launch, p.Next(true, true, true));
+            Assert.NotEqual(MenuShot.Launch, p.Next(true, true, true));
+            Assert.Equal(MenuShot.Launch, p.Next(true, true, true));
         }
 
         [Theory]
@@ -124,7 +147,7 @@ namespace NOWT.Tests
             for (int i = 0; i < 300; i++)
             {
                 bool planes = i % 3 != 0, missiles = i % 2 == 0;
-                MenuShot s = p.Next(planes, missiles);
+                MenuShot s = p.Next(planes, missiles, false);
                 Assert.NotEqual(last, s);
                 if (s == MenuShot.Chase || s == MenuShot.Buzz) Assert.True(planes);
                 if (s == MenuShot.Missile) Assert.True(missiles);

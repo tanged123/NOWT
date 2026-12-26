@@ -55,34 +55,45 @@ namespace NOWT
         /// <summary>A battle ends after this long (s) if neither side has lost by then.</summary>
         public const float LongestBattle = 480f;
 
+        /// <summary>
+        /// The carrier the menu opens on. Every left fleet can have it: it launched aircraft behind the menu long before
+        /// these battles did.
+        /// </summary>
+        public const string OpeningCarrier = "FleetCarrier1";
+
         /// <summary>The game's own ships: always installed.</summary>
         public static readonly MenuBattleKind Vanilla = new MenuBattleKind("carrier duel",
-            new MenuFleet("FleetCarrier1", "Destroyer1 Frigate1 Corvette1"),
+            new MenuFleet(OpeningCarrier, "Destroyer1 Frigate1 Corvette1"),
             new MenuFleet("AssaultCarrier1", "Destroyer1 Frigate1 Corvette1"));
 
+        // The left flagship is always a carrier, to have jets taking off to look at.
         // No nuclear Destrier, submarines or superweapons: nothing that whites out the menu.
         public static readonly MenuBattleKind[] Kinds =
         {
             new MenuBattleKind("battleships",
-                new MenuFleet("Missouri_BB YamatoAegis_BB SuperAlsace_BB", "Gravely_DD Ticonderoga_CG Akizuki_DD Takanami_DD Shirane_DD"),
+                new MenuFleet("FleetCarrier1 R91CharlesDeGaulle_CVN", "Missouri_BB YamatoAegis_BB SuperAlsace_BB Gravely_DD Ticonderoga_CG"),
                 new MenuFleet("Huaqing_BB Teton_BB Defiant_BB", "Type055_DD Type052D_DD Liren_CG Project956EM_DD Type052C_DD")),
             new MenuBattleKind("carrier groups",
                 new MenuFleet("FleetCarrier1 R91CharlesDeGaulle_CVN Aryx_Supercarrier1", "Gravely_DD Ticonderoga_CG Constellation_FFG Mogami_FFG AdmiralGorshkov_FFG"),
                 new MenuFleet("Reasonix_Carrier004_Graybox", "Type055_DD Type052D_DD Type054B_FFG Liren_CG")),
             new MenuBattleKind("future fleets",
-                new MenuFleet("Aryx_Battlecruiser1 Aryx_StrikeCarrier1", "Aryx_HeavyFrigate1 Destroyer1 1509_Frigate2 Frigate1"),
+                new MenuFleet("FleetCarrier1 Aryx_Supercarrier1 Aryx_LightCATOBAR1", "Aryx_Battlecruiser1 Aryx_HeavyFrigate1 Destroyer1 1509_Frigate2"),
                 new MenuFleet("P_SuperCarrier1 Battlecruiser2000_CG", "P_Cruiser1 P_Corvette1 Destroyer1 1509_Frigate2")),
             new MenuBattleKind("cruisers and battleships",
-                new MenuFleet("1509_Battleship1 Aryx_Battlecruiser1", "1509_Frigate2 Destroyer1 Aryx_HeavyFrigate1 Frigate1"),
+                new MenuFleet("FleetCarrier1 AssaultCarrier1", "1509_Battleship1 1509_Frigate2 Destroyer1 Aryx_HeavyFrigate1"),
                 new MenuFleet("Defiant_BB Battlecruiser2000_CG", "Ticonderoga_CG Gravely_DD Constellation_FFG")),
         };
 
-        /// <summary>The next battle: one that hasn't come up lately and has a flagship and an escort installed on both sides.</summary>
-        public static MenuCast Next(ICollection<string> installed, RangePicker picker)
+        /// <summary>The next battle: one that hasn't come up lately and has a flagship and an escort installed on both sides.
+        /// The first of a visit has the opening carrier.</summary>
+        public static MenuCast Next(ICollection<string> installed, RangePicker picker, bool first)
         {
             MenuBattleKind kind = picker.Fresh(Kinds.Where(k => Ready(k.left, installed) && Ready(k.right, installed)), k => "battle " + k.name);
             if (kind == null && Ready(Vanilla.left, installed) && Ready(Vanilla.right, installed)) kind = Vanilla;
-            return kind == null ? null : new MenuCast { name = kind.name, left = Pick(kind.left, installed, picker), right = Pick(kind.right, installed, picker) };
+            if (kind == null) return null;
+            var cast = new MenuCast { name = kind.name, left = Pick(kind.left, installed, picker), right = Pick(kind.right, installed, picker) };
+            if (first && installed.Contains(OpeningCarrier)) cast.left[0] = OpeningCarrier;
+            return cast;
         }
 
         private static bool Ready(MenuFleet f, ICollection<string> installed) => f.flagships.Any(installed.Contains) && f.escorts.Any(installed.Contains);
@@ -108,11 +119,13 @@ namespace NOWT
 
         /// <summary>
         /// Share of a hit a ship feels. A fleet's first salvo can sink a destroyer: at first ships shrug most of it off,
-        /// so there is a battle to watch, and from the fourth minute hits count in full so that it ends.
+        /// so there is a battle to watch, and from the fourth minute hits count in full so that it ends. A carrier whose
+        /// jets the camera is waiting for never feels more than the first share.
         /// </summary>
-        public static float DamageShare(float battleAge)
+        public static float DamageShare(float battleAge, bool launching)
         {
             const float Start = 0.2f, From = 40f, Full = 240f;
+            if (launching) return Start;
             float t = Math.Max(0f, Math.Min(1f, (battleAge - From) / (Full - From)));
             return Start + (1f - Start) * t;
         }
@@ -146,9 +159,11 @@ namespace NOWT
         Buzz,
         /// <summary>Behind a missile on its way to a ship.</summary>
         Missile,
+        /// <summary>Beside a carrier's deck, on a jet that is taking off.</summary>
+        Launch,
     }
 
-    /// <summary>Picks the camera's next shot: never the same twice in a row, and ships and the air in turn.</summary>
+    /// <summary>Picks the camera's next shot: never the same twice in a row, ships and the air in turn, and a jet about to take off first of all.</summary>
     internal sealed class MenuShotPicker
     {
         private readonly Random random;
@@ -165,8 +180,13 @@ namespace NOWT
             return MenuShot.Orbit;
         }
 
-        public MenuShot Next(bool planes, bool missiles)
+        public MenuShot Next(bool planes, bool missiles, bool launching)
         {
+            if (launching && last != MenuShot.Launch)
+            {
+                last = MenuShot.Launch;
+                return MenuShot.Launch;
+            }
             var from = new List<MenuShot>();
             bool airTurn = last is MenuShot l && OfShip(l) && (planes || missiles) && random.Next(3) > 0;
             if (!airTurn) from.AddRange(new[] { MenuShot.Orbit, MenuShot.Bow, MenuShot.FlyPast });
@@ -191,6 +211,7 @@ namespace NOWT
                 case MenuShot.FlyPast: return 14f;
                 case MenuShot.Chase: return 12f + 3f * (float)random.NextDouble();
                 case MenuShot.Buzz: return 7f;
+                case MenuShot.Launch: return 40f; // ends sooner, a few seconds after the jet is off
                 default: return 20f;
             }
         }

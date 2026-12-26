@@ -14,7 +14,7 @@ namespace NOWT.UI
     /// an offline single-player host on a built-in mission (Carrier Duel), the same way the game's
     /// single-player menu does, but nobody joins a side: the game's mission UI is hidden, every NOWT module sees
     /// NowtCore.MenuWorld and stays off. MenuBattle stages sea battles there and MenuCamera films them; should that fail,
-    /// the camera circles a ship. The menu (MainMenuScreen) is drawn over it.
+    /// the world starts again with the mission as the game has it, and the camera circles its carrier. The menu (MainMenuScreen) is drawn over it.
     ///
     /// Picking an entry stops the host (the game then loads its own main menu scene, as after any mission) and,
     /// once that scene is up, runs the game's own MainMenu action for it (missions, multiplayer, encyclopedia ...).
@@ -54,7 +54,7 @@ namespace NOWT.UI
                         return true;
                     case Phase.InWorld: // until the camera is on the carrier and has settled
                         float t = Time.unscaledTime;
-                        return t - inWorldSince < 4f && (cameraSince < 0f || t - cameraSince < 0.6f);
+                        return t - inWorldSince < (MenuBattle.Running ? 10f : 4f) && (cameraSince < 0f || t - cameraSince < 0.6f);
                     default:
                         if (MissionsScreen.HandingOff) return true; // a mission picked on the NOWT screen is being started in the game's
                         if (SceneManager.GetActiveScene().path != GameScenes.MainMenu) return false;
@@ -155,6 +155,7 @@ namespace NOWT.UI
                     ListOtherUi();
                     MenuBattle.Tick();
                     DriveCamera();
+                    if (staged && MenuBattle.Failed) StartAgain();
                     return;
 
                 case Phase.Leaving:
@@ -194,10 +195,14 @@ namespace NOWT.UI
                 Fallback();
                 return;
             }
-            try { MenuBattle.Prepare(mission); }
+            try
+            {
+                if (Plugin.Cfg.MenuBattle.Value && !MenuBattle.Failed) MenuBattle.Prepare(mission);
+                else MenuBattle.Skip();
+            }
             catch (Exception e)
             {
-                Plugin.Log.LogError($"Main menu battle can't be set up, showing the mission as it is: {e}");
+                MenuBattle.Fail($"it can't be set up: {e}");
                 if (!FindMission(name, out mission)) { Fallback(); return; } // a fresh copy, that one is half cleared
             }
             Plugin.Log.LogInfo($"Main menu world: starting '{name}' on {mission.MapKey}");
@@ -205,8 +210,18 @@ namespace NOWT.UI
             loadingDest = Dest.None;
             phase = Phase.Starting;
             startedAt = Time.unscaledTime;
+            staged = MenuBattle.Running;
             MissionManager.SetMission(mission, checkIfSame: false);
             NetworkManagerNuclearOption.i.StartHost(new HostOptions(SocketType.Offline, GameState.SinglePlayer, mission.MapKey));
+        }
+
+        private static bool staged; // this world was cleared for a battle
+
+        /// <summary>The battle failed: back through the game's main menu scene, under the curtain, to the mission as it is.</summary>
+        private static void StartAgain()
+        {
+            staged = false;
+            Leave(Dest.None);
         }
 
         private static bool FindMission(string name, out Mission mission)
@@ -378,8 +393,10 @@ namespace NOWT.UI
             if (MenuBattle.Running)
             {
                 if (!MenuBattle.Ready) return; // under the curtain
-                if (MenuCamera.Drive(cam, MenuBattle.Current)) { if (cameraSince < 0f) cameraSince = Time.unscaledTime; return; }
+                if (MenuCamera.Drive(cam, MenuBattle.Current) && cameraSince < 0f) cameraSince = Time.unscaledTime;
+                return;
             }
+            if (staged) return; // it failed: the world is about to start again
 
             if (carrier == null || carrier.disabled)
             {
