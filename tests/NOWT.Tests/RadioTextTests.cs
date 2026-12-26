@@ -60,6 +60,13 @@ namespace NOWT.Tests
             Assert.Equal(expected, RadioText.Share(chatter, volume, ace, wso), 4);
         }
 
+        [Theory]
+        [InlineData("CMD SEL", "CMD")]
+        [InlineData("TWR OFF", "TWR")]
+        [InlineData("AIR", "AIR")]
+        [InlineData(null, "")]
+        public void Channel_LeavesOutTheState(string chip, string expected) => Assert.Equal(expected, RadioText.Channel(chip));
+
         [Fact]
         public void ReadingTime_GrowsWithTheLine()
         {

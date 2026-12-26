@@ -31,6 +31,7 @@ namespace NOWT.UI
         private static GadgetPanel gadgets;
         private static MovingGlyph glyph;
         private static ObjectiveMarkers objectives;
+        private static OverwatchMarkers overwatchMarkers;
         private static MissileRadar missileRadar;
         private static MinimapV2 minimapV2;
         private static HeliHud heli;
@@ -83,6 +84,7 @@ namespace NOWT.UI
                 { long t0 = UiPerf.Mark(); glyph.Update(ac, gadgets.Pusher); UiPerf.Add("glyph", t0); }
                 { long t0 = UiPerf.Mark(); systems.Update(ac); UiPerf.Add("systems", t0); }
                 { long t0 = UiPerf.Mark(); objectives.Update(ac); UiPerf.Add("objectives", t0); }
+                { long t0 = UiPerf.Mark(); overwatchMarkers.Update(); UiPerf.Add("overwatchMarkers", t0); } // Overwatch's task points, in the game's marker style
                 if (Plugin.Cfg.HudMinimapV2.Value)
                 {
                     minimap.SetVisible(false);
@@ -177,6 +179,7 @@ namespace NOWT.UI
             flightData = new FlightDataPanel(t);
             funds = new FundsCounter(t);
             objectives = new ObjectiveMarkers(t);
+            overwatchMarkers = new OverwatchMarkers(t);
             // Panels along the bottom edge live in a dock that rises when another mod draws along the bottom
             // (NO Aces High's health bars), so they never sit under it.
             bottomDock = Dock(t, "BottomDock");

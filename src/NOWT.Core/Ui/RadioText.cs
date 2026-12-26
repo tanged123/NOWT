@@ -77,6 +77,14 @@ namespace NOWT
         public static float Share(bool chatter, float chatterVolume, bool aceTalks, bool wsoTalks) =>
             (chatter ? Math.Max(0f, Math.Min(1f, chatterVolume)) : 1f) * (aceTalks ? UnderAces : wsoTalks ? UnderWso : 1f);
 
+        /// <summary>A channel as Overwatch lists it ("CMD SEL", "TWR OFF") without the state, which the panel shows by its look.</summary>
+        public static string Channel(string chip)
+        {
+            string text = (chip ?? "").Trim();
+            int space = text.IndexOf(' ');
+            return space < 0 ? text : text.Substring(0, space);
+        }
+
         /// <summary>Seconds a caption without a time of its own stays up: enough to notice it and read it.</summary>
         public static float ReadingTime(string text) => 3f + (text ?? "").Length * 0.06f;
     }
