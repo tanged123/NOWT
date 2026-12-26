@@ -225,6 +225,8 @@ namespace NOWT.MouseFlight
             float bankErr;
             float pitchScale = 1f;
             float yawFade = 1f;
+            float pedals = 1f; // helicopters: factor on the yaw gain
+            float flatHeli = TurnShare.Flat(cfg.HeliRollAmount.Value);
 
             if (heli)
             {
@@ -234,14 +236,25 @@ namespace NOWT.MouseFlight
                 Vector3 fh = Vector3.ProjectOnPlane(fwd, Vector3.up), ah = Vector3.ProjectOnPlane(aim, Vector3.up);
                 float headingErr = (fh.sqrMagnitude > 1e-4f && ah.sqrMagnitude > 1e-4f) ? Vector3.SignedAngle(fh, ah, Vector3.up) : yawErr;
                 float fwdSpeed = fh.sqrMagnitude > 1e-4f ? Vector3.Dot(ac.rb.velocity, fh.normalized) : 0f;
-                float bankAuth = Mathf.InverseLerp(cfg.HeliBankStartSpeed.Value,
-                    Mathf.Max(cfg.HeliBankFullSpeed.Value, cfg.HeliBankStartSpeed.Value + 0.1f), fwdSpeed);
+                float bankAuth = TurnShare.HeliBankShare(fwdSpeed, cfg.HeliBankStartSpeed.Value, cfg.HeliBankFullSpeed.Value, cfg.HeliRollAmount.Value);
 
-                float hoverBank = Mathf.Clamp(yawErr * 0.5f, -15f, 15f);
+                float sideSpeed = fh.sqrMagnitude > 1e-4f ? Vector3.Dot(ac.rb.velocity, Vector3.Cross(Vector3.up, fh.normalized)) : 0f;
+                float hoverBank = TurnShare.HeliSlowBank(yawErr, sideSpeed, flatHeli);
                 float maxBank = cfg.HeliMaxBank.Value;
                 float cruiseBank = Mathf.Clamp(headingErr * cfg.HeliBankPerDegree.Value, -maxBank, maxBank);
                 float targetBank = Mathf.Lerp(hoverBank, cruiseBank, bankAuth);
                 bankErr = onGround ? bankToLevel : bankToLevel + targetBank;
+                pedals = TurnShare.HeliPedals(bankAuth, flatHeli);
+
+                // Turning on the mast, the nose only has to reach the mark's height. Measured in the aircraft's own axes a
+                // mark behind it reads as straight overhead, and the nose reared up instead of swinging round.
+                if (!onGround)
+                {
+                    float nosePitch = Mathf.Asin(Mathf.Clamp(fwd.y, -1f, 1f)) * Mathf.Rad2Deg;
+                    float aimElev = Mathf.Asin(Mathf.Clamp(aim.y, -1f, 1f)) * Mathf.Rad2Deg;
+                    float lead = Mathf.Clamp(headingErr, -TiltrotorMath.MaxTurnLead, TiltrotorMath.MaxTurnLead) * bankAuth;
+                    pitchErr = Mathf.Lerp(pitchErr, TiltrotorMath.PitchError(nosePitch, -bankToLevel, aimElev, lead), flatHeli);
+                }
 
                 if (!onGround && bankAuth > 0f)
                 {
@@ -342,8 +355,7 @@ namespace NOWT.MouseFlight
                     hoverPitchTrim *= Mathf.Lerp(Mathf.Exp(-dt), 1f, hold); // learned standing still, so forget it in motion
                     float holdNose = Mathf.Clamp(vf * gain + hoverPitchTrim, -maxNose, maxNose);
                     float maxPitch = TiltrotorMath.MaxPitch(cfg.TiltrotorMaxPitch.Value, vf, HeliKeysMath.RotorShare(wingDown));
-                    float turn = Mathf.InverseLerp(cfg.HeliBankStartSpeed.Value,
-                        Mathf.Max(cfg.HeliBankFullSpeed.Value, cfg.HeliBankStartSpeed.Value + 0.1f), vf);
+                    float turn = TurnShare.HeliBankShare(vf, cfg.HeliBankStartSpeed.Value, cfg.HeliBankFullSpeed.Value, cfg.HeliRollAmount.Value);
                     float lead = Mathf.Clamp(hoverYawErr, -TiltrotorMath.MaxTurnLead, TiltrotorMath.MaxTurnLead) * turn;
                     hoverPitchErr = TiltrotorMath.PitchError(nosePitch, -bankToLevel,
                         TiltrotorMath.NoseTarget(aimElev, maxPitch, holdNose, hold), lead);
@@ -402,7 +414,7 @@ namespace NOWT.MouseFlight
             float pitchP = g.PitchP.Value * pitchK * osc.PitchK;
             float pitchUp = (pitchP * pitchErr - g.PitchD.Value * pitchK * (noseUpRate - Mathf.Max(ff, ffTilt) * markNoseUp)) * pitchScale;
             float rollRight = g.RollP.Value * osc.RollK * bankErr - g.RollD.Value * rollRightRate;
-            float yawRight = (g.YawP.Value * osc.YawK * yawErr - g.YawD.Value * (yawRightRate - ff * osc.YawK * markYawRight)) * yawFade;
+            float yawRight = (g.YawP.Value * pedals * osc.YawK * yawErr - g.YawD.Value * (yawRightRate - ff * osc.YawK * markYawRight)) * yawFade;
 
             // Keyboard / stick: which axes the player holds this tick.
             float kp = 0f, kr = 0f, ky = 0f, mp = 0f, mr = 0f, my = 0f;
@@ -428,7 +440,7 @@ namespace NOWT.MouseFlight
                 float near = (1f - Mathf.InverseLerp(zone, zone * 2f, angleOff)) * (1f - hover);
                 float boost = 1f + (Mathf.Max(g.FineBoost.Value, 1f) - 1f) * near;
                 pitchUp += pitchP * pitchErr * (boost - 1f) * pitchScale;
-                yawRight += g.YawP.Value * osc.YawK * yawErr * (boost - 1f) * yawFade;
+                yawRight += g.YawP.Value * osc.YawK * yawErr * Mathf.Max(boost - pedals, 0f) * yawFade; // boost and pedals: the larger, not both
 
                 float dt = Mathf.Min(Time.deltaTime, 0.1f);
                 float ki = g.FineI.Value, cap = g.FineIMax.Value;

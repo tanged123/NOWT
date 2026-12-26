@@ -195,6 +195,8 @@ namespace NOWT.UI
                 CB(mf, "1. General", "Enabled", "Mouse aim", "Point with the mouse and the plane flies there."),
                 K("Mouse aim on / off", "Key that turns mouse aim on and off in flight."),
                 CF(mf, "2. Mouse", "Sensitivity", 0.1f, 5f, 0.1f, 1, "", "Aim sensitivity", "How far the aim point moves per mouse movement."),
+                CF(mf, "4. Flight Feel", "Roll Amount", 0f, 1f, 0.1f, 1, "", "Roll in turns: planes", "Lower turns more with the rudder; higher rolls the plane for smaller moves."),
+                CF(mf, "5. Helicopter Tuning", "Roll Amount", 0f, 1f, 0.1f, 1, "", "Roll in turns: helicopters", "Lower spins on the rotor mast up to a higher speed; higher banks into turns sooner."),
                 CB(mf, "2. Mouse", "Invert Y", "Invert aim Y", "Mouse up moves the aim point down."),
                 CB(mf, "2. Mouse", "Keyboard Override", "Keyboard override", "Pitch, roll and yaw keys or a stick fly manually while held; mouse aim takes over on release."),
                 K("Free look", "Hold to look around without moving the aim point."),

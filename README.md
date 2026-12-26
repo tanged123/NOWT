@@ -25,6 +25,11 @@ and only the bank levels. It works with mouse aim off (F8) and while your keys o
 back to the game's own controls as its rotors swing forward. Angles, speed of response and an off switch are under
 "9. Helicopter Keys" in `nowt.mouseflight.cfg`.
 
+**How much mouse aim rolls:** a small move of the mouse to the side is flown with the rudder first, and the wings follow
+gently; bigger turns still roll and pull. A slow helicopter, or a tiltrotor with its rotors up, turns on its rotor mast
+and only starts to bank into turns with speed. Two settings from 0 (as flat as it can) to 1 (banks for everything), both
+0.4 at first: "4. Flight Feel > Roll Amount" for planes, "5. Helicopter Tuning > Roll Amount" for helicopters. Both are also on the Mods tab of the settings.
+
 **Tiltrotors with mouse aim:** while the rotors point up, the nose goes where the mouse points: down to speed up, up
 to slow down. In the hover it goes to 35 degrees at most ("4. Jet Tuning > Tiltrotor Max Pitch"). With the mouse near
 the horizon and flying slowly, the aircraft stops and holds its position.
