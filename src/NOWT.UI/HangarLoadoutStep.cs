@@ -52,7 +52,6 @@ namespace NOWT.UI
         private static TypeRow emptyRow, allRow;
         private static readonly List<string> optNames = new List<string>();
         private static SBtn toAircraftBtn, toCheckBtn;
-        private static string loadoutSig = "";
 
         /// <summary>A pylon card (slot 0 is the livery: no card, it's the button under the countermeasures).</summary>
         private class Slot
@@ -232,7 +231,6 @@ namespace NOWT.UI
             if (selSlot >= n) { selSlot = n > 1 ? 1 : 0; selType = null; }
 
             // read every slot: the livery (slot 0) and the pylons
-            var sig = new System.Text.StringBuilder();
             for (int i = 0; i < n; i++)
             {
                 if (i >= slots.Count) slots.Add(MakeSlot(i));
@@ -256,7 +254,6 @@ namespace NOWT.UI
                 }
                 string value = dd != null && dd.options.Count > 0 ? dd.options[Mathf.Clamp(dd.value, 0, dd.options.Count - 1)].text : "-";
                 s.valueText = i == 0 ? value : Pretty(value);
-                sig.Append(dd != null ? dd.value : -1).Append(',');
             }
 
             // countermeasures and livery under the cards; the cards share what's left (92 tall, smaller when many)
@@ -299,10 +296,6 @@ namespace NOWT.UI
             SetDisplaySize(1, DispW, DispH);
             previewInset = DrawStrip() ? StripH : 0f;
             ShowWeaponText(previewHover);
-
-            // after a weapon or livery change, film the hangar aircraft again once it carries the new loadout
-            string s2 = sig.ToString();
-            if (s2 != loadoutSig) { if (loadoutSig.Length > 0) RetakePreview(0.6f); loadoutSig = s2; }
 
             string code = selected != null ? selected.code : "";
             Ui.SetText(loadoutLine, $"{code} · {Txt(menu, "loadoutWeight")}".ToUpperInvariant());
@@ -631,14 +624,15 @@ namespace NOWT.UI
         // ---------- grouping by guidance ----------
 
         // Types in this order; a label a mod invents goes after these (A-Z), then OTHER last.
-        private static readonly string[] GroupOrder = { "IR", "ARH", "SARH", "ARAD", "LASER", "OPTICAL", "INS", "GUN", "ENERGY", "POD", "CARGO" };
+        private static readonly string[] GroupOrder = { "IR", "ARH", "SARH", "ARAD", "LASER", "OPTICAL", "INS", "GUN", "ENERGY", NavalStores.Torpedo, NavalStores.DepthCharge, NavalStores.Sonobuoy, "POD", "CARGO" };
         private static readonly Dictionary<WeaponMount, string> groupCache = new Dictionary<WeaponMount, string>();
 
         /// <summary>
         /// The type a mount goes under: the guidance label the game itself shows on the weapon card
         /// (AircraftSelectionMenu: the seeker's GetSeekerType(), or Gun / Laser without a missile prefab), so modded
         /// weapons sort by what their seeker reports. Jammers, radar and countermeasure pods, drop tanks and other
-        /// non-firing stores go under POD; the energy weapons under ENERGY (the game calls them "Laser" too).
+        /// non-firing stores go under POD; the energy weapons under ENERGY (the game calls them "Laser" too); weapons
+        /// against submarines under their own types.
         /// </summary>
         internal static string GroupOf(WeaponMount m)
         {
@@ -648,7 +642,9 @@ namespace NOWT.UI
             try
             {
                 WeaponInfo info = m.info;
-                if (m.Cargo || m.Troops || (info != null && (info.cargo || info.troops))) g = "CARGO";
+                string naval = NavalStores.TypeOf(m);
+                if (naval != null) g = naval;
+                else if (m.Cargo || m.Troops || (info != null && (info.cargo || info.troops))) g = "CARGO";
                 else if (m.radar || m.countermeasure || (info != null && info.jammer)) g = "POD";
                 else if (info == null) g = "OTHER";
                 else if (info.weaponPrefab == null) g = info.energy ? "ENERGY" : info.gun ? "GUN" : "POD";
@@ -820,19 +816,20 @@ namespace NOWT.UI
             Ui.SetText(displayLabels[1], $"{name.ToUpperInvariant()}  <color=#6FA8DC>{GroupOf(m) ?? "OTHER"}</color>");
 
             // the same sources as the game's own weapon card (AircraftSelectionMenu): the missile prefab when there
-            // is one, else the WeaponInfo; cargo and troops have no figures
+            // is one, else the WeaponInfo; cargo, troops and sonobuoys have no figures
             string[] v = { "-", "-", "-", "-", "-", "-" };
             try
             {
                 IList mounts = F<IList>(slots[selSlot].sel, "dropdownOptions");
                 string price = Price(mounts, option, Hardpoints(selSlot));
                 if (price.Length > 0) v[3] = price;
-                if (!(info.cargo || info.troops || m.Cargo || m.Troops))
+                if (!(info.cargo || info.troops || m.Cargo || m.Troops) && GroupOf(m) != NavalStores.Sonobuoy)
                 {
                     Missile missile = info.weaponPrefab != null ? info.weaponPrefab.GetComponent<Missile>() : null;
                     if (info.targetRequirements.maxRange > 0f) v[0] = UnitConverter.DistanceReading(info.targetRequirements.maxRange);
                     float ap = missile != null ? missile.GetPierce() : info.pierceDamage;
                     float he = missile != null ? missile.GetYield() : info.blastDamage;
+                    if (he <= 0f) he = NavalStores.YieldOf(m);
                     v[1] = ap.ToString("0.#");
                     v[2] = UnitConverter.YieldReading(he);
                     if (info.massPerRound > 0f) v[4] = UnitConverter.WeightReading(info.massPerRound);

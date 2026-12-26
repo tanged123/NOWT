@@ -327,6 +327,7 @@ namespace NOWT.UI
                 if (info.massPerRound > 0f && !info.gun) parts.Add(UnitConverter.WeightReading(info.massPerRound));
                 Missile missile = info.weaponPrefab != null ? info.weaponPrefab.GetComponent<Missile>() : null;
                 float blast = missile != null ? missile.GetYield() : info.blastDamage;
+                if (blast <= 0f) blast = NavalStores.YieldOf(m);
                 if (blast > 0f) parts.Add(UnitConverter.YieldReading(blast) + " TNT");
             }
             infoText.text = string.Join(" · ", parts);

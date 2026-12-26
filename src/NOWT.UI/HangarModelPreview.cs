@@ -10,10 +10,10 @@ using S = NOWT.UI.SortieKit;
 namespace NOWT.UI
 {
     /// <summary>
-    /// The hangar's flat display (one box on each step): the selected aircraft's model drawn unlit, its textures at
-    /// full brightness with no lighting or shading, turning slowly under faint scanlines; drag to turn it by hand.
-    /// On step 2 a hovered weapon takes its place. Only the models' meshes are copied (no game scripts run) onto a
-    /// private layer far below the map, filmed by our own camera into a render texture the size of the box.
+    /// The hangar's flat display on step 2: the hovered or fitted weapon's model drawn unlit, its textures at full
+    /// brightness with no lighting or shading, turning slowly under faint scanlines; drag to turn it by hand. A weapon
+    /// without a model shows its icon. Only the models' meshes are copied (no game scripts run) onto a private layer
+    /// far below the map, filmed by our own camera into a render texture the size of the box.
     /// Any failure turns the display off for the session and logs why; the hangar keeps working.
     /// </summary>
     internal static partial class HangarScreen
@@ -30,11 +30,10 @@ namespace NOWT.UI
         private static Transform previewSpin;
         private static GameObject previewModel;
         private static float previewRadius;
-        private static AircraftDefinition previewDef;
-        private static Aircraft previewSrc;
         internal static WeaponMount previewHover; // set by the weapon list while a row is hovered
-        private static GameObject previewWeapon;
-        private static float previewRetakeAt = -1f, previewInset, previewDragAt = -10f;
+        private static WeaponMount previewWeapon;
+        private static Image previewIcon; // for a weapon without a model, such as a built-in gun
+        private static float previewInset, previewDragAt = -10f;
         private static Shader previewShader;
         private static bool previewFailed, previewGlow;
         private static readonly Dictionary<Material, Material> previewMats = new Dictionary<Material, Material>();
@@ -80,12 +79,16 @@ namespace NOWT.UI
             previewView.transform.SetAsFirstSibling();
             Ui.Fill(previewView.rectTransform, 2, 2, 2, 2);
             previewView.enabled = false;
-        }
 
-        /// <summary>Film the hangar aircraft again after this many seconds (it carries a new loadout).</summary>
-        private static void RetakePreview(float after)
-        {
-            if (previewSrc != null) previewRetakeAt = Time.unscaledTime + after;
+            previewIcon = Ui.Rect("Icon", previewView.transform).gameObject.AddComponent<Image>();
+            previewIcon.raycastTarget = false;
+            previewIcon.preserveAspect = true;
+            previewIcon.color = MenuKit.A(S.White, 0.75f);
+            RectTransform icon = previewIcon.rectTransform;
+            icon.anchorMin = new Vector2(0.25f, 0.25f);
+            icon.anchorMax = new Vector2(0.75f, 0.75f);
+            icon.offsetMin = icon.offsetMax = Vector2.zero;
+            previewIcon.enabled = false;
         }
 
         private static void UpdatePreview(AircraftDefinition def)
@@ -95,7 +98,7 @@ namespace NOWT.UI
             {
                 // the view sits in the current step's display, under its scanlines (left of the weapon card on step 2)
                 RectTransform host = displays[step];
-                if (host == null) { previewView.enabled = false; HidePreview(); return; } // the check step has no display
+                if (host == null) { HidePreview(); return; } // the check step has no display
                 if (previewView.transform.parent != host)
                 {
                     previewView.transform.SetParent(host, false);
@@ -104,49 +107,25 @@ namespace NOWT.UI
                 float inset = step == 1 ? previewInset : 0f;
                 Ui.Fill(previewView.rectTransform, 2, 2, 2, 2 + inset); // above the weapon's figures on step 2
 
-                if (def == null || def.unitPrefab == null) { previewView.enabled = false; return; }
+                // weapons only: the aircraft is the game's own hangar view
+                if (def == null || def.unitPrefab == null || previewHover == null) { HidePreview(); return; }
                 if (previewStage == null) MakeStage();
                 if (!previewStage.activeSelf) previewStage.SetActive(true);
                 SizeTarget(host.rect.width - 4f, host.rect.height - 4f - inset);
 
-                // copy the live hangar aircraft (gear down, livery, fitted weapons); the prefab only until it exists.
-                // Taken again a second after it appears, once its weapons are on.
-                Aircraft live = F<Aircraft>(menu, "previewAircraft");
-                if (live != null && live.definition != def) live = null;
-                // a hovered weapon row takes over the display: the single round (missile, bomb), else the whole mount
-                GameObject weapon = previewHover != null ? (previewHover.info != null && previewHover.info.weaponPrefab != null ? previewHover.info.weaponPrefab : previewHover.prefab) : null;
-                if (weapon == null) { previewView.enabled = false; HidePreview(); return; } // weapons only: the aircraft is the game's own hangar view
-                if (weapon != null)
-                {
-                    if (weapon != previewWeapon)
-                    {
-                        previewWeapon = weapon;
-                        LoadModel(previewHover.mountName ?? weapon.name, weapon, null);
-                        previewDef = null; // back to the aircraft when the hover ends
-                    }
-                }
-                else if (def != previewDef || live != previewSrc)
-                {
-                    previewDef = def; previewSrc = live; previewWeapon = null;
-                    LoadModel(def.name, def.unitPrefab, live);
-                    previewRetakeAt = live != null ? Time.unscaledTime + 1f : -1f;
-                }
-                else if (previewRetakeAt > 0f && Time.unscaledTime >= previewRetakeAt)
-                {
-                    previewRetakeAt = -1f;
-                    LoadModel(def.name, def.unitPrefab, live);
-                }
+                if (previewHover != previewWeapon) ShowWeapon(previewHover);
                 // turns slowly by itself, except for a moment after a drag
                 if (previewSpin != null && Time.unscaledTime - previewDragAt > 2f) previewSpin.Rotate(0f, 20f * Time.unscaledDeltaTime, 0f, Space.World);
                 FrameCamera();
                 previewView.texture = previewRt;
                 previewView.enabled = previewModel != null;
+                previewIcon.enabled = previewModel == null && previewIcon.sprite != null;
             }
             catch (Exception e)
             {
                 previewFailed = true;
                 Plugin.Log.LogError($"Hangar display failed, turning it off: {e}");
-                try { HidePreview(); if (previewView != null) previewView.enabled = false; } catch { /* ignore */ }
+                try { HidePreview(); } catch { /* ignore */ }
             }
         }
 
@@ -182,6 +161,8 @@ namespace NOWT.UI
 
         private static void HidePreview()
         {
+            if (previewView != null) previewView.enabled = false;
+            if (previewIcon != null) previewIcon.enabled = false;
             if (previewStage != null && previewStage.activeSelf) previewStage.SetActive(false);
         }
 
@@ -215,41 +196,34 @@ namespace NOWT.UI
             previewCam.useOcclusionCulling = false;
         }
 
-        private static void LoadModel(string name, GameObject source, Aircraft live)
+        /// <summary>
+        /// Loads the first of the weapon's models that has something to show: the single round (missile, bomb), then
+        /// the mount as it hangs on the pylon, then what NOWT knows of mods that build their models themselves.
+        /// </summary>
+        private static void ShowWeapon(WeaponMount mount)
+        {
+            previewWeapon = mount;
+            previewIcon.sprite = mount.info != null ? mount.info.weaponIcon : null;
+            string name = mount.mountName ?? mount.name;
+            if (LoadModel(name, mount.info != null ? mount.info.weaponPrefab : null) || LoadModel(name, mount.prefab)) return;
+            LoadModel(name, NavalStores.ModelOf(mount));
+        }
+
+        /// <summary>Puts a copy of this prefab's meshes on the turntable. False, and an empty turntable, if it has none.</summary>
+        private static bool LoadModel(string name, GameObject prefab)
         {
             if (previewModel != null) UnityEngine.Object.Destroy(previewModel);
             previewModel = null;
+            if (prefab == null) return false;
 
-            GameObject prefab = live != null ? live.gameObject : source;
             Transform root = prefab.transform;
             var model = new GameObject(name);
             model.layer = PreviewLayer;
             model.transform.SetParent(previewSpin, false);
 
-            // The live aircraft's parts are split off into their own physics objects (SetComplexPhysics), so they are
-            // no longer its children: take them from the menu's list of every transform, made before the split.
-            var mrs = new List<MeshRenderer>();
-            var srs = new List<SkinnedMeshRenderer>();
-            var lodGroups = new List<LODGroup>();
-            Transform[] parts = live != null ? F<Transform[]>(menu, "aircraftPreview") : null;
-            if (parts != null)
-            {
-                // each listed part plus whatever hangs under it now (weapons are fitted after the list was made)
-                var seen = new HashSet<Component>();
-                foreach (Transform t in parts)
-                {
-                    if (t == null) continue;
-                    foreach (MeshRenderer r0 in t.GetComponentsInChildren<MeshRenderer>(true)) if (seen.Add(r0)) mrs.Add(r0);
-                    foreach (SkinnedMeshRenderer r0 in t.GetComponentsInChildren<SkinnedMeshRenderer>(true)) if (seen.Add(r0)) srs.Add(r0);
-                    foreach (LODGroup g0 in t.GetComponentsInChildren<LODGroup>(true)) if (seen.Add(g0)) lodGroups.Add(g0);
-                }
-            }
-            else
-            {
-                mrs.AddRange(prefab.GetComponentsInChildren<MeshRenderer>(true));
-                srs.AddRange(prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true));
-                lodGroups.AddRange(prefab.GetComponentsInChildren<LODGroup>(true));
-            }
+            MeshRenderer[] mrs = prefab.GetComponentsInChildren<MeshRenderer>(true);
+            SkinnedMeshRenderer[] srs = prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            LODGroup[] lodGroups = prefab.GetComponentsInChildren<LODGroup>(true);
 
             // only the closest LOD of each LOD group
             var skip = new HashSet<Renderer>();
@@ -263,7 +237,7 @@ namespace NOWT.UI
             int meshes = 0, skinned = 0;
             foreach (MeshRenderer mr in mrs)
             {
-                if (!mr.enabled || skip.Contains(mr) || !(live != null ? mr.gameObject.activeInHierarchy : ActiveInPrefab(mr.transform, root))) continue;
+                if (!mr.enabled || skip.Contains(mr) || !ActiveInPrefab(mr.transform, root)) continue;
                 MeshFilter mf = mr.GetComponent<MeshFilter>();
                 if (mf == null || mf.sharedMesh == null) continue;
                 AddPart(model.transform, root, mr.transform, mf.sharedMesh, mr.sharedMaterials);
@@ -271,7 +245,7 @@ namespace NOWT.UI
             }
             foreach (SkinnedMeshRenderer sr in srs)
             {
-                if (!sr.enabled || skip.Contains(sr) || sr.sharedMesh == null || !(live != null ? sr.gameObject.activeInHierarchy : ActiveInPrefab(sr.transform, root))) continue;
+                if (!sr.enabled || skip.Contains(sr) || sr.sharedMesh == null || !ActiveInPrefab(sr.transform, root)) continue;
                 // bake the bones into a plain mesh, at the renderer's own scale (raw bind-pose meshes come out ~100x)
                 var baked = new Mesh { name = sr.sharedMesh.name + " (baked)" };
                 try { sr.BakeMesh(baked, true); }
@@ -295,14 +269,15 @@ namespace NOWT.UI
                 }
                 if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
             }
-            Plugin.Log.LogInfo($"Hangar model preview: {name} ({(live != null ? "live" : "prefab")}): {meshes} meshes, {skinned} skinned, {skip.Count} far-LOD skipped, size {b.size}.");
-            if (!any) { UnityEngine.Object.Destroy(model); return; }
+            Plugin.Log.LogInfo($"Hangar model preview: {name} ({prefab.name}): {meshes} meshes, {skinned} skinned, {skip.Count} far-LOD skipped, size {b.size}.");
+            if (!any) { UnityEngine.Object.Destroy(model); return false; }
 
             model.transform.position -= b.center - previewSpin.position;
             previewRadius = Mathf.Max(b.extents.magnitude, 0.5f);
             previewSpin.localRotation = Quaternion.Euler(0f, 30f, 0f);
             previewModel = model;
             FrameCamera();
+            return true;
         }
 
         private static Shader FindShader(string name)
@@ -314,13 +289,11 @@ namespace NOWT.UI
             return null;
         }
 
+        /// <summary>Whether this part shows once the prefab is in use. The prefab itself may be switched off until then.</summary>
         private static bool ActiveInPrefab(Transform t, Transform root)
         {
-            for (Transform p = t; p != null; p = p.parent)
-            {
+            for (Transform p = t; p != null && p != root; p = p.parent)
                 if (!p.gameObject.activeSelf) return false;
-                if (p == root) break;
-            }
             return true;
         }
 
