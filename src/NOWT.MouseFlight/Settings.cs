@@ -74,7 +74,7 @@ namespace NOWT.MouseFlight
         public ConfigEntry<float> PitchSpeedRef, PitchSpeedMaxGain;
         public ConfigEntry<float> HoverAngle, TiltrotorMaxPitch, HoverRollP, HoverRollD;
         public ConfigEntry<float> HoverYawRate, HoverYawGain, AimFeedForward, FineBankPerDegree, FineBankMax;
-        public ConfigEntry<float> HeliBankStartSpeed, HeliBankFullSpeed, HeliMaxBank, HeliBankPerDegree;
+        public ConfigEntry<float> HeliBankStartSpeed, HeliBankFullSpeed, HeliMaxBank, HeliBankPerDegree, HeliRollAmount;
         public ConfigEntry<bool> HeliKeysOn, HeliKeysStop;
         public ConfigEntry<float> HeliKeysPitch, HeliKeysBank, HeliKeysPitchFast, HeliKeysBankFast, HeliKeysResponse;
         public ConfigEntry<bool> OscillationGuard;
@@ -88,7 +88,7 @@ namespace NOWT.MouseFlight
         public ConfigEntry<FlightControllerMode> Controller;
         public ConfigEntry<FlatAimRollMode> FlatAimRoll;
         public ConfigEntry<OverrideMode> OverrideModeSetting;
-        public ConfigEntry<float> Response, FlatAimAngle, WingsLevelAngle, RollPullAngle, FlatAimBankPerDegree, FlatAimBankMax;
+        public ConfigEntry<float> Response, RollAmount, FlatAimAngle, WingsLevelAngle, RollPullAngle, FlatAimBankPerDegree, FlatAimBankMax;
         public ConfigEntry<float> NominalRollRate, SmallTurnRollRate, PushAngle, MaxPush, RudderMax, SoftAoALimit, SoftGLimit, HandBackTime;
         public ConfigEntry<float> PitchAngleGain, RollAngleGain, YawAngleGain, PitchResponseTime, RollResponseTime, YawResponseTime;
         public ConfigEntry<float> RateI, RollFlipHysteresis, FbwPitchLag, SideslipGain, StallMargin, AoAHoldGain, RollBeforePull, LevelTurnMargin, TurnBankMin;
@@ -194,10 +194,13 @@ namespace NOWT.MouseFlight
                 pitchP: 0.03f, pitchD: 0.02f, rollP: 0.02f, rollD: 0.01f,
                 yawP: 0.05f, yawD: 0.03f, yawMax: 1f,
                 levelAngle: 0f, aggressiveAngle: 0f, pushAngle: 90f, maxNeg: 0.5f, maxAoA: 90f);
+            HeliRollAmount = cfg.Bind("5. Helicopter Tuning", "Roll Amount", 0.4f,
+                new ConfigDescription("Helicopters, and tiltrotors with their rotors up: how much mouse aim banks to turn. Lower = it spins on its rotor mast with the pedals up to a higher speed, and banks less. " +
+                    "1 = banks into turns from low speed. Scales the two bank speeds below (0.4 = about twice as fast).", new AcceptableValueRange<float>(0f, 1f)));
             HeliBankStartSpeed = cfg.Bind("5. Helicopter Tuning", "Bank Start Speed", 8f,
-                "Forward speed (m/s) below which the helicopter turns with the tail rotor (hover yaw).");
+                "Forward speed (m/s) below which the helicopter turns with the tail rotor (hover yaw), at Roll Amount 1.");
             HeliBankFullSpeed = cfg.Bind("5. Helicopter Tuning", "Bank Full Speed", 30f,
-                "Forward speed (m/s) at and above which turns are flown by banking, with the tail rotor only coordinating and fine-aiming.");
+                "Forward speed (m/s) at and above which turns are flown by banking, with the tail rotor only coordinating and fine-aiming, at Roll Amount 1.");
             HeliMaxBank = cfg.Bind("5. Helicopter Tuning", "Max Bank", 50f, "Steepest bank (degrees) used for turns in forward flight.");
             HeliBankPerDegree = cfg.Bind("5. Helicopter Tuning", "Bank Per Degree", 1.5f,
                 "Degrees of bank per degree of heading error in forward flight. Higher banks harder for small turns.");
@@ -226,10 +229,13 @@ namespace NOWT.MouseFlight
                 "Classic: the simpler PD controller (the '4. Jet Tuning' settings). Helicopters, VTOL hover and the ground always use the classic code.");
             Response = cfg.Bind(ff, "Response", 1f,
                 new ConfigDescription("How quickly the nose closes on the mark. Higher = snappier, lower = lazier.", new AcceptableValueRange<float>(0.3f, 2.5f)));
+            RollAmount = cfg.Bind(ff, "Roll Amount", 0.4f,
+                new ConfigDescription("Planes: how much mouse aim rolls to turn. Lower = small moves to the side are flown with the rudder first and the wings follow gently; bigger turns still roll and pull. " +
+                    "1 = rolls for every correction.", new AcceptableValueRange<float>(0f, 1f)));
             FlatAimAngle = cfg.Bind(ff, "Flat Aim Angle", 7.2f,
-                "Within this many degrees of the nose the mark is chased directly with pitch and rudder.");
+                "Within this many degrees of the nose the mark is chased directly with pitch and rudder. At Roll Amount 1; a lower amount widens it, up to twice at 0.");
             RollPullAngle = cfg.Bind(ff, "Roll And Pull Angle", 20.5f,
-                "Beyond this many degrees the plane rolls the mark over the canopy and pulls. Between this and Flat Aim Angle the two blend.");
+                "Beyond this many degrees the plane rolls the mark over the canopy and pulls. Between this and Flat Aim Angle the two blend. Widened by a lower Roll Amount like Flat Aim Angle.");
             FlatAimRoll = cfg.Bind(ff, "Flat Aim Roll", FlatAimRollMode.Bank,
                 "What the wings do in the flat-aim zone. Bank: bank a little toward the side the mark is on (rolls the last degrees in; NO's rudder is weak). " +
                 "Level: wings level near the mark and the bank held otherwise, sideways error flown with the rudder.");

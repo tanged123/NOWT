@@ -42,6 +42,8 @@ namespace NOWT.MouseFlight
         private static float lastTick = -1f;
         private static float iPitch, iRoll, iYaw;
         private static int rollDir = 1;
+        private static float bankFollow, yawHeld; // flat turning (TurnShare): the bank catching up, the rudder held
+        private static float yawTight = 1f, yawTightRead = float.NegativeInfinity;
 
         // Per aircraft type: how much of our pitch rate feedback to keep on fly-by-wire (1 = all). Some
         // fly-by-wires ring: the Q-4D (UCAV1) flew 90 deg/s for a 34 deg/s command and swung back as far.
@@ -52,7 +54,7 @@ namespace NOWT.MouseFlight
         private static float fbwCmdLag, pitchOutF;
         public static float FbwRingK = 1f;
 
-        public static void Reset() { iPitch = iRoll = iYaw = 0f; havePrevAoa = false; aoaRate = 0f; havePrevMarkEl = false; markElRate = 0f; havePrevBankFlat = false; liftBelly = false; }
+        public static void Reset() { iPitch = iRoll = iYaw = 0f; havePrevAoa = false; aoaRate = 0f; havePrevMarkEl = false; markElRate = 0f; havePrevBankFlat = false; liftBelly = false; bankFollow = yawHeld = 0f; }
 
         private static readonly Dictionary<string, float> stallCache = new Dictionary<string, float>();
 
@@ -134,7 +136,7 @@ namespace NOWT.MouseFlight
         {
             var cfg = Plugin.Cfg;
             float dt = Time.fixedDeltaTime;
-            if (ac != lastAc || Time.fixedTime - lastTick > dt * 1.5f) { Reset(); lastAc = ac; }
+            if (ac != lastAc || Time.fixedTime - lastTick > dt * 1.5f) { Reset(); lastAc = ac; yawTightRead = float.NegativeInfinity; }
             lastTick = Time.fixedTime;
 
             // --- Where things are ---
@@ -227,8 +229,11 @@ namespace NOWT.MouseFlight
             float ff = Mathf.Clamp01(cfg.AimFeedForward.Value);
 
             // --- Mode weight: 1 = flat aim, 0 = roll and pull ---
-            float flatA = cfg.FlatAimAngle.Value;
-            float rpA = Mathf.Max(cfg.RollPullAngle.Value, flatA + 0.5f);
+            // Less roll: a wider flat zone, where sideways errors go to the rudder first (see TurnShare).
+            float rollAmount = cfg.RollAmount.Value;
+            float flatTurn = TurnShare.Flat(rollAmount), rudderZone = TurnShare.RudderZone(rollAmount);
+            float flatA = cfg.FlatAimAngle.Value * TurnShare.ZoneScale(rollAmount);
+            float rpA = Mathf.Max(cfg.RollPullAngle.Value * TurnShare.ZoneScale(rollAmount), flatA + 0.5f);
             float tBlend = Mathf.InverseLerp(flatA, rpA, theta);
             WDirect = 1f - tBlend * tBlend * (3f - 2f * tBlend);
 
@@ -251,6 +256,7 @@ namespace NOWT.MouseFlight
                 {
                     float latErr = Mathf.Asin(Mathf.Clamp(Vector3.Dot(aim, lvlRight.normalized), -1f, 1f)) * Mathf.Rad2Deg;
                     float maxB = cfg.FlatAimBankMax.Value;
+                    latErr = TurnShare.BankError(latErr, aos * Mathf.Cos(bankToLevel * Mathf.Deg2Rad), rudderZone, ref bankFollow, dt);
                     bankErrFlat += Mathf.Clamp(latErr * cfg.FlatAimBankPerDegree.Value, -maxB, maxB);
                 }
             }
@@ -411,7 +417,16 @@ namespace NOWT.MouseFlight
             YawFromFbw = fbw;
             if (fbw)
             {
-                yawRight = Mathf.Clamp(dY * Mathf.Deg2Rad, -yawMax, yawMax);
+                // How hard that loop works differs by aircraft (yaw tightness 1 to 5). Flat turning needs a firm one, so
+                // the loose ones are asked for more, up to the same strength, plus rudder held against the fin.
+                if (Time.fixedTime - yawTightRead > 1f)
+                {
+                    yawTightRead = Time.fixedTime;
+                    yawTight = cf.GetFlyByWire().GetParameters().Item2[13]; // live: the game changes it after spawning
+                }
+                yawHeld = ovYaw ? 0f : TurnShare.HoldRudder(yawHeld, yawErr * oscY, rudderZone, WDirect * flatTurn, dt);
+                float yawCmd = TurnShare.YawCommand(dY, wY, yawTight, flatTurn * oscY) + yawHeld;
+                yawRight = Mathf.Clamp(yawCmd * Mathf.Deg2Rad, -yawMax, yawMax);
                 iYaw = 0f;
             }
             else
