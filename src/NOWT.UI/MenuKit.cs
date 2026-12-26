@@ -160,12 +160,20 @@ namespace NOWT.UI
         /// <summary>Moves a footer strip's top edge.</summary>
         public static void MoveFootStrip(RectTransform strip, float y) => strip.anchoredPosition = new Vector2(-Far, -y);
 
+        /// <summary>Saira's line height as a share of the font size (its ascent and descent).</summary>
+        private const float SairaLine = 1.574f;
+
+        /// <summary>A Saira label placed by its top-left corner. bold: a name or a value, in the medium weight.</summary>
         public static TextMeshProUGUI Label(Transform parent, string name, float size, Color c, float x, float y, float w, float h,
             TextAlignmentOptions a = TextAlignmentOptions.MidlineLeft, bool bold = true)
         {
-            var t = Ui.Label(parent, name, size, c, a, bold);
+            var t = Ui.Label(parent, name, size, c, a, false);
+            t.font = SortieKit.FontFor(bold ? SortieKit.Face.TextMedium : SortieKit.Face.Text);
             Vector2 tl = new Vector2(0, 1);
             Ui.Place(t.rectTransform, tl, tl, new Vector2(x, -y), new Vector2(w, h));
+            // TextMeshPro drops the whole text when one line is taller than its box: Saira's is 1.57 em
+            float missing = size * SairaLine + 1f - h;
+            if (missing > 0f) t.margin = new Vector4(0f, -missing / 2f, 0f, -missing / 2f);
             return t;
         }
 
@@ -213,17 +221,17 @@ namespace NOWT.UI
             RectTransform area = Ui.Rect("Text Area", bg.transform);
             Ui.Fill(area, 40, 4, 12, 4);
             area.gameObject.AddComponent<RectMask2D>();
-            var ph = Ui.Label(area, "Placeholder", 19, Dim, TextAlignmentOptions.MidlineLeft, true);
+            var ph = Label(area, "Placeholder", 19, Dim, 0, 0, w, h, bold: false);
             Ui.Fill(ph.rectTransform);
             ph.text = placeholder;
-            var txt = Ui.Label(area, "Text", 19, Text, TextAlignmentOptions.MidlineLeft, true);
+            var txt = Label(area, "Text", 19, Text, 0, 0, w, h, bold: false);
             Ui.Fill(txt.rectTransform);
             txt.overflowMode = TextOverflowModes.Overflow;
             var f = bg.gameObject.AddComponent<TMP_InputField>();
             f.textViewport = area;
             f.textComponent = txt;
             f.placeholder = ph;
-            f.fontAsset = Ui.Font;
+            f.fontAsset = SortieKit.FontFor(SortieKit.Face.Text);
             f.pointSize = 19;
             f.caretColor = Amber;
             f.selectionColor = A(Amber, 0.35f);

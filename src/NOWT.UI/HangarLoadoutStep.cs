@@ -180,7 +180,7 @@ namespace NOWT.UI
             f.textViewport = area;
             f.textComponent = txt;
             f.placeholder = ph;
-            f.fontAsset = S.FontFor(Fc.Text);
+            f.fontAsset = txt.font;
             f.pointSize = size;
             f.caretColor = S.Gold;
             f.selectionColor = MenuKit.A(S.Gold, 0.35f);

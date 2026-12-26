@@ -999,13 +999,13 @@ namespace NOWT.UI
 
         internal static float Hint(Transform parent, float x, float y, string key, string what)
         {
-            var probe = MenuKit.Label(parent, "Key", 12, MenuKit.Text, 0, 0, 10, 18, TextAlignmentOptions.Center);
-            float kw = probe.GetPreferredValues(key).x + 12;
-            UnityEngine.Object.Destroy(probe.gameObject);
-            Image k = MenuKit.Box(parent, "Key", x, y, kw, 18, MenuKit.A(MenuKit.Text, 0.1f));
-            MenuKit.Label(k.transform, "T", 12, MenuKit.Text, 0, 0, kw, 18, TextAlignmentOptions.Center).text = key;
-            var l = MenuKit.Label(parent, "What", 12, MenuKit.Dim, x + kw + 8, y, 200, 18);
-            l.text = $"<cspace=0.1em>{what}</cspace>";
+            var k = SS.W(parent, "Key", 9, MenuKit.Text, x, y, 10, 18, TextAlignmentOptions.Center, 0f);
+            k.text = key;
+            float kw = S.Width(k) + 12;
+            k.rectTransform.sizeDelta = new Vector2(kw, 18);
+            MenuKit.Box(parent, "Cap", x, y, kw, 18, MenuKit.A(MenuKit.Text, 0.1f)).transform.SetSiblingIndex(k.transform.GetSiblingIndex());
+            var l = SS.W(parent, "What", 10, MenuKit.Dim, x + kw + 8, y, 200, 18);
+            l.text = what;
             return x + kw + 8 + l.GetPreferredValues(l.text).x;
         }
 

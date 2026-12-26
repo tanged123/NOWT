@@ -116,6 +116,9 @@ namespace NOWT
             }
         }
 
+        /// <summary>The game's menu font is loaded; before that <see cref="Font"/> is a stand-in.</summary>
+        public static bool FontReady => font != null && font.name == BarlowName;
+
         private const string BarlowName = "Barlow-Medium SDF";
 
         public static RectTransform Rect(string name, Transform parent)

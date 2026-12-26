@@ -22,30 +22,15 @@ namespace NOWT.UI
 
         internal static readonly Color RowLine = Neon.Faint(0.16f);
 
-        /// <summary>Saira's line height as a share of the font size (its ascent and descent).</summary>
-        private const float SairaLine = 1.574f;
-
-        /// <summary>
-        /// A Saira label (MenuKit.Label's signature, so the screen's calls stay as they were). TextMeshPro drops the
-        /// whole text when one line is taller than its box, so a box that is too short gets the missing height as margin.
-        /// </summary>
+        /// <summary>A Saira label in the regular weight (MenuKit.Label's signature).</summary>
         internal static TextMeshProUGUI L(Transform p, string name, float size, Color c, float x, float y, float w, float h,
             TextAlignmentOptions a = TextAlignmentOptions.MidlineLeft, bool bold = true)
-        {
-            var t = MenuKit.Label(p, name, size, c, x, y, w, h, a, false);
-            t.font = S.FontFor(F.Text);
-            t.fontStyle = FontStyles.Normal;
-            float missing = size * SairaLine + 1f - h;
-            if (missing > 0f) t.margin = new Vector4(0f, -missing / 2f, 0f, -missing / 2f);
-            return t;
-        }
+            => MenuKit.Label(p, name, size, c, x, y, w, h, a, false);
 
         /// <summary>A wrapping Saira label.</summary>
         internal static TextMeshProUGUI P(Transform p, string name, float size, Color c, float x, float y, float w, float h)
         {
             var t = MenuKit.Para(p, name, size, c, x, y, w, h);
-            t.font = S.FontFor(F.Text);
-            t.fontStyle = FontStyles.Normal;
             t.lineSpacing = -14f;
             return t;
         }
@@ -80,12 +65,6 @@ namespace NOWT.UI
             var bg = f.GetComponent<Image>();
             if (bg != null) bg.color = MenuKit.A(S.BoxBg, 0.9f);
             Neon.Add(f.transform, false, behind: true).SetTube(Neon.Green, Neon.GreenCore, 0.5f);
-            f.fontAsset = S.FontFor(F.Text);
-            foreach (TextMeshProUGUI t in f.GetComponentsInChildren<TextMeshProUGUI>(true))
-            {
-                t.font = S.FontFor(F.Text);
-                t.fontStyle = FontStyles.Normal;
-            }
             f.caretColor = S.Gold;
             f.selectionColor = MenuKit.A(S.Gold, 0.35f);
         }

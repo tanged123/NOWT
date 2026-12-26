@@ -219,7 +219,7 @@ namespace NOWT.UI
         private static Cell MakeCell(RectTransform panel, string caption, float x, float y, float w, Trace trace = null)
         {
             var c = new Cell { Root = MenuKit.TL(panel, caption, x, y, w, 60), Width = w, Trace = trace };
-            c.Caption = SS.W(c.Root, "Caption", 8, S.Dim, 0, 0, w, 16);
+            c.Caption = SS.W(c.Root, "Caption", 9, S.Dim, 0, 0, w, 16);
             c.Caption.text = caption;
             c.Value = HangarScreen.Cut(c.Root, "Value", Fc.TextMedium, 22, S.White, 0, 15, w, 30);
             c.Bar = MenuKit.Box(c.Root, "Bar", 0, 48, w, 4, S.Faint).rectTransform;

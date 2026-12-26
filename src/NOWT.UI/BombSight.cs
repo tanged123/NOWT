@@ -50,7 +50,7 @@ namespace NOWT.UI
             lines = Ui.Rect("Marker", root).gameObject.AddComponent<ProjectedLines>();
             lines.raycastTarget = false;
             Ui.Fill(lines.rectTransform);
-            tof = Ui.Label(root, "ToF", 13, Ui.CText, TextAlignmentOptions.MidlineLeft, bold: true);
+            tof = SortieKit.Label(root, "ToF", SortieKit.Face.Hud, 13, Ui.CText, 0, 0, 120, 20);
             tof.overflowMode = TextOverflowModes.Overflow;
             Ui.Outline(tof, 0.15f);
             Ui.Smooth(tof);

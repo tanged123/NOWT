@@ -186,24 +186,24 @@ namespace NOWT.UI
             headBack = MenuKit.Box(t, "HeadBack", 80, 44, 44, 44, MenuKit.Card);
             MissionsScreen.Chevron(headBack.transform, 22, 22, MenuKit.Text, true);
             headBackHit = MenuKit.Hit(headBack, Back);
-            var crumb = MenuKit.Label(t, "Crumb", 12, MenuKit.Body, 138, 44, 200, 44);
-            crumb.text = "<cspace=0.14em>MENU  /</cspace>";
+            var crumb = SettingsScreen.W(t, "Crumb", 10, MenuKit.Body, 138, 44, 200, 44);
+            crumb.text = "MENU  /";
             float cx = 138 + crumb.GetPreferredValues(crumb.text).x + 14;
-            MenuKit.Label(t, "Title", 44, MenuKit.Text, cx, 40, 600, 52).text = "<cspace=0.04em>ENCYCLOPEDIA</cspace>";
+            SettingsScreen.W(t, "Title", 30, MenuKit.Text, cx, 40, 600, 52).text = "ENCYCLOPEDIA";
 
             for (int i = 0; i < CatNames.Length; i++)
             {
                 int idx = i;
                 var r = new Row { bg = MenuKit.Box(t, "Cat", 80, 140 + i * 56, 300, 52, BoxFill) };
                 r.bar = MenuKit.Box(r.bg.transform, "Bar", 0, 0, 4, 52, Color.clear);
-                r.label = MenuKit.Label(r.bg.transform, "L", 21, MenuKit.Body, 20, 0, 270, 52);
-                r.label.text = $"<cspace=0.04em>{CatNames[i]}</cspace>";
+                r.label = SettingsScreen.W(r.bg.transform, "L", 13, MenuKit.Body, 20, 0, 270, 52);
+                r.label.text = CatNames[i];
                 r.hit = MenuKit.Hit(r.bg, () => SelectCat(idx));
                 cats.Add(r);
             }
 
             Image list = MenuKit.Box(t, "Units", 80, 444, 300, 506, BoxFill);
-            catTitle = MenuKit.Label(list.transform, "Title", 11, MenuKit.Sub, 16, 0, 268, 42);
+            catTitle = SettingsScreen.W(list.transform, "Title", 10, MenuKit.Sub, 16, 0, 268, 42);
             MenuKit.Box(list.transform, "Rule", 0, 42, 300, 2, MenuKit.Amber);
             Image vp = MenuKit.Box(list.transform, "Viewport", 0, 44, 300, 462, Color.clear);
             vp.raycastTarget = true;
@@ -237,13 +237,13 @@ namespace NOWT.UI
             Image spec = MenuKit.Box(t, "Specs", SpecX, 140, SpecW, 44, BoxFill);
             specCard = spec.rectTransform;
             MenuKit.Box(spec.transform, "Bar", 0, 0, 4, 42, MenuKit.Blue);
-            MenuKit.Label(spec.transform, "Title", 18, MenuKit.Text, 14, 0, 300, 42).text = "<cspace=0.1em>SPECIFICATIONS</cspace>";
+            SettingsScreen.W(spec.transform, "Title", 13, MenuKit.Text, 14, 0, 300, 42).text = "SPECIFICATIONS";
             MenuKit.Box(spec.transform, "Rule", 0, 42, SpecW, 2, MenuKit.Blue);
 
             Image wc = MenuKit.Box(t, "Weapons", SpecX, 600, SpecW, 44, BoxFill);
             weaponCard = wc.rectTransform;
             MenuKit.Box(wc.transform, "Bar", 0, 0, 4, 42, MenuKit.Blue);
-            MenuKit.Label(wc.transform, "Title", 18, MenuKit.Text, 14, 0, 300, 42).text = "<cspace=0.1em>WEAPONS</cspace>";
+            SettingsScreen.W(wc.transform, "Title", 13, MenuKit.Text, 14, 0, 300, 42).text = "WEAPONS";
             MenuKit.Box(wc.transform, "Rule", 0, 42, SpecW, 2, MenuKit.Blue);
 
             string lr = MissionsScreen.Has("←→") ? "← →" : "LEFT RIGHT", ud = MissionsScreen.Has("↑↓") ? "↑ ↓" : "UP DOWN";
@@ -251,8 +251,8 @@ namespace NOWT.UI
             MissionsScreen.Hint(t, hx + 22, 997, ud, "CATEGORY");
             backBtn = MenuKit.Box(t, "Back", MenuKit.Right - 150, 976, 150, 60, MenuKit.Card);
             Image esc = MenuKit.Box(backBtn.transform, "Key", 30, 21, 28, 18, MenuKit.A(MenuKit.Text, 0.1f));
-            MenuKit.Label(esc.transform, "T", 11, MenuKit.Text, 0, 0, 28, 18, TextAlignmentOptions.Center).text = "ESC";
-            MenuKit.Label(backBtn.transform, "L", 20, MenuKit.Text, 66, 0, 80, 60).text = "<cspace=0.1em>BACK</cspace>";
+            SettingsScreen.W(esc.transform, "T", 9, MenuKit.Text, 0, 0, 28, 18, TextAlignmentOptions.Center, 0f).text = "ESC";
+            SettingsScreen.W(backBtn.transform, "L", 13, MenuKit.Text, 66, 0, 80, 60).text = "BACK";
             backHit = MenuKit.Hit(backBtn, Back);
 
             Plugin.Log.LogInfo("Encyclopedia screen built.");
@@ -341,7 +341,7 @@ namespace NOWT.UI
 
             if (listChanged)
             {
-                Ui.SetText(catTitle, $"<cspace=0.1em>{CatNames[Mathf.Max(0, mode)]}</cspace>");
+                Ui.SetText(catTitle, CatNames[Mathf.Max(0, mode)]);
                 shown.Clear();
                 for (int i = 0; i < browseList.Count; i++)
                     if (Browsable(browseList[i])) shown.Add(i);
@@ -401,7 +401,7 @@ namespace NOWT.UI
 
             // name, position and description, the game's own texts
             string name = unitName != null ? unitName.text : "";
-            Ui.SetText(nameText, $"<cspace=0.04em>{MissionsScreen.Esc(name)}</cspace>");
+            Ui.SetText(nameText, MissionsScreen.Esc(name));
             float nw = Mathf.Min(nameText.GetPreferredValues(nameText.text).x, CardW - 128 - 140);
             MenuKit.Move(posText.rectTransform, CardW / 2 + nw / 2 + 14, 0, 120, 62);
             string desc = unitDesc != null ? (unitDesc.text ?? "").Trim() : "";
