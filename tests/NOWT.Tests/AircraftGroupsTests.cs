@@ -12,6 +12,8 @@ namespace NOWT.Tests
         [InlineData("F-16M", "F-16M King Viper", "Fighters")]
         [InlineData(null, "XFA-33B Fenrir", "Superplanes")]
         [InlineData("ADF-11F", null, "Superplanes")]
+        [InlineData("PW-Mk.I", "PW-Mk.I", "Superplanes")]
+        [InlineData("PW-MK1", "PWMK1", "Superplanes")]
         [InlineData("X-02S", "X-02S Strike Wyvern", "Superplanes")]
         [InlineData("T/A-30", "T/A-30 Compass", "Attack")]
         [InlineData("SB-3", "SB-3 Super Buccaneer", "Attack")]
