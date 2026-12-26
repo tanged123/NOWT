@@ -78,7 +78,7 @@ namespace NOWT
                 case RangeFight.Mixed: return Different(fighters.Concat(superplanes).ToList(), Math.Max(count, 2));
                 case RangeFight.Boss: return Led(superplanes, fighters, count);
                 case RangeFight.Intercept:
-                    return Led(planes.Where(p => p.group == AircraftGroup.Bombers || p.group == AircraftGroup.Support).ToList(), fighters, count);
+                    return Led(planes.Where(p => p.group == AircraftGroup.Bombers || p.group == AircraftGroup.Superheavies || p.group == AircraftGroup.Support).ToList(), fighters, count);
                 default: return Same(planes.ToList(), count);
             }
         }

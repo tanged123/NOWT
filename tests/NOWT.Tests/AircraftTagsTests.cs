@@ -1,0 +1,59 @@
+using NOWT;
+using Xunit;
+
+namespace NOWT.Tests
+{
+    public class AircraftTagsTests
+    {
+        private static AircraftTags T(string tier, string nation) => AircraftTags.Read(new[] { tier, "", nation });
+
+        [Fact]
+        public void Read_TakesWhatItKnows()
+        {
+            AircraftTags t = T("Bomber", "Europe");
+            Assert.Equal("STRATEGIC", AircraftTags.TierLabels[t.Tier]);
+            Assert.Equal(4, t.LitBars);
+            Assert.Equal("EU", t.NationCode);
+        }
+
+        [Fact]
+        public void Read_UnknownIsNone()
+        {
+            foreach (AircraftTags t in new[] { default, AircraftTags.Read(null), AircraftTags.Read(new string[0]), T("Mythical", "") })
+            {
+                Assert.Equal(-1, t.Tier);
+                Assert.Equal(-1, t.Nation);
+                Assert.Equal(0, t.LitBars);
+                Assert.Equal("", t.NationCode);
+            }
+        }
+
+        [Fact]
+        public void Lists_BelongTogether()
+        {
+            Assert.Equal(AircraftTags.Tiers.Length, AircraftTags.TierLabels.Length);
+            Assert.Equal(AircraftTags.Nations.Length, AircraftTags.NationCodes.Length);
+            for (int i = 0; i < AircraftTags.Tiers.Length; i++) Assert.InRange(AircraftTags.LitFor(i), 1, AircraftTags.Bars);
+        }
+
+        [Fact]
+        public void Filter_AnyWithinARow_BothRowsTogether()
+        {
+            var f = new TagFilter();
+            Assert.True(f.Passes(default)); // nothing chosen
+            f.ToggleTier(T("Elite", "").Tier);
+            f.ToggleTier(T("Ace", "").Tier);
+            Assert.True(f.Passes(T("Ace", "US")));
+            Assert.False(f.Passes(T("Fodder", "US")));
+            Assert.False(f.Passes(default)); // an aircraft without a tier is in none
+            f.ToggleNation(T("", "Russia").Nation);
+            Assert.False(f.Passes(T("Ace", "US")));
+            Assert.True(f.Passes(T("Ace", "Russia")));
+            f.ToggleTier(T("Ace", "").Tier); // off again
+            Assert.False(f.Passes(T("Ace", "Russia")));
+            f.Clear();
+            Assert.False(f.Any);
+            Assert.True(f.Passes(T("Fodder", "China")));
+        }
+    }
+}
