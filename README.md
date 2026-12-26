@@ -242,7 +242,8 @@ later, by nation. In `nowt.ui.cfg`:
 
 Under the list are your saved loadouts and ready-made ones, named by their job (*Air to air*, *Strike*, *Anti-ship* and so
 on). With Modpack Balance 1.31 or later every armed aircraft has some and comes loaded for what it does best, until you
-change its weapons yourself. **FLY NOW** beside **NEXT** takes off with what hangs on the aircraft, without the other two
+change its weapons yourself. Loadouts with cargo or troops bring them along. Vehicles come out of the base's supply, so a base
+without a depot leaves them out. **FLY NOW** beside **NEXT** takes off with what hangs on the aircraft, without the other two
 steps.
 
 A variant that the FS-20 Vortex or KR-67 Ifrit mod's settings switch off isn't listed.

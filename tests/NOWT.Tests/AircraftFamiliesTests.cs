@@ -60,6 +60,8 @@ namespace NOWT.Tests
         [InlineData("C-75", "C-75 Mercator", "Mercator")]
         [InlineData("E9", "E-9 Blackout", "E-9 Blackout")]
         [InlineData("OHIO", "OHIO", "")]
+        [InlineData("MR-7", "Skua MR-7", "Skua")]
+        [InlineData("67", "KR-67", "KR-67")]
         [InlineData(null, null, "")]
         public void Note_SaysWhatSetsAVariantApart(string code, string name, string expected) => Assert.Equal(expected, AircraftFamilies.Note(code, name));
     }

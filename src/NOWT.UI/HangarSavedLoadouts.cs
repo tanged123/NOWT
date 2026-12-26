@@ -241,7 +241,7 @@ namespace NOWT.UI
         private static TMP_InputField saveName;
         private static SBtn saveBtn;
         private static TextMeshProUGUI saveFor, saveNote;
-        private const string SaveNoteText = "Weapons, livery, fuel and countermeasures. The same name replaces the old one.";
+        private const string SaveNoteText = "Weapons, cargo, livery, fuel and countermeasures. The same name replaces the old one.";
         private const float SaveBoxH = 236f;
 
         private static void BuildSaveBox(Transform p, float y)
@@ -286,6 +286,8 @@ namespace NOWT.UI
                     WeaponMount m = s.GetValue();
                     d.mounts.Add(m != null ? m.name : "");
                     d.hardpoints.Add(F<HardpointSet>(s, "hardpointSet")?.name ?? "");
+                    d.cargo.Add(m != null && m.Cargo && s.TryGetUnitCargo(out UnitCargo bay)
+                        ? string.Join(",", bay.GetCargoDefinitions().Select(unit => unit.jsonKey)) : "");
                 }
                 var lv = F<TMP_Dropdown>(loadout, "liveryDropdown");
                 if (lv != null && lv.options.Count > 0) d.livery = lv.options[Mathf.Clamp(lv.value, 0, lv.options.Count - 1)].text;
@@ -345,6 +347,7 @@ namespace NOWT.UI
                     else missing++; // not supplied here (base, rank, faction): keep what's fitted
                 }
                 loadout.UpdateWeapons(respawnWeapons: true);
+                missing += LoadCargo(loadout, sels, d);
 
                 var lv = F<TMP_Dropdown>(loadout, "liveryDropdown");
                 int li = lv != null ? lv.options.FindIndex(o => o.text == d.livery) : -1;
@@ -374,6 +377,46 @@ namespace NOWT.UI
                 Plugin.Log.LogWarning($"Loading saved loadout '{d.name}': {e}");
                 Status("Couldn't load it", true);
             }
+        }
+
+        /// <summary>
+        /// Fills the cargo bays with the loadout's units. The bays exist only once the weapons are spawned. Vehicles come
+        /// out of the base's supply, as in the game's own cargo editor. Returns how many units stayed behind.
+        /// </summary>
+        private static int LoadCargo(LoadoutSelector loadout, List<WeaponSelector> sels, SavedLoadout d)
+        {
+            Airbase airbase = F<Airbase>(loadout, "airbase");
+            FactionHQ hq = airbase != null ? airbase.CurrentHQ : null;
+            var taken = new Dictionary<VehicleDefinition, int>();
+            int missing = 0;
+            bool any = false;
+            for (int i = 0; i < sels.Count && i < d.cargo.Count; i++)
+            {
+                WeaponMount mount = sels[i] != null ? sels[i].GetValue() : null;
+                if (mount == null || !mount.Cargo || string.IsNullOrEmpty(d.cargo[i]) || !sels[i].TryGetUnitCargo(out UnitCargo bay)) continue;
+                any = true;
+                bay.Clear(notify: false);
+                foreach (string key in d.cargo[i].Split(','))
+                {
+                    if (Encyclopedia.Lookup.TryGetValue(key, out UnitDefinition unit) && CargoManagerUI.AllowedAndFits(bay.CargoLimits, bay.currentMass, unit)
+                        && Supplied(airbase, hq, unit, taken) && bay.TryAddUnit(unit))
+                    {
+                        if (unit is VehicleDefinition vehicle) { taken.TryGetValue(vehicle, out int n); taken[vehicle] = n + 1; }
+                    }
+                    else missing++;
+                }
+            }
+            // The game reads the bays' content back into the aircraft's loadout.
+            if (any) loadout.UpdateWeapons(respawnWeapons: false);
+            return missing;
+        }
+
+        private static bool Supplied(Airbase airbase, FactionHQ hq, UnitDefinition unit, Dictionary<VehicleDefinition, int> taken)
+        {
+            if (!(unit is VehicleDefinition vehicle)) return true;
+            if (airbase == null || hq == null || !airbase.HasVehicleDepot()) return false;
+            taken.TryGetValue(vehicle, out int n);
+            return hq.ignoreCargoSupply || hq.CanWithdrawVehicles(vehicle, n + 1);
         }
 
         /// <summary>Sets the game's fuel slider(s) to a 0..1 fuel level (their listeners refuel and update the figures).</summary>

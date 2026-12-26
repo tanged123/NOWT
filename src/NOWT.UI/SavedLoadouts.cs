@@ -17,6 +17,7 @@ namespace NOWT.UI
         public string aircraftName = "";  // its display name, for people reading the file
         public List<string> hardpoints = new List<string>(); // per hardpoint set, in the game's order
         public List<string> mounts = new List<string>();     // the fitted mount's asset name per set, "" = empty
+        public List<string> cargo = new List<string>();      // the units in a cargo bay per set, by key with commas between; short or empty in old files
         public string livery = "";
         public float fuel = -1f;
         public int flares = -1, chaff = -1, decoys = -1;   // CNO-EVIL's counts, -1 = not saved
@@ -64,7 +65,7 @@ namespace NOWT.UI
 
         /// <summary>
         /// Modpack Balance's ready-made loadouts, or where it has none those that come with the aircraft, which the game only
-        /// gives to the AI. Those with cargo are left out: they are lists of vehicles, not a weapon per hardpoint.
+        /// gives to the AI. Cargo bays bring their units along.
         /// </summary>
         public static List<SavedLoadout> ReadyMade(AircraftDefinition def)
         {
@@ -78,7 +79,7 @@ namespace NOWT.UI
             {
                 if (s?.loadout == null || string.IsNullOrWhiteSpace(s.Name)) continue;
                 List<WeaponMount> mounts = s.loadout.mounts.Take(sets.Length).Select(m => m.WeaponMount).ToList();
-                if (mounts.All(m => m == null) || mounts.Any(m => m != null && (m.Cargo || m.Troops))) continue;
+                if (mounts.All(m => m == null)) continue;
                 var d = new SavedLoadout { name = s.Name, aircraft = def.name, fuel = s.FuelRatio };
                 var rounds = new Dictionary<string, int>();
                 float value = 0f;
@@ -87,7 +88,17 @@ namespace NOWT.UI
                     WeaponMount m = mounts[i];
                     d.hardpoints.Add(sets[i]?.name ?? "");
                     d.mounts.Add(m != null ? m.name : "");
+                    List<string> units = s.loadout.mounts[i].CargoLoad?.CarriedUnits;
+                    d.cargo.Add(units != null ? string.Join(",", units) : "");
                     if (m == null) continue;
+                    foreach (string key in units ?? new List<string>())
+                    {
+                        if (!Encyclopedia.Lookup.TryGetValue(key, out UnitDefinition unit)) continue;
+                        value += unit.value;
+                        rounds.TryGetValue(unit.unitName, out int before);
+                        rounds[unit.unitName] = before + 1;
+                    }
+                    if (units != null && units.Count > 0) continue; // the units say more than "Custom Cargo"
                     int points = sets[i]?.hardpoints?.Count ?? 1;
                     value += points * (m.emptyCost + (m.info != null ? m.info.costPerRound * m.ammo : 0f));
                     string weapon = m.info != null && !string.IsNullOrEmpty(m.info.weaponName) ? m.info.weaponName : m.mountName ?? "";

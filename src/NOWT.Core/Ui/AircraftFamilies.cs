@@ -88,13 +88,26 @@ namespace NOWT
             return 0;
         }
 
+        /// <summary>
+        /// An aircraft's name without its code, which some mods put last: "F-16M King Viper" and "Skua MR-7" become
+        /// "King Viper" and "Skua". Empty when the name is only the code.
+        /// </summary>
+        public static string WithoutCode(string code, string name)
+        {
+            code = code ?? "";
+            name = name ?? "";
+            if (code.Length == 0) return name;
+            if (name.StartsWith(code, StringComparison.OrdinalIgnoreCase)) return name.Substring(code.Length).Trim(' ', '-');
+            return name.EndsWith(" " + code, StringComparison.OrdinalIgnoreCase) ? name.Substring(0, name.Length - code.Length).Trim(' ', '-') : name;
+        }
+
         /// <summary>A few words on a variant: ours if we have them, else what its name adds to its code ("King Viper").</summary>
         public static string Note(string code, string name)
         {
             code = code ?? "";
             if (Notes.TryGetValue(code, out string note)) return note;
             name = name ?? "";
-            return code.Length > 0 && name.StartsWith(code, StringComparison.OrdinalIgnoreCase) ? name.Substring(code.Length).Trim(' ', '-') : name;
+            return WithoutCode(code, name);
         }
     }
 }
