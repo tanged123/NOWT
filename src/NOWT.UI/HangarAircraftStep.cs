@@ -22,10 +22,10 @@ namespace NOWT.UI
         private static float S1LeftW => TileCols * TileW + (TileCols - 1) * TileGap + 16f;
         private static float S1RightX => Pad + S1LeftW + Gap;
         private static float S1RightW => W - Pad - S1RightX;
-        private const float TileW = 177f, TileH = 96f, TileGap = 10f, HeadH = 40f, FilterY = BodyY + 68f + 14f, FilterH = 48f;
-        /// <summary>Tiers and nations have a second row of filters, if a mod gives them.</summary>
+        private const float TileW = 177f, TileH = 96f, TileGap = 10f, FilterY = BodyY + 68f + 14f, FilterH = 48f;
+        /// <summary>Whether a mod gives tiers and nations.</summary>
         private static bool Tagged => ModCompat.ModpackBalance.HasTags;
-        private static float GridY => FilterY + FilterH + (Tagged ? FilterH + 8f : 0f) + 14f;
+        private const float GridY = FilterY + 2f * FilterH + 8f + 14f;
         /// <summary>The height left for the tiles over a saved loadouts box this tall.</summary>
         private static float GridHeight(float savedH) => BodyY + BodyH - savedH - 20f - GridY;
         private const float GlowM = 22f, GlowV = 10f; // the roster's clip reaches this far round the tiles so their glow shows

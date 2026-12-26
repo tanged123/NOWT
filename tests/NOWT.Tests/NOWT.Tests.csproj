@@ -34,6 +34,7 @@
     <Compile Include="../../src/NOWT.Core/Ui/WideLayout.cs" Link="Linked/WideLayout.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/AircraftGroups.cs" Link="Linked/AircraftGroups.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/AircraftFamilies.cs" Link="Linked/AircraftFamilies.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/AircraftRanks.cs" Link="Linked/AircraftRanks.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/AircraftTags.cs" Link="Linked/AircraftTags.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/AircraftFacts.cs" Link="Linked/AircraftFacts.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/UnitFacts.cs" Link="Linked/UnitFacts.cs" />

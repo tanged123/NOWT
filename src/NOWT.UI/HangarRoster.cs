@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NuclearOption.Networking;
 using TMPro;
 using UnityEngine;
@@ -10,9 +11,11 @@ using S = NOWT.UI.SortieKit;
 namespace NOWT.UI
 {
     /// <summary>
-    /// The aircraft list of hangar step 1: tiles under their groups' headings (AircraftGroups, RosterLayout), one for each
-    /// family of variants (AircraftFamilies), and the filters over it by group, tier and nation (AircraftTags). A family's
-    /// tile shows one of its variants, its face; clicking it selects that one, and HangarVariants then offers the others.
+    /// The aircraft list of hangar step 1: tiles by the rank they need (AircraftRanks, RosterLayout), the rank standing at
+    /// their left, and within a rank by role (AircraftGroups), then price. There is one tile for each family of variants
+    /// (AircraftFamilies), and there are filters by role, rank and nation (AircraftTags). A family's tile shows one of its
+    /// variants, its face; clicking it selects that one, and HangarVariants then offers the others. What the player can't
+    /// have now is faint.
     /// </summary>
     internal static partial class HangarScreen
     {
@@ -21,6 +24,7 @@ namespace NOWT.UI
         {
             public AircraftDefinition def;
             public AircraftTags tags;
+            public int rank; // its place in the list (AircraftRanks.Group)
             public string note; // what sets it apart from its family
             public Family family;
         }
@@ -29,15 +33,19 @@ namespace NOWT.UI
         private class Family
         {
             public string name; // null for an aircraft without a family
-            public int group;
+            public int role; // an AircraftGroup
+            public int rank; // the lowest of the listed ones
             public Craft lead;
             public readonly List<Craft> all = new List<Craft>();
             public readonly List<Craft> listed = new List<Craft>(); // the ones the search and the filters let through
         }
 
         // a list that nearly fits is tightened until it does (RosterLayout.Fit), at most to the second
-        private static readonly RosterSizes NormalSizes = new RosterSizes(HeadH, TileH, TileGap), TightSizes = new RosterSizes(30f, 84f, 6f);
+        private static readonly RosterSizes NormalSizes = new RosterSizes(8f, TileH, TileGap), TightSizes = new RosterSizes(3f, 84f, 6f);
         private static RosterSizes sizes = NormalSizes;
+        /// <summary>The ranks' column at the left of the tiles; its box, then a gap.</summary>
+        private const float RailW = 70f, RailBoxW = 60f;
+        private static float ListTileW => (S1LeftW - 16f - RailW - (TileCols - 1) * TileGap) / TileCols;
         private const float RowFade = 0.12f; // s
 
         private const float RosterRefresh = 1f; // s; settings of ours and of other mods can change while the hangar is open
@@ -53,22 +61,18 @@ namespace NOWT.UI
         private static readonly List<Tile> tiles = new List<Tile>();
         private static AircraftDefinition scrolledTo;
 
-        // the groups: the headings and the filter over the list
-        private static readonly RectTransform[] heads = new RectTransform[AircraftGroups.Count];
-        private static readonly RectTransform[] headRules = new RectTransform[AircraftGroups.Count];
-        private static readonly CanvasGroup[] headGroups = new CanvasGroup[AircraftGroups.Count];
-        private static readonly TextMeshProUGUI[] headCounts = new TextMeshProUGUI[AircraftGroups.Count];
-        private static readonly int[] groupSize = new int[AircraftGroups.Count], groupShown = new int[AircraftGroups.Count];
-        private static readonly GroupPlace[] groupPlace = new GroupPlace[AircraftGroups.Count];
+        private static readonly Rail[] rails = new Rail[AircraftRanks.Count];
+        private static readonly int[] rankSize = new int[AircraftRanks.Count], rankShown = new int[AircraftRanks.Count];
+        private static readonly GroupPlace[] rankPlace = new GroupPlace[AircraftRanks.Count];
+        private static readonly int[] roleSize = new int[AircraftGroups.Count];
 
         // the filters; kept for the session
-        private static int filter = -1; // a group, or -1 for all
+        private static int filter = -1; // a role, or -1 for all
         private static readonly TagFilter tagFilter = new TagFilter();
         private static readonly SBtn[] groupBtns = new SBtn[AircraftGroups.Count + 1]; // the first is ALL
-        private static readonly SBtn[] tierBtns = new SBtn[AircraftTags.Tiers.Length];
+        private static readonly SBtn[] rankBtns = new SBtn[AircraftRanks.Count];
         private static readonly SBtn[] nationBtns = new SBtn[AircraftTags.Nations.Length];
-        private static readonly int[] tierSize = new int[AircraftTags.Tiers.Length], nationSize = new int[AircraftTags.Nations.Length];
-        private static readonly RectTransform[] tierBars = new RectTransform[AircraftTags.Tiers.Length];
+        private static readonly int[] nationSize = new int[AircraftTags.Nations.Length];
         private static int filtersFor = -1; // which filter buttons the rows are laid out for, as bits
         private const float FilterGap = 8f, FilterPad = 12f, BarsW = 34f;
 
@@ -76,14 +80,14 @@ namespace NOWT.UI
         {
             BuildFilters(p);
 
-            // behind the group headings, which have no box of their own
+            // behind the tiles and the ranks
             rosterBack = MenuKit.Box(p, "RosterBack", Pad - 10f, GridY - 8f, S1LeftW + 20f, 100f, S.BoxBg).rectTransform;
 
             // tiles, scrolling; the height is set as the saved loadouts under them grow and shrink
             // the bar sits 10 right of the last tile column (ending at the column's edge), level with the tiles
             tilesScroll = Scroller(p, "Roster", Pad - GlowM, GridY - GlowV, S1LeftW + 2 * GlowM, 100f, out tilesContent,
                 Pad + S1LeftW - 6f, GridY, 100f);
-            for (int g = 0; g < AircraftGroups.Count; g++) MakeHead(g);
+            for (int i = 0; i < rails.Length; i++) rails[i] = new Rail(tilesContent, i);
             noMatch = S.Label(p, "NoMatch", Fc.Text, 28, S.Dim, Pad, GridY, S1LeftW, 80, 0f, TextAlignmentOptions.Center);
             noMatch.text = "No aircraft match";
         }
@@ -94,35 +98,39 @@ namespace NOWT.UI
             Craft picked = CraftOf(selected);
             if (picked?.family.name != null) lastPick[picked.family.name] = selected;
 
-            Array.Clear(groupShown, 0, groupShown.Length);
+            Array.Clear(rankShown, 0, rankShown.Length);
             foreach (Family f in families)
             {
                 f.listed.Clear();
                 foreach (Craft c in f.all) if (Listed(c)) f.listed.Add(c);
-                if (f.listed.Count > 0) groupShown[f.group]++;
+                if (f.listed.Count == 0) continue;
+                f.rank = Lowest(f.listed).rank;
+                rankShown[f.rank]++;
             }
-            float bottom = RosterLayout.Place(groupShown, TileCols, sizes, groupPlace);
-            DrawHeads();
-            DrawFilters();
+            float bottom = RosterLayout.Place(rankShown, TileCols, sizes, rankPlace, share: false);
+            DrawFilters(player);
 
-            Array.Clear(groupShown, 0, groupShown.Length); // from here: the tiles placed so far
-            float selectedY = -1f;
+            foreach (Rail r in rails) r.Begin();
+            Array.Clear(rankShown, 0, rankShown.Length); // from here: the tiles placed so far
+            float selectedY = -1f, tileW = ListTileW;
             int n = 0;
             foreach (Family f in families)
             {
                 if (f.listed.Count == 0) continue;
                 if (n >= tiles.Count) tiles.Add(new Tile(tilesContent, "Tile" + n, true));
                 Tile t = tiles[n++];
-                GroupPlace place = groupPlace[f.group];
-                int at = groupShown[f.group]++;
-                float y = place.y + sizes.head + at / place.columns * (sizes.tile + sizes.gap);
-                t.rt.anchoredPosition = new Vector2(GlowM + (place.column + at % place.columns) * (TileW + TileGap), -GlowV - y);
-                t.SetSize(TileW, sizes.tile);
-                ShowIfWhole(t.group, y, y + sizes.tile);
+                int at = rankShown[f.rank]++;
+                float y = rankPlace[f.rank].y + sizes.head + at / TileCols * (sizes.tile + sizes.gap);
+                t.rt.anchoredPosition = new Vector2(GlowM + RailW + at % TileCols * (tileW + TileGap), -GlowV - y);
+                t.SetSize(tileW, sizes.tile);
+                bool whole = RosterLayout.Whole(GlowV + y, GlowV + y + sizes.tile, tilesContent.anchoredPosition.y, tilesScroll.viewport.sizeDelta.y);
+                Fade(t.group, whole);
+                if (whole) rails[f.rank].Cover(y, y + sizes.tile);
                 Craft face = Face(f, selected, player);
                 if (face.def == selected) selectedY = y;
                 t.Draw(face, player, selected, f.all.Count > 1 ? f.listed.Count : 0);
             }
+            for (int i = 0; i < rails.Length; i++) rails[i].Draw(player.PlayerRank);
             for (int i = 0; i < tiles.Count; i++)
                 if (tiles[i].rt.gameObject.activeSelf != i < n) tiles[i].rt.gameObject.SetActive(i < n);
 
@@ -153,44 +161,43 @@ namespace NOWT.UI
                     families.Add(f = new Family { name = name });
                     if (name != null) named[name] = f;
                 }
-                var c = new Craft { def = def, family = f, tags = ModCompat.ModpackBalance.TagsOf(def.jsonKey), note = AircraftFamilies.Note(def.code, def.unitName) };
+                var c = new Craft { def = def, family = f, tags = ModCompat.ModpackBalance.TagsOf(def.jsonKey), note = AircraftFamilies.Note(def.code, def.unitName), rank = AircraftRanks.Group(def.aircraftParameters.rankRequired) };
                 f.all.Add(c);
                 crafts[def] = c;
             }
 
-            Array.Clear(groupSize, 0, groupSize.Length);
-            Array.Clear(tierSize, 0, tierSize.Length);
+            Array.Clear(roleSize, 0, roleSize.Length);
+            Array.Clear(rankSize, 0, rankSize.Length);
             Array.Clear(nationSize, 0, nationSize.Length);
+            var tilesIn = new int[AircraftRanks.Count];
             foreach (Family f in families)
             {
                 int lead = AircraftFamilies.Lead(f.name, f.all.ConvertAll(c => c.def.code));
                 f.lead = f.all[lead];
                 f.all.RemoveAt(lead);
                 f.all.Insert(0, f.lead); // the original first, then by price as the game sorts them
-                f.group = (int)AircraftSorting.GroupOf(f.lead.def);
-                groupSize[f.group]++;
+                f.role = (int)AircraftSorting.GroupOf(f.lead.def);
+                roleSize[f.role]++;
+                tilesIn[Lowest(f.all).rank]++;
                 foreach (Craft c in f.all)
                 {
-                    if (c.tags.Tier >= 0) tierSize[c.tags.Tier]++;
+                    rankSize[c.rank]++;
                     if (c.tags.Nation >= 0) nationSize[c.tags.Nation]++;
                 }
             }
+            List<Family> byRole = families.OrderBy(f => f.role).ToList(); // keeps the game's order, by price, within a role
+            families.Clear();
+            families.AddRange(byRole);
             LayOutFilters();
             // for the whole list, so that a filter doesn't change the tiles' size; and with room for one saved loadout if
             // that can be had, so that selecting an aircraft that has one doesn't either
-            sizes = RosterLayout.Fit(groupSize, TileCols, NormalSizes, TightSizes, GridHeight(SavedHeight(1)), GridHeight(SavedHeight(0)));
+            sizes = RosterLayout.Fit(tilesIn, TileCols, NormalSizes, TightSizes, false, GridHeight(SavedHeight(1)), GridHeight(SavedHeight(0)));
         }
 
         /// <summary>
-        /// Fades out what the list's edge would cut, so that a list that scrolls never rests on half a row. The heights are
-        /// from the first heading's top.
+        /// Fades a tile in while it is whole, else out, so that a list that scrolls never rests on half a row. The
+        /// encyclopedia's list does the same, with its headings too.
         /// </summary>
-        private static void ShowIfWhole(CanvasGroup g, float top, float bottom)
-        {
-            Fade(g, RosterLayout.Whole(GlowV + top, GlowV + bottom, tilesContent.anchoredPosition.y, tilesScroll.viewport.sizeDelta.y));
-        }
-
-        /// <summary>Fades a tile or heading in while it is whole, else out. The encyclopedia's list does the same.</summary>
         internal static void Fade(CanvasGroup g, bool whole)
         {
             g.alpha = Mathf.MoveTowards(g.alpha, whole ? 1f : 0f, Time.unscaledDeltaTime / RowFade);
@@ -199,7 +206,10 @@ namespace NOWT.UI
 
         private static Craft CraftOf(AircraftDefinition def) => def != null && crafts.TryGetValue(def, out Craft c) ? c : null;
 
-        /// <summary>The variant a family's tile shows: the selected one, the last one picked, one the player owns, or the original.</summary>
+        /// <summary>The one of a family's variants that decides its rank, the original if it can.</summary>
+        private static Craft Lowest(List<Craft> of) => of[AircraftRanks.Lowest(of.ConvertAll(c => c.rank))];
+
+        /// <summary>The variant a family's tile shows: the selected one, the last one picked, one the player owns, or the one it is listed by.</summary>
         private static Craft Face(Family f, AircraftDefinition selected, Player player)
         {
             if (f.listed.Count == 1) return f.listed[0];
@@ -212,12 +222,12 @@ namespace NOWT.UI
                 if (c.def == last) picked = c;
                 if (owned == null && player.OwnsAirframe(c.def, includeReserved: true)) owned = c;
             }
-            return picked ?? owned ?? f.listed[0]; // the original is the first, unless it is filtered out
+            return picked ?? owned ?? Lowest(f.listed);
         }
 
         /// <summary>In the list now: fits the search, or with none typed the chosen filters.</summary>
         private static bool Listed(Craft c) =>
-            query.Length > 0 ? Matches(c.def) : (filter < 0 || c.family.group == filter) && tagFilter.Passes(c.tags);
+            query.Length > 0 ? Matches(c.def) : (filter < 0 || c.family.role == filter) && tagFilter.Passes(c.tags, c.rank);
 
         /// <summary>Search: the typed text anywhere in the aircraft's code (F-4E) or name, any case.</summary>
         private static bool Matches(AircraftDefinition d)
@@ -226,52 +236,80 @@ namespace NOWT.UI
                 || (d.unitName != null && d.unitName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
-        /// <summary>Scrolls just far enough to show the whole row at this height (and its group's heading).</summary>
+        /// <summary>Scrolls just far enough to show the whole row at this height.</summary>
         private static void ShowTile(float y)
         {
             float shown = tilesScroll.viewport.sizeDelta.y, most = Mathf.Max(0f, tilesContent.sizeDelta.y - shown);
             float from = tilesContent.anchoredPosition.y;
-            float to = Mathf.Clamp(Mathf.Clamp(from, y + sizes.tile + 2 * GlowV - shown, Mathf.Max(0f, y - sizes.head)), 0f, most);
+            float to = Mathf.Clamp(Mathf.Clamp(from, y + sizes.tile + 2 * GlowV - shown, Mathf.Max(0f, y)), 0f, most);
             if (to == from) return;
             tilesScroll.StopMovement();
             tilesContent.anchoredPosition = new Vector2(tilesContent.anchoredPosition.x, to);
         }
 
-        // ---------- headings ----------
+        // ---------- ranks ----------
 
-        /// <summary>A group's heading in the list: its name, how many tiles it shows, and a rule to its last column.</summary>
-        private static void MakeHead(int g)
+        /// <summary>
+        /// A rank at the left of its tiles: its number, white once reached, gold for the player's own, faint with a padlock
+        /// before. It is as tall as its rows that show, so it stays in view while the list scrolls.
+        /// </summary>
+        private class Rail
         {
-            RectTransform rt = MenuKit.TL(tilesContent, "Head" + g, 0, 0, S1LeftW, HeadH);
-            var name = Lbl(rt, GroupName(g), 2, 5);
-            float x = 2f + S.Width(name) + 14f;
-            headCounts[g] = S.Label(rt, "N", Fc.TextBold, 20, S.Body, x, 5, 40, 24);
-            headRules[g] = MenuKit.Box(rt, "Rule", x + 38f, 17f, 10f, 2f, S.Line).rectTransform;
-            heads[g] = rt;
-            headGroups[g] = rt.gameObject.AddComponent<CanvasGroup>();
+            private readonly RectTransform rt;
+            private readonly Image edge;
+            private readonly TextMeshProUGUI word, number;
+            private readonly GameObject padlock;
+            private readonly int rank;
+            private float top, bottom;
+
+            public Rail(Transform parent, int rank)
+            {
+                this.rank = rank;
+                rt = MenuKit.Box(parent, "Rank" + rank, 0, 0, RailBoxW, TileH, S.BoxBg).rectTransform;
+                edge = MenuKit.Box(rt, "Edge", 0, 0, 4f, TileH, S.Line);
+                word = S.Label(rt, "Word", Fc.Wide, 11, S.Dim, 4, 6, RailBoxW - 4f, 16, 0f, TextAlignmentOptions.Center);
+                word.text = "RANK";
+                number = S.Label(rt, "Number", Fc.Wide, 30, S.White, 4, 22, RailBoxW - 4f, 36, 0f, TextAlignmentOptions.Center);
+                number.text = rank.ToString();
+                padlock = MakePadlock(rt, (RailBoxW + 4f - 18f) * 0.5f, 57f);
+            }
+
+            public void Begin() { top = float.MaxValue; bottom = float.MinValue; }
+
+            /// <summary>One of its tiles that shows, from top to bottom.</summary>
+            public void Cover(float from, float to) { top = Mathf.Min(top, from); bottom = Mathf.Max(bottom, to); }
+
+            public void Draw(int playerRank)
+            {
+                bool any = bottom > top;
+                if (rt.gameObject.activeSelf != any) rt.gameObject.SetActive(any);
+                if (!any) return;
+                MenuKit.Move(rt, GlowM, GlowV + top, RailBoxW, bottom - top);
+                edge.rectTransform.sizeDelta = new Vector2(4f, bottom - top);
+                bool reached = playerRank >= rank, own = AircraftRanks.Group(playerRank) == rank;
+                edge.color = own ? S.Gold : reached ? S.Body : S.Line;
+                number.color = own ? S.Gold : reached ? S.White : S.Faint;
+                word.color = reached ? S.Body : S.Faint;
+                if (padlock.activeSelf == reached) padlock.SetActive(!reached);
+            }
         }
 
-        private static void DrawHeads()
+        /// <summary>A padlock, its body and shackle drawn from bars: 18 wide, 24 high.</summary>
+        private static GameObject MakePadlock(Transform parent, float x, float y)
         {
-            for (int g = 0; g < heads.Length; g++)
-            {
-                bool any = groupShown[g] > 0;
-                if (heads[g].gameObject.activeSelf != any) heads[g].gameObject.SetActive(any);
-                if (!any) continue;
-                GroupPlace place = groupPlace[g];
-                heads[g].anchoredPosition = new Vector2(GlowM + place.column * (TileW + TileGap), -GlowV - place.y);
-                ShowIfWhole(headGroups[g], place.y, place.y + sizes.head + sizes.tile); // not without its first row
-                Ui.SetText(headCounts[g], groupShown[g].ToString());
-                float w = place.columns * (TileW + TileGap) - TileGap;
-                headRules[g].sizeDelta = new Vector2(Mathf.Max(0f, w - headRules[g].anchoredPosition.x), 2f);
-            }
+            RectTransform lk = MenuKit.TL(parent, "Lock", x, y, 18, 24);
+            MenuKit.Box(lk, "Body", 0, 10, 18, 14, S.Dim);
+            MenuKit.Box(lk, "L", 3, 2, 3, 9, S.Dim);
+            MenuKit.Box(lk, "R", 12, 2, 3, 9, S.Dim);
+            MenuKit.Box(lk, "Top", 3, 0, 12, 3, S.Dim);
+            return lk.gameObject;
         }
 
         internal static string GroupName(int g) => ((AircraftGroup)g).ToString().ToUpperInvariant();
 
         // ---------- filters ----------
 
-        /// <summary>ALL and one button per group; under them, if a mod gives them, the tiers and the nations.</summary>
+        /// <summary>ALL and one button per role; under them the ranks and, if a mod gives them, the nations.</summary>
         private static void BuildFilters(RectTransform p)
         {
             SBtn Make(string text, float y, Action click) => MakeBtn(p, "Filter " + text, Pad, y, FilterH, text, false, () =>
@@ -287,14 +325,13 @@ namespace NOWT.UI
                 int group = g;
                 groupBtns[g + 1] = Make(GroupName(g), FilterY, () => filter = group);
             }
-            if (!Tagged) return;
             float y2 = FilterY + FilterH + FilterGap;
-            for (int i = 0; i < tierBtns.Length; i++)
+            for (int i = 0; i < rankBtns.Length; i++)
             {
-                int tier = i;
-                tierBtns[i] = Make(AircraftTags.TierLabels[i], y2, () => tagFilter.ToggleTier(tier));
-                tierBars[i] = MakeSignal(tierBtns[i].rt, AircraftTags.LitFor(i));
+                int rank = i;
+                rankBtns[i] = Make("RANK " + rank, y2, () => tagFilter.ToggleRank(rank));
             }
+            if (!Tagged) return;
             for (int i = 0; i < nationBtns.Length; i++)
             {
                 int nation = i;
@@ -307,16 +344,16 @@ namespace NOWT.UI
         {
             int bits = 0;
             void Has(int size) => bits = bits << 1 | (size > 0 ? 1 : 0);
-            foreach (int size in groupSize) Has(size);
-            foreach (int size in tierSize) Has(size);
+            foreach (int size in roleSize) Has(size);
+            foreach (int size in rankSize) Has(size);
             foreach (int size in nationSize) Has(size);
             if (bits == filtersFor) return;
             filtersFor = bits;
 
-            SpreadFilters(Shown(groupBtns, i => i == 0 || groupSize[i - 1] > 0), Pad, S1LeftW, null);
+            SpreadFilters(Shown(groupBtns, i => i == 0 || roleSize[i - 1] > 0), Pad, S1LeftW, null);
+            const float share = 0.73f, between = 24f; // the ranks' part of the row
+            SpreadFilters(Shown(rankBtns, i => rankSize[i] > 0), Pad, Tagged ? S1LeftW * share - between : S1LeftW, null);
             if (!Tagged) return;
-            const float share = 0.73f, between = 24f; // the tiers' part of the row
-            SpreadFilters(Shown(tierBtns, i => tierSize[i] > 0), Pad, S1LeftW * share - between, tierBars);
             SpreadFilters(Shown(nationBtns, i => nationSize[i] > 0), Pad + S1LeftW * share, S1LeftW * (1f - share), null);
         }
 
@@ -364,19 +401,19 @@ namespace NOWT.UI
         }
 
         /// <summary>Typing searches every aircraft, so the filters rest meanwhile.</summary>
-        private static void DrawFilters()
+        private static void DrawFilters(Player player)
         {
             bool resting = query.Length > 0;
-            void Draw(SBtn b, bool on)
+            void Draw(SBtn b, bool on, bool faint = false)
             {
                 Paint(b, true);
                 b.neon.SetGold(on);
-                b.label.color = on ? S.Gold : b.hit.hover ? S.White : S.Body;
+                b.label.color = on ? S.Gold : b.hit.hover ? S.White : faint ? S.Dim : S.Body;
             }
             Draw(groupBtns[0], !resting && filter < 0 && !tagFilter.Any);
             for (int g = 0; g < AircraftGroups.Count; g++) Draw(groupBtns[g + 1], !resting && filter == g);
+            for (int i = 0; i < rankBtns.Length; i++) Draw(rankBtns[i], !resting && tagFilter.HasRank(i), faint: player.PlayerRank < i);
             if (!Tagged) return;
-            for (int i = 0; i < tierBtns.Length; i++) Draw(tierBtns[i], !resting && tagFilter.HasTier(i));
             for (int i = 0; i < nationBtns.Length; i++) Draw(nationBtns[i], !resting && tagFilter.HasNation(i));
         }
 
@@ -427,13 +464,7 @@ namespace NOWT.UI
                 ownedChip = Chip(rt, "Owned", S.Gold, S.Black, out owned);
                 supplyChip = Chip(rt, "Supply", S.Blue, S.Blue, out supply);
 
-                // padlock (rank lock): body and shackle drawn from bars
-                RectTransform lk = MenuKit.TL(rt, "Lock", TileW - 30, 10, 18, 24);
-                MenuKit.Box(lk, "Body", 0, 10, 18, 14, S.Dim);
-                MenuKit.Box(lk, "L", 3, 2, 3, 9, S.Dim);
-                MenuKit.Box(lk, "R", 12, 2, 3, 9, S.Dim);
-                MenuKit.Box(lk, "Top", 3, 0, 12, 3, S.Dim);
-                lockIcon = lk.gameObject;
+                if (!inList) lockIcon = MakePadlock(rt, TileW - 30, 10); // in the list the rank beside the tiles has it
                 SetSize(TileW, TileH);
             }
 
@@ -468,9 +499,9 @@ namespace NOWT.UI
                     code.rectTransform.anchoredPosition = new Vector2(16f, -(h - (Tagged ? 53f : 45f)));
                     if (nation != null) nation.rectTransform.anchoredPosition = new Vector2(w - 48f, -(h - 41f));
                 }
-                code.rectTransform.sizeDelta = new Vector2(note != null ? w - 80f : nation != null ? w - 62f : w - 24f, 46f);
+                code.rectTransform.sizeDelta = new Vector2(note != null ? w - 80f : nation != null ? w - 50f : w - 24f, 46f);
                 if (note != null) note.rectTransform.sizeDelta = new Vector2(w - 28f, 26f);
-                ((RectTransform)lockIcon.transform).anchoredPosition = new Vector2(w - 30f, -10f);
+                if (lockIcon != null) ((RectTransform)lockIcon.transform).anchoredPosition = new Vector2(w - 30f, -10f);
                 if (bars == null) return;
                 float each = (w - 28f - (bars.Length - 1) * 4f) / bars.Length;
                 for (int i = 0; i < bars.Length; i++) MenuKit.Move(bars[i].rectTransform, 14f + i * (each + 4f), h - 13f, each, 5f);
@@ -487,10 +518,12 @@ namespace NOWT.UI
                     code.text = def.code;
                 }
                 bool sel = def == selected, reserved = player.PossessesReservedAirframe(def);
-                bool bright = sel || (!filteredOut && menu.CanFlyAircraft(def));
-                bool rankLocked = player.PlayerRank < def.aircraftParameters.rankRequired;
+                int rank = def.aircraftParameters.rankRequired;
+                bool atBase = menu.CanFlyAircraft(def), rankLocked = player.PlayerRank < rank;
                 int stock = player.HQ != null ? player.HQ.GetUnitSupply(def) : 0;
                 int have = player.OwnedAirframeTypeCount(def, includeReserved: true);
+                bool reach = AircraftRanks.InReach(atBase, have > 0, player.PlayerRank, rank, player.Allocation, def.value);
+                bool bright = sel || (!filteredOut && reach);
 
                 neon.SetFill(hit.hover && !sel ? HoverFill : S.BoxBg);
                 neon.SetGold(sel);
@@ -499,11 +532,13 @@ namespace NOWT.UI
                 if (nation != null) { Ui.SetText(nation, c.tags.NationCode); nation.color = bright ? S.Dim : S.Faint; }
                 if (bars != null) LightBars(bars, c.tags.LitBars, sel ? S.Gold : bright ? S.Dim : S.Faint);
 
-                float w = SetChip(supplyChip, supply, rankLocked ? null : stock.ToString());
+                // the stock, or before its rank what it costs: that is the other way to get it
+                bool price = rankLocked && note == null && have == 0, lit = price ? reach : stock > 0;
+                float w = SetChip(supplyChip, supply, price ? AircraftRanks.Price(def.value) : rankLocked && note != null ? null : stock.ToString());
                 supplyChip.rectTransform.anchoredPosition = new Vector2(width - 8f - w, -8f);
-                supplyChip.color = stock > 0 ? MenuKit.A(S.Blue, 0.22f) : MenuKit.A(S.White, 0.08f);
-                supply.color = stock > 0 ? S.Blue : S.Dim;
-                if (lockIcon.activeSelf != rankLocked) lockIcon.SetActive(rankLocked);
+                supplyChip.color = lit ? MenuKit.A(S.Blue, 0.22f) : MenuKit.A(S.White, 0.08f);
+                supply.color = lit ? S.Blue : S.Dim;
+                if (lockIcon != null && lockIcon.activeSelf != rankLocked) lockIcon.SetActive(rankLocked);
 
                 string mine = reserved ? "R" : have > 0 ? have.ToString() : null;
                 if (note != null) // next to the supply, or the padlock in its place
