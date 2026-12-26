@@ -40,7 +40,7 @@ namespace NOWT.UI
         private static Image sideBar;
         private static TextMeshProUGUI name, tags, warnText;
         private static Neon warnNeon;
-        private static readonly Cell[] cells = new Cell[5];
+        private static readonly Cell[] cells = new Cell[6];
         private static readonly List<(TextMeshProUGUI name, TextMeshProUGUI count)> gunRows = new List<(TextMeshProUGUI, TextMeshProUGUI)>();
 
         private static Unit unit;
@@ -151,14 +151,13 @@ namespace NOWT.UI
             tags = SS.W(panel, "Tags", 11, S.Dim, W - Pad - 440, 12, 440, 36, TextAlignmentOptions.MidlineRight, 0.08f);
             tags.overflowMode = TextOverflowModes.Ellipsis;
 
-            string[] captions = { "SPEED", "ALTITUDE", "LOAD", "TARGET", "DOING" };
+            string[] captions = { "SPEED", "ALTITUDE", "LOAD", "CONDITION", "TARGET", "DOING" };
             for (int i = 0; i < cells.Length; i++)
             {
                 RectTransform c = MenuKit.TL(panel, captions[i], 0, CellY, 100, 48);
                 TextMeshProUGUI caption = SS.W(c, "Caption", 8, S.Dim, 0, 0, 200, 16);
                 caption.text = captions[i];
-                cells[i] = new Cell { root = c, caption = caption, value = S.Label(c, "Value", Fc.TextMedium, 22, S.White, 0, 16, 100, 30) };
-                cells[i].value.overflowMode = TextOverflowModes.Ellipsis;
+                cells[i] = new Cell { root = c, caption = caption, value = HangarScreen.Cut(c, "Value", Fc.TextMedium, 22, S.White, 0, 16, 100, 30) };
             }
             MenuKit.Box(panel, "Rule", Pad, HintY - 1, In, 1, SS.RowLine);
 
@@ -190,7 +189,7 @@ namespace NOWT.UI
 
             bool building = unit is Building, flies = unit is Aircraft || unit is Missile;
             bool aims = unit is Aircraft || unit is Missile || turret != null, talks = unit is Aircraft || shipAI != null;
-            float[] weights = { building ? 0 : 1.4f, building || unit is Ship || unit is GroundVehicle ? 0 : 1.4f, flies ? 1f : 0, aims ? 3.1f : 0, talks ? 3.1f : 0 };
+            float[] weights = { building ? 0 : 1.4f, building || unit is Ship || unit is GroundVehicle ? 0 : 1.4f, flies ? 1f : 0, flies || unit is PilotDismounted ? 0 : 1.4f, aims ? 3.1f : 0, talks ? 3.1f : 0 };
             float[] left = SpectatorText.Columns(In, weights);
             float sum = 0f;
             foreach (float w in weights) sum += w;
@@ -319,13 +318,17 @@ namespace NOWT.UI
             Set(1, UnitConverter.AltitudeReading(unit.radarAlt));
             TMP_Text g = GameG(game);
             Set(2, g != null ? g.text : "");
+            float condition = Condition();
+            Set(3, SpectatorText.Condition(condition, gone), gone || condition < 0.35f ? S.Red : S.White);
             // While a key turns the camera to another unit, that one is named in the target's place.
             bool looking = SceneSingleton<CameraStateManager>.i.orbitState.TryGetLookAtUnit(out Unit target);
             if (!looking) target = gone ? null : Target();
-            Ui.SetText(cells[3].caption, looking ? "LOOKING AT" : "TARGET");
-            Set(3, target != null ? target.unitName : "None", target != null ? S.White : S.Dim);
+            Ui.SetText(cells[4].caption, looking ? "LOOKING AT" : "TARGET");
+            string aim = target == null ? "None" : !looking && unit is Missile
+                ? $"{target.unitName}, {UnitConverter.DistanceReading(Vector3.Distance(target.transform.position, unit.transform.position))}" : target.unitName;
+            Set(4, aim, target != null ? S.White : S.Dim);
             string doing = gone ? "Destroyed" : SpectatorText.Doing(State());
-            Set(4, doing.Length > 0 ? doing : "Unknown", gone ? S.Red : doing.Length > 0 ? S.White : S.Dim);
+            Set(5, doing.Length > 0 ? doing : "Unknown", gone ? S.Red : doing.Length > 0 ? S.White : S.Dim);
 
             if (Time.unscaledTime >= nextScan)
             {
@@ -346,6 +349,16 @@ namespace NOWT.UI
             if (!(cells[cell].weight > 0f)) return;
             Ui.SetText(cells[cell].value, text);
             if (color.HasValue && cells[cell].value.color != color.Value) cells[cell].value.color = color.Value;
+        }
+
+        /// <summary>What is left of the unit's parts, 0 to 1.</summary>
+        private static float Condition()
+        {
+            if (unit.partLookup == null || unit.partLookup.Count == 0) return 1f;
+            float left = 0f;
+            foreach (UnitPart part in unit.partLookup)
+                if (part != null) left += Mathf.Clamp01(part.hitPoints / 100f);
+            return left / unit.partLookup.Count;
         }
 
         private static Unit Target()
@@ -398,8 +411,7 @@ namespace NOWT.UI
                 if (i >= gunRows.Count)
                 {
                     float y = GunPad + i * GunRow;
-                    TextMeshProUGUI n = S.Label(guns, "Weapon", Fc.TextMedium, 17, S.Body, 14, y, 160, GunRow);
-                    n.overflowMode = TextOverflowModes.Ellipsis;
+                    TextMeshProUGUI n = HangarScreen.Cut(guns, "Weapon", Fc.TextMedium, 17, S.Body, 14, y, 160, GunRow);
                     gunRows.Add((n, S.Label(guns, "Count", Fc.TextMedium, 17, S.White, 174, y, GunW - 188, GunRow, 0f, TextAlignmentOptions.MidlineRight)));
                 }
                 bool used = i < infos.Count;

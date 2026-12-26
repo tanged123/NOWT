@@ -19,6 +19,14 @@ namespace NOWT.Tests
         public void States_read_as_plain_phrases(string state, string expected) => Assert.Equal(expected, SpectatorText.Doing(state));
 
         [Theory]
+        [InlineData(1f, false, "100%")]
+        [InlineData(0.996f, false, "99%")]
+        [InlineData(0f, false, "0%")]
+        [InlineData(-0.2f, false, "0%")]
+        [InlineData(0.4f, true, "Destroyed")]
+        public void Condition_in_percent(float left, bool gone, string expected) => Assert.Equal(expected, SpectatorText.Condition(left, gone));
+
+        [Theory]
         [InlineData(0, "1.0km", "")]
         [InlineData(1, "3.2km", "1 MISSILE INCOMING, 3.2km")]
         [InlineData(1, null, "1 MISSILE INCOMING")]

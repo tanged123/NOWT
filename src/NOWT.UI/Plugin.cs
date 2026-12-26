@@ -62,6 +62,7 @@ namespace NOWT.UI
             Hooks.OnLateUpdate("WSO under the aces", 96, WsoVoice.LateUpdate);
             Hooks.OnLateUpdate("HUD", 100, HudRoot.LateUpdate);
             Hooks.OnLateUpdate("Spectator panel", 105, SpectatorPanel.LateUpdate);
+            Hooks.OnLateUpdate("Spectator's map header", 106, SpectatorMap.LateUpdate);
             Hooks.OnLateUpdate("Spawn screen", 110, SpawnScreen.LateUpdate);
             Hooks.OnLateUpdate("Hangar screen", 115, HangarScreen.LateUpdate);
             Hooks.OnLateUpdate("Faction screen", 116, FactionScreen.LateUpdate);
