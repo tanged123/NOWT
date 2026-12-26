@@ -15,12 +15,13 @@ namespace NOWT.UI
     /// (MissileWarning.knownMissiles), up to three. The box sits 90 degrees from the line to the radar that guides
     /// the missile: the missile itself for ARH, the launching radar for SARH when known (Missile.GetEvasionPoint,
     /// as the game). Put the flight path marker in the box. The most dangerous missile (the one whose radar is
-    /// on you, then the nearest) is bright with an inverse label; the rest are dim.
+    /// on you, then the nearest) is bright with an inverse label; the rest are dim. The label says NO LOCK while the
+    /// missile's radar has lost you (Missile.seekerMode) and LOST YOU for a moment after it gives up (LostMissiles).
     ///
     /// Until you're lined up (flight path within about 2 degrees of the beam, NotchMath.BeamEnter/BeamExit) the
     /// box pulses like the game's: yellow and red while the missile's radar is locked on you, green and yellow
-    /// while it's still searching. Lined up it holds steady yellow ("now jam"), and turns steady green once your
-    /// jammer is firing as well (Aircraft.GetECMIntensity). Without a jammer it stays steady yellow when lined up.
+    /// while it's still searching. Lined up it holds steady yellow ("now jam") and turns steady green once
+    /// the missile really has no lock, so it stays yellow while a weak jammer isn't enough.
     /// Colours come from the game's theme.
     ///
     /// Beaming cuts the radar's Doppler return a lot, which makes chaff and your jammer far more effective. It
@@ -51,14 +52,16 @@ namespace NOWT.UI
             public Vector3 Guide;
             public float Dist;
             public string Seeker;
-            public bool Locked, Searching;
+            public bool Locked, NoLock, Lost;
         }
 
+        private readonly LostMissiles lost;
         private readonly View[] views = new View[MaxShown];
         private readonly List<Entry> entries = new List<Entry>();
 
-        public NotchCue(Transform parent)
+        public NotchCue(Transform parent, LostMissiles lost)
         {
+            this.lost = lost;
             Vector2 mid = new Vector2(0.5f, 0.5f);
             for (int i = 0; i < MaxShown; i++)
             {
@@ -98,7 +101,6 @@ namespace NOWT.UI
             float pxPerDeg = HudCanvas.Rect != null ? HudCanvas.Rect.rect.height / Mathf.Max(cam.fieldOfView, 1f) : 20f;
             float w = Mathf.Max(MinW, Mathf.Round(WidthDeg * pxPerDeg));
             float h = Mathf.Clamp(Mathf.Round(HeightDeg * pxPerDeg), MinH, MaxH);
-            bool jamming = ac.GetECMIntensity() > 0f;
 
             int n = Mathf.Min(entries.Count, MaxShown);
             for (int i = 0; i < n; i++)
@@ -114,7 +116,7 @@ namespace NOWT.UI
                     if (v.Root.gameObject.activeSelf) v.Root.gameObject.SetActive(false);
                     continue;
                 }
-                Draw(v, e, p, w, h, i == 0, jamming);
+                Draw(v, e, p, w, h, i == 0 && !e.Lost);
             }
             for (int i = n; i < MaxShown; i++)
             {
@@ -129,30 +131,33 @@ namespace NOWT.UI
             MissileWarning mw = ac.GetMissileWarningSystem();
             if (mw == null || mw.knownMissiles == null) return;
             Vector3 own = ac.GlobalPosition().AsVector3();
-            foreach (Missile m in mw.knownMissiles)
-            {
-                if (m == null || m.disabled) continue;
-                string seeker = "";
-                try { seeker = m.GetSeekerType() ?? ""; } catch { /* no seeker */ }
-                seeker = seeker.Trim();
-                if (seeker != "ARH" && seeker != "SARH") continue;
-                Vector3 guide = m.GetEvasionPoint().AsVector3();
-                var mode = (MissileThreatMath.SeekerMode)(int)m.seekerMode;
-                entries.Add(new Entry
-                {
-                    M = m,
-                    Guide = guide,
-                    Dist = (m.GlobalPosition().AsVector3() - own).magnitude,
-                    Seeker = seeker,
-                    Locked = MissileThreatMath.Critical(seeker, mode, float.PositiveInfinity),
-                    Searching = mode == MissileThreatMath.SeekerMode.ActiveSearch
-                });
-            }
-            // The one whose radar is on you first, then the nearest (as the game's threat list).
-            entries.Sort((a, b) => a.Locked != b.Locked ? (a.Locked ? -1 : 1) : a.Dist.CompareTo(b.Dist));
+            foreach (Missile m in mw.knownMissiles) Add(m, own, false);
+            foreach (Missile m in lost.All) Add(m, own, true);
+            // The one whose radar is on you first, then the nearest (as the game's threat list); those that gave up last.
+            entries.Sort((a, b) => a.Lost != b.Lost ? (a.Lost ? 1 : -1) : a.Locked != b.Locked ? (a.Locked ? -1 : 1) : a.Dist.CompareTo(b.Dist));
         }
 
-        private static void Draw(View v, Entry e, Vector2 p, float w, float h, bool primary, bool jamming)
+        private void Add(Missile m, Vector3 own, bool gaveUp)
+        {
+            if (m == null || m.disabled) return;
+            string seeker = "";
+            try { seeker = m.GetSeekerType() ?? ""; } catch { /* no seeker */ }
+            seeker = seeker.Trim();
+            if (seeker != "ARH" && seeker != "SARH") return;
+            var mode = (MissileThreatMath.SeekerMode)(int)m.seekerMode;
+            entries.Add(new Entry
+            {
+                M = m,
+                Guide = m.GetEvasionPoint().AsVector3(),
+                Dist = (m.GlobalPosition().AsVector3() - own).magnitude,
+                Seeker = seeker,
+                Locked = !gaveUp && MissileThreatMath.Critical(seeker, mode, float.PositiveInfinity),
+                NoLock = MissileThreatMath.NoLock(seeker, mode),
+                Lost = gaveUp
+            });
+        }
+
+        private static void Draw(View v, Entry e, Vector2 p, float w, float h, bool primary)
         {
             if (!v.Root.gameObject.activeSelf) v.Root.gameObject.SetActive(true);
             v.Root.anchoredPosition = p;
@@ -164,20 +169,23 @@ namespace NOWT.UI
                 v.Box.Clear();
                 v.Box.Add(true, new Vector2(0, 0), new Vector2(w, 0), new Vector2(w, h), new Vector2(0, h));
             }
-            // Lined up and jamming: steady green. Lined up: steady yellow. Otherwise pulse like the game
+            // Lined up: steady green once it has no lock, else steady yellow. Not lined up: pulse like the game
             // (green/yellow while the missile searches, yellow/red while its radar is locked on you).
             Color c;
-            if (v.Beaming) c = jamming ? HudB.Ink : Ui.HudWarning;
+            if (e.Lost) c = HudB.Ink;
+            else if (v.Beaming) c = e.NoLock ? HudB.Ink : Ui.HudWarning;
             else
             {
                 float k = 0.5f - 0.5f * Mathf.Cos(Time.time * PulseHz * 2f * Mathf.PI);
-                c = e.Searching ? Color.Lerp(HudB.Ink, Ui.HudWarning, k) : Color.Lerp(Ui.HudWarning, Ui.HudAlert, k);
+                c = e.NoLock ? Color.Lerp(HudB.Ink, Ui.HudWarning, k) : Color.Lerp(Ui.HudWarning, Ui.HudAlert, k);
             }
             if (!primary) c.a = HudB.InkDim.a;
+            if (v.Box.enabled == e.Lost) v.Box.enabled = !e.Lost; // it gave up: only the label, nothing left to notch
             if (v.Box.color != c) v.Box.color = c;
 
             string km = (PlayerSettings.unitSystem == PlayerSettings.UnitSystem.Metric ? e.Dist * 0.001f : e.Dist * 0.000539957f).ToString("F1");
-            float tw = v.Tag.Set(MissileThreatMath.ShortSeeker(e.Seeker) + " " + km, primary, faded: !primary);
+            string state = e.Lost ? " " + MissileThreatMath.LostText : e.NoLock ? " " + MissileThreatMath.NoLockText : "";
+            float tw = v.Tag.Set(MissileThreatMath.ShortSeeker(e.Seeker) + " " + km + state, primary, faded: !primary);
             v.Tag.Rect.anchoredPosition = new Vector2(0f, -4f);
             v.Tag.Rect.sizeDelta = new Vector2(tw, 16f);
             if (primary) { if (v.Tag.Back.color != c) v.Tag.Back.color = c; }

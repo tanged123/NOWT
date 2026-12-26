@@ -34,6 +34,9 @@ namespace NOWT.UI
     /// are amber, the rim gets a pulsing amber arc toward each one (they set off no radar warning), the header
     /// names the nearest's seeker ("IR 2.1 KM", amber), and the MSL light turns amber while the nearest is IR.
     ///
+    /// A radar missile whose radar has no lock on you (jammed, notched, hidden) reads NO LOCK, on its chip and in the
+    /// header. One that gives up on you stays for 3 s marked LOST YOU (LostMissiles) and no longer counts as coming.
+    ///
     /// The scope gives its place to CNO-EVIL's TSD (CnoTsdPanel) while that shows.
     /// </summary>
     internal class MissileRadar
@@ -60,8 +63,11 @@ namespace NOWT.UI
 
         private readonly Dictionary<Missile, Track> tracks = new Dictionary<Missile, Track>();
         private readonly List<Missile> stale = new List<Missile>();
-        private readonly List<Entry> entries = new List<Entry>();
+        private readonly List<Entry> entries = new List<Entry>(); // coming at you by distance, then those that gave up
+        private int coming; // how many of the entries are still after you
+        private readonly LostMissiles lost;
         private float noseYaw;
+        private Vector2 nearPos; // the nearest missile's mark on the scope
 
         // Radar pings (RWR), one per emitter, refreshed by each sweep.
         private const float PingLife = 4f;
@@ -105,6 +111,7 @@ namespace NOWT.UI
             public float Dist, Bearing, Heading, Closing;
             public string Seeker;
             public bool Active;
+            public bool NoLock, Lost; // its radar can't find you now; it gave up on you
             public bool Heat; // IR: drawn amber, with an arc on the rim toward it
         }
 
@@ -116,8 +123,9 @@ namespace NOWT.UI
             public RectTransform Label;
         }
 
-        public MissileRadar(Transform parent)
+        public MissileRadar(Transform parent, LostMissiles lost)
         {
+            this.lost = lost;
             // Design: top-right corner, 73px from the right and 16px from the top. Pinned to that corner so it
             // stays at the top on taller screens (16:10, 4:3) too.
             root = Ui.Place(Ui.Rect("MissileRadar", parent), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-Right, -Top), new Vector2(W, H));
@@ -255,6 +263,10 @@ namespace NOWT.UI
             return b;
         }
 
+        /// <summary>How far the header line reaches from the right edge of the screen, for the part beside it. 0 when hidden.</summary>
+        public float HeaderLeft => header.gameObject.activeInHierarchy
+            ? -root.anchoredPosition.x + W - 110f + line.preferredWidth / 2f : 0f; // centred 110 from the card's left
+
         public void Update(Aircraft ac)
         {
             Subscribe(ac);
@@ -306,33 +318,8 @@ namespace NOWT.UI
 
             if (mw != null)
             {
-                foreach (Missile m in mw.knownMissiles)
-                {
-                    if (m == null || m.disabled) continue;
-                    Vector3 rel = m.GlobalPosition() - ac.GlobalPosition();
-                    float d = rel.magnitude;
-
-                    // Closing speed from the change in distance (works for remote missiles too), smoothed.
-                    if (!tracks.TryGetValue(m, out Track t)) tracks[m] = t = new Track();
-                    if (t.Has) t.Closing = Mathf.Lerp(t.Closing, (t.Dist - d) / dt, 1f - Mathf.Exp(-4f * dt));
-                    t.Dist = d;
-                    t.Has = true;
-
-                    Vector3 mf = m.transform.forward;
-                    string seeker = "";
-                    try { seeker = m.GetSeekerType() ?? ""; } catch { /* no seeker */ }
-                    entries.Add(new Entry
-                    {
-                        M = m,
-                        Dist = d,
-                        Bearing = Mathf.DeltaAngle(noseYaw, Mathf.Atan2(rel.x, rel.z) * Mathf.Rad2Deg),
-                        Heading = Mathf.DeltaAngle(noseYaw, Mathf.Atan2(mf.x, mf.z) * Mathf.Rad2Deg),
-                        Closing = t.Closing,
-                        Seeker = Short(seeker),
-                        Heat = MissileThreatMath.GuidanceOf(seeker) == MissileThreatMath.Guidance.Heat,
-                        Active = m.seekerMode == Missile.SeekerMode.activeLock && seeker == "ARH"
-                    });
-                }
+                foreach (Missile m in mw.knownMissiles) Add(ac, m, dt, false);
+                foreach (Missile m in lost.All) Add(ac, m, dt, true);
             }
 
             stale.Clear();
@@ -340,7 +327,9 @@ namespace NOWT.UI
                 if (kv.Key == null || !Contains(kv.Key)) stale.Add(kv.Key);
             foreach (Missile m in stale) tracks.Remove(m);
 
-            entries.Sort((a, b) => a.Dist.CompareTo(b.Dist));
+            entries.Sort((a, b) => a.Lost != b.Lost ? (a.Lost ? 1 : -1) : a.Dist.CompareTo(b.Dist));
+            coming = 0;
+            foreach (Entry e in entries) if (!e.Lost) coming++;
 
             // Radar missiles: where the radar steering each one is (the missile itself for ARH, the launcher for
             // SARH when known; Missile.GetEvasionPoint, as the game's own notch cue). The most urgent one (its
@@ -351,7 +340,7 @@ namespace NOWT.UI
             float bestDist = float.PositiveInfinity;
             foreach (Entry e in entries)
             {
-                if (e.Seeker != "ARH" && e.Seeker != "SARH") continue;
+                if (e.Lost || e.Seeker != "ARH" && e.Seeker != "SARH") continue;
                 Vector3 g;
                 try { g = e.M.GetEvasionPoint().AsVector3(); } catch { continue; }
                 guides.Add(g);
@@ -364,6 +353,36 @@ namespace NOWT.UI
                 bestLocked = locked;
                 bestDist = e.Dist;
             }
+        }
+
+        private void Add(Aircraft ac, Missile m, float dt, bool gaveUp)
+        {
+            if (m == null || m.disabled) return;
+            Vector3 rel = m.GlobalPosition() - ac.GlobalPosition();
+            float d = rel.magnitude;
+
+            // Closing speed from the change in distance (works for remote missiles too), smoothed.
+            if (!tracks.TryGetValue(m, out Track t)) tracks[m] = t = new Track();
+            if (t.Has) t.Closing = Mathf.Lerp(t.Closing, (t.Dist - d) / dt, 1f - Mathf.Exp(-4f * dt));
+            t.Dist = d;
+            t.Has = true;
+
+            Vector3 mf = m.transform.forward;
+            string seeker = "";
+            try { seeker = m.GetSeekerType() ?? ""; } catch { /* no seeker */ }
+            entries.Add(new Entry
+            {
+                M = m,
+                Dist = d,
+                Bearing = Mathf.DeltaAngle(noseYaw, Mathf.Atan2(rel.x, rel.z) * Mathf.Rad2Deg),
+                Heading = Mathf.DeltaAngle(noseYaw, Mathf.Atan2(mf.x, mf.z) * Mathf.Rad2Deg),
+                Closing = t.Closing,
+                Seeker = Short(seeker),
+                Heat = MissileThreatMath.GuidanceOf(seeker) == MissileThreatMath.Guidance.Heat,
+                Active = m.seekerMode == Missile.SeekerMode.activeLock && seeker == "ARH",
+                NoLock = MissileThreatMath.NoLock(seeker, (MissileThreatMath.SeekerMode)(int)m.seekerMode),
+                Lost = gaveUp
+            });
         }
 
         /// <summary>The emitter's label (RwrMath.Designator), worked out once when it first sweeps you.</summary>
@@ -407,9 +426,12 @@ namespace NOWT.UI
             float rangeM = Mathf.Max(Plugin.Cfg.MissileRadarRange.Value, 1f) * 1000f;
             for (int i = 0; i < 3; i++) Ui.SetText(ringLabels[i], Km(rangeM * (i + 1) / 3f, ringLabel: true));
 
-            if (entries.Count == 0)
+            if (coming == 0)
             {
                 DrawIdle();
+                if (entries.Count == 0) return;
+                Ui.SetText(line, Line(LabelHex, "0", TextHex, MissileThreatMath.LostText, TextHex, "", LabelHex));
+                DrawBlips(rangeM);
                 return;
             }
 
@@ -423,9 +445,29 @@ namespace NOWT.UI
             string tt = float.IsInfinity(tti) ? "--" : Mathf.Max(0, Mathf.RoundToInt(tti)).ToString();
             // The nearest's seeker leads the distance, amber for a heat seeker: "IR 2.1 KM" vs "SARH 2.1 KM".
             string kind = near.Heat ? $"<color={HeatHex}>{near.Seeker}</color>" : near.Seeker;
-            Ui.SetText(line, Line(label, entries.Count.ToString(), text, $"{kind} {Km(near.Dist)} KM", text, $"IMPACT {tt} S", label));
+            Ui.SetText(line, Line(label, coming.ToString(), text, $"{kind} {Km(near.Dist)} KM", text,
+                near.NoLock ? MissileThreatMath.NoLockText : $"IMPACT {tt} S", label));
 
-            Vector2 nearPos = Vector2.zero;
+            DrawBlips(rangeM);
+
+            // Dashed line from you to the nearest missile.
+            Vector2 dir = nearPos - Center;
+            float len = dir.magnitude, step = 8f;
+            float ang = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
+            for (int i = 0; i < dashes.Length; i++)
+            {
+                float s = 10f + i * step; // start clear of your own marker
+                bool on = s + 4f < len - 8f;
+                if (dashes[i].gameObject.activeSelf != on) dashes[i].gameObject.SetActive(on);
+                if (!on) continue;
+                dashes[i].rectTransform.anchoredPosition = Center + dir / len * (s + 2f);
+                dashes[i].rectTransform.localEulerAngles = new Vector3(0, 0, -ang);
+            }
+        }
+
+        /// <summary>The missiles' marks and labels. Leaves the nearest coming one's place in nearPos.</summary>
+        private void DrawBlips(float rangeM)
+        {
             for (int i = 0; i < blips.Length; i++)
             {
                 Blip b = blips[i];
@@ -434,7 +476,7 @@ namespace NOWT.UI
                 if (!on) continue;
 
                 Entry e = entries[i];
-                bool pinned = e.Dist > rangeM, isNear = i == 0;
+                bool pinned = e.Dist > rangeM, isNear = i == 0 && !e.Lost;
                 float r = pinned ? RMax : e.Dist / rangeM * RMax;
                 float a = e.Bearing * Mathf.Deg2Rad;
                 Vector2 p = Center + new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * r;
@@ -451,7 +493,7 @@ namespace NOWT.UI
                 b.Label.anchoredPosition = p + new Vector2(rightSide ? 12f : -12f, 0f);
                 Ui.SetText(b.Dist, Km(e.Dist)); // before measuring it
 
-                Ui.SetText(b.Seeker, e.Active ? "ACT" : e.Seeker);
+                Ui.SetText(b.Seeker, e.Lost ? MissileThreatMath.LostText : e.NoLock ? MissileThreatMath.NoLockText : e.Active ? "ACT" : e.Seeker);
                 b.Chip.color = e.Active ? HudB.Ink : e.Heat ? HeatTint : HudB.Tint;
                 b.Seeker.color = e.Active ? HudB.Dark : ink;
                 float chipW = 6f + b.Seeker.preferredWidth;
@@ -461,20 +503,6 @@ namespace NOWT.UI
                 b.Dist.alignment = rightSide ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.MidlineRight;
                 Ui.Place(b.Dist.rectTransform, new Vector2(rightSide ? 0 : 1, 0.5f), new Vector2(rightSide ? 0 : 1, 0.5f),
                     new Vector2(rightSide ? chipW + 4f : 0f, 0f), new Vector2(40f, 16f));
-            }
-
-            // Dashed line from you to the nearest missile.
-            Vector2 dir = nearPos - Center;
-            float len = dir.magnitude, step = 8f;
-            float ang = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
-            for (int i = 0; i < dashes.Length; i++)
-            {
-                float s = 10f + i * step; // start clear of your own marker
-                bool on = s + 4f < len - 8f;
-                if (dashes[i].gameObject.activeSelf != on) dashes[i].gameObject.SetActive(on);
-                if (!on) continue;
-                dashes[i].rectTransform.anchoredPosition = Center + dir / len * (s + 2f);
-                dashes[i].rectTransform.localEulerAngles = new Vector3(0, 0, -ang);
             }
         }
 
@@ -584,7 +612,7 @@ namespace NOWT.UI
             }
 
             // HI / LO: a missile coming at you first, else the most dangerous emitter (nearest of its tier).
-            if (entries.Count > 0 && entries[0].M != null)
+            if (coming > 0 && entries[0].M != null)
             {
                 priorityHeight = entries[0].M.transform.position.y - own.y;
                 return;
@@ -626,7 +654,7 @@ namespace NOWT.UI
             int used = 0;
             foreach (Entry e in entries)
             {
-                if (!e.Heat || used >= heatArcs.Length) continue;
+                if (!e.Heat || e.Lost || used >= heatArcs.Length) continue;
                 Image arc = heatArcs[used++];
                 if (!arc.gameObject.activeSelf) arc.gameObject.SetActive(true);
                 // The fill runs clockwise from the top; turn it so its middle sits on the bearing.
@@ -641,7 +669,7 @@ namespace NOWT.UI
         {
             lights[0].Set("SEEN", anySeen, faded: !anySeen);
             lights[1].Set("TGT", anyTarget, faded: !anyTarget);
-            bool msl = entries.Count > 0;
+            bool msl = coming > 0;
             lights[2].Set("MSL", msl, faded: !msl);
             if (msl) lights[2].Back.color = entries[0].Heat ? Ui.Amber : HudB.Ink; // amber: the nearest is a heat seeker
             string hl = float.IsNaN(priorityHeight) ? "" : RwrMath.HiLo(priorityHeight);

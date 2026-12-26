@@ -53,6 +53,16 @@ namespace NOWT
         }
 
         /// <summary>
+        /// How far a part must move left so it ends a gap before the part to its right, in whole steps so it doesn't
+        /// shake as that part's text changes. Both edges are distances from the screen's right edge. 0 when clear.
+        /// </summary>
+        public static float YieldLeft(float ownRightEdge, float neighbourLeftEdge, float gap, float step)
+        {
+            float need = neighbourLeftEdge + gap - ownRightEdge;
+            return need > 0f ? (float)Math.Ceiling(need / step) * step : 0f;
+        }
+
+        /// <summary>
         /// Converts a box from the design board (top-left corner x, y in reference pixels, y down, and its size)
         /// to the RectTransform anchoredPosition that puts it in the same spot on a 1920x1080 canvas when it is
         /// pinned to the given anchor and pivot (both 0..1, y up, as Unity has them). On a canvas of any other

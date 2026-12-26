@@ -76,6 +76,16 @@ namespace NOWT
             }
         }
 
+        /// <summary>
+        /// True while a radar missile's radar looks for you and gets no usable return: jammed, notched, hidden, or
+        /// not yet found you. The missile still flies at your last known place and can lock again.
+        /// </summary>
+        public static bool NoLock(string seeker, SeekerMode mode) =>
+            GuidanceOf(seeker) == Guidance.Radar && mode == SeekerMode.ActiveSearch;
+
+        /// <summary>HUD words for a radar missile with no lock, and for one that gave up on you.</summary>
+        public const string NoLockText = "NO LOCK", LostText = "LOST YOU";
+
         /// <summary>"ARH 7" (seeker and whole seconds to impact), or just the seeker when not closing.</summary>
         public static string Label(string seeker, float timeToImpact)
         {

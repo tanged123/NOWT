@@ -13,7 +13,7 @@ namespace NOWT.UI
     /// Countermeasures, gear and brake in style B (board "Flight HUD · B Collimated"): one line under the minimap
     /// (board left 1567, top 1048, 340 wide, centred; a longer line, e.g. CNO-EVIL's chaff and decoy stations, grows
     /// left from the right edge). 15px, 28px apart:
-    /// • each countermeasure station "FLR 60", "ECM 4" (the active one inverse, empty ones faded; both
+    /// • each countermeasure station "FLR 60", "ECM 100%" (the radar jammer's strength now; the active one inverse, empty ones faded; both
     ///   inverse while they fire together). The one that answers the missile coming at you turns amber: pulsing
     ///   while it isn't selected, steady once it is ("Countermeasure Advice"). The FR-80's towed decoy reads
     ///   "TOW OUT" while it is on its line (HuntsmanCompat);
@@ -67,7 +67,11 @@ namespace NOWT.UI
                     Kind kind = CmReflect.KindOf(station);
                     // FR-80's towed decoy: TOW OUT while it is on its line.
                     string label = HuntsmanCompat.Tow(CmReflect.First(station), out string tow, out bool towed) ? tow : ShortCm(name);
-                    Add(label + " " + count, s == cm.activeIndex || together && kind != Kind.None,
+                    string text = label + " " + count;
+                    // The jammer never runs out; what changes is its strength, which follows the capacitor.
+                    if (CmReflect.First(station) is RadarJammer && ac.GetPowerSupply() is PowerSupply power)
+                        text = JammerMath.Tag(label, power.GetPowerAvailable());
+                    Add(text, s == cm.activeIndex || together && kind != Kind.None,
                         ammo <= 0 && !towed && !(tracked && reserve > 0), advised: ammo > 0 && (kind & advice) != 0);
                 }
 

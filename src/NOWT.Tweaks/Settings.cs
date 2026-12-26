@@ -19,7 +19,7 @@ namespace NOWT.Tweaks
         public ConfigEntry<bool> CockpitInertia, InertiaWithTrackIR, ChaseInertia;
         public ConfigEntry<float> CockpitRollLag, CockpitPitchLag, CockpitYawLag, CockpitLagTime, CockpitMaxLagAngle;
         public ConfigEntry<float> ChaseRollSway, ChaseMaxSwayAngle, ChaseDriftPerG, ChaseMaxDrift, ChaseInertiaTime;
-        public ConfigEntry<float> CountermeasureSoundVolume;
+        public ConfigEntry<float> CountermeasureSoundVolume, JammerVolume;
         public ConfigEntry<KeyCode> BothCountermeasuresKey, BothCountermeasuresToggleKey;
         public ConfigEntry<float> BattleMultiplier;
         public ConfigEntry<int> BattleMostPerSide, BattleMinFps;
@@ -120,6 +120,9 @@ namespace NOWT.Tweaks
             const string c = "6. Countermeasures";
             CountermeasureSoundVolume = cfg.Bind(c, "Switch Sound Volume", 0.5f,
                 new ConfigDescription("Sound when you switch countermeasure: two soft pops for flares, a rising electronic sweep for ECM. 0 = no sound.", new AcceptableValueRange<float>(0f, 1f)));
+            JammerVolume = cfg.Bind(c, "Jammer Volume", 1f,
+                new ConfigDescription("How loud your own ECM is while it jams, the same from every view. 1 = as loud as the game plays it in the cockpit. " +
+                    "It drops a little, and in pitch, as the capacitor empties. 0 = the game's own sound, which is hard to hear outside the cockpit.", new AcceptableValueRange<float>(0f, 1f)));
             BothCountermeasuresKey = cfg.Bind(c, "Flares And ECM Key", KeyCode.Y,
                 "Hold to release flares and jam with ECM at the same time, whichever is selected. Flares run out and ECM drains the capacitor as usual. " +
                 "In multiplayer only when you host. None = off.");
