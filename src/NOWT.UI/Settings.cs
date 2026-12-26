@@ -138,9 +138,9 @@ namespace NOWT.UI
             HudKillLogSides = cfg.Bind(h, "Kill Feed Side Colours", true,
                 "In NOWT's kill feed, show enemy units in the colour the game's HUD marks them with. Off: everything in the HUD's green.");
             HudSpectator = cfg.Bind(h, "Spectator Panel", true,
-                "While the camera follows another unit, show NOWT's panel about it (speed, height, target, what it is doing, missiles on their way to it, weapons) in place of the game's row of boxes along the bottom.");
-            SpectateNextKey = cfg.Bind(h, "Watch Next Aircraft Key", KeyCode.End, "Watch the next aircraft of the same side, while you have no aircraft yourself. Only works with the Spectator Panel on. None = no key.");
-            SpectatePreviousKey = cfg.Bind(h, "Watch Previous Aircraft Key", KeyCode.Home, "Watch the previous aircraft of the same side, while you have no aircraft yourself. Only works with the Spectator Panel on. None = no key.");
+                "While the camera follows another unit, show NOWT's telemetry about it (damage diagram, speed, height, target, what it is doing, missiles on their way to it, weapons) in place of the game's row of boxes along the bottom.");
+            SpectateNextKey = cfg.Bind(h, "Watch Next Aircraft Key", KeyCode.End, "Watch the next aircraft of the same side, or with Shift the next ace, while you have no aircraft yourself. Only works with the Spectator Panel on. None = no key.");
+            SpectatePreviousKey = cfg.Bind(h, "Watch Previous Aircraft Key", KeyCode.Home, "Watch the previous aircraft of the same side, or with Shift the previous ace, while you have no aircraft yourself. Only works with the Spectator Panel on. None = no key.");
             HudRangeBar = cfg.Bind(h, "Missile Range Bar", true,
                 "Replace the game's green missile range ladder and its big X with the style C range bar next to the crosshair, and show an orange X on the crosshair while the missile can't be fired.");
             HudHeli = cfg.Bind(h, "Heli HUD", true,

@@ -44,13 +44,50 @@ namespace NOWT.Tests
         public void Stepping_goes_round(int count, int current, int dir, int expected) => Assert.Equal(expected, SpectatorText.Step(count, current, dir));
 
         [Fact]
-        public void Columns_share_the_width_among_the_cells_that_show()
+        public void Missile_warning_names_the_side_last() =>
+            Assert.Equal("2 MISSILES INCOMING, NEAREST 800m, FROM BEHIND", SpectatorText.Incoming(2, "800m", "FROM BEHIND"));
+
+        [Theory]
+        [InlineData(0f, "FROM AHEAD")]
+        [InlineData(22f, "FROM AHEAD")]
+        [InlineData(-22f, "FROM AHEAD")]
+        [InlineData(45f, "FROM AHEAD RIGHT")]
+        [InlineData(90f, "FROM THE RIGHT")]
+        [InlineData(-90f, "FROM THE LEFT")]
+        [InlineData(-45f, "FROM AHEAD LEFT")]
+        [InlineData(180f, "FROM BEHIND")]
+        [InlineData(-180f, "FROM BEHIND")]
+        [InlineData(-135f, "FROM BEHIND LEFT")]
+        [InlineData(359f, "FROM AHEAD")]
+        public void Bearings_read_as_sides(float bearing, string expected) => Assert.Equal(expected, SpectatorText.From(bearing));
+
+        [Theory]
+        [InlineData(1000f, 200f, "5.0 s")]
+        [InlineData(6000f, 300f, "20 s")]
+        [InlineData(1000f, 0f, "")]      // not closing in
+        [InlineData(1000f, -50f, "")]    // falling behind
+        [InlineData(100000f, 10f, "")]   // hours away: no figure
+        [InlineData(1000f, float.NaN, "")]
+        public void Time_to_impact(float distance, float closing, string expected) => Assert.Equal(expected, SpectatorText.Impact(distance, closing));
+
+        [Theory]
+        [InlineData("Vermilion Team", 3, 2, 4, "ACE, VERMILION TEAM, TIER 3, 2 OF 4 LEFT")]
+        [InlineData("Lone Wolf", 5, 1, 1, "ACE, LONE WOLF, TIER 5")]
+        [InlineData(null, 0, 0, 0, "ACE")]
+        public void An_aces_line_leaves_out_what_is_not_known(string squadron, int tier, int left, int total, string expected) =>
+            Assert.Equal(expected, SpectatorText.Ace(squadron, tier, left, total));
+
+        [Theory]
+        [InlineData("Fuel Exchange 60%", "Fuel Exchange", 0.6f)]
+        [InlineData("Radar: 100%", "Radar", 1f)]
+        [InlineData("Waiting for funds", "Waiting for funds", -1f)]
+        [InlineData("60%", "60%", -1f)]
+        [InlineData("", "", -1f)]
+        [InlineData(null, "", -1f)]
+        public void Work_splits_off_its_percentage(string text, string expected, float expectedDone)
         {
-            float[] x = SpectatorText.Columns(100f, 1f, 0f, 3f, 1f);
-            Assert.Equal(0f, x[0]);
-            Assert.True(float.IsNaN(x[1]));
-            Assert.Equal(20f, x[2], 3);
-            Assert.Equal(80f, x[3], 3);
+            Assert.Equal(expected, SpectatorText.Work(text, out float done));
+            Assert.Equal(expectedDone, done, 3);
         }
     }
 }
