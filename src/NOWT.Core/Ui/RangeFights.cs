@@ -5,7 +5,7 @@ using System.Linq;
 namespace NOWT
 {
     /// <summary>The test range's random dogfights, in the order its menu lists them.</summary>
-    internal enum RangeFight { ModdedJet, Superplane, Mixed, Boss, Intercept, Anything }
+    internal enum RangeFight { ModdedJet, Superplane, Mixed, Boss, Intercept, Anything, Submarine }
 
     /// <summary>What picking a random fight needs to know about one installed aircraft.</summary>
     internal sealed class RangePlane
@@ -68,6 +68,8 @@ namespace NOWT
         /// </summary>
         public List<RangePlane> Fight(RangeFight kind, int count, IReadOnlyCollection<RangePlane> planes)
         {
+            if (kind == RangeFight.Submarine) return Same(planes.Where(p => p.group == AircraftGroup.Subs).ToList(), count);
+            planes = planes.Where(p => p.group != AircraftGroup.Subs).ToList(); // boats, though the game counts them as aircraft
             List<RangePlane> fighters = planes.Where(p => p.Fighter && p.modded).ToList();
             if (fighters.Count == 0) fighters = planes.Where(p => p.Fighter).ToList();
             List<RangePlane> superplanes = planes.Where(p => p.Superplane).ToList();

@@ -163,7 +163,7 @@ nuclear is used. Press H to hide the menu and watch. `LogOutput.log` says who fi
 
 In the single-player mission **Modpack Test Range** (from the modpack), the pause menu has a **TEST RANGE** entry:
 
-- **Dogfight**: every installed aircraft, grouped as in the hangar: pick one, how many (up to four) and how good their pilots are. The list says which ones the game's AI can't fly and which have no air-to-air weapons. Or take a random fight: a modded jet, a superplane, a mixed group, a superplane or a bomber with escorts, or anything at all. Random picks avoid the aircraft you met lately. They come at you head-on from 12 km (6 km for slow ones), up to eight in the air at once.
+- **Dogfight**: every installed aircraft, grouped as in the hangar: pick one, how many (up to four) and how good their pilots are. The list says which ones the game's AI can't fly and which have no air-to-air weapons. Or take a random fight: a modded jet, a superplane, a mixed group, a superplane or a bomber with escorts, or anything at all. Random picks avoid the aircraft you met lately. They come at you head-on from 12 km (6 km for slow ones), up to eight in the air at once. With the Submarine Pack installed you can hunt its submarines too: they start in deep water ahead of you, are marked once, and dive. They carry conventional weapons and shoot back.
 - **Aces**: call in a NO Aces High squadron: by tier, in random modded jets or superplanes, or a named one. Squadrons you switched off in the Aces menu never come at random; the list keeps them at the end. In this mission aces come only when called.
 - **Targets**: turn respawning off, let every target shoot back, put damaged targets back, or end all fights.
 

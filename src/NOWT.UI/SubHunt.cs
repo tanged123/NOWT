@@ -1,0 +1,72 @@
+using System;
+using System.Reflection;
+using HarmonyLib;
+using NuclearOption.SavedMission;
+using UnityEngine;
+
+namespace NOWT.UI
+{
+    /// <summary>
+    /// Puts the Submarine Pack's boats in the water for the test range. The pack only launches its own near an airbase
+    /// of their side, which the range's enemy doesn't have, so this launches one the same way with the pack's own code
+    /// (by reflection: it isn't a dependency). If a member it needs is missing, <see cref="Ready"/> is false.
+    /// </summary>
+    internal static class SubHunt
+    {
+        private const float FromSurface = 1.55f; // m the deck starts above the water, as the pack launches them
+
+        private static bool looked, ready;
+        private static Type controller, captain;
+        private static MethodInfo findWater, conventionalLoadout, bind;
+        private static FieldInfo deckY, controllerAi;
+
+        /// <summary>The pack is installed and its boats can be launched.</summary>
+        public static bool Ready
+        {
+            get
+            {
+                if (looked) return ready;
+                looked = true;
+                controller = LoadedTypes.Find("Akula941.SubController");
+                if (controller == null) return false; // not installed
+                captain = LoadedTypes.Find("Akula941.SubAIController");
+                Type spawn = LoadedTypes.Find("Akula941.Spawn"), director = LoadedTypes.Find("Akula941.FactionSubDirector");
+                findWater = spawn == null ? null : AccessTools.Method(spawn, "FindWaterNear");
+                conventionalLoadout = director == null ? null : AccessTools.Method(director, "BuildConventionalLoadout");
+                bind = captain == null ? null : AccessTools.Method(captain, "Bind");
+                deckY = AccessTools.Field(controller, "deckY");
+                controllerAi = AccessTools.Field(controller, "ai");
+                ready = findWater != null && conventionalLoadout != null && bind != null && deckY != null && controllerAi != null;
+                if (!ready) Plugin.Log.LogWarning("Test range: the Submarine Pack's classes changed, its boats can't be hunted.");
+                return ready;
+            }
+        }
+
+        /// <summary>Deep water near a place, with room to sail ahead; false if there is none within 9 km.</summary>
+        public static bool FindWater(Vector3 near, out Vector3 at, out float yaw)
+        {
+            var args = new object[] { near, null, null };
+            bool found = (bool)findWater.Invoke(null, args);
+            at = found ? (Vector3)args[1] : default;
+            yaw = found ? (float)args[2] : 0f;
+            return found;
+        }
+
+        /// <summary>Launches one on the surface with conventional weapons; it dives by itself. Null if the game refuses.</summary>
+        public static Aircraft Launch(AircraftDefinition d, FactionHQ hq, Vector3 at, float yaw, string name, float skill)
+        {
+            Component model = d.unitPrefab.GetComponent(controller);
+            if (model == null) return null;
+            at.y = Datum.LocalSeaY + FromSurface - (float)deckY.GetValue(model);
+            var load = (Loadout)conventionalLoadout.Invoke(null, new object[] { d });
+            Aircraft boat = NetworkSceneSingleton<Spawner>.i.SpawnAircraft(null, d.unitPrefab, load, 1f, default(LiveryKey),
+                at.ToGlobalPosition(), Quaternion.Euler(0f, yaw, 0f), Vector3.zero, null, hq, name, skill, 0.5f);
+            if (boat == null) return null;
+            Component c = boat.GetComponent(controller), ai = boat.GetComponent(captain);
+            if (ai == null) ai = boat.gameObject.AddComponent(captain);
+            controllerAi.SetValue(c, ai);
+            bind.Invoke(ai, new object[] { c, hq, at.ToGlobalPosition() });
+            return boat;
+        }
+    }
+}
