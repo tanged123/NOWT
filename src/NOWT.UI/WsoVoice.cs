@@ -21,6 +21,9 @@ namespace NOWT.UI
         private static FieldInfo sets;
         private static PropertyInfo instance, folder;
         private static float until;
+        private static FieldInfo sourceOf;
+        private static AudioSource source;  // what the line plays on, and the volume it started with
+        private static float loud;
         private static string readFolder;   // the pack the captions below are for
         private static CaptionFile captions;
 
@@ -41,6 +44,8 @@ namespace NOWT.UI
                 return false;
             }
             Type plugin = LoadedTypes.Find("WSOYappinator.Plugin"), manager = LoadedTypes.Find("WSOYappinator.AudioSetManager");
+            sourceOf = AccessTools.Field(target.DeclaringType, "_source");
+            if (sourceOf == null) Plugin.Log.LogWarning("WSO Yappinator's line can't get quieter under an ace's (renamed in an update?).");
             instance = plugin?.GetProperty("I", AccessTools.all);
             sets = plugin?.GetField("_setManager", AccessTools.all);
             folder = manager?.GetProperty("AudioSetFolder", AccessTools.all);
@@ -51,13 +56,23 @@ namespace NOWT.UI
 
         private static MethodBase TargetMethod() => target;
 
-        private static void Postfix(object[] __args)
+        private static void Postfix(object __instance, object[] __args)
         {
             if (!(__args[0] is AudioClip clip) || !clip) return;
             until = Time.unscaledTime + clip.length;
+            source = sourceOf?.GetValue(__instance) as AudioSource;
+            if (source) loud = source.volume;
             if (!GameMessages.Replacing) return;
             string words = Captions()?.Words(clip.name);
             if (words != null) RadioCaptions.Add("WSO", words, false, clip.length + 1f);
+        }
+
+        /// <summary>Every frame: the line drops under an ace who starts talking over it, and comes back after.</summary>
+        internal static void LateUpdate()
+        {
+            if (!Talking || !source) return;
+            float want = AceVoice.Talking ? loud * RadioText.UnderAces : loud;
+            if (source.volume != want) source.volume = Mathf.MoveTowards(source.volume, want, loud * 6f * Time.unscaledDeltaTime);
         }
 
         /// <summary>The captions of the voice pack in use, read when the pack changes; null without any.</summary>
@@ -82,6 +97,36 @@ namespace NOWT.UI
                 Plugin.Log.LogWarning($"The WSO's captions can't be read: {e.Message}");
             }
             return captions;
+        }
+    }
+
+    /// <summary>
+    /// The WSO starts no line while one of NO Aces High's voices has the radio (<see cref="AceVoice"/>). To WSO Yappinator
+    /// it is a line that didn't come up: whatever still calls for one tries again.
+    /// </summary>
+    [HarmonyPatch]
+    internal static class WsoWaits
+    {
+        private static MethodBase target;
+
+        private static bool Prepare()
+        {
+            if (target != null) return true;
+            Type director = AccessTools.TypeByName("WSOYappinator.VoicelineDirector");
+            if (director == null || LoadedTypes.Find("NOAcesHigh.VoiceLines") == null) return false;
+            MethodInfo play = AccessTools.Method(director, "TryPlay");
+            if (play != null && play.ReturnType == typeof(bool)) target = play;
+            else Plugin.Log.LogWarning("The WSO can't wait for NO Aces High's voices (renamed in an update?).");
+            return target != null;
+        }
+
+        private static MethodBase TargetMethod() => target;
+
+        private static bool Prefix(ref bool __result)
+        {
+            if (!AceVoice.Talking) return true;
+            __result = false;
+            return false;
         }
     }
 }

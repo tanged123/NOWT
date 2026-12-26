@@ -53,6 +53,7 @@ namespace NOWT.UI
             Hooks.OnLateUpdate("HUD after-camera flush", 0, AfterCamera.Flush); // game HUD passes held back until the camera has moved
             Hooks.OnLateUpdate("HUD around the big map", 94, MapHud.LateUpdate); // before the feeds: they follow its column
             Hooks.OnLateUpdate("Kill feed + game messages", 95, Feeds.LateUpdate); // before the HUD: it lifts the damage diagram above the messages
+            Hooks.OnLateUpdate("WSO under the aces", 96, WsoVoice.LateUpdate);
             Hooks.OnLateUpdate("HUD", 100, HudRoot.LateUpdate);
             Hooks.OnLateUpdate("Spawn screen", 110, SpawnScreen.LateUpdate);
             Hooks.OnLateUpdate("Hangar screen", 115, HangarScreen.LateUpdate);

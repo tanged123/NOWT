@@ -14,8 +14,14 @@ namespace NOWT
         /// <summary>Captions on screen at once; more would reach down to the speed and throttle readouts.</summary>
         public const int CaptionRows = 3;
 
-        /// <summary>Share of its volume Overwatch keeps while an ace's or the WSO's recorded line plays, or a squadron's intro runs.</summary>
-        public const float UnderVoices = 0.3f;
+        /// <summary>Share of its volume Overwatch keeps while the WSO talks.</summary>
+        public const float UnderWso = 0.3f;
+
+        /// <summary>
+        /// Share of its volume Overwatch's or the WSO's line keeps when an ace starts talking over it (or a squadron's
+        /// intro starts). Aces come first: nothing new starts while one talks.
+        /// </summary>
+        public const float UnderAces = 0.12f;
 
         /// <summary>
         /// The speaker in front of a caption: capitals, "You / Falcon 1-1" cut to "YOU", and the channel's short name
@@ -66,10 +72,10 @@ namespace NOWT
 
         /// <summary>
         /// Share of Overwatch's volume a call gets: background chatter its own setting (0 to 1), and everything
-        /// <see cref="UnderVoices"/> of its share while another mod's voice talks.
+        /// less of its share while another mod's voice talks.
         /// </summary>
-        public static float Share(bool chatter, float chatterVolume, bool underVoice) =>
-            (chatter ? Math.Max(0f, Math.Min(1f, chatterVolume)) : 1f) * (underVoice ? UnderVoices : 1f);
+        public static float Share(bool chatter, float chatterVolume, bool aceTalks, bool wsoTalks) =>
+            (chatter ? Math.Max(0f, Math.Min(1f, chatterVolume)) : 1f) * (aceTalks ? UnderAces : wsoTalks ? UnderWso : 1f);
 
         /// <summary>Seconds a caption without a time of its own stays up: enough to notice it and read it.</summary>
         public static float ReadingTime(string text) => 3f + (text ?? "").Length * 0.06f;

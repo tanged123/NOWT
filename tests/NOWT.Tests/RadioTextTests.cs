@@ -46,16 +46,18 @@ namespace NOWT.Tests
         }
 
         [Theory]
-        [InlineData(false, 0.4f, false, 1f)] // the controller talks to you: never background
-        [InlineData(true, 0.4f, false, 0.4f)]
-        [InlineData(false, 0.4f, true, RadioText.UnderVoices)]
-        [InlineData(true, 0.5f, true, 0.5f * RadioText.UnderVoices)]
-        [InlineData(true, 0f, false, 0f)]
-        [InlineData(true, 3f, false, 1f)] // out of range in the cfg file
-        [InlineData(true, -1f, false, 0f)]
-        public void Share_ChatterIsBackground(bool chatter, float volume, bool underVoice, float expected)
+        [InlineData(false, 0.4f, false, false, 1f)] // the controller talks to you: never background
+        [InlineData(true, 0.4f, false, false, 0.4f)]
+        [InlineData(false, 0.4f, false, true, RadioText.UnderWso)]
+        [InlineData(true, 0.5f, false, true, 0.5f * RadioText.UnderWso)]
+        [InlineData(false, 0.4f, true, false, RadioText.UnderAces)]
+        [InlineData(true, 0.5f, true, true, 0.5f * RadioText.UnderAces)] // aces come first
+        [InlineData(true, 0f, false, false, 0f)]
+        [InlineData(true, 3f, false, false, 1f)] // out of range in the cfg file
+        [InlineData(true, -1f, false, false, 0f)]
+        public void Share_ChatterIsBackground(bool chatter, float volume, bool ace, bool wso, float expected)
         {
-            Assert.Equal(expected, RadioText.Share(chatter, volume, underVoice), 4);
+            Assert.Equal(expected, RadioText.Share(chatter, volume, ace, wso), 4);
         }
 
         [Fact]
