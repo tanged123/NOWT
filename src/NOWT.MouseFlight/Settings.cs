@@ -80,6 +80,7 @@ namespace NOWT.MouseFlight
         public ConfigEntry<bool> OscillationGuard;
         public ConfigEntry<StallRecoveryMode> StallRecovery;
         public ConfigEntry<float> StallRecoveryMargin;
+        public ConfigEntry<bool> KeyStallProtection;
         public ConfigEntry<KeyCode> TelemetryKey, DebugOverlayKey;
         public Gains Jet, Heli;
 
@@ -250,6 +251,9 @@ namespace NOWT.MouseFlight
                 "Release: let go of the stick until it flies again (you can fly it out with the keys). Off: keep chasing the mark (can hold the plane in the stall).");
             StallRecoveryMargin = cfg.Bind(ff, "Stall Recovery Margin", 12f,
                 "Degrees of AoA past the controller's AoA limit (Soft AoA Limit, or '4. Jet Tuning > Max AoA' for the classic controller) before Stall Recovery takes over.");
+            KeyStallProtection = cfg.Bind(ff, "Key Stall Protection", true,
+                "While you pull with a key or stick, keep the angle of attack under the same limit mouse aim holds, on jets whose own limiter is too weak to do it (the F-16M). " +
+                "Other aircraft fly as before. Off, or with the aircraft's Stability Assist off: the full pull, which can flip such a jet when slow.");
             SoftGLimit = cfg.Bind(ff, "Soft G Limit", 0f,
                 "Fraction of the aircraft's G limit the instructor won't pull past. 0 = off; the game's fly-by-wire still limits G.");
             AimFeedForward = cfg.Bind("2. Mouse", "Aim Feed Forward", 1f,
