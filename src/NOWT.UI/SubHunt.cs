@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using NuclearOption.SavedMission;
@@ -18,7 +19,7 @@ namespace NOWT.UI
 
         private static bool looked, ready, lookedForController;
         private static Type controller, captain;
-        private static MethodInfo findWater, conventionalLoadout, bind;
+        private static MethodInfo conventionalLoadout, bind;
         private static FieldInfo deckY, controllerAi;
 
         private static Type Controller
@@ -64,25 +65,36 @@ namespace NOWT.UI
                 looked = true;
                 if (Controller == null) return false; // not installed
                 captain = LoadedTypes.Find("Akula941.SubAIController");
-                Type spawn = LoadedTypes.Find("Akula941.Spawn"), director = LoadedTypes.Find("Akula941.FactionSubDirector");
-                findWater = spawn == null ? null : AccessTools.Method(spawn, "FindWaterNear");
+                Type director = LoadedTypes.Find("Akula941.FactionSubDirector");
                 conventionalLoadout = director == null ? null : AccessTools.Method(director, "BuildConventionalLoadout");
                 bind = captain == null ? null : AccessTools.Method(captain, "Bind");
                 deckY = AccessTools.Field(controller, "deckY");
                 controllerAi = AccessTools.Field(controller, "ai");
-                ready = findWater != null && conventionalLoadout != null && bind != null && deckY != null && controllerAi != null;
+                ready = conventionalLoadout != null && bind != null && deckY != null && controllerAi != null;
                 if (!ready) Plugin.Log.LogWarning("Test range: the Submarine Pack's classes changed, its boats can't be hunted.");
                 return ready;
             }
         }
 
-        /// <summary>Deep water near a place, with room to sail ahead; false if there is none within 9 km.</summary>
-        public static bool FindWater(Vector3 near, out Vector3 at, out float yaw)
+        /// <summary>
+        /// The deep water nearest to a place, with room to sail ahead; false if there is none within 30 km. The pack's own
+        /// search isn't used: it takes sea without a floor, which is most of the map, for no water at all.
+        /// </summary>
+        /// <param name="taken">Places it must keep away from.</param>
+        public static bool FindWater(Vector3 near, IReadOnlyCollection<Vector3> taken, out Vector3 at, out float yaw)
         {
-            var args = new object[] { near, null, null };
-            bool found = (bool)findWater.Invoke(null, args);
-            at = found ? (Vector3)args[1] : default;
-            yaw = found ? (float)args[2] : 0f;
+            const float Reach = 30000f, Room = 900f, Way = 3000f, Apart = 1500f; // m
+            float heading = 0f;
+            bool Usable(Vector3 p)
+            {
+                if (taken.Any(t => Vector2.Distance(new Vector2(t.x, t.z), new Vector2(p.x, p.z)) < Apart) || !DeepWater.Around(p, Room)) return false;
+                for (heading = 0f; heading < 360f; heading += 30f)
+                    if (DeepWater.At(p + Quaternion.Euler(0f, heading, 0f) * Vector3.forward * (Way / 2f))
+                        && DeepWater.At(p + Quaternion.Euler(0f, heading, 0f) * Vector3.forward * Way)) return true;
+                return false;
+            }
+            bool found = DeepWater.Find(near, Reach, Usable, out at);
+            yaw = heading;
             return found;
         }
 
