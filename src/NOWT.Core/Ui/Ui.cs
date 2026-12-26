@@ -28,6 +28,8 @@ namespace NOWT
         /// <summary>The game theme's warning (yellow) and alert (red) colours, as its HUD flashes them.</summary>
         public static Color HudWarning => ThemeColor(t => t.ColorTheme.Warning, VanillaWarning);
         public static Color HudAlert => ThemeColor(t => t.ColorTheme.Alert, VanillaAlert);
+        /// <summary>The colour the game's HUD marks enemy units with.</summary>
+        public static Color HudHostile => ThemeColor(t => t.ColorTheme.HudUnitHostile, VanillaAlert);
         public static readonly Color VanillaWarning = new Color32(0xFD, 0xFF, 0x29, 255);
         public static readonly Color VanillaAlert = new Color32(0xFF, 0x29, 0x2A, 255);
 
