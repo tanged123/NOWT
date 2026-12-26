@@ -143,7 +143,7 @@ In `nowt.core.cfg` (or the NOWT settings page, "HUD Layout"):
 In the single-player mission **Modpack Test Range** (from the modpack), the pause menu has a **TEST RANGE** entry:
 
 - **Dogfight**: every installed aircraft, grouped as in the hangar: pick one, how many (up to four) and how good their pilots are. The list says which ones the game's AI can't fly and which have no air-to-air weapons. Or take a random fight: a modded jet, a superplane, a mixed group, a superplane or a bomber with escorts, or anything at all. Random picks avoid the aircraft you met lately. They come at you head-on from 12 km (6 km for slow ones), up to eight in the air at once.
-- **Aces**: call in a NO Aces High squadron: by tier, in random modded jets or superplanes, or a named one. In this mission aces come only when called.
+- **Aces**: call in a NO Aces High squadron: by tier, in random modded jets or superplanes, or a named one. Squadrons you switched off in the Aces menu never come at random; the list keeps them at the end. In this mission aces come only when called.
 - **Targets**: turn respawning off, let every target shoot back, put damaged targets back, or end all fights.
 
 Destroyed targets return after 30 seconds. Areas far behind you are cleared away and return when you do, so the whole

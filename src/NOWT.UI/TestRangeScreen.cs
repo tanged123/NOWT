@@ -164,15 +164,22 @@ namespace NOWT.UI
                 new Row { name = "Modded jets", start = () => TestRange.CallRandomAces(false, opponents) },
                 new Row { name = "Superplanes", tag = "TIER 3", start = () => TestRange.CallRandomAces(true, opponents) },
             };
-            if (named.Count == 0) return rows;
-            rows.Add(new Row { name = "Named squadron", start = () => TestRange.CallNamedAces(named) });
-            rows.Add(new Row { name = "NAMED" });
-            rows.AddRange(named.Select(d => new Row
+            // the ones switched off in the Aces menu can still be picked by hand, but never come up at random
+            List<object> on = named.Where(AcesBridge.InRotation).ToList(), off = named.Except(on).ToList();
+            void Named(string heading, List<object> squadrons)
             {
-                name = AcesBridge.Get<string>(d, "Squadron"),
-                tag = AcesBridge.Airframe(d).ToUpperInvariant(),
-                start = () => TestRange.CallAces(d),
-            }));
+                if (squadrons.Count == 0) return;
+                rows.Add(new Row { name = heading });
+                rows.AddRange(squadrons.Select(d => new Row
+                {
+                    name = AcesBridge.Get<string>(d, "Squadron"),
+                    tag = AcesBridge.Airframe(d).ToUpperInvariant(),
+                    start = () => TestRange.CallAces(d),
+                }));
+            }
+            if (on.Count > 0) rows.Add(new Row { name = "Named squadron", start = () => TestRange.CallNamedAces(on) });
+            Named("NAMED", on);
+            Named("SWITCHED OFF IN THE ACES MENU", off);
             return rows;
         }
 
