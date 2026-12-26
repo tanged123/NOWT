@@ -153,6 +153,35 @@ namespace NOWT.Tests
             Assert.Equal(92.0, Math.Tan(tilt) / Math.Tan(20.0 * Math.PI / 180.0) * 540.0, 1);
         }
 
+        [Fact]
+        public void LaunchPush_StopsAtTakeoffSpeedOnTheDeck()
+        {
+            Assert.Equal((12f, 0f), MenuBattlePlan.LaunchPush(20f, 70f, 0f, true));
+            Assert.Equal((0f, 0f), MenuBattlePlan.LaunchPush(71f, 70f, 0f, true));
+            Assert.Equal((12f, 0f), MenuBattlePlan.LaunchPush(40f, 0f, 0f, true)); // no number in the mod
+            Assert.Equal((0f, 0f), MenuBattlePlan.LaunchPush(101f, 900f, 0f, true)); // a silly one
+        }
+
+        [Theory]
+        [InlineData(45f)]
+        [InlineData(60f)]
+        public void LaunchPush_KeepsAJetWithoutAnyLiftOutOfTheSea(float leavesAt)
+        {
+            // falls like a stone, from a deck 18 m up, until it is fast enough to fly
+            float speed = leavesAt, climb = 0f, height = 18f, lowest = height, t = 0f;
+            for (; t < 20f; t += 0.02f)
+            {
+                (float ahead, float up) = MenuBattlePlan.LaunchPush(speed, 70f, climb, false);
+                if (ahead <= 0f) break;
+                speed += ahead * 0.02f;
+                climb += (up - 9.81f) * 0.02f;
+                height += climb * 0.02f;
+                lowest = Math.Min(lowest, height);
+            }
+            Assert.True(t < 5f, $"{t} s");
+            Assert.True(lowest > 10f, $"{lowest} m");
+        }
+
         [Theory]
         [InlineData(true, 18f, 1f, false)] // just past the bow, as low as the deck
         [InlineData(true, 1f, 4f, true)] // in the water

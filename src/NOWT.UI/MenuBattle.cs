@@ -46,7 +46,7 @@ namespace NOWT.UI
         private const float LaunchEvery = 8f;
 
         /// <summary>A jet still on deck after this long (s) is stuck: it goes, and its type isn't launched again.</summary>
-        private const float StuckAfter = 120f;
+        private const float StuckAfter = 60f;
 
         /// <summary>Fuel in the jets launched from a deck, as a share of full: enough for this fight, and a heavy jet drops into the sea past the bow.</summary>
         private const float DeckFuel = 0.35f;
@@ -131,6 +131,7 @@ namespace NOWT.UI
         private static readonly Queue<Unit> toClear = new Queue<Unit>();
         private static readonly List<Launch> launches = new List<Launch>();
         private static readonly HashSet<string> grounded = new HashSet<string>(); // types that got stuck on a deck or fell into the sea
+        private static readonly HashSet<Rigidbody> pushed = new HashSet<Rigidbody>();
         private static readonly HashSet<Unit> rationed = new HashSet<Unit>();
         private static readonly Dictionary<Unit, float> heat = new Dictionary<Unit, float>();
         private static readonly List<Berth> berths = new List<Berth>();
@@ -278,6 +279,7 @@ namespace NOWT.UI
                     HoldFire(current);
                     if (berths.Count > 0) return;
                 }
+                foreach (Launch l in launches) if (Up(l.plane)) Push(l.plane); // every frame, for a smooth run
                 if (now < nextTick) return;
                 nextTick = now + TickEvery;
                 if (current.shownAt < 0f) current.shownAt = now;
@@ -629,7 +631,12 @@ namespace NOWT.UI
                     if (!FollowOut(l, now)) launches.RemoveAt(i);
                     continue;
                 }
-                if (l.from == null || !Up(l.plane)) { launches.RemoveAt(i); continue; }
+                if (l.from == null || !Up(l.plane))
+                {
+                    if (l.plane != null) TestRange.Remove(l.plane); // no wreck on the deck for the next one to run into
+                    launches.RemoveAt(i);
+                    continue;
+                }
                 Vector3 off = l.plane.transform.position - l.from.transform.position;
                 float up = off.y - l.height;
                 off.y = 0f;
@@ -638,7 +645,7 @@ namespace NOWT.UI
                 {
                     l.offAt = now;
                     l.overSea = l.plane.transform.position.y - Datum.LocalSeaY;
-                    Plugin.Log.LogInfo($"Main menu battle: {l.plane.definition.unitName} took off from the {l.from.definition.unitName} after {now - l.at:0} s");
+                    Plugin.Log.LogInfo($"Main menu battle: {l.plane.definition.unitName} took off from the {l.from.definition.unitName} after {now - l.at:0} s, at {l.plane.speed:0} m/s");
                 }
                 else if (now - l.at > StuckAfter)
                 {
@@ -648,6 +655,30 @@ namespace NOWT.UI
                     launches.RemoveAt(i);
                 }
             }
+        }
+
+        /// <summary>
+        /// Helps a jet along its take-off run and over the bow, like a catapult. Left to themselves about half of them, the
+        /// game's own KR-67 included, leave the deck too slowly and are in the sea three seconds later.
+        /// </summary>
+        private static void Push(Aircraft a)
+        {
+            Pilot pilot = a.pilots != null && a.pilots.Length > 0 ? a.pilots[0] : null;
+            AircraftParameters par = a.definition.aircraftParameters;
+            if (a.rb == null || pilot == null || pilot.AITakeoffState == null || pilot.currentState != pilot.AITakeoffState || par.verticalLanding) return;
+            if (a.GetInputs().throttle < 0.9f) return; // still lining up
+            Vector3 v = a.rb.linearVelocity;
+            (float ahead, float up) = MenuBattlePlan.LaunchPush(v.magnitude, par.takeoffSpeed, v.y, a.radarAlt < 3f);
+            if (ahead <= 0f && up <= 0f) return;
+            Vector3 way = a.transform.forward;
+            way.y = Mathf.Max(way.y, 0f);
+            Vector3 add = (way.normalized * ahead + Vector3.up * up) * Time.deltaTime;
+            // every part alike, so nothing strains; in simple physics the parts share the aircraft's body
+            pushed.Clear();
+            pushed.Add(a.rb);
+            foreach (UnitPart part in a.partLookup)
+                if (part != null && part.rb != null && !part.IsDetached()) pushed.Add(part.rb);
+            foreach (Rigidbody body in pushed) if (!body.isKinematic) body.linearVelocity += add;
         }
 
         /// <summary>Watches a jet that has left the deck until it is safely away. False when there is nothing more to watch.</summary>

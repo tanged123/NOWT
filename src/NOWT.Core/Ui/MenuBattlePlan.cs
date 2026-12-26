@@ -70,6 +70,19 @@ namespace NOWT
             return since <= ClimbOut && overSea < (up ? 2f : DeckHeight);
         }
 
+        /// <summary>
+        /// The push (m/s²) that gets a jet off a carrier safely, on top of its own engines. On the deck it brings the jet to
+        /// its take-off speed and no further, for the sake of its wheels on the ramp. Past the bow it speeds the jet up to half
+        /// as much again and holds it up until then.
+        /// </summary>
+        public static (float ahead, float up) LaunchPush(float speed, float takeoffSpeed, float climb, bool onDeck)
+        {
+            float enough = Math.Min(Math.Max(takeoffSpeed, 50f), 100f); // some mods leave the number out, or have it far too high
+            if (onDeck) return (speed < enough ? 12f : 0f, 0f);
+            if (speed >= enough * 1.5f) return (0f, 0f);
+            return (15f, Math.Min(Math.Max((4f - climb) * 3f, 0f), 14f));
+        }
+
         /// <summary>A line's ships lie this far apart along it (m); ships start to avoid each other below 500 m.</summary>
         public const float Spacing = 800f;
 
