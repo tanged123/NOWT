@@ -9,13 +9,12 @@ namespace NOWT
     /// </summary>
     internal struct AircraftTags
     {
-        /// <summary>The tiers from the weakest up, by Modpack Balance's names.</summary>
-        public static readonly string[] Tiers = { "Fodder", "Workhorse", "Advanced", "Elite", "Bomber", "Ace" };
-        /// <summary>The same as the page shows them: it already has a group called Bombers.</summary>
-        public static readonly string[] TierLabels = { "FODDER", "WORKHORSE", "ADVANCED", "ELITE", "STRATEGIC", "ACE" };
-        /// <summary>How many of a tier bar's <see cref="Bars"/> are lit: a strategic bomber ranks with the elite.</summary>
-        private static readonly int[] Lit = { 1, 2, 3, 4, 4, 5 };
-        public const int Bars = 5;
+        /// <summary>The tiers from the weakest up, by Modpack Balance's names. Each lights one bar more than the last, so a number of bars is one word.</summary>
+        public static readonly string[] Tiers = { "Fodder", "Workhorse", "Advanced", "Elite", "Ace" };
+        public static readonly string[] TierLabels = { "FODDER", "WORKHORSE", "ADVANCED", "ELITE", "ACE" };
+        public static int Bars => Tiers.Length;
+        /// <summary>Modpack Balance keeps large bombers apart for their weapons. In strength they are with the elite.</summary>
+        private const string BomberTier = "Bomber", BombersRankAs = "Elite";
 
         public static readonly string[] Nations = { "US", "Europe", "Russia", "China", "Japan", "Israel" };
         public static readonly string[] NationCodes = { "US", "EU", "RU", "CN", "JP", "IL" };
@@ -24,17 +23,17 @@ namespace NOWT
 
         public int Tier => tier - 1;
         public int Nation => nation - 1;
-        public int LitBars => tier > 0 ? Lit[tier - 1] : 0;
+        public int LitBars => tier;
         public string NationCode => nation > 0 ? NationCodes[nation - 1] : "";
 
-        public static int LitFor(int tier) => Lit[tier];
+        public static int LitFor(int tier) => tier + 1;
 
         /// <summary>Reads { tier, tier label, home nation }; anything unknown counts as none.</summary>
         public static AircraftTags Read(string[] info)
         {
             var t = new AircraftTags();
             if (info == null) return t;
-            if (info.Length > 0) t.tier = Array.IndexOf(Tiers, info[0]) + 1;
+            if (info.Length > 0) t.tier = Array.IndexOf(Tiers, info[0] == BomberTier ? BombersRankAs : info[0]) + 1;
             if (info.Length > 2) t.nation = Array.IndexOf(Nations, info[2]) + 1;
             return t;
         }

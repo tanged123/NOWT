@@ -11,7 +11,7 @@ namespace NOWT.Tests
         public void Read_TakesWhatItKnows()
         {
             AircraftTags t = T("Bomber", "Europe");
-            Assert.Equal("STRATEGIC", AircraftTags.TierLabels[t.Tier]);
+            Assert.Equal("ELITE", AircraftTags.TierLabels[t.Tier]);
             Assert.Equal(4, t.LitBars);
             Assert.Equal("EU", t.NationCode);
         }
@@ -26,6 +26,19 @@ namespace NOWT.Tests
                 Assert.Equal(0, t.LitBars);
                 Assert.Equal("", t.NationCode);
             }
+        }
+
+        [Fact]
+        public void ANumberOfBars_IsOneWord()
+        {
+            for (int i = 0; i < AircraftTags.Tiers.Length; i++)
+            {
+                AircraftTags t = T(AircraftTags.Tiers[i], "");
+                Assert.Equal(i, t.Tier);
+                Assert.Equal(i + 1, t.LitBars);
+                Assert.Equal(AircraftTags.LitFor(i), t.LitBars);
+            }
+            Assert.Equal(T("Elite", "").Tier, T("Bomber", "").Tier); // one filter button finds both
         }
 
         [Fact]

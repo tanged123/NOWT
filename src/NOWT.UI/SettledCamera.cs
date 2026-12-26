@@ -4,29 +4,60 @@ using UnityEngine;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Starts every aircraft at the camera distance it ends at. The game eases there from the last aircraft's distance.
-    /// ShiftedView has to widen the picture while a large aircraft is seen from a small one's distance, so with the
-    /// easing each step up in size began with a strong stretch that shrank back.
+    /// Shows every aircraft in the hangar from where the camera ends up, at once and whatever was there before. Two
+    /// things got in the way of that, and ShiftedView, which keeps the aircraft on its place in the picture, turned both
+    /// into a strong stretch:
+    /// - The game eases the camera's distance from the last aircraft's to the new one's.
+    /// - The Submarine Pack puts the camera on a fixed spot after every switch, submarine or not. The game then takes about
+    ///   a second to turn it back to the aircraft, from further off the longer the view has been circling.
+    /// So this runs after every other mod's change to SpawnPreview.
     /// </summary>
-    [HarmonyPatch(typeof(CameraSelectionState), nameof(CameraSelectionState.SetPreviewAircraft))]
+    [HarmonyPatch(typeof(AircraftSelectionMenu), "SpawnPreview")]
     internal static class HangarSettledCameraPatch
     {
-        private static void Postfix(float ___viewDistance, ref float ___cameraDistance, ref float ___cameraSmoothingVel, bool ___fixedTarget, Transform ___overrideView)
+        private static readonly AccessTools.FieldRef<CameraSelectionState, float> viewDistance = Ref<float>("viewDistance"), cameraDistance = Ref<float>("cameraDistance"),
+            smoothing = Ref<float>("cameraSmoothingVel"), height = Ref<float>("cameraHeight"), angle = Ref<float>("orbitalAngle");
+        private static readonly AccessTools.FieldRef<CameraSelectionState, bool> fixedTarget = Ref<bool>("fixedTarget"), byHand = Ref<bool>("manualViewMode");
+        private static readonly AccessTools.FieldRef<CameraSelectionState, Transform> target = Ref<Transform>("target"), proxy = Ref<Transform>("followProxy"),
+            overrideView = Ref<Transform>("overrideView");
+
+        private static AccessTools.FieldRef<CameraSelectionState, T> Ref<T>(string field) => AccessTools.FieldRefAccess<CameraSelectionState, T>(field);
+
+        [HarmonyPriority(Priority.First)]
+        private static void Prefix(out bool __state)
         {
-            if (!HangarScreen.Wanted) return;
-            float before = ___cameraDistance;
-            ___cameraDistance = ___viewDistance;
-            ___cameraSmoothingVel = 0f;
-            if (___fixedTarget || ___overrideView != null || before <= 0f) return;
-            // the camera may already have moved this frame: the same direction from the pivot, at the new distance
             CameraStateManager csm = SceneSingleton<CameraStateManager>.i;
-            if (csm == null || CameraStateManager.cameraMode != CameraMode.selection) return;
-            Vector3 pivot = csm.cameraPivot.position;
-            csm.transform.position = pivot + (csm.transform.position - pivot) * (___viewDistance / before);
+            __state = csm != null && byHand(csm.selectionState); // the pack also drops this: the view would start circling again
+        }
+
+        [HarmonyPriority(Priority.Last)]
+        private static void Postfix(Aircraft ___previewAircraft, bool __state)
+        {
+            CameraStateManager csm = SceneSingleton<CameraStateManager>.i;
+            if (!HangarScreen.Wanted || csm == null || ___previewAircraft == null || CameraStateManager.cameraMode != CameraMode.selection) return;
+            CameraSelectionState state = csm.selectionState;
+            float distanceWas = cameraDistance(state);
+            cameraDistance(state) = viewDistance(state);
+            smoothing(state) = 0f;
+            byHand(state) = __state;
+            Transform cam = csm.transform, at = target(state), centre = proxy(state);
+            if (fixedTarget(state) || overrideView(state) != null || at == null) return;
+
+            // the same as the game's UpdateOrbit and MoveCamera, without the easing
+            Quaternion facing = centre != null ? centre.rotation : Quaternion.identity;
+            Vector3 pivot = centre != null ? centre.position : csm.cameraPivot.position;
+            csm.cameraPivot.SetPositionAndRotation(pivot, facing * Quaternion.Euler(0f, angle(state), 0f));
+            HangarOrbit.Eye(angle(state), 0f, viewDistance(state), out float x, out _, out float z);
+            Vector3 eye = pivot + facing * new Vector3(x, 0f, z) + Vector3.up * (height(state) * viewDistance(state) * HangarOrbit.Reach);
+            Quaternion look = Quaternion.LookRotation(at.position - eye);
+            Plugin.Log.LogInfo($"Hangar camera for {___previewAircraft.definition.unitName}: distance {distanceWas:F1} to {viewDistance(state):F1}, " +
+                $"circle at {angle(state):F0} deg, height {height(state):F2}, field of view {csm.mainCamera.fieldOfView:F1}; " +
+                $"was {Vector3.Distance(cam.position, eye):F1} m and {Quaternion.Angle(cam.rotation, look):F0} deg off its place.");
+            cam.SetPositionAndRotation(eye, look);
         }
     }
 
-    /// <summary>The same for the encyclopedia, whose camera works out its distance from the unit every frame.</summary>
+    /// <summary>The encyclopedia's camera eases its distance too; it works it out from the unit every frame.</summary>
     [HarmonyPatch(typeof(CameraEncyclopediaState), "MoveCamera")]
     internal static class EncyclopediaSettledCameraPatch
     {
