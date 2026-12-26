@@ -54,7 +54,7 @@ namespace NOWT.UI
             {
                 if (i >= variantTiles.Count) variantTiles.Add(new Tile(variantBox, "Variant" + i, false));
                 Tile t = variantTiles[i];
-                t.SetWidth(w);
+                t.SetSize(w, TileH);
                 t.rt.anchoredPosition = new Vector2(VariantPad + i % row * (w + TileGap), -VariantHead - i / row * (TileH + TileGap));
                 t.Draw(f.all[i], player, selected, filteredOut: !Listed(f.all[i]));
             }

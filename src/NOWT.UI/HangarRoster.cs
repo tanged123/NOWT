@@ -35,6 +35,11 @@ namespace NOWT.UI
             public readonly List<Craft> listed = new List<Craft>(); // the ones the search and the filters let through
         }
 
+        // a list that nearly fits is tightened until it does (RosterLayout.Fit), at most to the second
+        private static readonly RosterSizes NormalSizes = new RosterSizes(HeadH, TileH, TileGap), TightSizes = new RosterSizes(30f, 84f, 6f);
+        private static RosterSizes sizes = NormalSizes;
+        private const float RowFade = 0.12f; // s
+
         private const float RosterRefresh = 1f; // s; settings of ours and of other mods can change while the hangar is open
         private static readonly List<Family> families = new List<Family>();
         private static readonly Dictionary<AircraftDefinition, Craft> crafts = new Dictionary<AircraftDefinition, Craft>();
@@ -51,6 +56,7 @@ namespace NOWT.UI
         // the groups: the headings and the filter over the list
         private static readonly RectTransform[] heads = new RectTransform[AircraftGroups.Count];
         private static readonly RectTransform[] headRules = new RectTransform[AircraftGroups.Count];
+        private static readonly CanvasGroup[] headGroups = new CanvasGroup[AircraftGroups.Count];
         private static readonly TextMeshProUGUI[] headCounts = new TextMeshProUGUI[AircraftGroups.Count];
         private static readonly int[] groupSize = new int[AircraftGroups.Count], groupShown = new int[AircraftGroups.Count];
         private static readonly GroupPlace[] groupPlace = new GroupPlace[AircraftGroups.Count];
@@ -95,7 +101,7 @@ namespace NOWT.UI
                 foreach (Craft c in f.all) if (Listed(c)) f.listed.Add(c);
                 if (f.listed.Count > 0) groupShown[f.group]++;
             }
-            float bottom = RosterLayout.Place(groupShown, TileCols, HeadH, TileH + TileGap, TileGap, groupPlace);
+            float bottom = RosterLayout.Place(groupShown, TileCols, sizes, groupPlace);
             DrawHeads();
             DrawFilters();
 
@@ -109,8 +115,10 @@ namespace NOWT.UI
                 Tile t = tiles[n++];
                 GroupPlace place = groupPlace[f.group];
                 int at = groupShown[f.group]++;
-                float y = place.y + HeadH + at / place.columns * (TileH + TileGap);
+                float y = place.y + sizes.head + at / place.columns * (sizes.tile + sizes.gap);
                 t.rt.anchoredPosition = new Vector2(GlowM + (place.column + at % place.columns) * (TileW + TileGap), -GlowV - y);
+                t.SetSize(TileW, sizes.tile);
+                ShowIfWhole(t.group, y, y + sizes.tile);
                 Craft face = Face(f, selected, player);
                 if (face.def == selected) selectedY = y;
                 t.Draw(face, player, selected, f.all.Count > 1 ? f.listed.Count : 0);
@@ -168,6 +176,25 @@ namespace NOWT.UI
                 }
             }
             LayOutFilters();
+            // for the whole list, so that a filter doesn't change the tiles' size; and with room for one saved loadout if
+            // that can be had, so that selecting an aircraft that has one doesn't either
+            sizes = RosterLayout.Fit(groupSize, TileCols, NormalSizes, TightSizes, GridHeight(SavedHeight(1)), GridHeight(SavedHeight(0)));
+        }
+
+        /// <summary>
+        /// Fades out what the list's edge would cut, so that a list that scrolls never rests on half a row. The heights are
+        /// from the first heading's top.
+        /// </summary>
+        private static void ShowIfWhole(CanvasGroup g, float top, float bottom)
+        {
+            Fade(g, RosterLayout.Whole(GlowV + top, GlowV + bottom, tilesContent.anchoredPosition.y, tilesScroll.viewport.sizeDelta.y));
+        }
+
+        /// <summary>Fades a tile or heading in while it is whole, else out. The encyclopedia's list does the same.</summary>
+        internal static void Fade(CanvasGroup g, bool whole)
+        {
+            g.alpha = Mathf.MoveTowards(g.alpha, whole ? 1f : 0f, Time.unscaledDeltaTime / RowFade);
+            g.blocksRaycasts = whole;
         }
 
         private static Craft CraftOf(AircraftDefinition def) => def != null && crafts.TryGetValue(def, out Craft c) ? c : null;
@@ -204,7 +231,7 @@ namespace NOWT.UI
         {
             float shown = tilesScroll.viewport.sizeDelta.y, most = Mathf.Max(0f, tilesContent.sizeDelta.y - shown);
             float from = tilesContent.anchoredPosition.y;
-            float to = Mathf.Clamp(Mathf.Clamp(from, y + TileH + 2 * GlowV - shown, Mathf.Max(0f, y - HeadH)), 0f, most);
+            float to = Mathf.Clamp(Mathf.Clamp(from, y + sizes.tile + 2 * GlowV - shown, Mathf.Max(0f, y - sizes.head)), 0f, most);
             if (to == from) return;
             tilesScroll.StopMovement();
             tilesContent.anchoredPosition = new Vector2(tilesContent.anchoredPosition.x, to);
@@ -221,6 +248,7 @@ namespace NOWT.UI
             headCounts[g] = S.Label(rt, "N", Fc.TextBold, 20, S.Body, x, 5, 40, 24);
             headRules[g] = MenuKit.Box(rt, "Rule", x + 38f, 17f, 10f, 2f, S.Line).rectTransform;
             heads[g] = rt;
+            headGroups[g] = rt.gameObject.AddComponent<CanvasGroup>();
         }
 
         private static void DrawHeads()
@@ -232,6 +260,7 @@ namespace NOWT.UI
                 if (!any) continue;
                 GroupPlace place = groupPlace[g];
                 heads[g].anchoredPosition = new Vector2(GlowM + place.column * (TileW + TileGap), -GlowV - place.y);
+                ShowIfWhole(headGroups[g], place.y, place.y + sizes.head + sizes.tile); // not without its first row
                 Ui.SetText(headCounts[g], groupShown[g].ToString());
                 float w = place.columns * (TileW + TileGap) - TileGap;
                 headRules[g].sizeDelta = new Vector2(Mathf.Max(0f, w - headRules[g].anchoredPosition.x), 2f);
@@ -360,6 +389,7 @@ namespace NOWT.UI
         private class Tile
         {
             public readonly RectTransform rt;
+            public readonly CanvasGroup group;
             private readonly Image icon, ownedChip, supplyChip, familyChip;
             private readonly Neon neon;
             private readonly GameObject lockIcon;
@@ -367,12 +397,13 @@ namespace NOWT.UI
             private readonly Image[] bars;
             private readonly Hit hit;
             private AircraftDefinition def;
-            private float width;
+            private float width, height;
 
             public Tile(Transform parent, string name, bool inList)
             {
                 Image bg = MenuKit.Box(parent, name, 0, 0, TileW, TileH, Color.clear);
                 rt = bg.rectTransform;
+                group = rt.gameObject.AddComponent<CanvasGroup>();
                 hit = MenuKit.Hit(bg, () =>
                 {
                     var inv = F<AircraftInventoryMenu>(menu, "aircraftInventoryMenu");
@@ -381,8 +412,7 @@ namespace NOWT.UI
                 neon = Neon.Add(rt, behind: true);
                 neon.SetFill(S.BoxBg);
 
-                float codeY = !inList ? 2f : Tagged ? TileH - 53f : TileH - 45f;
-                code = Cut(rt, "Code", Fc.TextMedium, 28, S.White, 16, codeY, 10, 46);
+                code = Cut(rt, "Code", Fc.TextMedium, 28, S.White, 16, 2, 10, 46);
                 if (inList)
                 {
                     icon = MenuKit.Box(rt, "Icon", 40, Tagged ? 5 : 9, TileW - 80, 46, S.Body);
@@ -404,7 +434,7 @@ namespace NOWT.UI
                 MenuKit.Box(lk, "R", 12, 2, 3, 9, S.Dim);
                 MenuKit.Box(lk, "Top", 3, 0, 12, 3, S.Dim);
                 lockIcon = lk.gameObject;
-                SetWidth(TileW);
+                SetSize(TileW, TileH);
             }
 
             private static Image Chip(Transform parent, string name, Color fill, Color textColor, out TextMeshProUGUI text)
@@ -426,17 +456,24 @@ namespace NOWT.UI
                 return w;
             }
 
-            public void SetWidth(float w)
+            public void SetSize(float w, float h)
             {
-                if (w == width) return;
+                if (w == width && h == height) return;
                 width = w;
-                rt.sizeDelta = new Vector2(w, TileH);
+                height = h;
+                rt.sizeDelta = new Vector2(w, h);
+                if (icon != null) // in the list: the icon takes what the code under it leaves
+                {
+                    icon.rectTransform.sizeDelta = new Vector2(w - 80f, h - 50f);
+                    code.rectTransform.anchoredPosition = new Vector2(16f, -(h - (Tagged ? 53f : 45f)));
+                    if (nation != null) nation.rectTransform.anchoredPosition = new Vector2(w - 48f, -(h - 41f));
+                }
                 code.rectTransform.sizeDelta = new Vector2(note != null ? w - 80f : nation != null ? w - 62f : w - 24f, 46f);
                 if (note != null) note.rectTransform.sizeDelta = new Vector2(w - 28f, 26f);
                 ((RectTransform)lockIcon.transform).anchoredPosition = new Vector2(w - 30f, -10f);
                 if (bars == null) return;
                 float each = (w - 28f - (bars.Length - 1) * 4f) / bars.Length;
-                for (int i = 0; i < bars.Length; i++) MenuKit.Move(bars[i].rectTransform, 14f + i * (each + 4f), TileH - 13f, each, 5f);
+                for (int i = 0; i < bars.Length; i++) MenuKit.Move(bars[i].rectTransform, 14f + i * (each + 4f), h - 13f, each, 5f);
             }
 
             /// <param name="familySize">How many of the family the list has, 0 for an aircraft without variants.</param>

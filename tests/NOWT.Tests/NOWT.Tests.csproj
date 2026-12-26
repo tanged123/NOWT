@@ -24,6 +24,7 @@
     <Compile Include="../../src/NOWT.Core/Ui/LeftColumn.cs" Link="Linked/LeftColumn.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/MapSide.cs" Link="Linked/MapSide.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/VoicePack.cs" Link="Linked/VoicePack.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/WsoPackNames.cs" Link="Linked/WsoPackNames.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/RecentPicks.cs" Link="Linked/RecentPicks.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/MemoryReport.cs" Link="Linked/MemoryReport.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/RwrMath.cs" Link="Linked/RwrMath.cs" />

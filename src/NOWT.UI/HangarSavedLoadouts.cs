@@ -53,6 +53,8 @@ namespace NOWT.UI
             savedScroll = Scroller(savedBox, "Rows", 0, SavedHead, S1LeftW, SavedRowH, out savedContent);
         }
 
+        private static float SavedHeight(int rows) => rows == 0 ? SavedEmptyH : SavedHead + Mathf.Min(rows, SavedMostRows) * SavedRowH + SavedFoot;
+
         /// <summary>Draws the list and returns where its top edge is: it takes only the height its rows need.</summary>
         private static float DrawSavedList(AircraftDefinition def)
         {
@@ -72,7 +74,7 @@ namespace NOWT.UI
             }
 
             float rowsH = Mathf.Min(saved.Count, SavedMostRows) * SavedRowH;
-            float h = saved.Count == 0 ? SavedEmptyH : SavedHead + rowsH + SavedFoot, top = BodyY + BodyH - h;
+            float h = SavedHeight(saved.Count), top = BodyY + BodyH - h;
             MenuKit.Move(savedBox, Pad, top, S1LeftW, h);
             savedScroll.viewport.sizeDelta = new Vector2(S1LeftW, rowsH);
             ((RectTransform)savedScroll.verticalScrollbar.transform).sizeDelta = new Vector2(6f, rowsH);
