@@ -19,13 +19,25 @@ namespace NOWT.UI
     {
         private const string LeftSide = "Boscali", RightSide = "Primeva";
 
-        private const float TickEvery = 0.25f, TrackEvery = 4f, AmmoEvery = 8f, PlaneEvery = 6f, ReportEvery = 60f;
+        private const float TickEvery = 0.25f, TrackEvery = 4f, AmmoEvery = 8f, PlaneEvery = 6f, FirstReport = 20f, ReportEvery = 60f;
 
         /// <summary>A new battle's ships come this far apart in time (s), so none is a noticeable hitch. The first battle's come at once, under the curtain.</summary>
         private const float ShipEvery = 1.5f;
 
-        /// <summary>A new battle runs this long (s) out of sight, so the camera finds it already shooting.</summary>
-        private const float Settle = 12f;
+        /// <summary>A placed ship has to be where it was put this long (s) after, or it is put back.</summary>
+        private const float SettleFor = 0.4f;
+
+        /// <summary>Further than this (m) from there, along or up, and it isn't. Ships move a few metres meanwhile, and bob.</summary>
+        private const float Astray = 80f, AstrayUp = 20f;
+
+        /// <summary>Ships that won't stay after this many tries: the battle has failed.</summary>
+        private const int MostTries = 3;
+
+        /// <summary>Ships start under way at this speed (m/s), not from a standstill.</summary>
+        private const float StartSpeed = 10f;
+
+        /// <summary>Fighters set out this long (s) before the shooting starts, to arrive with it.</summary>
+        private const float FlightTime = 15f;
 
         /// <summary>Fighters per side.</summary>
         private const int PlanesPerSide = 4;
@@ -82,12 +94,23 @@ namespace NOWT.UI
             public bool Off => offAt >= 0f;
         }
 
+        /// <summary>Where a ship was put, until it has been seen to be there.</summary>
+        private sealed class Berth
+        {
+            public Ship ship;
+            public GlobalPosition at;
+            public float since;
+            public int tries;
+        }
+
         internal sealed class Battle
         {
             public string name;
+            public float halfGap; // from the middle to each line (m)
+            public bool fighting;
             public Vector2 site;
             public float heading;
-            public float nextShip, nextPlane, lastShipAt, shownAt = -1f;
+            public float nextShip, nextPlane, shownAt = -1f;
             public Side left, right;
 
             public IEnumerable<Side> Sides { get { yield return left; yield return right; } }
@@ -102,10 +125,11 @@ namespace NOWT.UI
         private static readonly HashSet<string> grounded = new HashSet<string>(); // types that got stuck on a deck
         private static readonly HashSet<Unit> rationed = new HashSet<Unit>();
         private static readonly Dictionary<Unit, float> heat = new Dictionary<Unit, float>();
+        private static readonly List<Berth> berths = new List<Berth>();
         private static Battle current, next;
         private static List<TestRange.Opponent> fighters;
-        private static float started, nextTick, nextTrack, nextAmmo, nextReport;
-        private static int battles, names, frames;
+        private static float started, nextTick, nextTrack, nextAmmo, lastReport, nextReport;
+        private static int battles, names, frames, viewSince;
 
         /// <summary>The battle on screen, null while there is none (yet).</summary>
         internal static Battle Current => current;
@@ -130,8 +154,8 @@ namespace NOWT.UI
         /// <summary>No battle this time.</summary>
         internal static void Skip() => Running = false;
 
-        /// <summary>The first battle's ships are all there.</summary>
-        internal static bool Ready => current != null && current.Assembled;
+        /// <summary>The first battle's ships are all there, each at its place.</summary>
+        internal static bool Ready => current != null && current.Assembled && berths.Count == 0;
 
         internal static bool Up(Unit u) => u != null && !u.disabled;
 
@@ -200,7 +224,8 @@ namespace NOWT.UI
             Forget();
             started = Time.unscaledTime;
             nextTick = nextTrack = nextAmmo = 0f;
-            nextReport = Time.unscaledTime + ReportEvery;
+            lastReport = Time.unscaledTime;
+            nextReport = lastReport + FirstReport;
             frames = Time.frameCount;
         }
 
@@ -211,6 +236,7 @@ namespace NOWT.UI
             fighters = null;
             battles = 0;
             toClear.Clear();
+            berths.Clear();
             launches.Clear();
             rationed.Clear();
             heat.Clear();
@@ -227,9 +253,23 @@ namespace NOWT.UI
                     if (Time.unscaledTime - started > LongestWait) Fail("the mission didn't start");
                     return;
                 }
-                if (current == null) current = Plan(null) ?? throw new InvalidOperationException("no ships or no open water");
-                if (!current.Assembled) { PlaceShip(current); return; } // one a frame, still under the curtain
                 float now = Time.timeSinceLevelLoad;
+                if (current == null)
+                {
+                    current = Plan(null) ?? throw new InvalidOperationException("no ships or no open water");
+                    ViewTo(current);
+                }
+                if (!current.Assembled) // one a frame, still under the curtain
+                {
+                    if (ViewArrived(current)) PlaceShip(current, now);
+                    return;
+                }
+                if (current.shownAt < 0f)
+                {
+                    CheckBerths(now);
+                    HoldFire(current);
+                    if (berths.Count > 0) return;
+                }
                 if (now < nextTick) return;
                 nextTick = now + TickEvery;
                 if (current.shownAt < 0f) current.shownAt = now;
@@ -241,6 +281,22 @@ namespace NOWT.UI
         /// <summary>The mission is under way and both sides are known. The world shows a few frames before that.</summary>
         private static bool SidesThere() => MissionManager.IsRunning
             && FactionRegistry.FactionFromName(LeftSide) != null && FactionRegistry.FactionFromName(RightSide) != null;
+
+        /// <summary>
+        /// Takes the view to the first battle's place before it has ships: the game then moves its whole world so that the
+        /// view is near the origin, which is better done with nothing there yet.
+        /// </summary>
+        private static void ViewTo(Battle b)
+        {
+            viewSince = Time.frameCount;
+            SceneSingleton<CameraStateManager>.i?.FocusPosition(new GlobalPosition(b.site.x, 150f, b.site.y).ToLocalPosition(), Quaternion.identity, 0f);
+        }
+
+        private static bool ViewArrived(Battle b)
+        {
+            Vector3 at = new GlobalPosition(b.site.x, 0f, b.site.y).ToLocalPosition();
+            return at.sqrMagnitude < 2000f * 2000f || Time.frameCount - viewSince > 30; // the ships cope with a far origin too
+        }
 
         private static void Run(float now)
         {
@@ -255,30 +311,38 @@ namespace NOWT.UI
             {
                 if (!next.Assembled)
                 {
-                    if (now >= next.nextShip) { PlaceShip(next); next.nextShip = now + ShipEvery; next.lastShipAt = now; }
+                    if (now >= next.nextShip) { PlaceShip(next, now); next.nextShip = now + ShipEvery; }
                 }
-                else if (now - next.lastShipAt > Settle || current.left.Afloat + current.right.Afloat == 0) CutToNext(now);
+                else if (berths.Count == 0) CutToNext(now);
+                CheckBerths(now);
+                HoldFire(next);
+            }
+
+            float toFight = current.shownAt + MenuBattlePlan.Calm - now;
+            if (toFight > 0f) HoldFire(current);
+            else if (!current.fighting)
+            {
+                current.fighting = true;
+                nextTrack = nextAmmo = 0f;
             }
 
             WatchDecks(now);
             foreach (Side s in current.Sides) if (now >= s.nextLaunch) LaunchFrom(s, now);
-            if (now >= current.nextPlane)
+            if (toFight < FlightTime && now >= current.nextPlane)
             {
                 current.nextPlane = now + PlaneEvery;
                 SendPlane(current);
             }
-            if (now >= nextTrack)
+            if (current.fighting && now >= nextTrack)
             {
                 nextTrack = now + TrackEvery;
                 Track(current);
-                if (next != null) Track(next);
                 foreach (Unit u in heat.Keys.ToList()) heat[u] *= 0.8f; // what was hit lately counts, not long ago
             }
-            if (now >= nextAmmo)
+            if (current.fighting && now >= nextAmmo)
             {
                 nextAmmo = now + AmmoEvery;
-                foreach (Battle b in new[] { current, next })
-                    if (b != null) foreach (Side s in b.Sides) foreach (Ship ship in s.ships) if (Up(ship)) Ration(ship);
+                foreach (Side s in current.Sides) foreach (Ship ship in s.ships) if (Up(ship)) Ration(ship);
             }
             Report();
         }
@@ -306,13 +370,19 @@ namespace NOWT.UI
             Dictionary<string, ShipDefinition> ships = Encyclopedia.i.ships.Where(d => d != null && d.unitPrefab != null && !string.IsNullOrEmpty(d.jsonKey))
                 .GroupBy(d => d.jsonKey).ToDictionary(g => g.Key, g => g.First());
             MenuCast cast = MenuBattlePlan.Next(ships.Keys, picker, first: from == null);
-            if (cast == null || !FindSite(from, out Vector2 site, out float heading)) return null;
-            var b = new Battle { name = cast.name, site = site, heading = heading };
+            if (cast == null) return null;
+            float halfGap = MenuBattlePlan.HalfGap;
+            if (!FindSite(from, halfGap, out Vector2 site, out float heading))
+            {
+                halfGap = MenuBattlePlan.NarrowHalfGap;
+                if (!FindSite(from, halfGap, out site, out heading)) return null;
+            }
+            var b = new Battle { name = cast.name, site = site, heading = heading, halfGap = halfGap };
             b.left = NewSide(LeftSide, -1f, cast.left.Select(k => ships[k]));
             b.right = NewSide(RightSide, 1f, cast.right.Select(k => ships[k]));
             battles++;
             Plugin.Log.LogInfo($"Main menu battle {battles}: {cast.name}, {string.Join(", ", cast.left)} against {string.Join(", ", cast.right)}, "
-                               + $"at {site.x:0}, {site.y:0} heading {heading:0}");
+                               + $"at {site.x:0}, {site.y:0} heading {heading:0}, lines {2f * halfGap:0} m apart");
             return b;
         }
 
@@ -323,7 +393,7 @@ namespace NOWT.UI
         }
 
         /// <summary>A place with deep water all along both lines' way, in some direction.</summary>
-        private static bool FindSite(Battle from, out Vector2 site, out float heading)
+        private static bool FindSite(Battle from, float halfGap, out Vector2 site, out float heading)
         {
             foreach (Vector2 at in Sites.OrderBy(p => (from != null && Vector2.Distance(p, from.site) > TooFar ? 1f : 0f) + Random.value * 0.9f))
             {
@@ -332,7 +402,7 @@ namespace NOWT.UI
                 for (int i = 0; i < 12; i++)
                 {
                     float h = (first + i * 30f) % 360f;
-                    if (!DeepAlong(at, h)) continue;
+                    if (!DeepAlong(at, h, halfGap)) continue;
                     site = at;
                     heading = h;
                     return true;
@@ -343,14 +413,15 @@ namespace NOWT.UI
             return false;
         }
 
-        private static bool DeepAlong(Vector2 at, float heading)
+        private static bool DeepAlong(Vector2 at, float heading, float halfGap)
         {
-            const float Behind = 1800f, Before = 7500f, Step = 700f, Aside = MenuBattlePlan.HalfGap + 400f;
+            const float Behind = 1800f, Before = 7500f, Step = 700f;
+            float aside = halfGap + 400f;
             Quaternion turn = Quaternion.Euler(0f, heading, 0f);
             for (float z = -Behind; z <= Before; z += Step)
                 for (int side = -1; side <= 1; side++)
                 {
-                    Vector3 p = turn * new Vector3(side * Aside, 0f, z);
+                    Vector3 p = turn * new Vector3(side * aside, 0f, z);
                     if (!Deep(at.x + p.x, at.y + p.z)) return false;
                 }
             return true;
@@ -359,22 +430,73 @@ namespace NOWT.UI
         private static bool Deep(float x, float z) =>
             !Physics.Linecast(new GlobalPosition(x, 600f, z).ToLocalPosition(), new GlobalPosition(x, -30f, z).ToLocalPosition(), PhysicsLayers.StaticsMask);
 
-        private static void PlaceShip(Battle b)
+        private static void PlaceShip(Battle b, float now)
         {
             Side s = b.left.toCome.Count >= b.right.toCome.Count ? b.left : b.right; // in turn, the flagships first
             ShipDefinition d = s.toCome.Dequeue();
             MenuBattlePlan.Place(s.placed++, out float along, out float outward);
-            Vector3 off = b.Ahead * along + b.Right * (s.sign * (MenuBattlePlan.HalfGap + outward));
+            Vector3 off = b.Ahead * along + b.Right * (s.sign * (b.halfGap + outward));
             var at = new GlobalPosition(b.site.x + off.x, Mathf.Clamp(d.spawnOffset.y, 0f, 30f), b.site.y + off.z);
             try
             {
                 Ship ship = NetworkSceneSingleton<Spawner>.i.SpawnShip(d.unitPrefab, at, Quaternion.Euler(0f, b.heading, 0f), s.hq, NewName(), 1f, holdPosition: false);
                 s.ships.Add(ship);
-                if (ship.rb != null) ship.rb.linearVelocity = b.Ahead * 10f; // under way, not from a standstill
+                var berth = new Berth { ship = ship, at = at };
+                Put(berth, b, now);
+                berths.Add(berth);
                 Vector3 to = b.Ahead * 9000f;
                 ship.UnitCommand.SetDestination(new GlobalPosition(at.x + to.x, 0f, at.z + to.z), playerCommand: false); // else each makes for the enemy
             }
             catch (Exception e) { Plugin.Log.LogWarning($"Main menu battle: {d.unitName} can't take part: {e.Message}"); } // one broken mod
+        }
+
+        /// <summary>
+        /// Puts a ship at its place, for the physics as well. The game makes a ship at the world's origin and then only
+        /// moves its transform, so until the physics is told (as the game does after spawning a mission's units) the ship
+        /// is still at the origin there, and is taken back: all of them into one heap.
+        /// </summary>
+        private static void Put(Berth berth, Battle b, float now)
+        {
+            berth.since = now;
+            Vector3 at = berth.at.ToLocalPosition();
+            Quaternion turn = Quaternion.Euler(0f, b.heading, 0f);
+            Rigidbody rb = berth.ship.rb;
+            berth.ship.transform.SetPositionAndRotation(at, turn);
+            if (rb != null)
+            {
+                rb.position = at;
+                rb.rotation = turn;
+            }
+            Physics.SyncTransforms();
+            if (rb == null) return;
+            rb.linearVelocity = b.Ahead * StartSpeed;
+            rb.angularVelocity = Vector3.zero;
+        }
+
+        /// <summary>Sees whether the ships placed last are where they were put, and puts back any that isn't.</summary>
+        private static void CheckBerths(float now)
+        {
+            for (int i = berths.Count - 1; i >= 0; i--)
+            {
+                Berth berth = berths[i];
+                if (!Up(berth.ship)) { berths.RemoveAt(i); continue; }
+                Battle b = Has(current, berth.ship) ? current : next;
+                Vector3 off = berth.ship.transform.position - berth.at.ToLocalPosition() - b.Ahead * (StartSpeed * (now - berth.since));
+                float up = off.y;
+                off.y = 0f;
+                if (off.magnitude > Astray || Mathf.Abs(up) > AstrayUp)
+                {
+                    string where = $"{berth.ship.definition.unitName} is {off.magnitude:0} m from its place and {up:0} m up";
+                    if (++berth.tries >= MostTries) throw new InvalidOperationException(where);
+                    Plugin.Log.LogWarning($"Main menu battle: {where}, putting it back");
+                    Put(berth, b, now);
+                }
+                else if (now - berth.since > SettleFor)
+                {
+                    Plugin.Log.LogInfo($"Main menu battle: {berth.ship.definition.unitName} in place ({off.magnitude:0} m off, {up:0} m up)");
+                    berths.RemoveAt(i);
+                }
+            }
         }
 
         /// <summary>The game keeps every unit's name for good and refuses one it has seen.</summary>
@@ -532,6 +654,18 @@ namespace NOWT.UI
             foreach (Aircraft u in about.planes) if (Up(u)) hq.RpcUpdateTrackingInfo(u.persistentID);
         }
 
+        /// <summary>Empty guns and launchers, until the fight starts (<see cref="Ration"/> fills them). They still train on the enemy.</summary>
+        private static void HoldFire(Battle b)
+        {
+            foreach (Side s in b.Sides)
+                foreach (Ship ship in s.ships)
+                {
+                    if (!Up(ship)) continue;
+                    foreach (WeaponStation ws in ship.weaponStations)
+                        if (ws != null && ws.WeaponInfo != null && !ws.Cargo && ws.Ammo > 0) ws.SetAmmoLevel(0f);
+                }
+        }
+
         /// <summary>Guns never run dry. Missiles are few, and come back once they are gone.</summary>
         private static void Ration(Ship u)
         {
@@ -560,7 +694,7 @@ namespace NOWT.UI
             Battle b = Has(current, ship) ? current : Has(next, ship) ? next : null;
             if (b == null) return 1f;
             if (damage > 0f) heat[u] = Heat(u) + damage;
-            return MenuBattlePlan.DamageShare(b.shownAt < 0f ? 0f : Time.timeSinceLevelLoad - b.shownAt, launching: ship == b.left.ships[0]);
+            return MenuBattlePlan.DamageShare(b.shownAt < 0f ? -1f : Time.timeSinceLevelLoad - b.shownAt - MenuBattlePlan.Calm, launching: ship == b.left.ships[0]);
         }
 
         private static bool Has(Battle b, Ship s) => b != null && (b.left.ships.Contains(s) || b.right.ships.Contains(s));
@@ -573,7 +707,8 @@ namespace NOWT.UI
             if (now < nextReport) return;
             nextReport = now + ReportEvery;
             Plugin.Log.LogInfo($"Main menu battle: {now - started:0} s, ships {current.left.Afloat} to {current.right.Afloat}, fighters {current.left.planes.Count(Up)} to "
-                               + $"{current.right.planes.Count(Up)}, {UnitRegistry.allUnits.Count} units, {(Time.frameCount - frames) / ReportEvery:0} fps");
+                               + $"{current.right.planes.Count(Up)}, {UnitRegistry.allUnits.Count} units, {(Time.frameCount - frames) / (now - lastReport):0} fps");
+            lastReport = now;
             frames = Time.frameCount;
         }
     }

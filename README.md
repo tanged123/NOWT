@@ -175,7 +175,7 @@ other way round. Vehicles, ships, buildings and missiles have the plain page.
 
 With **3D World Background** on (`nowt.ui.cfg`, the default), a sea battle runs behind the main menu: two lines of ships
 and their fighters, picked from what you have installed, with the camera cutting between them. Each visit brings another
-battle and time of day. It opens on a carrier with jets taking off, and a menu left open moves on to a new one when a side has lost or after eight minutes. Nothing
+battle and time of day. It opens on a carrier with jets taking off, the shooting starts about 25 seconds later, and a menu left open moves on to a new one when a side has lost or after eight minutes. Nothing
 nuclear is used. Turn off **Staged Sea Battle** for one of the game's own missions instead, which also takes over if a
 battle can't be staged. Press H to hide the menu and watch. `LogOutput.log` says who fights ("Main menu battle" lines).
 
