@@ -1,26 +1,34 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace NOWT.UI
 {
     /// <summary>
-    /// The watched unit from above in a ring: each part in the colour of its health, lost parts as a broken outline, and
-    /// on the ring a red mark for every missile on its way, on the side it comes from. While a unit's shape is being
-    /// made, or if it can't be, its map symbol stands in, coloured by its condition.
+    /// The watched unit from above in a ring, each part in the colour of its health. An aircraft shows the damage picture
+    /// its own pilot has (<see cref="SpectatorGlyph"/>); any other unit is drawn from its model
+    /// (<see cref="SpectatorShapes"/>), and the ring stays empty until that is ready. On the ring is a red mark for every
+    /// missile on its way, on the side it comes from, and for an aircraft the radars on it (<see cref="SpectatorRadars"/>):
+    /// faint when one only sweeps past, green when it sees the aircraft, amber when it has it targeted or locked, red when
+    /// it guides a missile.
     /// </summary>
     internal sealed class SpectatorDiagram
     {
-        private const float Room = 0.8f; // of the ring's width: what the unit may fill, corner to corner in a square
+        private const float Room = 0.7f; // of the ring's width: what the unit may fill, corner to corner in a square
+        private const int Names = 8;     // radars named at once, the most dangerous first
 
         private readonly RawImage picture;
-        private readonly Image symbol;
+        private readonly RectTransform middle; // where an aircraft's own picture goes
+        private readonly float side;
         private readonly SpectatorRing ring;
         private readonly Texture2D texture;
+        private readonly TextMeshProUGUI[] names = new TextMeshProUGUI[Names];
 
         private Unit unit;
+        private SpectatorGlyph glyph;
         private SpectatorShapes.Shape shape;
         private UnitPart[] parts;   // the unit's own, by the shape's numbers; null where it has none by that name
         private bool[] lost;
@@ -35,16 +43,22 @@ namespace NOWT.UI
             ring.raycastTarget = false;
             Ui.Fill(ring.rectTransform);
 
-            float side = size * Room, off = (size - side) / 2f;
+            side = size * Room;
+            float off = (size - side) / 2f;
             texture = new Texture2D(TopView.PictureSize, TopView.PictureSize, TextureFormat.RGBA32, false) { name = "NOWT.SpectatorDiagram", wrapMode = TextureWrapMode.Clamp };
             picture = MenuKit.TL(root, "Unit", off, off, side, side).gameObject.AddComponent<RawImage>();
             picture.raycastTarget = false;
             picture.texture = texture;
             picture.enabled = false;
 
-            symbol = MenuKit.TL(root, "Symbol", size * 0.3f, size * 0.3f, size * 0.4f, size * 0.4f).gameObject.AddComponent<Image>();
-            symbol.raycastTarget = false;
-            symbol.preserveAspect = true;
+            middle = MenuKit.TL(root, "Own", off, off, side, side);
+
+            for (int i = 0; i < Names; i++)
+            {
+                names[i] = SortieKit.Label(root, "Radar", SortieKit.Face.TextMedium, 12, Ui.HudInk, 0, 0, 60, 20, 0f, TextAlignmentOptions.Center);
+                names[i].rectTransform.anchorMin = names[i].rectTransform.anchorMax = names[i].rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                names[i].gameObject.SetActive(false);
+            }
         }
 
         public void Watch(Unit u)
@@ -54,17 +68,18 @@ namespace NOWT.UI
             parts = null;
             painted = null;
             picture.enabled = false;
-            symbol.sprite = u.definition != null ? u.definition.mapIcon : null;
-            symbol.enabled = symbol.sprite != null;
+            glyph?.Hide();
+            glyph = SpectatorGlyph.Of(u.definition, middle, side);
+            glyph?.Show(u);
         }
 
-        /// <summary>condition: what is left of the whole unit, 0 to 1. threats: bearings of the missiles, from the nose.</summary>
-        public void Update(float condition, bool gone, List<float> threats)
+        /// <summary>threats: bearings of the missiles, from the nose.</summary>
+        public void Update(bool gone, List<float> threats, List<SpectatorRadars.Mark> radars)
         {
-            ring.Set(threats);
-            TopView.Fill(gone ? 0f : condition, out byte r, out byte g, out byte b);
-            symbol.color = condition >= 0.995f && !gone ? Ui.HudInk : (Color)new Color32(r, g, b, 255);
+            ring.Set(threats, radars);
+            Name(radars);
             Show();
+            if (glyph != null) { glyph.Paint(gone); return; }
 
             if (parts == null)
             {
@@ -82,6 +97,20 @@ namespace NOWT.UI
             painting = Task.Run(() => view.Paint(now, ink.r, ink.g, ink.b));
         }
 
+        /// <summary>What each radar is, just inside the ring at its bearing.</summary>
+        private void Name(List<SpectatorRadars.Mark> radars)
+        {
+            for (int i = 0; i < Names; i++)
+            {
+                bool used = i < radars.Count;
+                if (names[i].gameObject.activeSelf != used) names[i].gameObject.SetActive(used);
+                if (!used) continue;
+                Ui.SetText(names[i], radars[i].Label);
+                names[i].color = SpectatorRing.ColorOf(radars[i]);
+                names[i].rectTransform.anchoredPosition = SpectatorRing.Dir(radars[i].Bearing) * (ring.Radius - 15f);
+            }
+        }
+
         private void Show()
         {
             if (painting == null || !painting.IsCompleted) return;
@@ -92,7 +121,6 @@ namespace NOWT.UI
             texture.LoadRawTextureData(done.Result);
             texture.Apply(false);
             picture.enabled = true;
-            symbol.enabled = false;
         }
 
         /// <summary>
@@ -143,19 +171,35 @@ namespace NOWT.UI
         }
     }
 
-    /// <summary>A thin ring with a tick every 30 degrees, and a red arc with an arrowhead where a missile comes from.</summary>
+    /// <summary>
+    /// A thin ring with a tick every 30 degrees, a red arc with an arrowhead where a missile comes from, and a bar
+    /// across it at the bearing of each radar.
+    /// </summary>
     internal sealed class SpectatorRing : MaskableGraphic
     {
         private const int Steps = 72;
         private readonly List<float> threats = new List<float>();
+        private readonly List<SpectatorRadars.Mark> radars = new List<SpectatorRadars.Mark>();
 
-        public void Set(List<float> bearings)
+        public float Radius => Mathf.Min(rectTransform.rect.width, rectTransform.rect.height) / 2f - 14f;
+
+        public static Color ColorOf(SpectatorRadars.Mark m)
         {
-            bool same = bearings.Count == threats.Count;
+            Color c = m.Tier == RwrMath.Tier.Lethal ? Ui.HudAlert : m.Tier == RwrMath.Tier.Critical ? Ui.Amber : m.Detected ? HudB.Ink : HudB.InkDim;
+            c.a *= 1f - 0.8f * m.Age;
+            return c;
+        }
+
+        public void Set(List<float> bearings, List<SpectatorRadars.Mark> marks)
+        {
+            // a radar's mark fades, so while there are any it is drawn anew
+            bool same = marks.Count == 0 && radars.Count == 0 && bearings.Count == threats.Count;
             for (int i = 0; same && i < threats.Count; i++) same = Mathf.Abs(Mathf.DeltaAngle(threats[i], bearings[i])) < 1f;
             if (same) return;
             threats.Clear();
             threats.AddRange(bearings);
+            radars.Clear();
+            radars.AddRange(marks);
             SetVerticesDirty();
         }
 
@@ -164,13 +208,18 @@ namespace NOWT.UI
             vh.Clear();
             Rect r = rectTransform.rect;
             Vector2 mid = r.center;
-            float radius = Mathf.Min(r.width, r.height) / 2f - 14f;
+            float radius = Radius;
             Color line = Neon.Dark;
             for (int i = 0; i < Steps; i++) Arc(vh, mid, radius, i * 360f / Steps, (i + 1) * 360f / Steps, 1.5f, line);
             for (int i = 0; i < 12; i++)
             {
                 Vector2 d = Dir(i * 30f), side = new Vector2(d.y, -d.x) * 0.75f;
                 Quad(vh, mid + d * (radius - 5f) - side, mid + d * (radius - 5f) + side, mid + d * radius + side, mid + d * radius - side, line);
+            }
+            foreach (SpectatorRadars.Mark m in radars)
+            {
+                Vector2 d = Dir(m.Bearing), side = new Vector2(d.y, -d.x) * (m.Tier == RwrMath.Tier.Aware ? 1.5f : 2.5f);
+                Quad(vh, mid + d * (radius - 7f) - side, mid + d * (radius - 7f) + side, mid + d * (radius + 5f) + side, mid + d * (radius + 5f) - side, ColorOf(m));
             }
             foreach (float b in threats)
             {
@@ -184,7 +233,7 @@ namespace NOWT.UI
             }
         }
 
-        private static Vector2 Dir(float bearing) => new Vector2(Mathf.Sin(bearing * Mathf.Deg2Rad), Mathf.Cos(bearing * Mathf.Deg2Rad));
+        internal static Vector2 Dir(float bearing) => new Vector2(Mathf.Sin(bearing * Mathf.Deg2Rad), Mathf.Cos(bearing * Mathf.Deg2Rad));
 
         private static void Arc(VertexHelper vh, Vector2 mid, float radius, float from, float to, float width, Color c)
         {

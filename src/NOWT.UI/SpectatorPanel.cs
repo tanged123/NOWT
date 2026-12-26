@@ -56,6 +56,9 @@ namespace NOWT.UI
         private static ShipAI shipAI;
         private static bool hintsOwnAircraft, hintsAces, acesAbout, open, ace;
         private static readonly List<float> threats = new List<float>();
+        private static readonly SpectatorRadars radars = new SpectatorRadars();
+        private static readonly List<Vector3> guides = new List<Vector3>(); // the radars that steer those missiles
+        private static readonly FrameCost cost = new FrameCost();
         private static int missiles;
         private static float nearest, nearestFrom, nextSample;
         private static string order = "", work = "";
@@ -76,6 +79,7 @@ namespace NOWT.UI
         public static void LateUpdate()
         {
             if (failed) return;
+            long begin = System.Diagnostics.Stopwatch.GetTimestamp();
             try
             {
                 bool on = Plugin.Cfg.HudSpectator.Value && Plugin.Cfg.NewHud.Value && !ModCompat.UiPlus.OwnsHud && Plugin.AllowedHere();
@@ -98,6 +102,10 @@ namespace NOWT.UI
                 failed = true;
                 Plugin.Log.LogError($"Spectator panel error, using the game's own from now on: {e}");
                 try { Hide(); Veil(false); } catch { /* the scene is going away */ }
+            }
+            finally
+            {
+                if (unit != null) cost.Add((System.Diagnostics.Stopwatch.GetTimestamp() - begin) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
             }
         }
 
@@ -147,6 +155,9 @@ namespace NOWT.UI
         private static void Hide()
         {
             unit = null;
+            radars.Watch(null);
+            if (cost.Frames >= 600) Plugin.Log.LogInfo($"Spectator panel: {cost.Summary()}");
+            cost.Clear();
             if (layer != null && layer.gameObject.activeSelf) layer.gameObject.SetActive(false);
         }
 
@@ -173,7 +184,7 @@ namespace NOWT.UI
             band.sizeDelta = new Vector2(W, H + WarnGap + WarnH);
             RectTransform panel = SS.NBox(band, "Panel", 0, WarnH + WarnGap, W, H, out _, 20f).rectTransform;
 
-            diagram = new SpectatorDiagram(panel, 20, 24, 188);
+            diagram = new SpectatorDiagram(panel, 8, 12, 212);
             sideBar = MenuKit.Box(panel, "Side", X0, 18, 5, 28, Color.white);
             name = HangarScreen.Cut(panel, "Name", Fc.Wide, 16, S.White, X0 + 18, 14, 430, 36);
             name.characterSpacing = 6f;
@@ -232,6 +243,8 @@ namespace NOWT.UI
             shipAI = unit is Ship ? unit.GetComponent<ShipAI>() : null;
             layer.gameObject.SetActive(true);
             diagram.Watch(unit);
+            guides.Clear();
+            radars.Watch(unit);
 
             GameManager.GetLocalFaction(out Faction mine);
             open = mine == null || (unit.NetworkHQ != null && unit.NetworkHQ.faction == mine);
@@ -398,7 +411,8 @@ namespace NOWT.UI
             if (sample) nextSample = Time.unscaledTime + SampleEvery;
 
             float condition = Condition();
-            diagram.Update(condition, gone, threats);
+            radars.Read(guides);
+            diagram.Update(gone, threats, radars.Marks);
             ReadFlight(gone, condition, sample);
             if (small.Used) ReadStores();
             ReadAims(gone);
@@ -562,12 +576,22 @@ namespace NOWT.UI
             return unit is Aircraft a && a.pilots != null && a.pilots.Length > 0 && a.pilots[0] != null ? a.pilots[0].GetCurrentState() : "";
         }
 
+        /// <summary>Where a place is from the unit's nose, in degrees clockwise. By compass heading, so a roll doesn't turn it.</summary>
+        internal static float Bearing(Unit from, Vector3 place)
+        {
+            Vector3 way = place - from.transform.position, nose = from.transform.forward;
+            nose.y = 0f;
+            if (nose.sqrMagnitude < 0.01f) nose = -from.transform.up; // straight up or down
+            return Mathf.DeltaAngle(Mathf.Atan2(nose.x, nose.z) * Mathf.Rad2Deg, Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg);
+        }
+
         /// <summary>The live missiles guiding on the watched unit, the sides they come from and the nearest; and whether there are aces to watch.</summary>
         private static void Scan(bool gone)
         {
             missiles = 0;
             nearest = float.MaxValue;
             threats.Clear();
+            guides.Clear();
             bool aces = false;
             DynamicMap map = SceneSingleton<DynamicMap>.i;
             FactionHQ mine = map != null ? map.HQ : null;
@@ -577,9 +601,10 @@ namespace NOWT.UI
                 if (gone || !(u is Missile m) || m == null || m.disabled || m == unit || m.targetID != unit.persistentID) continue;
                 missiles++;
                 Vector3 way = m.transform.position - unit.transform.position;
-                Vector3 nose = unit.transform.forward;
-                float from = Mathf.DeltaAngle(Mathf.Atan2(nose.x, nose.z) * Mathf.Rad2Deg, Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg);
+                float from = Bearing(unit, m.transform.position);
                 threats.Add(from);
+                string seeker = m.GetSeekerType();
+                if (seeker == "ARH" || seeker == "SARH") guides.Add(m.GetEvasionPoint().ToLocalPosition());
                 if (way.magnitude >= nearest) continue;
                 nearest = way.magnitude;
                 nearestFrom = from;
