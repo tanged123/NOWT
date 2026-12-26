@@ -303,7 +303,9 @@ namespace NOWT.UI
             enemy = null;
             foreach (FactionHQ h in FactionRegistry.GetAllHQs())
                 if (h != null && h != hq) { enemy = h; break; }
-            if (gameMenu == null) gameMenu = UnityEngine.Object.FindObjectOfType<AircraftSelectionMenu>();
+            // The game puts its menu straight on this canvas. Searching the whole scene for it took 17 ms, twice a second.
+            Canvas canvas = SceneSingleton<GameplayUI>.i?.gameplayCanvas;
+            if (gameMenu == null && canvas != null) gameMenu = canvas.GetComponentInChildren<AircraftSelectionMenu>();
         }
 
         /// <summary>Usable hangars by kind and the base's warheads, counted as the game's airbase panel counts them.</summary>

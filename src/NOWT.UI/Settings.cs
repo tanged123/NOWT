@@ -114,7 +114,7 @@ namespace NOWT.UI
             ImpactCamLead = cfg.Bind(h, "Impact Camera Lead Time", 6f,
                 new ConfigDescription("How many seconds before a weapon is expected to hit its target (or the ground) its impact camera opens. Raise it to ride along longer; 60 shows most weapons from launch.", new AcceptableValueRange<float>(1f, 60f)));
             ImpactCamPanels = cfg.Bind(h, "Impact Camera Panels", 4,
-                new ConfigDescription("Most impact cameras open at once (one per weapon in flight). Each one renders the scene again, so lower it if salvos make the game stutter.", new AcceptableValueRange<int>(1, 4)));
+                new ConfigDescription("Most impact cameras open at once (one per weapon in flight). Each one renders the scene again, so lower it if salvos make the game stutter. With two or more open, each one draws every second frame.", new AcceptableValueRange<int>(1, 4)));
             ImpactCamUnguided = cfg.Bind(h, "Impact Camera For Unguided Weapons", true,
                 "Also open an impact camera for bombs and rockets with no target, shortly before they hit the ground (IMPACT, or KILL if they destroy something). Only the first weapon of a rocket salvo or bomb ripple gets one.");
             HudMoveMinimap = cfg.Bind(h, "Move Minimap Into Frame", true, "Move and resize the game's minimap to fill the new bottom-right frame.");
