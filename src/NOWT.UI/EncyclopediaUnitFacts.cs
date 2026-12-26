@@ -78,7 +78,7 @@ namespace NOWT.UI
 
             if (f.Note.Length > 0)
             {
-                y = sheet.Section("TO WORK, IT NEEDS", y);
+                y = sheet.Section(current.def is AircraftDefinition ? "WHO SAILS IT" : "TO WORK, IT NEEDS", y); // a submarine's note says who can
                 y = sheet.Paragraph(MissionsScreen.Esc(f.Note), y + 4f);
             }
             if (current.missile == null) y = ShowWeapons(y);
