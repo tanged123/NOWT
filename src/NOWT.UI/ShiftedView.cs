@@ -4,8 +4,8 @@ using UnityEngine;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Shows an aircraft in the part of the screen a menu leaves free. Only the camera's projection changes (shifted, and
-    /// smaller when the aircraft wouldn't fit): the game keeps moving the camera itself, so turning and tilting work as
+    /// Shows an aircraft or another unit in the part of the screen a menu leaves free. Only the camera's projection changes (shifted, and
+    /// smaller when the unit wouldn't fit): the game keeps moving the camera itself, so turning and tilting work as
     /// ever and it can't end up in a wall. Used by the hangar and the encyclopedia.
     /// </summary>
     internal sealed class ShiftedView
@@ -16,18 +16,18 @@ namespace NOWT.UI
 
         public bool Active => !ReferenceEquals(cam, null);
 
-        /// <summary>Call once a frame, after the game has moved the camera. Without an aircraft the view is only moved.</summary>
-        public void Place(Camera camera, Aircraft aircraft, List<FreeArea> free, Vector2 canvas)
+        /// <summary>Call once a frame, after the game has moved the camera. Without a unit the view is only moved.</summary>
+        public void Place(Camera camera, Unit unit, List<FreeArea> free, Vector2 canvas)
         {
             camera.ResetProjectionMatrix();
             Matrix4x4 m = camera.projectionMatrix;
 
-            Vector2 at = Vector2.zero; // where the aircraft is in the game's own picture, -1 to 1
+            Vector2 at = Vector2.zero; // where the unit is in the game's own picture, -1 to 1
             float halfW = 0.01f, halfH = 0.01f;
-            if (aircraft != null && aircraft.definition != null)
+            if (unit != null && unit.definition != null)
             {
-                Vector3 pos = aircraft.transform.position, eye = camera.transform.position;
-                UnitDefinition d = aircraft.definition;
+                Vector3 pos = unit.transform.position, eye = camera.transform.position;
+                UnitDefinition d = unit.definition;
                 ViewFraming.Need(d.length, d.width, d.height, Vector3.Distance(eye, pos), eye.y - pos.y, out halfW, out halfH);
                 Vector3 p = camera.WorldToViewportPoint(pos);
                 if (p.z > 0f) at = new Vector2(Mathf.Clamp(p.x * 2f - 1f, -1f, 1f), Mathf.Clamp(p.y * 2f - 1f, -1f, 1f));

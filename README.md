@@ -169,7 +169,11 @@ Aircraft have a page of their own: the list has the hangar's groups and filters,
 **Facts** shows the figures and, with Modpack Balance 1.11 or later, the mod an aircraft comes from and what was
 rebalanced and why. **Loadout** hangs real weapons on the aircraft: pick a station, then a weapon. Nothing is short of
 stock there, but what fits where is the same as in the hangar. Loadouts saved here appear in the hangar's list and the
-other way round. Vehicles, ships, buildings and missiles have the plain page.
+other way round.
+
+Vehicles, ships, buildings and missiles are listed in groups (tanks, air defence, destroyers, bombs and so on), sorted by
+name or price. The search also finds a type, a mod or an author. Beside the unit are its figures and its weapons with
+their reach and targets, and with Modpack Balance 1.15 or later its mod and what a launcher needs next to it.
 
 ## Main menu battle
 
