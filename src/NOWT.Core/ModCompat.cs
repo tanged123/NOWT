@@ -321,6 +321,19 @@ namespace NOWT
                 }
             }
 
+            /// <summary>
+            /// The mode controller, from the plugin's own field. A scene search comes second and must see hidden objects:
+            /// it sits on BepInEx's manager object, which FindObjectOfType skips when BepInEx hides it (HideManagerGameObject).
+            /// </summary>
+            private static UnityEngine.Object FindController()
+            {
+                object instance = plugin.Info?.Instance;
+                FieldInfo field = instance != null ? AccessTools.GetDeclaredFields(instance.GetType()).Find(f => f.FieldType == controllerType) : null;
+                if (field?.GetValue(field.IsStatic ? null : instance) is UnityEngine.Object own && own != null) return own;
+                UnityEngine.Object[] all = Resources.FindObjectsOfTypeAll(controllerType);
+                return all.Length > 0 ? all[0] : null;
+            }
+
             private static bool ReadActive()
             {
                 try
@@ -329,7 +342,7 @@ namespace NOWT
                     {
                         if (Time.unscaledTime < nextFind) return false;
                         nextFind = Time.unscaledTime + 1f; // it lives on its own object; look again at most once a second
-                        controller = UnityEngine.Object.FindObjectOfType(controllerType);
+                        controller = FindController();
                         if (controller == null) return false;
                     }
                     return isActiveProp.GetValue(controller) is bool b && b;
