@@ -162,7 +162,7 @@ namespace NOWT.MouseFlight
         {
             var cfg = Plugin.Cfg;
             AircraftSurvey.Live(ac);
-            bool heli = ac.GetControlsFilter() is HeloControlsFilter;
+            bool heli = Helicopters.Is(ac);
             Gains g = heli ? cfg.Heli : cfg.Jet;
 
             Transform t = ac.cockpit.transform;
@@ -523,7 +523,9 @@ namespace NOWT.MouseFlight
             }
 
             // Auto-hover: the game levels and holds position; mouse aim only turns (yaw).
-            if (gameHover) { pitchUp = 0f; rollRight = 0f; }
+            // The same for a modded helicopter's own hover hold, which only gets half the stick to correct with.
+            bool ownHover = heli && Helicopters.HasOwnPhysics(ac) && ac.IsAutoHoverEnabled();
+            if (gameHover || ownHover) { pitchUp = 0f; rollRight = 0f; }
 
             // Stall recovery takes the stick (blended in fast, handed back over ~0.6 s). Auto: push toward
             // the flight path until the AoA is down to half the limit, stop the roll and any spin. Release:

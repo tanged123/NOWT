@@ -22,6 +22,8 @@ namespace NOWT.MouseFlight
             public float PitchRate = 40f, RollRate = 68f;
             /// <summary>Damping on the turning rate. The fly-by-wire already holds the rate it is asked for, so little is needed.</summary>
             public float Damping = 0.25f;
+            /// <summary>Most (deg/s) a held pitch key turns the nose in forward flight.</summary>
+            public float FastPitchRate = float.MaxValue;
         }
 
         private static readonly Dictionary<Aircraft, Rotorcraft> cache = new Dictionary<Aircraft, Rotorcraft>();
@@ -49,15 +51,28 @@ namespace NOWT.MouseFlight
             if (cache.Count > 64) cache.Clear();
             IWingAngleGauge tilt = TiltWing(ac);
             var helo = ac.GetControlsFilter() as HeloControlsFilter;
-            if (helo != null || tilt != null)
+            bool ownPhysics = Helicopters.HasOwnPhysics(ac);
+            if (helo != null || tilt != null || ownPhysics)
             {
                 r = new Rotorcraft { Tilt = tilt };
-                if (helo != null) ReadRates(helo, r);
+                if (ownPhysics)
+                {
+                    DirectRotor(r);
+                    r.FastPitchRate = 40f; // the Ka-50's two rotors can strike each other in a hard push and pull
+                }
+                else if (helo != null) ReadRates(helo, r);
                 Plugin.Log.LogInfo($"Easy helicopter keys: {ac.definition?.name} ({(tilt != null ? "tiltrotor" : "helicopter")}), " +
                                    $"full stick {r.PitchRate:0} deg/s pitch, {r.RollRate:0} deg/s roll.");
             }
             cache[ac] = r;
             return r;
+        }
+
+        /// <summary>No fly-by-wire, the stick tips the rotor directly: about the gains mouse aim flies helicopters with.</summary>
+        private static void DirectRotor(Rotorcraft r)
+        {
+            r.PitchRate = r.RollRate = 80f;
+            r.Damping = 1.5f;
         }
 
         private static void ReadRates(HeloControlsFilter helo, Rotorcraft r)
@@ -67,9 +82,7 @@ namespace NOWT.MouseFlight
                 object fbw = AccessTools.Field(typeof(HeloControlsFilter), "heloFlyByWire").GetValue(helo);
                 if (!(bool)AccessTools.Field(fbw.GetType(), "Enabled").GetValue(fbw))
                 {
-                    // The stick tips the rotor directly: about the gains mouse aim flies helicopters with.
-                    r.PitchRate = r.RollRate = 80f;
-                    r.Damping = 1.5f;
+                    DirectRotor(r);
                     return;
                 }
                 var max = (Vector3)AccessTools.Field(fbw.GetType(), "maxAngularVel").GetValue(fbw);
@@ -135,7 +148,7 @@ namespace NOWT.MouseFlight
             }
 
             float response = cfg.HeliKeysResponse.Value;
-            float noseRate = HeliKeysMath.PitchRate(noseKey, nose, noseRest, cruise, cfg.HeliKeysPitch.Value, cfg.HeliKeysPitchFast.Value, response, craft.PitchRate);
+            float noseRate = HeliKeysMath.PitchRate(noseKey, nose, noseRest, cruise, cfg.HeliKeysPitch.Value, cfg.HeliKeysPitchFast.Value, response, Mathf.Min(craft.PitchRate, craft.FastPitchRate));
             float bankRate = HeliKeysMath.RollRate(rollKey, bank, bankRest, cruise, cfg.HeliKeysBank.Value, cfg.HeliKeysBankFast.Value, response);
             pitch = Mathf.Lerp(pitch, -HeliKeysMath.Stick(noseRate, -w.x, craft.PitchRate, craft.Damping), weight);
             roll = Mathf.Lerp(roll, HeliKeysMath.Stick(bankRate, -w.z, craft.RollRate, craft.Damping), weight);

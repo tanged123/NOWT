@@ -224,7 +224,7 @@ namespace NOWT.MouseFlight
                 Aircraft ac = pilot.aircraft;
                 bool onGround = ac.radarAlt < ac.definition.spawnOffset.y + 0.5f || FlightController.WeightOnWheels(ac);
                 HeliKeys.Apply(ac, onGround, ref inputs.pitch, ref inputs.roll);
-                KeyStall.Apply(ac, !onGround && !(ac.GetControlsFilter() is HeloControlsFilter) && !ac.IsAutoHoverEnabled(), ref inputs.pitch);
+                KeyStall.Apply(ac, !onGround && !Helicopters.Is(ac) && !ac.IsAutoHoverEnabled(), ref inputs.pitch);
                 return;
             }
             FlightController.Apply(pilot.aircraft, inputs);
