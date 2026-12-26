@@ -24,6 +24,8 @@ namespace NOWT.Tests
         [InlineData("", "Devotion Class Light Carrier", "CV", "CARRIERS", "Carrier")]
         [InlineData("Airborne carrier", "P-1112 Aigaion", "CV", "AIRBORNE CARRIERS", "Airborne carrier")]
         [InlineData("", "Cursor Class LFD", "LFD", "LANDING AND SUPPLY", "Landing craft")]
+        [InlineData("Submarine", "PROJECT 955 / BOREI", null, "SUBMARINES", "Submarine")]
+        [InlineData("Patrol boat", "Sub chaser", "PB", "PATROL BOATS", "Patrol boat")]
         [InlineData("", "Something new", null, "LANDING AND SUPPLY", "Ship")]
         public void Ships(string guide, string name, string type, string heading, string label)
         {
@@ -39,6 +41,13 @@ namespace NOWT.Tests
         [InlineData("RDR", false, "RADAR")]
         public void Buildings(string type, bool armed, string heading) =>
             Assert.Equal(heading, UnitGroups.Buildings[UnitGroups.Building(type, armed).group].heading);
+
+        [Theory]
+        [InlineData("PROJECT 955 / BOREI   /   16 VLS  •  8 tubes.   G surface/dive   Q / E depth   A / D steer.", "A submarine with 16 missile silos and 8 torpedo tubes.")]
+        [InlineData("PROJECT 09852 / BELGOROD   /   0 VLS  •  6 tubes.   G surface/dive", "A submarine with 6 torpedo tubes.")]
+        [InlineData("Something else.", "Something else.")]
+        [InlineData(null, "")]
+        public void BoatDescription_LeavesTheKeysOut(string text, string expected) => Assert.Equal(expected, UnitGroups.BoatDescription(text));
 
         [Fact]
         public void Missiles_GoByWhatTheyAreFor()

@@ -197,6 +197,7 @@ other way round.
 Vehicles, ships, buildings and missiles are listed in groups (tanks, air defence, destroyers, bombs and so on), sorted by
 name or price. The search also finds a type, a mod or an author. Beside the unit are its figures and its weapons with
 their reach and targets, and with Modpack Balance 1.15 or later its mod and what a launcher needs next to it.
+The Submarine Pack's boats, which the game takes for aircraft, are listed with the ships and shown on the water.
 
 ## Kill feed
 
