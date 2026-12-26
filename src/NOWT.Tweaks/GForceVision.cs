@@ -12,7 +12,7 @@ namespace NOWT.Tweaks
     /// and then the screen cuts straight to black. This postfix on the game's GLOC.SimulateGLOC draws the
     /// effects from the same blood pressure in every view ("G Effects In Every View"). With "Gradual G Effects" it
     /// uses <see cref="GForceVisionMath"/>'s curve, which starts earlier and eases in, in the cockpit too.
-    /// The game's G model (when you black out, how long, recovery) is unchanged.
+    /// This only draws: how much G the pilot takes is <see cref="PilotSkillGloc"/>'s.
     ///
     /// The post-process settings are URP types NOWT doesn't reference, so they are reached by reflection: the
     /// GLOC's colorAdjustments.saturation and vignette.intensity, each a VolumeParameter with a value property.

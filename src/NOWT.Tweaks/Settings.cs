@@ -15,6 +15,7 @@ namespace NOWT.Tweaks
         public ConfigEntry<float> HoldToUnlockTime, DoubleTapTime;
         public ConfigEntry<bool> DoubleTapLock;
         public ConfigEntry<bool> GEffectsInEveryView, GradualGEffects;
+        public ConfigEntry<PilotSkill> PilotSkill;
         public ConfigEntry<bool> CockpitInertia, InertiaWithTrackIR, ChaseInertia;
         public ConfigEntry<float> CockpitRollLag, CockpitPitchLag, CockpitYawLag, CockpitLagTime, CockpitMaxLagAngle;
         public ConfigEntry<float> ChaseRollSway, ChaseMaxSwayAngle, ChaseDriftPerG, ChaseMaxDrift, ChaseInertiaTime;
@@ -64,7 +65,11 @@ namespace NOWT.Tweaks
                 "The game shows them only in the cockpit, so outside it a blackout comes as a sudden cut to black.");
             GradualGEffects = cfg.Bind(p, "Gradual G Effects", true,
                 "The G effects start earlier and build up smoothly: first the edges close in, then the colour drains, then the picture dims. " +
-                "Off: the game's own curve in the cockpit. The game's G model (when you black out and for how long) is not changed.");
+                "Off: the game's own curve in the cockpit. When you black out is Pilot Skill's business, not this setting's.");
+
+            PilotSkill = cfg.Bind(p, "Pilot Skill", PilotSkills.Default,
+                "How much G your pilot takes before blacking out. Experienced is the game's own pilot, who holds 7 G for ever; Rookie holds 5.6, Veteran 8.4, Ace 9.8. " +
+                "ByRank: starts at Rookie and grows to Ace as you rank up in a mission. Also on the Customize Mission page. In a multiplayer game someone else hosts, the game's own pilot flies.");
 
             const string i = "4. Camera Inertia";
             CockpitInertia = cfg.Bind(i, "Cockpit Inertia", true,

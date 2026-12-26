@@ -111,7 +111,7 @@ namespace NOWT.UI
             DrawWeight(selected);
             Ui.SetText(valueVal, Txt(menu, "loadoutValue"));
 
-            DrawCheckList(loadout);
+            DrawCheckList(loadout, player);
             DrawSaveBox(selected);
             Ui.SetText(factionName, Txt(menu, "factionName").ToUpperInvariant());
             Ui.SetText(factionVals[0], Txt(menu, "factionFunds"));
@@ -162,8 +162,8 @@ namespace NOWT.UI
                 + (over ? "<color=#E06A3A>Over " + UnitConverter.WeightReading(-spare) + "</color>" : "Spare " + UnitConverter.WeightReading(spare)));
         }
 
-        /// <summary>Every hardpoint, the countermeasures (CNO-EVIL) and the livery, two to a row.</summary>
-        private static void DrawCheckList(LoadoutSelector loadout)
+        /// <summary>Every hardpoint, the countermeasures (CNO-EVIL), the livery and the pilot's skill, two to a row.</summary>
+        private static void DrawCheckList(LoadoutSelector loadout, Player player)
         {
             var items = new List<(string label, string value)>();
             foreach (WeaponSelector s in ActiveSelectors(loadout))
@@ -179,6 +179,7 @@ namespace NOWT.UI
             if (cm != null) items.Add(("Countermeasures", cm));
             var lv = F<TMP_Dropdown>(loadout, "liveryDropdown");
             if (lv != null && lv.options.Count > 0) items.Add(("Livery", lv.options[Mathf.Clamp(lv.value, 0, lv.options.Count - 1)].text));
+            if (Bridge.PilotLevel != null && HasLivingPilot()) items.Add(("Pilot", PilotSkills.Text(Bridge.PilotLevel(player))));
 
             const float colGap = 48f, rowH = 56f;
             float colW = (S3RightW - 2 * CheckPad - colGap) / 2f;
@@ -213,6 +214,13 @@ namespace NOWT.UI
                 var (label, value, line) = checkRows[i];
                 if (label.gameObject.activeSelf) { label.gameObject.SetActive(false); value.gameObject.SetActive(false); line.gameObject.SetActive(false); }
             }
+        }
+
+        /// <summary>Not a drone: those have no pilot who could black out.</summary>
+        private static bool HasLivingPilot()
+        {
+            Aircraft live = F<Aircraft>(menu, "previewAircraft");
+            return live != null && live.pilots != null && live.pilots.Length > 0 && live.pilots[0] != null && live.pilots[0].category == Pilot.Category.Living;
         }
 
         private static void DrawFly(Player player, AircraftDefinition selected)
