@@ -103,7 +103,7 @@ namespace NOWT.Tweaks
                 new ConfigDescription("Bigger air battles: each side may have this many times the AI aircraft the mission allows in the air (Escalation allows 4 a side). " +
                     "1 = the mission's own number. More aircraft cost frame rate. In multiplayer only the host's setting counts.", new AcceptableValueRange<float>(1f, 10f)));
             BattleMostPerSide = cfg.Bind(b, "Most AI Aircraft Per Side", 16,
-                new ConfigDescription("The multiplier never goes past this many AI aircraft a side. A mission that allows more by itself keeps its own number.", new AcceptableValueRange<int>(1, 64)));
+                new ConfigDescription("The multiplier never goes past this many AI aircraft a side. A mission that allows more by itself keeps its own number, and so does a number you pick in Customize Mission.", new AcceptableValueRange<int>(1, 64)));
             BattleMinFps = cfg.Bind(b, "Minimum Frame Rate", 50,
                 new ConfigDescription("While the game runs slower than this many frames per second (frame generation not counted), no extra aircraft launch until it recovers. Those already flying stay. 0 = launch them anyway.",
                     new AcceptableValueRange<int>(0, 144)));

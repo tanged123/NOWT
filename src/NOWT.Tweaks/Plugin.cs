@@ -33,6 +33,7 @@ namespace NOWT.Tweaks
 
             BindFixer.Register(Name, Config, Keys, null, Cfg.LockRules, Cfg.OneLock, Cfg.MultiLockKey, Cfg.DefensiveTargetKey);
             Hooks.OnUpdate("Defensive target", 0, DefensiveTarget.Tick);
+            BattleSize.Init();
             Hooks.OnUpdate("Battle size", 0, BattleSize.Tick);
             Hooks.OnLateUpdate("Esc closes menus", 200, EscBack.LateUpdate); // after the game's own Update-time Esc handlers
 

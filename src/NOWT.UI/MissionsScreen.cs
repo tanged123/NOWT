@@ -24,9 +24,10 @@ namespace NOWT.UI
     /// built-in, the user folder, subscribed Workshop missions, Recent), with the game's quick load and auto tags,
     /// and keeps the single-player rule (Single Player tag required).
     ///
-    /// Start and Customize hand over to the game: the world is left, the game's Missions scene is opened behind
-    /// the loading curtain, the mission is selected in the game's own MissionPicker and its Start (or Customize)
-    /// button is pressed, so Recent, the temp copy from Customize and anything hooking the picker behave as in the game.
+    /// Customize opens NOWT's page (CustomizeScreen) over this one; its changes stay with that mission until another is
+    /// customized. Start hands over to the game: the world is left, the game's Missions scene is opened behind the
+    /// loading curtain, the mission is selected in the game's own MissionPicker (a customized one is swapped in as the
+    /// game's temp copy) and its Start button is pressed, so Recent and anything hooking the picker behave as in the game.
     /// </summary>
     internal static class MissionsScreen
     {
@@ -69,7 +70,7 @@ namespace NOWT.UI
 
         private static void Tick()
         {
-            bool show = open && MainMenuWorld.WorldShown;
+            bool show = open && MainMenuWorld.WorldShown && !CustomizeScreen.IsOpen;
             if (!show)
             {
                 if (root != null && root.activeSelf) root.SetActive(false);
@@ -258,7 +259,7 @@ namespace NOWT.UI
             startB = HangarScreen.MakeBtn(t, "Start", 0, 980, 56, "START MISSION ›", true, () => HandOver(true), size: 15f, shape: HangarScreen.Shape.Next);
             float sw = startB.rt.sizeDelta.x;
             MenuKit.Move(startB.rt, MenuKit.Right - sw, 980, sw, 56);
-            custB = HangarScreen.MakeBtn(t, "Customize", 0, 980, 56, "CUSTOMIZE", false, () => HandOver(false), size: 15f);
+            custB = HangarScreen.MakeBtn(t, "Customize", 0, 980, 56, "CUSTOMIZE", false, Customize, size: 15f);
             float cw = custB.rt.sizeDelta.x;
             MenuKit.Move(custB.rt, MenuKit.Right - sw - 16 - cw, 980, cw, 56);
             RectTransform hints = MenuKit.TL(t, "Hints", 0, 980, 10, 56);
@@ -741,10 +742,33 @@ namespace NOWT.UI
 
         private static string TimeName(float t) => t < 5f ? "Night" : t < 8f ? "Dawn" : t < 16.5f ? "Day" : t < 18.5f ? "Dusk" : "Night";
 
+        // ---------- customize ----------
+
+        private static MissionOptions custom; // the mission customized last, kept while its changes are wanted
+        private static string customId;
+
+        private static bool SelectedIsCustom => custom != null && selectedId == customId && custom.Changed;
+
+        private static void Customize()
+        {
+            if (selected == null) return;
+            if (!loadChecked) CheckLoad();
+            if (!Startable) return;
+            if (CustomizeScreen.Failed) { HandOver(false); return; }
+            if (custom == null || customId != selectedId)
+            {
+                if (!selected.key.TryLoad(out Mission mission, out string error)) { Plugin.Log.LogWarning($"Missions: could not load {selected.key} to customize it: {error}"); return; }
+                custom = new MissionOptions(mission);
+                customId = selectedId;
+            }
+            CustomizeScreen.Open(custom, () => openedFrame = Time.frameCount, () => HandOver(true));
+        }
+
         // ---------- hand over to the game's Missions screen ----------
 
         private static MissionKey? handKey;
         private static bool handStart;
+        private static MissionOptions handCustom; // the changes to start the mission with
         private static float handSince, pickerSince = -1f, startedHostAt = -1f;
         private static int handStep;
 
@@ -760,11 +784,12 @@ namespace NOWT.UI
             if (!Startable) return;
             handKey = selected.key;
             handStart = start;
+            handCustom = start && SelectedIsCustom ? custom : null;
             handSince = Time.unscaledTime;
             pickerSince = -1f;
             startedHostAt = -1f;
             handStep = 0;
-            Plugin.Log.LogInfo($"Missions: {(start ? "starting" : "customizing")} {selected.key}");
+            Plugin.Log.LogInfo($"Missions: {(start ? "starting" : "customizing")} {selected.key}{(handCustom != null ? $", {handCustom.ChangedCount} settings changed" : "")}");
             Close();
             MainMenuWorld.Go(start ? MainMenuWorld.Dest.MissionStart : MainMenuWorld.Dest.MissionCustomize);
         }
@@ -805,6 +830,13 @@ namespace NOWT.UI
             {
                 Button confirm = Traverse.Create(picker).Field("confirmButton").GetValue<Button>();
                 if (confirm == null || !confirm.interactable) { Plugin.Log.LogWarning("Missions: the game's Start button is not available"); handKey = null; return; }
+                if (handCustom != null)
+                {
+                    Mission copy = CustomizeScreen.SaveCopy(handCustom);
+                    if (copy == null) { handKey = null; return; } // stays on the game's Missions screen
+                    picker.SetMissionWithoutNotify(copy);
+                    RecentGroup.AddRecent(key); // the game leaves the copy itself out of Recent
+                }
                 confirm.onClick.Invoke(); // RecentGroup.AddRecent, then SinglePlayerMenu starts it
                 handStep = 1;
                 startedHostAt = now;
@@ -841,7 +873,7 @@ namespace NOWT.UI
             }
             if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) { if (typing) EventSystem.current?.SetSelectedGameObject(null); HandOver(true); return; }
             if (typing) return;
-            if (Input.GetKeyDown(KeyCode.C)) HandOver(false);
+            if (Input.GetKeyDown(KeyCode.C)) Customize();
         }
 
         // ---------- paint (every frame) ----------
@@ -884,6 +916,7 @@ namespace NOWT.UI
             HangarScreen.Paint(rescanB, true);
             HangarScreen.Paint(backB, true);
             bool can = selected != null && (!loadChecked || Startable);
+            custB.gold = SelectedIsCustom; // gold: starts with the changes made there
             HangarScreen.Paint(custB, can);
             HangarScreen.Paint(startB, can);
         }

@@ -16,6 +16,16 @@ namespace NOWT.Tests
             Assert.Equal(expected, BattleSizeMath.Limit(mission, multiplier, most));
 
         [Theory]
+        [InlineData(12, 3f, 4)]   // Escalation as the page opens it: back to the mission's own 4
+        [InlineData(8, 1.5f, 5)]
+        [InlineData(64, 3f, 16)]  // never more than the game's own slider
+        [InlineData(40, 1f, 16)]
+        [InlineData(1, 3f, 1)]
+        [InlineData(0, 3f, 0)]
+        public void APickedNumberShrinksWhileSlow(int picked, float multiplier, int expected) =>
+            Assert.Equal(expected, BattleSizeMath.WhileSlow(picked, multiplier));
+
+        [Theory]
         [InlineData("Breakout, Carrier Duel", "carrier duel", true)]
         [InlineData("Breakout", "Breakout 2", false)]
         [InlineData("", "Breakout", false)]
