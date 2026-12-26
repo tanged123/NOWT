@@ -312,13 +312,10 @@ namespace NOWT.UI
             }
             if (next != null)
             {
-                if (!next.Assembled)
-                {
-                    if (now >= next.nextShip) { PlaceShip(next, now); next.nextShip = now + ShipEvery; }
-                }
-                else if (berths.Count == 0) CutToNext(now);
+                if (!next.Assembled && now >= next.nextShip) { PlaceShip(next, now); next.nextShip = now + ShipEvery; }
                 CheckBerths(now);
                 HoldFire(next);
+                if (next.Assembled && berths.Count == 0) CutToNext(now); // last: there is no next one after it
             }
 
             float toFight = current.shownAt + MenuBattlePlan.Calm - now;
@@ -713,7 +710,7 @@ namespace NOWT.UI
             Battle b = Has(current, ship) ? current : Has(next, ship) ? next : null;
             if (b == null) return 1f;
             if (damage > 0f) heat[u] = Heat(u) + damage;
-            return MenuBattlePlan.DamageShare(b.shownAt < 0f ? -1f : Time.timeSinceLevelLoad - b.shownAt - MenuBattlePlan.Calm, launching: ship == b.left.ships[0]);
+            return MenuBattlePlan.DamageShare(b.shownAt < 0f ? -1f : Time.timeSinceLevelLoad - b.shownAt - MenuBattlePlan.Calm, launching: ship == b.left.ships.FirstOrDefault());
         }
 
         private static bool Has(Battle b, Ship s) => b != null && (b.left.ships.Contains(s) || b.right.ships.Contains(s));
