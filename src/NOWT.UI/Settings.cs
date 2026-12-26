@@ -22,7 +22,7 @@ namespace NOWT.UI
         {
             const string m = "2. Main Menu";
             MainMenuWorld = cfg.Bind(m, "3D World Background", true,
-                "Experimental. The main menu runs a mission in the background (offline, nobody flies) and shows the menu over it, the camera circling a carrier. Off: the game's own main menu.");
+                "Experimental. The main menu runs a mission in the background (offline, nobody flies) and shows the menu over it: a sea battle with the installed ships and fighters, a new one each time. Off: the game's own main menu.");
             ControlsScreen = cfg.Bind(m, "Controls Screen", true,
                 "Style C Settings screen in place of the game's settings menu (main menu and pause menu): every tab, plus Key Bindings. It sets the game's own options and key bindings and NOWT's. Off: the game's settings menu.");
 

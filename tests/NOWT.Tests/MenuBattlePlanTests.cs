@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using NOWT;
+using Xunit;
+
+namespace NOWT.Tests
+{
+    public class MenuBattlePlanTests
+    {
+        private static readonly string[] GameShips = { "FleetCarrier1", "AssaultCarrier1", "Destroyer1", "Frigate1", "Corvette1" };
+
+        private static HashSet<string> Everything()
+        {
+            var all = new HashSet<string>(GameShips);
+            foreach (MenuBattleKind k in MenuBattlePlan.Kinds)
+                foreach (MenuFleet f in new[] { k.left, k.right }) { all.UnionWith(f.flagships); all.UnionWith(f.escorts); }
+            return all;
+        }
+
+        private static RangePicker Picker(int seed = 1) => new RangePicker(new Random(seed));
+
+        [Fact]
+        public void Next_WithoutMods_IsTheGamesShips()
+        {
+            MenuCast c = MenuBattlePlan.Next(new HashSet<string>(GameShips), Picker());
+            Assert.Equal(MenuBattlePlan.Vanilla.name, c.name);
+            Assert.All(c.left.Concat(c.right), k => Assert.Contains(k, GameShips));
+        }
+
+        [Fact]
+        public void Next_NothingInstalled_IsNull() => Assert.Null(MenuBattlePlan.Next(new HashSet<string>(), Picker()));
+
+        [Fact]
+        public void Next_FullSides_FlagshipFirst_NoRepeatBackToBack()
+        {
+            HashSet<string> all = Everything();
+            RangePicker p = Picker();
+            string last = null;
+            var seen = new HashSet<string>();
+            for (int i = 0; i < 100; i++)
+            {
+                MenuCast c = MenuBattlePlan.Next(all, p);
+                MenuBattleKind k = MenuBattlePlan.Kinds.Single(x => x.name == c.name);
+                Assert.NotEqual(last, c.name);
+                Assert.Equal(1 + MenuBattlePlan.Escorts, c.left.Count);
+                Assert.Equal(1 + MenuBattlePlan.Escorts, c.right.Count);
+                Assert.Contains(c.left[0], k.left.flagships);
+                Assert.Contains(c.right[0], k.right.flagships);
+                seen.Add(last = c.name);
+            }
+            Assert.Equal(MenuBattlePlan.Kinds.Length, seen.Count);
+        }
+
+        [Fact]
+        public void Next_OnlyPicksInstalledShips()
+        {
+            HashSet<string> some = Everything();
+            some.RemoveWhere(k => k.EndsWith("_CG") || k == "Missouri_BB");
+            RangePicker p = Picker();
+            for (int i = 0; i < 100; i++)
+            {
+                MenuCast c = MenuBattlePlan.Next(some, p);
+                Assert.All(c.left.Concat(c.right), k => Assert.Contains(k, some));
+            }
+        }
+
+        [Fact]
+        public void Kinds_HaveNothingNuclear() => Assert.DoesNotContain("1509_Battleship1_N", Everything());
+
+        [Fact]
+        public void Place_KeepsShipsApart()
+        {
+            var at = Enumerable.Range(0, 1 + MenuBattlePlan.Escorts).Select(i =>
+            {
+                MenuBattlePlan.Place(i, out float a, out float o);
+                Assert.True(o >= 0f); // never towards the enemy
+                return (a, o);
+            }).ToList();
+            Assert.Equal((0f, 0f), at[0]);
+            for (int i = 0; i < at.Count; i++)
+                for (int k = 0; k < i; k++)
+                    Assert.True(Math.Abs(at[i].a - at[k].a) >= MenuBattlePlan.Spacing);
+        }
+
+        [Fact]
+        public void DamageShare_GrowsToFull()
+        {
+            float last = MenuBattlePlan.DamageShare(0f);
+            Assert.InRange(last, 0.1f, 0.3f);
+            for (float t = 10f; t <= MenuBattlePlan.LongestBattle; t += 10f)
+            {
+                float s = MenuBattlePlan.DamageShare(t);
+                Assert.True(s >= last);
+                last = s;
+            }
+            Assert.Equal(1f, last);
+        }
+
+        [Theory]
+        [InlineData(10f, 1, 4, false)] // still assembling
+        [InlineData(60f, 2, 4, false)]
+        [InlineData(60f, 1, 4, true)]
+        [InlineData(60f, 4, 0, true)]
+        [InlineData(480f, 4, 4, true)]
+        public void Over(float age, int left, int right, bool over) => Assert.Equal(over, MenuBattlePlan.Over(age, left, right));
+
+        [Fact]
+        public void TiltDown_LiftsTheSubjectIntoTheFreeBand()
+        {
+            Assert.Equal(0f, MenuBattlePlan.TiltDown(40f, 100f, 100f), 3);
+            // bars of 104 and 288: the free band's middle is 92 units above the screen's, of 540
+            double tilt = MenuBattlePlan.TiltDown(40f, 104f, 288f) * Math.PI / 180.0;
+            Assert.Equal(92.0, Math.Tan(tilt) / Math.Tan(20.0 * Math.PI / 180.0) * 540.0, 1);
+        }
+
+        [Fact]
+        public void Shots_NeverRepeat_AndOnlyShowWhatIsThere()
+        {
+            var p = new MenuShotPicker(new Random(3));
+            MenuShot last = p.Opening();
+            Assert.Equal(MenuShot.Orbit, last);
+            var seen = new HashSet<MenuShot>();
+            for (int i = 0; i < 300; i++)
+            {
+                bool planes = i % 3 != 0, missiles = i % 2 == 0;
+                MenuShot s = p.Next(planes, missiles);
+                Assert.NotEqual(last, s);
+                if (s == MenuShot.Chase || s == MenuShot.Buzz) Assert.True(planes);
+                if (s == MenuShot.Missile) Assert.True(missiles);
+                Assert.True(p.Length(s) > 5f);
+                seen.Add(last = s);
+            }
+            Assert.Equal(6, seen.Count);
+        }
+    }
+}

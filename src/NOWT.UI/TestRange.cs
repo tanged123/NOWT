@@ -173,7 +173,7 @@ namespace NOWT.UI
             NetworkSceneSingleton<Spawner>.i.SpawnSavedUnit(u);
         }
 
-        private static void Remove(Unit u)
+        internal static void Remove(Unit u)
         {
             if (u == null) return;
             u.DisableUnit();
@@ -257,20 +257,21 @@ namespace NOWT.UI
         /// <summary>
         /// What it carries into a fight: its standard loadout that is best against aircraft, else air-to-air weapons
         /// picked from its own lists (several mods have no standard loadouts), else any standard loadout with weapons,
-        /// else nothing. Never nuclear.
+        /// else nothing. Never nuclear, and with <paramref name="noBigBursts"/> none of the superplanes' burst missiles
+        /// either, which fill the sky with light.
         /// </summary>
-        private static Loadout LoadoutFor(AircraftDefinition d, FactionHQ hq, out float fuel, out bool airToAir)
+        internal static Loadout LoadoutFor(AircraftDefinition d, FactionHQ hq, out float fuel, out bool airToAir, bool noBigBursts = false)
         {
             WeaponManager wm = d.unitPrefab.GetComponent<Aircraft>().weaponManager;
             List<StandardLoadout> standard = (d.aircraftParameters.StandardLoadouts ?? new StandardLoadout[0])
-                .Where(l => l != null && !l.disabled && l.loadout != null && Weapons(l.loadout).Any() && !Weapons(l.loadout).Any(w => w.info.nuclear)
+                .Where(l => l != null && !l.disabled && l.loadout != null && Weapons(l.loadout).Any() && !Weapons(l.loadout).Any(w => TooBig(w, noBigBursts))
                     && l.loadout.mounts.All(m => m.MountType != MountType.Cargo) && (hq == null || l.AllowedByHQ(wm, hq)))
                 .OrderByDescending(l => AntiAir(l.loadout)).ToList();
             fuel = 0.7f;
             airToAir = true;
             StandardLoadout best = standard.FirstOrDefault();
             if (best != null && AntiAir(best.loadout) >= GoodAntiAir) { fuel = Mathf.Max(best.FuelRatio, 0.5f); return best.loadout; }
-            Loadout own = AirToAirFrom(wm, hq);
+            Loadout own = AirToAirFrom(wm, hq, noBigBursts);
             if (Weapons(own).Any()) return own;
             airToAir = false;
             if (best == null) return own; // empty pylons
@@ -278,8 +279,12 @@ namespace NOWT.UI
             return best.loadout;
         }
 
+        /// <summary>Nuclear or, if asked, a burst missile: the pack's MPBM, whose yield is in kilotons.</summary>
+        private static bool TooBig(WeaponMount w, bool noBigBursts) =>
+            w.info.nuclear || noBigBursts && (w.name.Contains("MPBM") || (w.info.weaponName ?? "").Contains("kt)"));
+
         /// <summary>On each pylon the weapon it may carry that is best against aircraft, if any is good.</summary>
-        private static Loadout AirToAirFrom(WeaponManager wm, FactionHQ hq)
+        private static Loadout AirToAirFrom(WeaponManager wm, FactionHQ hq, bool noBigBursts)
         {
             HardpointSet[] sets = wm.hardpointSets;
             var load = new Loadout(Enumerable.Repeat(Loadout.Mount.Empty, sets.Length).ToList());
@@ -291,7 +296,7 @@ namespace NOWT.UI
                 for (int k = 0; k < i; k++) blocksOther |= load.mounts[k].MountType != MountType.Empty && sets[k].precludingHardpointSets.Contains((byte)i);
                 if (blocksOther) continue;
                 WeaponMount best = set.weaponOptions
-                    .Where(w => w != null && w.info != null && !w.Cargo && w.IsAllowed(false) && !w.info.nuclear && (w.info.missile || w.info.gun)
+                    .Where(w => w != null && w.info != null && !w.Cargo && w.IsAllowed(false) && !TooBig(w, noBigBursts) && (w.info.missile || w.info.gun)
                         && w.info.effectiveness.antiAir >= GoodAntiAir && (hq == null || !hq.restrictedWeapons.Contains(w.name)))
                     .OrderByDescending(w => w.info.effectiveness.antiAir * (w.info.missile ? Mathf.Clamp(w.ammo, 1, 6) : 1)).FirstOrDefault();
                 if (best != null) load.mounts[i] = new Loadout.Mount(best);
@@ -363,7 +368,7 @@ namespace NOWT.UI
         }
 
         /// <summary>The land's height there (m above the sea), 0 over water.</summary>
-        private static float GroundAt(GlobalPosition p)
+        internal static float GroundAt(GlobalPosition p)
         {
             Vector3 at = p.ToLocalPosition();
             return Physics.Linecast(at + Vector3.up * 8000f, at, out RaycastHit hit, PhysicsLayers.StaticsMask) ? hit.point.y - Datum.LocalSeaY : 0f;
