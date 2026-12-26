@@ -16,6 +16,16 @@ namespace NOWT.Tests
         public void AreaOf_ReadsTheNamePart(string name, string area) => Assert.Equal(area, RangePlan.AreaOf(name));
 
         [Fact]
+        public void Area_ThatStartsEmptyFillsWhenYouComeNear()
+        {
+            var a = new RangeArea(cleared: true);
+            Assert.Equal(RangeArea.Change.None, a.Step(25000f, 10f));
+            Assert.True(a.Cleared);
+            Assert.Equal(RangeArea.Change.Return, a.Step(17000f, 20f));
+            Assert.False(a.Cleared);
+        }
+
+        [Fact]
         public void SideOffset_SpreadsOpponentsAboutTheLine()
         {
             Assert.Equal(0f, RangePlan.SideOffset(0, 1, 500f));

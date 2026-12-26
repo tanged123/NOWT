@@ -57,6 +57,9 @@ namespace NOWT
 
         private float farSince = -1f;
 
+        /// <param name="cleared">Nothing is there yet: the first time somebody comes near counts as a return.</param>
+        public RangeArea(bool cleared = false) => Cleared = cleared;
+
         public bool Cleared { get; private set; }
 
         /// <summary>What to do now. distance is yours to the area's middle (m), null while you aren't flying (nothing changes).</summary>
