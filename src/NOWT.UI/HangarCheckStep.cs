@@ -120,7 +120,7 @@ namespace NOWT.UI
             var contribute = F<Button>(menu, "contributeButton");
             Paint(donateBtn, contribute != null && contribute.interactable);
             Paint(toLoadoutBtn2, true);
-            DrawFly(player, selected);
+            DrawFly(flyBtn, flyReason, player, selected, "Buy or requisition this aircraft first (step 1)");
         }
 
         /// <summary>
@@ -223,7 +223,8 @@ namespace NOWT.UI
             return live != null && live.pilots != null && live.pilots.Length > 0 && live.pilots[0] != null && live.pilots[0].category == Pilot.Category.Living;
         }
 
-        private static void DrawFly(Player player, AircraftDefinition selected)
+        /// <summary>A Fly button and why it can't be pressed: steps 1 and 3 have one each.</summary>
+        private static void DrawFly(SBtn button, TextMeshProUGUI reasonText, Player player, AircraftDefinition selected, string notOwned)
         {
             var fly = F<Button>(menu, "flyButton");
             // The game only rechecks "can't afford this loadout" / "not enough warheads" when the aircraft or
@@ -236,16 +237,16 @@ namespace NOWT.UI
                 catch (Exception e) { Plugin.Log.LogWarning($"Hangar: rechecking Fly: {e.InnerException?.Message ?? e.Message}"); nextFlyCheck = float.MaxValue; }
             }
             bool canFly = fly != null && fly.interactable;
-            Paint(flyBtn, canFly);
+            Paint(button, canFly);
             string reason = "";
             if (!canFly)
             {
-                if (selected != null && !player.OwnsAirframe(selected, includeReserved: true)) reason = "Buy or requisition this aircraft first (step 1)";
+                if (selected != null && !player.OwnsAirframe(selected, includeReserved: true)) reason = notOwned;
                 else if (On(menu, "loadoutUnaffordable")) reason = "You can't afford this loadout";
                 else if (On(menu, "insufficientWarheads")) reason = "Not enough warheads at this base";
             }
             if (reason.Length == 0 && On(menu, "overWeight")) reason = "Over max takeoff weight";
-            Ui.SetText(flyReason, reason);
+            Ui.SetText(reasonText, reason);
         }
 
         private static void SetFuel(float t)

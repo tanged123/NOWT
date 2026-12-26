@@ -909,6 +909,31 @@ namespace NOWT
             public static UnitFacts UnitFactsOf(string unitKey) => UnitFacts.ReadUnit(unitGuide.Of(unitKey));
             /// <summary>The same for a weapon, by the name the game shows.</summary>
             public static UnitFacts WeaponFactsOf(string weaponName) => UnitFacts.ReadWeapon(weaponGuide.Of(weaponName));
+
+            private static bool lookedForLoadouts;
+            private static Func<AircraftDefinition, StandardLoadout[]> loadoutsOf;
+
+            /// <summary>
+            /// The ready-made loadouts Modpack Balance (1.31.0 or later) picked for this aircraft, named by their job, the
+            /// aircraft's strength first. Empty without it, or for an aircraft it has none for.
+            /// </summary>
+            public static StandardLoadout[] ReadyLoadoutsOf(AircraftDefinition def)
+            {
+                if (!lookedForLoadouts)
+                {
+                    lookedForLoadouts = true;
+                    if (plugin.Installed) loadoutsOf = Ask<Func<AircraftDefinition, StandardLoadout[]>>("ModpackBalance.ReadyLoadouts", "For");
+                    if (loadoutsOf == null) NowtCore.Log.LogInfo("No Modpack Balance 1.31.0 or later: the hangar lists only the loadouts that come with each aircraft.");
+                }
+                if (loadoutsOf == null || def == null) return Array.Empty<StandardLoadout>();
+                try { return loadoutsOf(def) ?? Array.Empty<StandardLoadout>(); }
+                catch (Exception e)
+                {
+                    loadoutsOf = null;
+                    NowtCore.Log.LogWarning($"Modpack Balance's ready-made loadouts are off for this session: {e.Message}");
+                    return Array.Empty<StandardLoadout>();
+                }
+            }
         }
 
         // =====================================================================================================

@@ -240,6 +240,11 @@ later, by nation. In `nowt.ui.cfg`:
 | Aircraft Groups | Moves aircraft to another role, for the filters here and the groups in the encyclopedia: `KR-44 = Attack`. |
 | Aircraft Families | Adds a relative with another designation, or gives one a tile of its own: `Su-35 = Su-33, F-16XL = none`. |
 
+Under the list are your saved loadouts and ready-made ones, named by their job (*Air to air*, *Strike*, *Anti-ship* and so
+on). With Modpack Balance 1.31 or later every armed aircraft has some and comes loaded for what it does best, until you
+change its weapons yourself. **FLY NOW** beside **NEXT** takes off with what hangs on the aircraft, without the other two
+steps.
+
 A variant that the FS-20 Vortex or KR-67 Ifrit mod's settings switch off isn't listed.
 
 ## Cargo (hangar)
