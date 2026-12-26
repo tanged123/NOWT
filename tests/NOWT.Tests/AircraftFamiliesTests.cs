@@ -1,0 +1,66 @@
+using System.Collections.Generic;
+using NOWT;
+using Xunit;
+
+namespace NOWT.Tests
+{
+    public class AircraftFamiliesTests
+    {
+        [Theory]
+        [InlineData("F-16M", "F-16M King Viper", "F-16")]
+        [InlineData("F-16XL", "F-16XL Strike Viper", "F-16")]
+        [InlineData("F-15EX", "F-15EX/MTD", "F-15")]
+        [InlineData("F-15C", "F-15C Eagle", "F-15")]
+        [InlineData("KR-67-X2", "KR-67-X2 Ifrit", "KR-67")]
+        [InlineData("KRB-67B", "KRB-67B Ifrit", "KR-67")]
+        [InlineData("E/F-20G", "E/F-20G", "FS-20")]
+        [InlineData("FQ-20A", "FQ-20A", "FS-20")]
+        [InlineData("KC-75T", "KC-75T Mercator", "C-75")]
+        [InlineData("BG-280", "BG-280 Bastion", "JFD-28")]
+        [InlineData("T/A-30", "T/A-30 Compass", "T/A-30")]
+        [InlineData("YAL1", "YAL-1 Airborne Laser", "YAL-1")]
+        [InlineData("", "Alkyon AB-4", "AB-4")]
+        [InlineData("RAFALE", "Dassault Rafale M", null)]
+        [InlineData("???", "???", null)]
+        [InlineData(null, null, null)]
+        public void Family_GoesByDesignation(string code, string name, string expected) => Assert.Equal(expected, AircraftFamilies.Of(code, name));
+
+        [Fact]
+        public void DifferentAircraft_StayApart()
+        {
+            // the same number with other letters, or the same letters with a longer number
+            Assert.NotEqual(AircraftFamilies.Of("FS-3", null), AircraftFamilies.Of("FS-30", null));
+            Assert.NotEqual(AircraftFamilies.Of("AH-16N", null), AircraftFamilies.Of("F-16M", null));
+            Assert.NotEqual(AircraftFamilies.Of("ADF-01", null), AircraftFamilies.Of("ADA-01B", null));
+        }
+
+        [Fact]
+        public void OwnList_WinsOverTheRest()
+        {
+            var bad = new List<string>();
+            var own = AircraftFamilies.Parse("Su-35 = Su-33M; F-16XL = None, KC-75 = KRB-67, F-99, F-22 = Raptor", bad);
+            Assert.Equal(new[] { "F-99", "F-22 = Raptor" }, bad);
+            Assert.Equal("SU-33", AircraftFamilies.Of("Su-35S", "Su-35S Flanker-E", own));
+            Assert.Equal(AircraftFamilies.Of("Su-33M", null), AircraftFamilies.Of("Su-35S", null, own));
+            Assert.Null(AircraftFamilies.Of("F-16XL", null, own));
+            Assert.Equal("F-16", AircraftFamilies.Of("F-16M", null, own));
+            Assert.Equal("KR-67", AircraftFamilies.Of("KC-75", null, own));
+        }
+
+        [Fact]
+        public void Lead_IsTheNamesake_ElseTheFirst()
+        {
+            Assert.Equal(1, AircraftFamilies.Lead("FS-20", new[] { "FS-20A", "FS-20", "FS-20E" }));
+            Assert.Equal(0, AircraftFamilies.Lead("F-16", new[] { "F-16M", "F-16XL" }));
+        }
+
+        [Theory]
+        [InlineData("KR-67U", "KR-67U Ifrit", "Unmanned")]
+        [InlineData("F-16XL", "F-16XL Strike Viper", "Strike Viper")]
+        [InlineData("C-75", "C-75 Mercator", "Mercator")]
+        [InlineData("E9", "E-9 Blackout", "E-9 Blackout")]
+        [InlineData("OHIO", "OHIO", "")]
+        [InlineData(null, null, "")]
+        public void Note_SaysWhatSetsAVariantApart(string code, string name, string expected) => Assert.Equal(expected, AircraftFamilies.Note(code, name));
+    }
+}

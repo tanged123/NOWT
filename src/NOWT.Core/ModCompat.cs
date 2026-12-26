@@ -7,6 +7,7 @@ using BepInEx;
 using BepInEx.Bootstrap;
 using BepInEx.Configuration;
 using HarmonyLib;
+using NuclearOption.Networking;
 using UnityEngine;
 
 namespace NOWT
@@ -826,6 +827,95 @@ namespace NOWT
                 "its sight also shows in the chase view with the 3D HUD.");
 
             public static bool Installed => plugin.Installed;
+        }
+
+        // =====================================================================================================
+
+        /// <summary>
+        /// Modpack Balance (the modpack's own balance plugin) knows each aircraft's tier and home nation. The hangar shows
+        /// them on the tiles and filters by them, so they are kept in one place. Asked by reflection:
+        /// ModpackBalance.HangarInfo.Of(aircraft key) gives { tier, tier label, home nation }, or null for an aircraft it
+        /// doesn't know. Without it (or before its 1.9.0) the hangar has no tags and no such filters.
+        /// </summary>
+        internal static class ModpackBalance
+        {
+            public const string Guid = "tanged123.modpackbalance";
+
+            private static readonly Plugin plugin = new Plugin(Guid, "Modpack Balance", "ModpackBalance", "Modpack Balance", () =>
+                "the hangar shows its tiers and nations.");
+
+            private static bool looked;
+            private static Func<string, string[]> infoOf;
+
+            public static bool HasTags
+            {
+                get
+                {
+                    if (looked) return infoOf != null;
+                    looked = true;
+                    if (!plugin.Installed) return false;
+                    infoOf = Ask<Func<string, string[]>>("ModpackBalance.HangarInfo", "Of");
+                    if (infoOf == null) NowtCore.Log.LogInfo("Modpack Balance has no HangarInfo.Of (added in 1.9.0): the hangar shows no tiers or nations.");
+                    return infoOf != null;
+                }
+            }
+
+            public static AircraftTags TagsOf(string aircraftKey)
+            {
+                if (!HasTags || string.IsNullOrEmpty(aircraftKey)) return default;
+                try { return AircraftTags.Read(infoOf(aircraftKey)); }
+                catch (Exception e)
+                {
+                    infoOf = null;
+                    NowtCore.Log.LogWarning($"Modpack Balance's tiers are off for this session: {e.Message}");
+                    return default;
+                }
+            }
+        }
+
+        // =====================================================================================================
+
+        /// <summary>
+        /// The FS-20 Vortex and KR-67 Ifrit families add up to ten variants each, with a switch for every one in their
+        /// settings. A variant that is switched off stays in the game's list, because the mods hide it only in their own
+        /// pop-ups. The hangar's family tile replaces those, so it asks the same questions they do.
+        /// </summary>
+        internal static class VariantSwitches
+        {
+            private static bool looked;
+            private static Func<AircraftDefinition, Player, bool> vortex; // true also for one the player owns
+            private static Func<AircraftDefinition, bool> ifrit;
+
+            /// <summary>False for a variant that its mod's settings switch off. True for everything else.</summary>
+            public static bool Offered(AircraftDefinition aircraft, Player player)
+            {
+                if (!looked)
+                {
+                    looked = true;
+                    vortex = Ask<Func<AircraftDefinition, Player, bool>>("Japensou.NuclearOption.VortexConventional.Fs20VariantAvailability", "Selectable");
+                    ifrit = Ask<Func<AircraftDefinition, bool>>("Japensou.NuclearOption.Kr67Family.IfritVariants", "Visible");
+                }
+                try
+                {
+                    return (vortex == null || vortex(aircraft, player))
+                        && (ifrit == null || ifrit(aircraft) || player.OwnsAirframe(aircraft, includeReserved: true)); // an owned one can still be flown or sold
+                }
+                catch (Exception e)
+                {
+                    vortex = null;
+                    ifrit = null;
+                    NowtCore.Log.LogWarning($"The variant switches of the Vortex and Ifrit mods can't be read; the hangar shows every variant: {e.Message}");
+                    return true;
+                }
+            }
+        }
+
+        /// <summary>Another mod's static method as a delegate, or null if it isn't there or takes something else.</summary>
+        private static T Ask<T>(string type, string method) where T : Delegate
+        {
+            Type t = LoadedTypes.Find(type);
+            MethodInfo m = t != null ? AccessTools.Method(t, method) : null;
+            return m != null ? (T)Delegate.CreateDelegate(typeof(T), m, throwOnBindFailure: false) : null;
         }
     }
 }
