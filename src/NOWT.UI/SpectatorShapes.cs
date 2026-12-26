@@ -8,7 +8,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// Every kind of unit seen from above (<see cref="TopView"/>), made from its own model the first time one is watched,
-    /// so ships, vehicles, missiles and modded aircraft have a damage diagram too. Most models are kept on the graphics
+    /// so ships, vehicles and missiles have a damage diagram too (aircraft bring one, <see cref="SpectatorGlyph"/>). Most models are kept on the graphics
     /// card only and are asked back from there without waiting; the drawing is done off the main thread. A kind whose
     /// model can't be read has no shape, and the log says why.
     /// </summary>

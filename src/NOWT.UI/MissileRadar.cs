@@ -386,7 +386,7 @@ namespace NOWT.UI
         }
 
         /// <summary>The emitter's label (RwrMath.Designator), worked out once when it first sweeps you.</summary>
-        private static string Label(Unit u)
+        internal static string Label(Unit u)
         {
             RwrMath.Kind kind = u is Ship ? RwrMath.Kind.Ship : u is Aircraft ? RwrMath.Kind.Air : RwrMath.Kind.Ground;
             var def = u.definition;
