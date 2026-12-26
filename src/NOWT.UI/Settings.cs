@@ -12,6 +12,7 @@ namespace NOWT.UI
         public ConfigEntry<float> MissileRadarRange, MinimapZoom, ImpactCamLead, RadioChatterVolume;
         public ConfigEntry<RadioCallLevel> RadioCalls;
         public ConfigEntry<int> ImpactCamPanels;
+        public ConfigEntry<JamFlicker> JammingMarkerFlicker;
         public ConfigEntry<bool> ImpactCamUnguided;
         public ConfigEntry<KeyCode> MinimapZoomKey, ObjectiveMarkersKey, HudDumpKey;
         public ConfigEntry<string> AircraftGroups;
@@ -82,6 +83,10 @@ namespace NOWT.UI
                 "When one of your weapons is about to hit (missiles and bombs on aircraft, ground vehicles, buildings and ships), a panel at the top centre shows it from just behind the weapon, then HIT, KILL or MISS. A salvo opens one panel per weapon (see Impact Camera Panels).");
             HudKillCam = cfg.Bind(h, "Gun Kill Camera", true,
                 "When your guns hit an aircraft or ground unit, the impact camera shows it from just short of it on your line of fire while the hits keep coming, and follows it down if it goes down.");
+            JammingMarkerFlicker = cfg.Bind(h, "Jamming Marker Flicker", JamFlicker.Dim,
+                "What being jammed does to the HUD's unit markers. Dim: they shake and flicker but stay at least half visible. " +
+                "Vanish: the game's own effect, where strong jammers make most markers disappear for a frame on every jamming pulse (5 times a second). " +
+                "Off: markers stay steady; only the jamming static tells you.");
             HudStutterLog = cfg.Bind(h, "UI Stutter Log", true,
                 "Writes a line to the log for each frame that takes much longer than usual (NOWT's HUD time in it, garbage collections, the impact camera's render) and sums up the frames after the impact camera opens.");
             ImpactCamLead = cfg.Bind(h, "Impact Camera Lead Time", 6f,
