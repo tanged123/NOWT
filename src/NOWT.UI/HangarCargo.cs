@@ -14,8 +14,9 @@ namespace NOWT.UI
     /// The game's editor still does the work: LOAD on the slot calls the game's own WeaponSelector.ManageCargo, which
     /// opens the (hidden) editor, works out which units fit and what the base can supply, and turns the camera to the
     /// cargo bay. This panel draws that editor's state in NOWT's style and calls its methods: TryAddToCargo to load a
-    /// unit, ClearCargo to empty the bay, ManageCargo again to close. Taking one unit out (which the game has no
-    /// button for) empties the bay and loads the rest back in order.
+    /// unit, ClearCargo to empty the bay, ManageCargo again to close. The game places each unit as it comes and never
+    /// moves it again, so taking one out and rearranging (which it has no buttons for) empty the bay and load the
+    /// units back in, in the order that gives the wanted places.
     /// </summary>
     internal static partial class HangarScreen
     {
@@ -30,12 +31,14 @@ namespace NOWT.UI
         private static RectTransform cargoRoot, bayArea, bayBounds, loadedRows, addRows;
         private static Image massFill;
         private static TextMeshProUGUI cargoTitle, cargoWeight, bayDims, loadedCount, loadedEmpty, addCount, addEmpty;
-        private static SBtn clearBtn, doneBtn;
+        private static SBtn clearBtn, doneBtn, arrangeBtn;
         private static readonly List<Image> bayRects = new List<Image>();
         private static readonly List<TextMeshProUGUI> bayLabels = new List<TextMeshProUGUI>();
         private static readonly List<CargoRow> loaded = new List<CargoRow>();
         private static readonly List<CargoRow> adds = new List<CargoRow>();
         private static int addScroll, loadedScroll, hoverLoaded = -1;
+        private static string cargoNote; // what the last click did, in place of the bay's size for a moment
+        private static float cargoNoteUntil;
 
         // what the panel shows this frame (rebuilt each frame while it is open)
         private static WeaponSelector cargoSel;
@@ -146,7 +149,7 @@ namespace NOWT.UI
                 Toggle(cur);
                 if (cur == sel) return; // its button again: close
             }
-            addScroll = 0; loadedScroll = 0;
+            addScroll = 0; loadedScroll = 0; cargoNoteUntil = 0f;
             Toggle(sel);
         }
 
@@ -174,10 +177,21 @@ namespace NOWT.UI
 
         // ---------- actions ----------
 
+        /// <summary>Loads a unit, and if the floor has no room for it as it stands, rearranges the load to make some.</summary>
         private static void AddUnit(int i)
         {
-            if (cargoUi == null || i < 0 || i >= addDefs.Count) return;
-            try { cargoUi.TryAddToCargo(addDefs[i]); }
+            UnitCargo uc = cargoUi != null ? cargoUi.GetUnitCargo() : null;
+            if (uc == null || i < 0 || i >= addDefs.Count) return;
+            UnitDefinition unit = addDefs[i];
+            try
+            {
+                if (cargoUi.TryAddToCargo(unit)) { cargoNoteUntil = 0f; return; }
+                var before = new List<UnitDefinition>(uc.GetCargoDefinitions());
+                var with = new List<UnitDefinition>(before) { unit };
+                int[] order = BestOrder(uc, with);
+                if (order == null) Note("NO ROOM FOR IT");
+                else if (ReloadOr(uc, InOrder(with, order), before)) Note("REARRANGED TO FIT");
+            }
             catch (Exception e) { Plugin.Log.LogWarning($"Hangar: loading cargo: {e.Message}"); }
         }
 
@@ -193,28 +207,93 @@ namespace NOWT.UI
                 int last = keep.LastIndexOf(loadedDefs[group]);
                 if (last < 0) return;
                 keep.RemoveAt(last);
-                // Each add notifies the game: its editor redraws and recounts base supply, and the weapon selector
-                // passes it on to the loadout (price, weight), as when the game's own editor adds a unit.
+                cargoNoteUntil = 0f;
                 if (Reload(uc, keep)) return;
-                // The packer couldn't place the rest in a fresh bay: put the whole load back as it was. The same
-                // units in the same order into a fresh packer land where they were before.
-                Plugin.Log.LogWarning("Hangar: taking that unit out would make others no longer fit; load left as it was");
-                Reload(uc, before);
+                // Without that unit the others fall into places that don't hold them all: look for an order that does.
+                int[] order = BestOrder(uc, keep);
+                ReloadOr(uc, order != null ? InOrder(keep, order) : before, before);
             }
             catch (Exception e) { Plugin.Log.LogWarning($"Hangar: unloading cargo: {e.Message}"); }
         }
 
-        /// <summary>Empties the bay and loads these units in order. False if any no longer fits.</summary>
+        /// <summary>Packs the load into as little of the bay's length as it can, which leaves the most room for more.</summary>
+        private static void ArrangeCargo()
+        {
+            UnitCargo uc = cargoUi != null ? cargoUi.GetUnitCargo() : null;
+            if (uc == null) return;
+            try
+            {
+                var before = new List<UnitDefinition>(uc.GetCargoDefinitions());
+                if (before.Count == 0) return;
+                int[] order = BestOrder(uc, before);
+                List<UnitDefinition> after = order != null ? InOrder(before, order) : before;
+                if (SameOrder(before, after)) Note("ALREADY TIGHT");
+                else if (ReloadOr(uc, after, before)) Note("REARRANGED");
+            }
+            catch (Exception e) { Plugin.Log.LogWarning($"Hangar: arranging cargo: {e.Message}"); }
+        }
+
+        private static void Note(string text)
+        {
+            cargoNote = text;
+            cargoNoteUntil = Time.unscaledTime + 3f;
+        }
+
+        private static int[] BestOrder(UnitCargo uc, List<UnitDefinition> units)
+        {
+            Vector3 bay = uc.CargoLimits.dimensions;
+            return CargoOrder.Best(bay.x, bay.z, units.ConvertAll(d => (d.width, d.length)));
+        }
+
+        private static List<UnitDefinition> InOrder(List<UnitDefinition> units, int[] order)
+        {
+            var sorted = new List<UnitDefinition>(order.Length);
+            foreach (int i in order) sorted.Add(units[i]);
+            return sorted;
+        }
+
+        private static bool SameOrder(List<UnitDefinition> a, List<UnitDefinition> b)
+        {
+            for (int i = 0; i < a.Count; i++)
+                if (a[i] != b[i]) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// Loads these units, or puts the old load back if they don't all go in. The same units in the same order into
+        /// an empty bay land where they were before.
+        /// </summary>
+        private static bool ReloadOr(UnitCargo uc, List<UnitDefinition> units, List<UnitDefinition> old)
+        {
+            if (Reload(uc, units)) return true;
+            Plugin.Log.LogWarning("Hangar: the bay did not take the new load; the old one was put back");
+            Reload(uc, old);
+            return false;
+        }
+
+        /// <summary>
+        /// Empties the bay and loads these units in order. False if any no longer fits. Each add tells the game: its
+        /// editor redraws and recounts base supply, and the weapon selector passes it on to the loadout (price, weight),
+        /// as when the game's own editor adds a unit.
+        /// </summary>
         private static bool Reload(UnitCargo uc, List<UnitDefinition> units)
         {
+            // The editor rebuilds its hidden list of units on each add but moves the pick in it only a frame later. When
+            // several adds shorten the list within one frame, it reads past the end, so the pick starts at the top.
+            var pick = F<TMP_Dropdown>(cargoUi, "unitSelector");
             uc.Clear(notify: units.Count == 0);
             bool all = true;
-            foreach (UnitDefinition d in units) all &= uc.TryAddUnit(d);
+            foreach (UnitDefinition d in units)
+            {
+                if (pick != null) pick.SetValueWithoutNotify(0);
+                all &= uc.TryAddUnit(d);
+            }
             return all;
         }
 
         private static void ClearAll()
         {
+            cargoNoteUntil = 0f;
             try { cargoUi?.ClearCargo(); }
             catch (Exception e) { Plugin.Log.LogWarning($"Hangar: clearing cargo: {e.Message}"); }
         }
@@ -265,6 +344,7 @@ namespace NOWT.UI
             if (Input.mouseScrollDelta.y != 0f && RectTransformUtility.RectangleContainsScreenPoint(addRows, Input.mousePosition, null))
                 addScroll -= (int)Mathf.Sign(Input.mouseScrollDelta.y);
             DrawAdds(ui);
+            Paint(arrangeBtn, total > 0);
             Paint(clearBtn, total > 0);
             Paint(doneBtn, true);
         }
@@ -283,7 +363,9 @@ namespace NOWT.UI
             Vector2 size = new Vector2(dim.x * scale, dim.z * scale);
             bayBounds.sizeDelta = size;
             bayBounds.anchoredPosition = new Vector2(0f, -(44f + (areaH - size.y) / 2f));
-            Ui.SetText(bayDims, $"{dim.x:0.0} x {dim.z:0.0} x {dim.y:0.0} m");
+            bool note = Time.unscaledTime < cargoNoteUntil;
+            Ui.SetText(bayDims, note ? cargoNote : $"{dim.x:0.0} x {dim.z:0.0} x {dim.y:0.0} m");
+            bayDims.color = note ? S.Gold : S.Dim;
 
             int n = 0;
             if (uc.TryGetCargoRects(out IReadOnlyList<UnitDefinition> units, out IReadOnlyList<Rect> rects))
@@ -425,6 +507,7 @@ namespace NOWT.UI
 
             // foot
             const float fh = 64f, fy = CargoH - 20f - fh;
+            arrangeBtn = MakeBtn(cargoRoot, "Arrange", CargoPad, fy, fh, "ARRANGE", false, ArrangeCargo, BayAreaW, 18f);
             clearBtn = MakeBtn(cargoRoot, "Clear", CargoRX, fy, fh, "CLEAR ALL", false, ClearAll, size: 18f);
             doneBtn = MakeBtn(cargoRoot, "Done", 0, fy, fh, "DONE", true, CloseCargo, 180f, 18f);
             MenuKit.Move(doneBtn.rt, CargoW - CargoPad - 180f, fy, 180f, fh);
