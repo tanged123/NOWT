@@ -121,6 +121,7 @@ namespace NOWT.UI
             // Design: top-right corner, 73px from the right and 16px from the top. Pinned to that corner so it
             // stays at the top on taller screens (16:10, 4:3) too.
             root = Ui.Place(Ui.Rect("MissileRadar", parent), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-Right, -Top), new Vector2(W, H));
+            HudPieces.Add(root);
 
             // Header: no frame, one centred line of text with a shadow (design 2026-12-04):
             // "MSL 3  2.1 KM  IMPACT 3 S". The card stays as an invisible holder.

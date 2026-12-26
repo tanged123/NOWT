@@ -114,6 +114,9 @@ namespace NOWT.UI
             bool noseShown = cam != null && ac != null && ac.cockpit != null && aimShown
                 && HudRoot.WorldToCanvas(cam, ac.cockpit.transform.position + ac.cockpit.transform.forward * 2000f, out nose);
 
+            HudRoot.CanvasRect.GetWorldCorners(corners);
+            FindTaken(corners[1], HudRoot.CanvasRect.lossyScale.x);
+
             int i = 0;
             foreach (var kv in Live)
             {
@@ -138,7 +141,11 @@ namespace NOWT.UI
                 // Its text starts past the radio, kill feed, damage diagram and speed instead of running through them.
                 float left = p.x - area.xMin + TextX, y = area.yMax - p.y;
                 float shift = ShiftClear(left, left + tw, y - 22f, y + 22f);
-                m.text.rectTransform.anchoredPosition = new Vector2(TextX + shift, 0f);
+                // Then clear of the HUD's other pieces, such as the weapons, and of the labels before it.
+                var label = new ScreenRect(left + shift, left + shift + tw, y - 22f, y + 22f);
+                LabelRoom.Move(label, taken, area.width, area.height, out float dx, out float dy);
+                taken.Add(label.Moved(dx, dy));
+                m.text.rectTransform.anchoredPosition = new Vector2(TextX + shift + dx, -dy);
 
                 // Fade to 50% while the aim ring (screen centre) or the nose marker is over it.
                 Rect box = new Rect(p.x - D / 2f - 12f, p.y - 34f, D / 2f + TextX + tw + 24f, 68f);
@@ -150,6 +157,21 @@ namespace NOWT.UI
                 if (pool[k].rt.gameObject.activeSelf) pool[k].rt.gameObject.SetActive(false);
         }
 
+        /// <summary>What labels can't be drawn over: the HUD's pieces and what is in its left column. Each placed label is added.</summary>
+        private static readonly List<ScreenRect> taken = new List<ScreenRect>();
+        private static readonly Vector3[] corners = new Vector3[4];
+
+        private static void FindTaken(Vector2 corner, float scale)
+        {
+            taken.Clear();
+            if (Feeds.CornerBottom > LeftColumn.Top)
+                taken.Add(new ScreenRect(LeftColumn.X, LeftColumn.X + LeftColumn.W, LeftColumn.Top, Feeds.CornerBottom));
+            if (!HudRoot.Visible) return;
+            taken.Add(new ScreenRect(LeftColumn.FlightLeft, LeftColumn.FlightRight, LeftColumn.FlightTop,
+                Mathf.Max(LeftColumn.FlightBottom, GadgetPanel.Bottom)));
+            HudPieces.Showing(taken, corner, scale);
+        }
+
         /// <summary>How far right a label has to go to clear what NOWT shows along the left side, in board pixels.</summary>
         private static float ShiftClear(float left, float right, float top, float bottom)
         {
@@ -159,9 +181,9 @@ namespace NOWT.UI
         }
 
         /// <summary>
-        /// The game's own marker labels: one that would run through the text in the top left corner (radio, captions,
+        /// The game's own marker labels: each goes clear of the HUD's pieces and of the labels before it. One that would run through the text in the top left corner (radio, captions,
         /// kill feed) or the damage diagram and speed under it goes to the right of them, and one that runs off the
-        /// screen's edge comes back onto it. The arrow or dot stays on its point. The game places its labels anew
+        /// screen's edge comes back onto it; past the others, such as the weapons, it takes the shortest way. The arrow or dot stays on its point. The game places its labels anew
         /// before this each frame, so nothing has to be put back.
         /// </summary>
         internal static void KeepGameLabelsClear()
@@ -169,6 +191,7 @@ namespace NOWT.UI
             if (Feeds.CornerBottom <= 0f && !HudRoot.Visible) return;
             Vector2 corner = Feeds.Corner(out float scale);
             if (scale <= 0f) return;
+            FindTaken(corner, scale);
             foreach (object key in Live.Keys)
             {
                 TextMeshProUGUI label = key is ObjectiveOverlay o && o != null ? ObjectiveOverlayPatch.Label(o)
@@ -181,7 +204,16 @@ namespace NOWT.UI
                 // a long name at the edge of the screen comes back whole first, then moves clear of what is there
                 float shift = MarkerText.ShiftOnScreen(left, right, WidthOf(scale), EdgeMargin);
                 shift += ShiftClear(left + shift, right + shift, (corner.y - max.y) / scale, (corner.y - min.y) / scale);
-                if (shift != 0f) label.transform.position += new Vector3(shift * scale, 0f, 0f);
+                var box = new ScreenRect(left + shift, right + shift, (corner.y - max.y) / scale, (corner.y - min.y) / scale);
+                float height = Screen.height / scale;
+                // back onto the screen at the top and bottom too, so it can be read there
+                float drop = MarkerText.ShiftOnScreen(box.Top, box.Bottom, height, LabelRoom.Gap);
+                box = box.Moved(0f, drop);
+                LabelRoom.Move(box, taken, WidthOf(scale), height, out float dx, out float dy);
+                taken.Add(box.Moved(dx, dy));
+                shift += dx;
+                drop += dy;
+                if (shift != 0f || drop != 0f) label.transform.position += new Vector3(shift * scale, -drop * scale, 0f);
             }
         }
 

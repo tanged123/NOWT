@@ -74,6 +74,7 @@ namespace NOWT.UI
         public MinimapV2(Transform parent)
         {
             root = Ui.Place(Ui.Rect("MinimapV2", parent), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-32, 32), new Vector2(W, H));
+            HudPieces.Add(root);
             zoomIndex = Mathf.Clamp(System.Array.IndexOf(Zooms, Plugin.Cfg.MinimapZoom.Value), 0, Zooms.Length - 1);
 
             // Header: one glowing line above the scope.

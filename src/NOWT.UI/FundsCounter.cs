@@ -35,6 +35,7 @@ namespace NOWT.UI
             Vector2 tr = new Vector2(1, 1);
             // Right of the top-centre kill camera: pinned to the top centre so it stays beside it on any screen width.
             root = HudB.ScreenBox(parent, "Funds", X, Y, W, H + TagTop + TagH);
+            HudPieces.Add(root);
 
             // Change line first, so it slides up under the counter.
             tag = new HudB.Tag(root, "Change", 16, TextAlignmentOptions.Midline);

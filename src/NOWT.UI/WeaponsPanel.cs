@@ -36,6 +36,7 @@ namespace NOWT.UI
                     var t = new HudB.Tag(row, "W" + n, Size, TextAlignmentOptions.Midline);
                     HudB.At(t.Rect, 0, 0, 10, H);
                     tags.Add(t);
+                    HudPieces.Add(t.Rect);
                 }
                 HudB.Tag tag = tags[n];
                 if (!tag.Rect.gameObject.activeSelf) tag.Rect.gameObject.SetActive(true);

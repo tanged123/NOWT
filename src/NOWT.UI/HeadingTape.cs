@@ -26,6 +26,7 @@ namespace NOWT.UI
         {
             RectTransform clip = HudB.ScreenBox(parent, "HeadingTape", X, Y, W, H, bottom: true);
             clip.gameObject.AddComponent<RectMask2D>().softness = new Vector2Int(60, 0); // fade the ends
+            HudPieces.Add(clip);
             strip = HudB.Box(clip, "Strip", 0, 0, W, H);
             for (int i = 0; i < Ticks; i++)
             {
@@ -35,6 +36,7 @@ namespace NOWT.UI
             }
 
             RectTransform box = HudB.ScreenBox(parent, "HeadingBox", BoxX, BoxY, BoxW, BoxH, bottom: true);
+            HudPieces.Add(box);
             Ui.Fill(Ui.Image(box, "Tint", new Color(6 / 255f, 20 / 255f, 12 / 255f, 0.55f)).rectTransform);
             Ui.Border(box, HudB.Ink, 1.5f);
             value = HudB.Label(box, "Value", 16, TextAlignmentOptions.Center);
