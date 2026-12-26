@@ -35,7 +35,7 @@ namespace NOWT.UI
         private static readonly AccessTools.FieldRef<ObjectiveOverlay, Image> Dot = AccessTools.FieldRefAccess<ObjectiveOverlay, Image>("objectiveDot");
         private static readonly AccessTools.FieldRef<HUDUnitMarker, bool> Hidden = AccessTools.FieldRefAccess<HUDUnitMarker, bool>("hidden");
 
-        private const int MaxLines = 300;
+        private const int MaxLines = 600;
         private const float MaxBlink = 0.5f; // "so fast I can't screenshot it": a turn that hides markers behind the camera takes longer
 
         private static readonly List<KeyValuePair<float, string>> calls = new List<KeyValuePair<float, string>>();
@@ -44,6 +44,7 @@ namespace NOWT.UI
         private static Sample last, before, worst;
         private static int dipFrame, lines;
         private static float dipTime, nextOverlayScan;
+        private static readonly List<string> groupLines = new List<string>();
         private static readonly HashSet<HUDUnitMarker> shownLast = new HashSet<HUDUnitMarker>();
         private static readonly HashSet<HUDUnitMarker> shownNow = new HashSet<HUDUnitMarker>();
         private static string why;
@@ -96,7 +97,11 @@ namespace NOWT.UI
             try
             {
                 CombatHUD hud = SceneSingleton<CombatHUD>.i;
-                if (hud == null || hud.aircraft == null) { inDip = false; last = default; return; }
+                if (hud == null || hud.aircraft == null) { inDip = false; last = default; HudGroupBlinkLog.Reset(); return; }
+                FlightHud fh = SceneSingleton<FlightHud>.i;
+                groupLines.Clear();
+                HudGroupBlinkLog.Tick(fh != null ? FlightCanvas(fh) : null, groupLines);
+                foreach (string line in groupLines) LogLine(line);
                 Sample s = Take(hud);
                 bool down = Lost(last, s);
                 if (!inDip && down)
@@ -224,6 +229,24 @@ namespace NOWT.UI
                 any = true;
             }
             if (!any) sb.Append(" No EnableCanvas, SwitchState or drawUnitMarkers-off call around it.");
+            Plugin.Log.LogInfo(sb.ToString());
+            if (lines == MaxLines) Plugin.Log.LogInfo("HUD blink: that's the limit for this session; no more blink lines.");
+        }
+
+        /// <summary>A fixed-HUD blink line (HudGroupBlinkLog), with the switch calls around it, under the same line limit.</summary>
+        private static void LogLine(string line)
+        {
+            if (lines >= MaxLines) return;
+            lines++;
+            var sb = new StringBuilder(line);
+            float from = Time.unscaledTime - MaxBlink - 0.5f;
+            bool any = false;
+            foreach (var c in calls)
+            {
+                if (c.Key < from) continue;
+                sb.Append(any ? " | " : " Calls: ").Append(c.Value);
+                any = true;
+            }
             Plugin.Log.LogInfo(sb.ToString());
             if (lines == MaxLines) Plugin.Log.LogInfo("HUD blink: that's the limit for this session; no more blink lines.");
         }

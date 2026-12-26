@@ -14,6 +14,9 @@ namespace NOWT.UI
         public static RectTransform CanvasRect => HudCanvas.Rect;
 
         private static GameObject root;
+
+        /// <summary>The new HUD's root (null until built), for the blink log.</summary>
+        internal static Transform RootTransform => root != null ? root.transform : null;
         private static ThrottleBar throttle;
         private static HeadingTape headingTape;
         private static WeaponsPanel weapons;
