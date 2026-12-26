@@ -15,8 +15,6 @@ namespace NOWT.Tweaks
     /// </summary>
     internal static class LockRules
     {
-        public enum WeaponKind { Other, AirToAir, Surface }
-
         /// <summary>True while the locks were built with the multi-lock key; cleared by a plain lock.</summary>
         private static bool multi;
 
@@ -34,7 +32,7 @@ namespace NOWT.Tweaks
             if (w.bomb || w.glideBomb) return WeaponKind.Surface;
             if (w.gun) return WeaponKind.AirToAir; // guns: one air lock, like AAMs
             if (!w.missile) return WeaponKind.Other;
-            return w.effectiveness.antiAir > w.effectiveness.antiSurface ? WeaponKind.AirToAir : WeaponKind.Surface;
+            return MissileKind.From(w.effectiveness.antiAir, w.effectiveness.antiSurface, w.effectiveness.antiRadar);
         }
 
         /// <summary>One-line summary for the HUD, e.g. "LOCK 1/1 AIR - AAM/GUN".</summary>

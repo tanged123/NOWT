@@ -62,7 +62,7 @@ namespace NOWT.Tweaks
 
             // Lock rules: a ground-attack weapon can't hold an air target, so leave the current targets alone.
             if (Plugin.Cfg.LockRules.Value
-                && LockRules.Classify(ac.weaponManager.currentWeaponStation?.WeaponInfo) == LockRules.WeaponKind.Surface)
+                && LockRules.Classify(ac.weaponManager.currentWeaponStation?.WeaponInfo) == WeaponKind.Surface)
             {
                 if (message) SceneSingleton<GameplayUI>.i?.GameMessage("Select an air-to-air weapon to target missiles");
                 return false;

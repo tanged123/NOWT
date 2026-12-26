@@ -61,6 +61,7 @@
     <Compile Include="../../src/NOWT.Tweaks/CountermeasureTones.cs" Link="Linked/CountermeasureTones.cs" />
     <Compile Include="../../src/NOWT.Tweaks/InertiaMath.cs" Link="Linked/InertiaMath.cs" />
     <Compile Include="../../src/NOWT.Tweaks/BattleSizeMath.cs" Link="Linked/BattleSizeMath.cs" />
+    <Compile Include="../../src/NOWT.Tweaks/WeaponKind.cs" Link="Linked/WeaponKind.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/MissionOptionMath.cs" Link="Linked/MissionOptionMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/PilotSkills.cs" Link="Linked/PilotSkills.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/ServerListMath.cs" Link="Linked/ServerListMath.cs" />
