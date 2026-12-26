@@ -1,0 +1,57 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace NOWT.UI
+{
+    /// <summary>
+    /// Shows an aircraft in the part of the screen a menu leaves free. Only the camera's projection changes (shifted, and
+    /// smaller when the aircraft wouldn't fit): the game keeps moving the camera itself, so turning and tilting work as
+    /// ever and it can't end up in a wall. Used by the hangar and the encyclopedia.
+    /// </summary>
+    internal sealed class ShiftedView
+    {
+        private const float Speed = 6f; // about a third of a second from one place to the next
+        private Camera cam; // the camera whose projection is ours at the moment
+        private Framing now;
+
+        public bool Active => !ReferenceEquals(cam, null);
+
+        /// <summary>Call once a frame, after the game has moved the camera. Without an aircraft the view is only moved.</summary>
+        public void Place(Camera camera, Aircraft aircraft, List<FreeArea> free, Vector2 canvas)
+        {
+            camera.ResetProjectionMatrix();
+            Matrix4x4 m = camera.projectionMatrix;
+
+            Vector2 at = Vector2.zero; // where the aircraft is in the game's own picture, -1 to 1
+            float halfW = 0.01f, halfH = 0.01f;
+            if (aircraft != null && aircraft.definition != null)
+            {
+                Vector3 pos = aircraft.transform.position, eye = camera.transform.position;
+                UnitDefinition d = aircraft.definition;
+                ViewFraming.Need(d.length, d.width, d.height, Vector3.Distance(eye, pos), eye.y - pos.y, out halfW, out halfH);
+                Vector3 p = camera.WorldToViewportPoint(pos);
+                if (p.z > 0f) at = new Vector2(Mathf.Clamp(p.x * 2f - 1f, -1f, 1f), Mathf.Clamp(p.y * 2f - 1f, -1f, 1f));
+            }
+            Framing goal = ViewFraming.Fit(free, canvas.x, canvas.y, 1f / m.m11, halfW, halfH);
+
+            float k = cam == camera ? 1f - Mathf.Exp(-Speed * Time.unscaledDeltaTime) : 1f; // the first frame starts in place
+            now.x = Mathf.Lerp(now.x, goal.x, k);
+            now.y = Mathf.Lerp(now.y, goal.y, k);
+            now.scale = Mathf.Lerp(now.scale, goal.scale, k);
+
+            m.m00 *= now.scale;
+            m.m11 *= now.scale;
+            m.m02 -= now.x - at.x * now.scale; // clip x = m00 x + m02 z over w = -z, so less m02 is further right
+            m.m12 -= now.y - at.y * now.scale;
+            camera.projectionMatrix = m;
+            cam = camera;
+        }
+
+        /// <summary>Gives the camera its own projection back.</summary>
+        public void Release()
+        {
+            if (cam != null) cam.ResetProjectionMatrix();
+            cam = null;
+        }
+    }
+}

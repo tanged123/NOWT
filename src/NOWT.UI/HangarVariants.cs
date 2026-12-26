@@ -86,7 +86,7 @@ namespace NOWT.UI
         }
 
         /// <summary>The bars that show a tier; the caller places them.</summary>
-        private static Image[] MakeBars(Transform parent)
+        internal static Image[] MakeBars(Transform parent)
         {
             var bars = new Image[AircraftTags.Bars];
             for (int i = 0; i < bars.Length; i++) bars[i] = MenuKit.Box(parent, "Bar" + i, 0, 0, 10, 5, S.Line);
@@ -94,7 +94,7 @@ namespace NOWT.UI
         }
 
         /// <summary>Lights the first bars; none lit hides them all, for an aircraft without a tier.</summary>
-        private static void LightBars(Image[] bars, int lit, Color color)
+        internal static void LightBars(Image[] bars, int lit, Color color)
         {
             for (int i = 0; i < bars.Length; i++)
             {
@@ -106,13 +106,13 @@ namespace NOWT.UI
         private const string SignalName = "Signal";
 
         /// <summary>The same tier as rising bars, like a phone's signal, for the filter buttons.</summary>
-        private static RectTransform MakeSignal(RectTransform button, int lit)
+        internal static RectTransform MakeSignal(RectTransform button, int lit)
         {
-            RectTransform rt = MenuKit.TL(button, SignalName, 0, 0, BarsW, FilterH);
+            RectTransform rt = MenuKit.TL(button, SignalName, 0, 0, BarsW, button.sizeDelta.y);
             for (int i = 0; i < AircraftTags.Bars; i++)
             {
                 float h = 4f + i * 2.5f;
-                MenuKit.Box(rt, "Bar" + i, i * 7f, FilterH * 0.5f + 7f - h, 4f, h, i < lit ? S.Gold : S.Line);
+                MenuKit.Box(rt, "Bar" + i, i * 7f, button.sizeDelta.y * 0.5f + 7f - h, 4f, h, i < lit ? S.Gold : S.Line);
             }
             return rt;
         }

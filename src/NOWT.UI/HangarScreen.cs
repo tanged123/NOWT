@@ -444,7 +444,7 @@ namespace NOWT.UI
         /// <summary>A box button's label spans it (centred); a shaped one sits between its paddings.</summary>
         private static float LabelW(SBtn b, float w) => b.padL == b.padR ? w : Mathf.Max(10f, w - b.padL - b.padR);
 
-        private static readonly Color HoverFill = new Color32(0x22, 0x25, 0x29, 255);
+        internal static readonly Color HoverFill = new Color32(0x22, 0x25, 0x29, 255);
         private static readonly Color NextText = new Color32(0x0A, 0x0A, 0x0A, 255);
 
         /// <summary>A box over the hangar view that lets a little of it through.</summary>
@@ -481,7 +481,7 @@ namespace NOWT.UI
         }
 
         /// <summary>A dark box in a lit green tube ("box" on the boards), its bottom-right corner cut if asked.</summary>
-        private static RectTransform SBox(Transform p, string name, float x, float y, float w, float h, float cutX = 0f, float cutY = 0f)
+        internal static RectTransform SBox(Transform p, string name, float x, float y, float w, float h, float cutX = 0f, float cutY = 0f)
         {
             Image bg = MenuKit.Box(p, name, x, y, w, h, Color.clear); // the pointer target, if any
             Neon n = Neon.Add(bg.transform, behind: true);
@@ -490,10 +490,10 @@ namespace NOWT.UI
             return bg.rectTransform;
         }
 
-        private static Neon NeonOf(RectTransform box) => box.Find("Neon")?.GetComponent<Neon>();
+        internal static Neon NeonOf(RectTransform box) => box.Find("Neon")?.GetComponent<Neon>();
 
         /// <summary>A one-line Saira label that cuts long text with "…" (rect tall enough for Saira's line).</summary>
-        private static TextMeshProUGUI Cut(Transform p, string name, Fc face, float size, Color c, float x, float y, float w, float h,
+        internal static TextMeshProUGUI Cut(Transform p, string name, Fc face, float size, Color c, float x, float y, float w, float h,
             TextAlignmentOptions a = TextAlignmentOptions.MidlineLeft)
         {
             var t = S.Label(p, name, face, size, c, x, y, w, h, 0f, a);
@@ -577,7 +577,7 @@ namespace NOWT.UI
         }
 
         /// <summary>"AGM-48 x2" → "AGM-48 ×2"; "12.7mm Machine Gun (500 rounds)" → "12.7mm Machine Gun · 500 rds".</summary>
-        private static string Pretty(string text)
+        internal static string Pretty(string text)
         {
             if (string.IsNullOrEmpty(text)) return "-";
             Split(text, true, out string name, out string qty);

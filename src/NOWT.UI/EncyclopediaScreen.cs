@@ -11,6 +11,8 @@ namespace NOWT.UI
     /// Style C encyclopedia (design canvas "NOWT Main Menu", artboard Encyclopedia) over the game's own encyclopedia
     /// scene. The game's EncyclopediaBrowser still spawns and frames the unit and fills its own texts; this screen hides
     /// the game's panels, mirrors their texts and drives the browser through its own methods (Select*, NextUnit, BackToMenu).
+    /// Aircraft have a page of their own (EncyclopediaAircraft); this file's page shows the other categories, and aircraft
+    /// too if that one fails.
     /// </summary>
     internal static class EncyclopediaScreen
     {
@@ -28,6 +30,7 @@ namespace NOWT.UI
                 failed = true;
                 Plugin.Log.LogError($"Encyclopedia screen error, using the game's encyclopedia from now on: {e}");
                 if (root != null) root.SetActive(false);
+                EncyclopediaAircraft.Hide();
                 if (hiddenGame != null) { hiddenGame.alpha = 1f; hiddenGame.interactable = hiddenGame.blocksRaycasts = true; }
             }
         }
@@ -40,7 +43,7 @@ namespace NOWT.UI
         private static int lastMode = -1, lastIndex = -1, lastCount = -1;
 
         // the game's tabs, in the board's order
-        private static readonly string[] CatNames = { "AIRCRAFT", "VEHICLES", "SHIPS", "BUILDINGS", "MISSILES" };
+        internal static readonly string[] CatNames = { "AIRCRAFT", "VEHICLES", "SHIPS", "BUILDINGS", "MISSILES" };
         private static readonly EncyclopediaBrowser.EncyclopediaMode[] CatModes =
         {
             EncyclopediaBrowser.EncyclopediaMode.Aircraft, EncyclopediaBrowser.EncyclopediaMode.Vehicle, EncyclopediaBrowser.EncyclopediaMode.Ship,
@@ -60,14 +63,21 @@ namespace NOWT.UI
             if (!on)
             {
                 if (root != null && root.activeSelf) root.SetActive(false);
+                EncyclopediaAircraft.Hide();
                 bound = null;
                 return;
             }
             if (bound != b) Bind(b);
             if (browseList == null || browseList.Count == 0) { if (root != null && root.activeSelf) root.SetActive(false); return; } // the game hasn't spawned its first unit yet
+            HideGame();
+            if (b.mode == EncyclopediaBrowser.EncyclopediaMode.Aircraft && EncyclopediaAircraft.Show())
+            {
+                if (root != null && root.activeSelf) root.SetActive(false);
+                return;
+            }
+            EncyclopediaAircraft.Hide();
             if (root == null) Build();
             if (!root.activeSelf) root.SetActive(true);
-            HideGame();
             Keys(b);
             Sync(b);
             Paint();
@@ -250,7 +260,7 @@ namespace NOWT.UI
 
         private static int CatIndex(EncyclopediaBrowser b) => Array.IndexOf(CatModes, b.mode);
 
-        private static void SelectCat(int i)
+        internal static void SelectCat(int i)
         {
             EncyclopediaBrowser b = bound;
             if (b == null || i == CatIndex(b)) return;
@@ -266,8 +276,16 @@ namespace NOWT.UI
 
         private static void Step(bool backwards) { if (bound != null && browseList.Count > 1) bound.NextUnit(backwards); }
 
+        /// <summary>The game's list of the open category. Its Browsable entries can be jumped to by their place in it.</summary>
+        internal static IReadOnlyList<UnitDefinition> BrowseList => browseList;
+        internal static bool Browsable(UnitDefinition d) => d != null && !d.NotAllowed(includeEventContent: false);
+        internal static Unit ShownUnit => bound != null ? bound.GetSpawnedUnit() : null;
+
+        /// <summary>One of the texts the game's own page fills for the unit that is shown ("emptyWeight").</summary>
+        internal static string GameText(string field) => tr.Field(field).GetValue<TMP_Text>()?.text ?? "";
+
         /// <summary>Jumps to browseList[target] through the game's own NextUnit (one step forward from just before it).</summary>
-        private static void Jump(int target)
+        internal static void Jump(int target)
         {
             if (bound == null || browseList.Count < 2) return;
             int cur = tr.Field("index").GetValue<int>();
@@ -276,10 +294,10 @@ namespace NOWT.UI
             bound.NextUnit(false);
         }
 
-        private static void Back()
+        internal static void Back()
         {
             if (bound == null) return;
-            root.SetActive(false);
+            if (root != null) root.SetActive(false);
             bound.BackToMenu();
         }
 
@@ -307,7 +325,7 @@ namespace NOWT.UI
                 Ui.SetText(catTitle, $"<cspace=0.1em>{CatNames[Mathf.Max(0, mode)]}</cspace>");
                 shown.Clear();
                 for (int i = 0; i < browseList.Count; i++)
-                    if (browseList[i] != null && !browseList[i].NotAllowed(includeEventContent: false)) shown.Add(i);
+                    if (Browsable(browseList[i])) shown.Add(i);
                 for (int i = 0; i < Math.Max(shown.Count, units.Count); i++)
                 {
                     if (i >= units.Count)

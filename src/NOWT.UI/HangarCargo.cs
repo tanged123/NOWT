@@ -159,7 +159,7 @@ namespace NOWT.UI
         }
 
         /// <summary>A label that steps its font down (to min) before it cuts a long name short.</summary>
-        private static void ShrinkToFit(TextMeshProUGUI t, float min)
+        internal static void ShrinkToFit(TextMeshProUGUI t, float min)
         {
             t.fontSizeMax = t.fontSize;
             t.fontSizeMin = min;

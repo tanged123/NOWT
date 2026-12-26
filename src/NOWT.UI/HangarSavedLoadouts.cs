@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using TMPro;
 using UnityEngine;
@@ -11,23 +10,6 @@ using S = NOWT.UI.SortieKit;
 
 namespace NOWT.UI
 {
-    /// <summary>One saved loadout, one JSON file next to our DLLs ("Loadout - CI-22 Cricket - Ground strike.json").</summary>
-    [Serializable]
-    internal class SavedHangarLoadout
-    {
-        public int version = 1;
-        public string name = "";
-        public string aircraft = "";      // the aircraft's asset name: only that aircraft lists the file
-        public string aircraftName = "";  // its display name, for people reading the file
-        public List<string> hardpoints = new List<string>(); // per hardpoint set, in the game's order
-        public List<string> mounts = new List<string>();     // the fitted mount's asset name per set, "" = empty
-        public string livery = "";
-        public float fuel = -1f;
-        public int flares = -1, chaff = -1, decoys = -1;   // CNO-EVIL's counts, -1 = not saved
-        public string value = "", summary = "";
-        [NonSerialized] public string path;
-    }
-
     /// <summary>
     /// Saved loadouts (hangar canvas, HangarFlow boards 1 and 3): saved on step 3 under a name, listed for the
     /// selected aircraft under the tiles on step 1 to load or delete. Loading sets the game's own hardpoint
@@ -38,11 +20,10 @@ namespace NOWT.UI
     {
         private const float SavedRowH = 80f, SavedHead = 56f, SavedFoot = 24f, SavedEmptyH = 64f;
         private const int SavedMostRows = 4; // then the list scrolls
-        private const string FilePrefix = "Loadout - ";
 
-        private static readonly List<SavedHangarLoadout> saved = new List<SavedHangarLoadout>();
+        private static List<SavedLoadout> saved = new List<SavedLoadout>();
         private static AircraftDefinition savedFor;
-        private static bool savedDirty = true;
+        private static int savedVersion = -1; // SavedLoadouts.Version of the list read
         private static RectTransform savedBox, savedContent;
         private static ScrollRect savedScroll;
         private static TextMeshProUGUI savedSide;
@@ -58,10 +39,8 @@ namespace NOWT.UI
             public TextMeshProUGUI name, summary, value;
             public SBtn load, delete;
             public GameObject cross;
-            public SavedHangarLoadout data;
+            public SavedLoadout data;
         }
-
-        private static string LoadoutDir => Path.GetDirectoryName(typeof(HangarScreen).Assembly.Location);
 
         // ---------- step 1: the list ----------
 
@@ -77,7 +56,7 @@ namespace NOWT.UI
         /// <summary>Draws the list and returns where its top edge is: it takes only the height its rows need.</summary>
         private static float DrawSavedList(AircraftDefinition def)
         {
-            if (def != savedFor || savedDirty) { savedFor = def; savedDirty = false; ReadSaved(def); }
+            if (def != savedFor || savedVersion != SavedLoadouts.Version) { savedFor = def; savedVersion = SavedLoadouts.Version; saved = SavedLoadouts.Read(def); }
             if (pendingDelete != null && Time.unscaledTime > pendingDeleteUntil) pendingDelete = null;
 
             string code = def != null ? def.code : "";
@@ -167,59 +146,10 @@ namespace NOWT.UI
             statusUntil = Time.unscaledTime + 4f;
         }
 
-        // ---------- files ----------
-
-        private static void ReadSaved(AircraftDefinition def)
+        private static void Delete(SavedLoadout d)
         {
-            saved.Clear();
-            if (def == null) return;
-            try
-            {
-                foreach (string file in Directory.GetFiles(LoadoutDir, FilePrefix + "*.json"))
-                {
-                    try
-                    {
-                        var d = JsonUtility.FromJson<SavedHangarLoadout>(File.ReadAllText(file));
-                        if (d == null || d.aircraft != def.name) continue;
-                        d.path = file;
-                        saved.Add(d);
-                    }
-                    catch (Exception e) { Plugin.Log.LogWarning($"Saved loadout {Path.GetFileName(file)} can't be read: {e.Message}"); }
-                }
-            }
-            catch (Exception e) { Plugin.Log.LogWarning($"Saved loadouts: {e.Message}"); }
-            saved.Sort((a, b) => string.Compare(a.name, b.name, StringComparison.OrdinalIgnoreCase));
-        }
-
-        /// <summary>
-        /// The file to save this loadout in. The same name replaces the old one, but two names can clean up to one file
-        /// name ("CAS/SEAD" and "CAS_SEAD"): then the second gets a number instead of overwriting the first.
-        /// </summary>
-        private static string FileFor(AircraftDefinition def, string name)
-        {
-            string raw = $"{FilePrefix}{def.unitName ?? def.name} - {name}";
-            foreach (char c in Path.GetInvalidFileNameChars()) raw = raw.Replace(c, '_');
-            string path = Path.Combine(LoadoutDir, raw + ".json");
-            for (int n = 2; HoldsAnother(path, def, name); n++) path = Path.Combine(LoadoutDir, $"{raw} ({n}).json");
-            return path;
-        }
-
-        private static bool HoldsAnother(string path, AircraftDefinition def, string name)
-        {
-            if (!File.Exists(path)) return false;
-            try
-            {
-                var d = JsonUtility.FromJson<SavedHangarLoadout>(File.ReadAllText(path));
-                return d != null && (d.aircraft != def.name || !string.Equals(d.name, name, StringComparison.OrdinalIgnoreCase));
-            }
-            catch (ArgumentException) { return false; } // not a readable loadout: replace it
-        }
-
-        private static void Delete(SavedHangarLoadout d)
-        {
-            try { File.Delete(d.path); Status($"Deleted {d.name}", false); }
+            try { SavedLoadouts.Delete(d); Status($"Deleted {d.name}", false); }
             catch (Exception e) { Plugin.Log.LogWarning($"Deleting saved loadout {d.path}: {e.Message}"); Status("Couldn't delete it", true); }
-            savedDirty = true;
         }
 
         // ---------- saving (step 3) ----------
@@ -265,7 +195,7 @@ namespace NOWT.UI
             if (def == null || loadout == null || name.Length == 0) return;
             try
             {
-                var d = new SavedHangarLoadout { name = name, aircraft = def.name, aircraftName = def.unitName ?? def.name };
+                var d = new SavedLoadout { name = name };
                 var sels = F<List<WeaponSelector>>(loadout, "weaponSelectors") ?? new List<WeaponSelector>();
                 foreach (WeaponSelector s in sels)
                 {
@@ -293,11 +223,8 @@ namespace NOWT.UI
                 parts.Add(Txt(loadout, "fuelPercentage") + " fuel");
                 d.summary = string.Join(" · ", parts);
 
-                string path = FileFor(def, name);
-                File.WriteAllText(path, JsonUtility.ToJson(d, true));
-                Plugin.Log.LogInfo($"Saved loadout '{name}' for {def.name} to {path}");
+                SavedLoadouts.Write(def, d);
                 Status($"Saved {name}", false);
-                savedDirty = true;
             }
             catch (Exception e)
             {
@@ -308,7 +235,7 @@ namespace NOWT.UI
 
         // ---------- loading (step 1) ----------
 
-        private static void Apply(SavedHangarLoadout d)
+        private static void Apply(SavedLoadout d)
         {
             var loadout = F<LoadoutSelector>(menu, "loadoutSelector");
             var sels = F<List<WeaponSelector>>(loadout, "weaponSelectors");
