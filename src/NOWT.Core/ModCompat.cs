@@ -871,6 +871,46 @@ namespace NOWT
                     return default;
                 }
             }
+
+            private static bool factsLooked;
+            private static Func<string, string[]> factsOf;
+
+            /// <summary>
+            /// What the pack guide says about an aircraft (ModpackBalance.HangarInfo.FactsOf, added in 1.11.0), for the
+            /// encyclopedia. Nothing for an aircraft it doesn't know, or without it.
+            /// </summary>
+            public static AircraftFacts FactsOf(string aircraftKey)
+            {
+                if (!factsLooked)
+                {
+                    factsLooked = true;
+                    if (plugin.Installed) factsOf = Ask<Func<string, string[]>>("ModpackBalance.HangarInfo", "FactsOf");
+                    if (factsOf == null) NowtCore.Log.LogInfo("No Modpack Balance 1.11.0 or later: the encyclopedia shows the game's own figures only.");
+                }
+                if (factsOf == null || string.IsNullOrEmpty(aircraftKey)) return default;
+                try { return AircraftFacts.Read(factsOf(aircraftKey)); }
+                catch (Exception e)
+                {
+                    factsOf = null;
+                    NowtCore.Log.LogWarning($"Modpack Balance's guide facts are off for this session: {e.Message}");
+                    return default;
+                }
+            }
+        }
+
+        // =====================================================================================================
+
+        /// <summary>
+        /// The F-35A mod fills its weapon bays' lists only when a hangar is asked for its aircraft, so the encyclopedia
+        /// asks for it before the aircraft is spawned there.
+        /// </summary>
+        internal static class F35Bays
+        {
+            public static void Fill()
+            {
+                try { Ask<Action>("Vector2080.Bay", "Refill")?.Invoke(); }
+                catch (Exception e) { NowtCore.Log.LogWarning($"The F-35A's bay weapons couldn't be listed: {e.Message}"); }
+            }
         }
 
         // =====================================================================================================
@@ -886,7 +926,7 @@ namespace NOWT
             private static Func<AircraftDefinition, Player, bool> vortex; // true also for one the player owns
             private static Func<AircraftDefinition, bool> ifrit;
 
-            /// <summary>False for a variant that its mod's settings switch off. True for everything else.</summary>
+            /// <summary>False for a variant that its mod's settings switch off. True for everything else. No player: nobody owns one.</summary>
             public static bool Offered(AircraftDefinition aircraft, Player player)
             {
                 if (!looked)
@@ -898,7 +938,7 @@ namespace NOWT
                 try
                 {
                     return (vortex == null || vortex(aircraft, player))
-                        && (ifrit == null || ifrit(aircraft) || player.OwnsAirframe(aircraft, includeReserved: true)); // an owned one can still be flown or sold
+                        && (ifrit == null || ifrit(aircraft) || (player != null && player.OwnsAirframe(aircraft, includeReserved: true))); // an owned one can still be flown or sold
                 }
                 catch (Exception e)
                 {

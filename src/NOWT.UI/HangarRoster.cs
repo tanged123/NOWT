@@ -187,7 +187,12 @@ namespace NOWT.UI
         /// </summary>
         private static void ShowIfWhole(CanvasGroup g, float top, float bottom)
         {
-            bool whole = RosterLayout.Whole(GlowV + top, GlowV + bottom, tilesContent.anchoredPosition.y, tilesScroll.viewport.sizeDelta.y);
+            Fade(g, RosterLayout.Whole(GlowV + top, GlowV + bottom, tilesContent.anchoredPosition.y, tilesScroll.viewport.sizeDelta.y));
+        }
+
+        /// <summary>Fades a tile or heading in while it is whole, else out. The encyclopedia's list does the same.</summary>
+        internal static void Fade(CanvasGroup g, bool whole)
+        {
             g.alpha = Mathf.MoveTowards(g.alpha, whole ? 1f : 0f, Time.unscaledDeltaTime / RowFade);
             g.blocksRaycasts = whole;
         }
@@ -262,7 +267,7 @@ namespace NOWT.UI
             }
         }
 
-        private static string GroupName(int g) => ((AircraftGroup)g).ToString().ToUpperInvariant();
+        internal static string GroupName(int g) => ((AircraftGroup)g).ToString().ToUpperInvariant();
 
         // ---------- filters ----------
 
@@ -330,7 +335,7 @@ namespace NOWT.UI
         /// Lays buttons side by side over a width, each as wide as its text and an equal margin. When that gets tight the
         /// tier bars go first, then the text gets smaller.
         /// </summary>
-        private static void SpreadFilters(List<SBtn> row, float x, float width, RectTransform[] bars)
+        internal static void SpreadFilters(List<SBtn> row, float x, float width, RectTransform[] bars)
         {
             if (row.Count == 0) return;
             float room = width - FilterGap * (row.Count - 1), text = 0f, size = 14f;
@@ -350,8 +355,9 @@ namespace NOWT.UI
             {
                 float w = S.Width(b.label) + pad + extra;
                 b.rt.anchoredPosition = new Vector2(x, b.rt.anchoredPosition.y);
-                b.rt.sizeDelta = new Vector2(w, FilterH);
-                b.label.rectTransform.sizeDelta = new Vector2(w - extra, FilterH);
+                float h = b.rt.sizeDelta.y;
+                b.rt.sizeDelta = new Vector2(w, h);
+                b.label.rectTransform.sizeDelta = new Vector2(w - extra, h);
                 if (withBars) ((RectTransform)b.rt.Find(SignalName)).anchoredPosition = new Vector2(w - extra - pad * 0.5f + 6f, 0f);
                 x += w + FilterGap;
             }

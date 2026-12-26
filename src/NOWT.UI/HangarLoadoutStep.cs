@@ -145,7 +145,7 @@ namespace NOWT.UI
         }
 
         /// <summary>A one-line Sortie text field in a lit tube, with a magnifier and/or a clear ✕ (weapon search, loadout names).</summary>
-        private static TMP_InputField SearchField(Transform p, string name, float x, float y, float w, float h, string placeholder, float size,
+        internal static TMP_InputField SearchField(Transform p, string name, float x, float y, float w, float h, string placeholder, float size,
             bool magnifier = true, bool clear = false)
         {
             Image field = MenuKit.Box(p, name, x, y, w, h, Color.clear);
@@ -445,7 +445,7 @@ namespace NOWT.UI
         private static readonly Regex Rounds = new Regex(@"^(.*?)\s*\((\d+)\s*rounds?\)$", RegexOptions.IgnoreCase);
 
         /// <summary>"AGM-48 x2" → ("AGM-48", "2"); "12.7mm Machine Gun (500 rounds)" → (…, "500"); single → "1".</summary>
-        private static void Split(string text, bool weapons, out string name, out string qty)
+        internal static void Split(string text, bool weapons, out string name, out string qty)
         {
             name = text;
             qty = "";
@@ -605,7 +605,7 @@ namespace NOWT.UI
         /// weapons sort by what their seeker reports. Jammers, radar and countermeasure pods, drop tanks and other
         /// non-firing stores go under POD; the energy weapons under ENERGY (the game calls them "Laser" too).
         /// </summary>
-        private static string GroupOf(WeaponMount m)
+        internal static string GroupOf(WeaponMount m)
         {
             if (m == null) return null;
             if (groupCache.TryGetValue(m, out string g)) return g;
@@ -716,9 +716,12 @@ namespace NOWT.UI
             object tuple = mounts[option];
             var mount = tuple?.GetType().GetField("Item2")?.GetValue(tuple) as WeaponMount;
             if (mount == null) return "";
-            float each = mount.emptyCost + (mount.info != null ? mount.info.costPerRound * mount.ammo : 0f);
-            return UnitConverter.ValueReading(each * hardpoints);
+            return Price(mount, hardpoints);
         }
+
+        /// <summary>What a weapon costs on that many hardpoints, with its rounds.</summary>
+        internal static string Price(WeaponMount mount, int hardpoints) =>
+            UnitConverter.ValueReading((mount.emptyCost + (mount.info != null ? mount.info.costPerRound * mount.ammo : 0f)) * hardpoints);
 
         // ---------- the hovered weapon's figures, along the bottom of the display ----------
 
