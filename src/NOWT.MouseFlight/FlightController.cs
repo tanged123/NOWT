@@ -45,8 +45,8 @@ namespace NOWT.MouseFlight
             foreach (Component c in ac.GetComponentsInChildren<Component>(true))
             {
                 if (v.Nozzle == null && c is INozzleGauge n) v.Nozzle = n;
-                if (v.Wing == null && c is IWingAngleGauge w) v.Wing = w;
             }
+            v.Wing = HeliKeys.TiltWing(ac); // not a swing wing: sweeping back doesn't point the thrust down
             v.Any = v.Nozzle != null || v.Wing != null || ac.GetComponentInChildren<Repulsorlift>(true) != null;
             vtolCache[ac] = v;
             if (v.Any) Plugin.Log.LogInfo($"Flight: {ac.definition.name} is VTOL ({(v.Nozzle != null ? "nozzles" : v.Wing != null ? "tilt wing" : "repulsorlift")}); hover control while the thrust points down.");
@@ -57,6 +57,7 @@ namespace NOWT.MouseFlight
         /// How far the thrust points down, 0..1: full hover from VTOL Hover Angle (45 deg) of nozzle / wing,
         /// blending in over the 10 deg before it; -1 if unknown. It used to blend over 30-75 deg, so at 45 deg
         /// two thirds of the jet logic (bank up to 90 deg toward the aim) was still flying a hovering aircraft.
+        /// Nozzles read 0 = straight back, but tilt wings read 0 = rotors up, so theirs is turned round.
         /// </summary>
         private static float ThrustDown(VtolInfo v)
         {
@@ -64,7 +65,8 @@ namespace NOWT.MouseFlight
             try
             {
                 if (v.Nozzle != null) return Mathf.InverseLerp(full - 10f, full, v.Nozzle.GetNozzleAngle());
-                if (v.Wing != null) return Mathf.InverseLerp(full - 10f, full, v.Wing.GetWingAngle());
+                if (v.Wing != null)
+                    return Mathf.InverseLerp(full - 10f, full, HeliKeysMath.TiltThrustDown(v.Wing.GetWingAngle(), v.Wing.GetUpperAngleLimit()));
             }
             catch { }
             return -1f;
@@ -73,7 +75,7 @@ namespace NOWT.MouseFlight
         private static readonly System.Collections.Generic.Dictionary<Aircraft, LandingGear[]> gearCache =
             new System.Collections.Generic.Dictionary<Aircraft, LandingGear[]>();
 
-        private static bool WeightOnWheels(Aircraft ac)
+        internal static bool WeightOnWheels(Aircraft ac)
         {
             if (!gearCache.TryGetValue(ac, out LandingGear[] gears))
             {
@@ -488,6 +490,7 @@ namespace NOWT.MouseFlight
 
             // Keyboard / stick override: held axes are the player's (all of them in AllAxes mode). On
             // release each axis blends back from the player's last input to mouse aim over Hand Back.
+            if (ManualControl) HeliKeys.Apply(ac, onGround, ref mp, ref mr);
             float dtF = Time.fixedDeltaTime, hb = Mathf.Max(cfg.HandBackTime.Value, 0.01f);
             pitch = Blend(0, hp, mp, pitch, dtF, hb);
             roll = Blend(1, hr, mr, roll, dtF, hb);
