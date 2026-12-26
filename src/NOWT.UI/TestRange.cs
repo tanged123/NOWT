@@ -17,7 +17,7 @@ namespace NOWT.UI
     /// </summary>
     internal static class TestRange
     {
-        private const string EnemyFaction = "Primeva";
+        internal const string EnemyFaction = "Primeva";
         private const float TickEvery = 0.25f, AmmoEvery = 0.5f; // s; ammunition often, or a returning gun gets a shot off
 
         /// <summary>No more opponents than this at once: each new type also loads its textures and weapons.</summary>
@@ -101,6 +101,7 @@ namespace NOWT.UI
             manager = null;
             areas.Clear();
             bandits.Clear();
+            RangeSubmarines.Forget();
         }
 
         private static void Begin()
@@ -149,9 +150,11 @@ namespace NOWT.UI
                     spawned = true;
                 }
             }
+            RangeSubmarines.Step(me, now);
             if (now >= nextAmmo)
             {
                 nextAmmo = now + AmmoEvery;
+                foreach (Aircraft boat in RangeSubmarines.Boats) SetArmed(boat, LiveDefences);
                 foreach (Area a in areas)
                 {
                     if (a.id == RangePlan.LiveArea || a.plan.Cleared) continue;
@@ -212,6 +215,7 @@ namespace NOWT.UI
                     t.respawn.AtOnce();
                 }
             }
+            RangeSubmarines.Reset();
         }
 
         // ---------- fights ----------
