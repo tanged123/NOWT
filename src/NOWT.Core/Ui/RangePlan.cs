@@ -14,6 +14,10 @@ namespace NOWT
         public const string LiveArea = "live"; // the site meant to shoot back: keeps its ammunition
         public const float RespawnSeconds = 30f;
 
+        // The start in the air (m from the map's middle, degrees): in the middle of the range's targets, which are all on
+        // the map's eastern half, and 40 km from the site that shoots back. It heads for the bombing range.
+        public const float AirStartX = 45000f, AirStartZ = 0f, AirStartHeight = 3000f, AirStartHeading = 160f;
+
         private const string Prefix = "TR_";
 
         /// <summary>The area in a unit's name, or null when the unit isn't one of the range's.</summary>

@@ -294,7 +294,9 @@ battle can't be staged. Press H to hide the menu and watch. `LogOutput.log` says
 
 ## Test range
 
-In the single-player mission **Modpack Test Range** (from the modpack), the pause menu has a **TEST RANGE** entry:
+In the single-player mission **Modpack Test Range** (from the modpack) you can start already flying: pick **Air start** at the top of the airbase list, or its tag on the map, then choose and arm an aircraft as usual. You appear over the middle of the range at 3,000 m (helicopters at 1,000 m).
+
+Its pause menu has a **TEST RANGE** entry:
 
 - **Dogfight**: every installed aircraft, grouped as in the hangar: pick one, how many (up to four) and how good their pilots are. The list says which ones the game's AI can't fly and which have no air-to-air weapons. Or take a random fight: a modded jet, a superplane, a mixed group, a superplane or a bomber with escorts, or anything at all. Random picks avoid the aircraft you met lately. They come at you head-on from 12 km (6 km for slow ones), up to eight in the air at once. With the Submarine Pack installed you can hunt its submarines too: they start in the nearest deep water ahead of you, are marked once, and dive. They carry conventional weapons and shoot back.
 - **Naval groups**: enemy warships to fight, also in the dogfight list: three patrol boats, a destroyer with a frigate, a cruiser with three escorts, or a battleship fleet of six. They start about 15 km ahead of you, shoot, and make for your side. Up to eight ships at once, and "End fights" takes them away. The types are picked from the mission's own enemy ships.

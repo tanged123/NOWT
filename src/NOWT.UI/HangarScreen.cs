@@ -316,8 +316,8 @@ namespace NOWT.UI
             // spawn point, centre: gold ‹ › with "SPAWN AT" over the name
             const float nameW = 360f, arrowS = 60f;
             float nx = (W - nameW) / 2f;
-            prevBtn = MakeBtn(t, "PrevSpawn", nx - 16 - arrowS, 22, arrowS, "‹", true, () => menu.GoToPreviousAirbase(), arrowS, 34, 0f);
-            nextBtn = MakeBtn(t, "NextSpawn", nx + nameW + 16, 22, arrowS, "›", true, () => menu.GoToNextAirbase(), arrowS, 34, 0f);
+            prevBtn = MakeBtn(t, "PrevSpawn", nx - 16 - arrowS, 22, arrowS, "‹", true, () => { AirStart.Clear(); menu.GoToPreviousAirbase(); }, arrowS, 34, 0f);
+            nextBtn = MakeBtn(t, "NextSpawn", nx + nameW + 16, 22, arrowS, "›", true, () => { AirStart.Clear(); menu.GoToNextAirbase(); }, arrowS, 34, 0f);
             var at = S.Label(t, "SpawnAt", Fc.Wide, 16, S.Dim, nx, 20, nameW, 22, 0.18f, TextAlignmentOptions.Center);
             at.text = "SPAWN AT";
             spawnName = S.Label(t, "SpawnName", Fc.Wide, 20, S.White, nx, 46, nameW, 34, 0.1f, TextAlignmentOptions.Center);
@@ -356,7 +356,7 @@ namespace NOWT.UI
                 stepLabels[i].color = i == step ? S.Gold : stepHits[i].hover ? S.White : i < step ? S.Dim : S.Faint;
 
             var airbase = F<Airbase>(menu, "airbase");
-            string baseName = Txt(menu, "airbaseName");
+            string baseName = AirStart.On ? AirStart.Name : Txt(menu, "airbaseName");
             if (string.IsNullOrEmpty(baseName) && airbase != null) baseName = airbase.SavedAirbase?.DisplayName ?? airbase.name;
             Ui.SetText(spawnName, (baseName ?? "").ToUpperInvariant());
             Paint(prevBtn, true);

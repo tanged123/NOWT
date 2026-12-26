@@ -74,6 +74,13 @@ namespace NOWT.Tests
         }
 
         [Fact]
+        public void AirStart_JetsHigh_HelicoptersLow()
+        {
+            Assert.Equal(3000f, RangePlan.EntryHeight(RangePlan.AirStartHeight, 10f, false));
+            Assert.Equal(1010f, RangePlan.EntryHeight(RangePlan.AirStartHeight, 10f, true));
+        }
+
+        [Fact]
         public void Respawn_WaitsFromTheMomentItDied()
         {
             var r = new RangeRespawn();
