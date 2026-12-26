@@ -5,6 +5,7 @@ using System.Reflection;
 using HarmonyLib;
 using TMPro;
 using UnityEngine;
+using Kind = NOWT.CountermeasureAdvice.Kind;
 
 namespace NOWT.UI
 {
@@ -12,7 +13,9 @@ namespace NOWT.UI
     /// Countermeasures, gear and brake in style B (board "Flight HUD · B Collimated"): one line under the minimap
     /// (board left 1567, top 1048, 340 wide, centred; a longer line, e.g. CNO-EVIL's chaff and decoy stations, grows
     /// left from the right edge). 15px, 28px apart:
-    /// • each countermeasure station "FLR 60", "ECM 4" (the active one inverse, empty ones faded);
+    /// • each countermeasure station "FLR 60", "ECM 4" (the active one inverse, empty ones faded; both
+    ///   inverse while they fire together). The one that answers the missile coming at you turns amber: pulsing
+    ///   while it isn't selected, steady once it is ("Countermeasure Advice");
     /// • GEAR DN / GEAR MOV / GEAR UP (UP hides 3 s after the gear locks up). Inverse when the gear is down
     ///   above the game's gear speed limit, and "GEAR UP" inverse when low, slow and sinking with the gear up
     ///   (the game's own lower-gear rule; held 4 s);
@@ -23,6 +26,7 @@ namespace NOWT.UI
     internal class SystemsLine
     {
         private const float X = 1567, Y = 1048, W = 340, H = 22, Size = 15, Pad = 6, Gap = 28 - 2 * Pad;
+        private const float PulseHz = 2f;
 
         private readonly RectTransform row;
         private readonly List<HudB.Tag> tags = new List<HudB.Tag>();
@@ -47,6 +51,8 @@ namespace NOWT.UI
 
             CountermeasureManager cm = ac.countermeasureManager;
             IList list = cm != null ? CmReflect.Stations(cm) : null;
+            bool together = Bridge.BothCountermeasures(ac);
+            Kind advice = list != null ? Advice(ac) : Kind.None;
             if (list != null)
                 for (int s = 0; s < list.Count; s++)
                 {
@@ -57,7 +63,9 @@ namespace NOWT.UI
                     // Ace Combat Reloads: reserve after the count, RLD while a reload runs.
                     bool tracked = AceCombatReloadsCompat.Countermeasure(ac, name, out int reserve, out float progress);
                     string count = AmmoText.Format(ammo, tracked, reserve) + (tracked && progress >= 0f ? " RLD" : "");
-                    Add(ShortCm(name) + " " + count, s == cm.activeIndex, ammo <= 0 && !(tracked && reserve > 0));
+                    Kind kind = CmReflect.KindOf(station);
+                    Add(ShortCm(name) + " " + count, s == cm.activeIndex || together && kind != Kind.None,
+                        ammo <= 0 && !(tracked && reserve > 0), advised: ammo > 0 && (kind & advice) != 0);
                 }
 
             Gear(ac);
@@ -126,7 +134,25 @@ namespace NOWT.UI
             }
         }
 
-        private void Add(string text, bool inverse, bool faded = false)
+        private readonly List<(string, float)> incoming = new List<(string, float)>();
+
+        /// <summary>What answers the missiles the game has warned you about.</summary>
+        private Kind Advice(Aircraft ac)
+        {
+            incoming.Clear();
+            MissileWarning mw = Plugin.Cfg.HudCountermeasureAdvice.Value ? ac.GetMissileWarningSystem() : null;
+            if (mw == null || mw.knownMissiles == null) return Kind.None;
+            foreach (Missile m in mw.knownMissiles)
+            {
+                if (m == null || m.disabled || m.targetID != ac.persistentID) continue;
+                string seeker;
+                try { seeker = m.GetSeekerType(); } catch { continue; } // no seeker
+                incoming.Add((seeker, Vector3.Distance(m.transform.position, ac.transform.position)));
+            }
+            return CountermeasureAdvice.Now(incoming);
+        }
+
+        private void Add(string text, bool inverse, bool faded = false, bool advised = false)
         {
             if (n >= tags.Count)
             {
@@ -137,6 +163,12 @@ namespace NOWT.UI
             HudB.Tag t = tags[n++];
             if (!t.Rect.gameObject.activeSelf) t.Rect.gameObject.SetActive(true);
             total += t.Set(text, inverse, faded, Pad);
+            // Tags are reused, so the colour is set either way.
+            Color c = HudB.Ink;
+            if (advised) c = inverse ? Ui.HudWarning : Color.Lerp(c, Ui.HudWarning, 0.5f - 0.5f * Mathf.Cos(Time.time * PulseHz * 2f * Mathf.PI));
+            else if (faded) c.a = HudB.InkDim.a;
+            if (inverse) { if (t.Back.color != c) t.Back.color = c; }
+            else if (t.Text.color != c) t.Text.color = c;
         }
 
         /// <summary>"IR FLARES" → "FLR", "CHAFF" → "CHF", "RADAR ECM" → "ECM"; else the last word.</summary>
@@ -154,7 +186,7 @@ namespace NOWT.UI
         /// <summary>CountermeasureManager keeps its stations in a private list of a private class.</summary>
         private static class CmReflect
         {
-            private static FieldInfo listField, nameField, ammoField;
+            private static FieldInfo listField, nameField, ammoField, threatsField;
             private static bool ready, broken;
 
             private static bool Init(object station)
@@ -166,6 +198,7 @@ namespace NOWT.UI
                     Type t = station.GetType();
                     nameField = AccessTools.Field(t, "displayName");
                     ammoField = AccessTools.Field(t, "ammo");
+                    threatsField = AccessTools.Field(t, "threatTypes"); // missing: no advice, the rest still shows
                     ready = nameField != null && ammoField != null;
                     if (!ready) Broken("station fields not found");
                 }
@@ -193,6 +226,7 @@ namespace NOWT.UI
             }
 
             public static string Name(object s) => (nameField.GetValue(s) as string ?? "").ToUpperInvariant();
+            public static Kind KindOf(object s) => CountermeasureAdvice.Of(threatsField?.GetValue(s) as List<string>);
             public static int Ammo(object s) => Convert.ToInt32(ammoField.GetValue(s));
         }
     }

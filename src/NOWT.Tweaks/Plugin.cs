@@ -8,7 +8,7 @@ namespace NOWT.Tweaks
 {
     /// <summary>
     /// NOWT-Tweaks: gameplay and menu fixes that are neither HUD nor mouse flight: one-target lock rules,
-    /// hold-to-unlock, defensive target (select the nearest incoming missile), skip empty weapons, no firing from menu clicks, Esc closes menus, big-map mouse fallback,
+    /// hold-to-unlock, defensive target (select the nearest incoming missile), skip empty weapons, flares and ECM together and a sound for each, no firing from menu clicks, Esc closes menus, big-map mouse fallback,
     /// G effects that build up gradually in every view, pilot skill (how much G you take), camera inertia in the cockpit and chase views, bigger AI air battles.
     /// </summary>
     [BepInPlugin(Guid, Name, NowtCore.Version)]
@@ -31,9 +31,12 @@ namespace NOWT.Tweaks
             upd.Finish();
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
 
-            BindFixer.Register(Name, Config, Keys, null, Cfg.LockRules, Cfg.OneLock, Cfg.MultiLockKey, Cfg.DefensiveTargetKey);
+            BindFixer.Register(Name, Config, Keys, null, Cfg.LockRules, Cfg.OneLock, Cfg.MultiLockKey, Cfg.DefensiveTargetKey,
+                Cfg.BothCountermeasuresKey, Cfg.BothCountermeasuresToggleKey);
             Hooks.OnUpdate("Defensive target", 0, DefensiveTarget.Tick);
             PilotSkillGloc.Init();
+            Bridge.BothCountermeasures = Countermeasures.BothActive;
+            Hooks.OnUpdate("Countermeasures", 0, Countermeasures.Tick);
             BattleSize.Init();
             Hooks.OnUpdate("Battle size", 0, BattleSize.Tick);
             Hooks.OnLateUpdate("Esc closes menus", 200, EscBack.LateUpdate); // after the game's own Update-time Esc handlers
@@ -45,6 +48,8 @@ namespace NOWT.Tweaks
         {
             if (Cfg.LockRules.Value && Cfg.OneLock.Value) yield return Cfg.MultiLockKey.Value;
             if (Cfg.DefensiveTargetKey.Value != KeyCode.None) yield return Cfg.DefensiveTargetKey.Value;
+            yield return Cfg.BothCountermeasuresKey.Value;
+            yield return Cfg.BothCountermeasuresToggleKey.Value;
         }
     }
 }

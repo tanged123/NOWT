@@ -213,6 +213,8 @@ namespace NOWT.UI
             AddNowt(NowtCfg.MouseFlight, "7. Throttle", "Throttle Up", "Throttle up (stepped)", false);
             AddNowt(NowtCfg.MouseFlight, "7. Throttle", "Throttle Down", "Throttle down (stepped)", false);
             AddNowt(NowtCfg.Tweaks, "2. Weapons", "Multi Lock Key", "Add a lock (hold with Target select)", true);
+            AddNowt(NowtCfg.Tweaks, "6. Countermeasures", "Flares And ECM Key", "Flares and ECM together", true);
+            AddNowt(NowtCfg.Tweaks, "6. Countermeasures", "Flares And ECM Toggle Key", "Countermeasures key fires both", false);
             AddNowt(Plugin.Guid, "1. HUD", "Objective Markers Key", "Objective markers", false);
             AddNowt(Plugin.Guid, "1. HUD", "Minimap Zoom Key", "Minimap zoom", false);
             foreach (var (key, label) in new[] { ("Watch Next Aircraft Key", "Watch the next aircraft"), ("Watch Previous Aircraft Key", "Watch the previous aircraft") })

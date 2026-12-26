@@ -15,6 +15,7 @@
     <Compile Include="../../src/NOWT.Core/Ui/GlyphMath.cs" Link="Linked/GlyphMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/GunLeadMath.cs" Link="Linked/GunLeadMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/MissileThreatMath.cs" Link="Linked/MissileThreatMath.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/CountermeasureAdvice.cs" Link="Linked/CountermeasureAdvice.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/ForeignHudMath.cs" Link="Linked/ForeignHudMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/RadioText.cs" Link="Linked/RadioText.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/TowerRepeats.cs" Link="Linked/TowerRepeats.cs" />
@@ -55,6 +56,7 @@
     <Compile Include="../../src/NOWT.Core/Ui/JamFlicker.cs" Link="Linked/JamFlicker.cs" />
     <Compile Include="../../src/NOWT.Tweaks/GForceVisionMath.cs" Link="Linked/GForceVisionMath.cs" />
     <Compile Include="../../src/NOWT.Tweaks/DefensiveTargetMath.cs" Link="Linked/DefensiveTargetMath.cs" />
+    <Compile Include="../../src/NOWT.Tweaks/CountermeasureTones.cs" Link="Linked/CountermeasureTones.cs" />
     <Compile Include="../../src/NOWT.Tweaks/InertiaMath.cs" Link="Linked/InertiaMath.cs" />
     <Compile Include="../../src/NOWT.Tweaks/BattleSizeMath.cs" Link="Linked/BattleSizeMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/MissionOptionMath.cs" Link="Linked/MissionOptionMath.cs" />
