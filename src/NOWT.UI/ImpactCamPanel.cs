@@ -86,6 +86,7 @@ namespace NOWT.UI
         // On screen.
         private bool firstRender;       // the camera has rendered since it was made (telemetry)
         private Camera cam;
+        private bool running;           // the camera films; it draws in the frames that Turn gives it
         private RenderTexture texture;
         private bool buildFailed;
         private Aircraft owner;
@@ -265,7 +266,7 @@ namespace NOWT.UI
         {
             Forget();
             Wanted = false;
-            if (cam != null && cam.enabled) cam.enabled = false;
+            Stop();
             group.alpha = 0f;
             if (panel.gameObject.activeSelf) panel.gameObject.SetActive(false);
         }
@@ -277,13 +278,28 @@ namespace NOWT.UI
             panel.sizeDelta = new Vector2(PanelW, PanelH) * scale;
         }
 
+        /// <summary>The camera films, so it has to share the frames with the other panels' (see <see cref="Turn"/>).</summary>
+        public bool Running => running && cam != null;
+
+        /// <summary>Whether the camera draws in this frame. The panel shows its last picture in the others.</summary>
+        public void Turn(bool draw)
+        {
+            if (cam.enabled != draw) cam.enabled = draw;
+        }
+
+        private void Stop()
+        {
+            running = false;
+            if (cam != null && cam.enabled) cam.enabled = false;
+        }
+
         /// <summary>Fade in, or out when no longer wanted; switched off once gone.</summary>
         public void Fade()
         {
             if (!panel.gameObject.activeSelf) return;
             group.alpha = Mathf.MoveTowards(group.alpha, Wanted ? 1f : 0f, Time.unscaledDeltaTime / FadeSeconds);
             if (Wanted || group.alpha > 0f) return;
-            if (cam != null && cam.enabled) cam.enabled = false;
+            Stop();
             panel.gameObject.SetActive(false);
         }
 
@@ -539,7 +555,7 @@ namespace NOWT.UI
                 panel.gameObject.SetActive(true);
                 UiPerf.Add("impactPanelOn", ta);
             }
-            if (!cam.enabled) { cam.enabled = true; UiPerf.Note(firstRender ? "impact camera on" : "impact camera on (first time this match)"); firstRender = true; }
+            if (!running) { running = cam.enabled = true; UiPerf.Note(firstRender ? "impact camera on" : "impact camera on (first time this match)"); firstRender = true; }
             view.texture = texture;
             return true;
         }
@@ -566,7 +582,7 @@ namespace NOWT.UI
                 // The game's target camera leaves out the cockpit and HUD layers; use its layers when there is one.
                 Camera tc = owner != null && owner.targetCam != null ? TargetCamRef(owner.targetCam) : null;
                 if (tc != null) cam.cullingMask = tc.cullingMask;
-                cam.enabled = false;
+                running = cam.enabled = false;
                 cam.targetTexture = texture;
                 cam.nearClipPlane = 0.3f;
                 cam.farClipPlane = FarClip;
@@ -583,7 +599,10 @@ namespace NOWT.UI
             }
         }
 
-        /// <summary>Post-processing, volumes, anti-aliasing and shadows like the main view (URP data, read by name).</summary>
+        /// <summary>
+        /// Post-processing, volumes and anti-aliasing like the main view (URP data, read by name). No shadows: they
+        /// draw the land around the target several times over, for a picture this small.
+        /// </summary>
         private static void CopyPipelineSettings(Camera from, Camera to)
         {
             try
@@ -593,11 +612,12 @@ namespace NOWT.UI
                 Component src = from.GetComponent(type);
                 if (src == null) return;
                 Component dst = to.GetComponent(type) ?? to.gameObject.AddComponent(type);
-                foreach (string prop in new[] { "renderPostProcessing", "volumeLayerMask", "antialiasing", "renderShadows" })
+                foreach (string prop in new[] { "renderPostProcessing", "volumeLayerMask", "antialiasing" })
                 {
                     var p = AccessTools.Property(type, prop);
                     if (p != null && p.CanRead && p.CanWrite) p.SetValue(dst, p.GetValue(src, null), null);
                 }
+                AccessTools.Property(type, "renderShadows")?.SetValue(dst, false, null);
             }
             catch (System.Exception e)
             {

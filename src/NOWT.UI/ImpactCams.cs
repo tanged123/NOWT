@@ -77,6 +77,19 @@ namespace NOWT.UI
             for (int i = 0; i < MaxPanels; i++) panels[i].Tick(ac);
             Arrange();
             for (int i = 0; i < MaxPanels; i++) panels[i].Fade();
+            ShareFrames();
+        }
+
+        /// <summary>
+        /// Each camera goes through the whole scene again, more than 1 ms in a large battle. With several open, each
+        /// draws in every second frame, half of them at a time.
+        /// </summary>
+        private void ShareFrames()
+        {
+            int running = 0, turn = 0;
+            foreach (ImpactCamPanel p in panels) if (p.Running) running++;
+            foreach (ImpactCamPanel p in panels)
+                if (p.Running) p.Turn(running == 1 || (Time.frameCount + turn++) % 2 == 0);
         }
 
         /// <summary>Close every panel at once and stop rendering.</summary>
