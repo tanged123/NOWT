@@ -233,6 +233,14 @@ later, by nation. In `nowt.ui.cfg`:
 
 A variant that the FS-20 Vortex or KR-67 Ifrit mod's settings switch off isn't listed.
 
+## Cargo (hangar)
+
+On a transport with a custom cargo bay, **LOAD** opens the cargo panel. The game puts each unit where it leaves the least
+room beside it and never moves it again, so the order of loading decides how much fits. **ARRANGE** reloads the bay in a
+better order, as short as it can, which leaves the most open floor. A unit that finds no room makes the panel do the same by
+itself, and it goes in if any order it finds holds them all. Units are never turned, because the game can't.
+In flight the rearmost unit still leaves first, so look at the bay drawing again if the drop order matters to you.
+
 ## Encyclopedia
 
 Aircraft have a page of their own: the list is grouped by role, filters by role, tier and nation, and searches names, mods and authors.
