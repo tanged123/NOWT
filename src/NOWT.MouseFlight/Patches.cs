@@ -53,29 +53,30 @@ namespace NOWT.MouseFlight
     [HarmonyPatch(typeof(Aircraft), "SetupLocalPlayerAndUI")]
     internal static class SpawnViewPatch
     {
-        /// <summary>Frames to wait after setup before switching, and how long to keep trying.</summary>
-        private const int DelayFrames = 3;
-        private const float GiveUpAfter = 3f;
-
+        private static readonly SpawnViewWait wait = new SpawnViewWait();
         private static Aircraft pending;
-        private static int readyFrame;
-        private static float giveUpAt;
         private static bool warned;
 
         private static void Postfix(Aircraft __instance)
         {
             if (!Plugin.Cfg.StartInChase.Value) return;
             pending = __instance;
-            readyFrame = UnityEngine.Time.frameCount + DelayFrames;
-            giveUpAt = UnityEngine.Time.unscaledTime + GiveUpAfter;
+            wait.Start();
         }
 
         /// <summary>Per-frame: switch a freshly set-up aircraft's camera from the cockpit to the chase view.</summary>
         public static void Tick()
         {
-            if (pending == null || UnityEngine.Time.frameCount < readyFrame) return;
+            if (pending == null) return;
+            SpawnViewWait.Step step = wait.Next(UnityEngine.Time.unscaledDeltaTime);
+            if (step == SpawnViewWait.Step.Wait) return;
             Aircraft ac = pending;
-            if (UnityEngine.Time.unscaledTime > giveUpAt) { pending = null; return; }
+            if (step == SpawnViewWait.Step.GiveUp)
+            {
+                pending = null;
+                Plugin.Log.LogInfo("Start In Chase View: the cockpit view didn't come up in time; leaving the view as it is.");
+                return;
+            }
             var cam = SceneSingleton<CameraStateManager>.i;
             if (cam == null || ac.disabled || cam.followingUnit != ac) { pending = null; return; }
             if (cam.currentState != cam.cockpitState) return; // still on the hangar or elevator camera: wait
