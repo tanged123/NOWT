@@ -193,6 +193,16 @@ Vehicles, ships, buildings and missiles are listed in groups (tanks, air defence
 name or price. The search also finds a type, a mod or an author. Beside the unit are its figures and its weapons with
 their reach and targets, and with Modpack Balance 1.15 or later its mod and what a launcher needs next to it.
 
+## Kill feed
+
+The kill feed in the top left corner keeps what matters in sight during a big battle:
+
+- **On top, for 15 seconds, with a bar beside them**: aircraft shot down, ships sunk, NO Aces High's aces (marked ACE), your own kills ("YOU SHOT DOWN ...") and your death. The bar has the enemy's colour when your side lost something.
+- **Below, for 8 seconds**: vehicles, buildings, repairs, pilots picked up, and missiles that you shot down or that were yours ("... INTERCEPTED YOUR AGM-48").
+- **At the bottom, faint**: every other missile and bomb shot down, as one running count per side ("3 ENEMY UNITS INTERCEPTED AGM-48 ×4, EYEBALL MK.II ×2") that starts over every 30 seconds.
+
+Alike kills by the same unit share a line with a count. Enemy units show in the colour the game's HUD marks them with; turn off **Kill Feed Side Colours** in `nowt.ui.cfg` for all green. The game's kill feed filters (Settings, Gameplay) still decide what is listed at all, and **Kill Feed** off brings back the game's own.
+
 ## Main menu battle
 
 With **3D World Background** on (`nowt.ui.cfg`, the default), a sea battle runs behind the main menu: two lines of ships some 12 km apart
@@ -206,7 +216,7 @@ battle can't be staged. Press H to hide the menu and watch. `LogOutput.log` says
 In the single-player mission **Modpack Test Range** (from the modpack), the pause menu has a **TEST RANGE** entry:
 
 - **Dogfight**: every installed aircraft, grouped as in the hangar: pick one, how many (up to four) and how good their pilots are. The list says which ones the game's AI can't fly and which have no air-to-air weapons. Or take a random fight: a modded jet, a superplane, a mixed group, a superplane or a bomber with escorts, or anything at all. Random picks avoid the aircraft you met lately. They come at you head-on from 12 km (6 km for slow ones), up to eight in the air at once. With the Submarine Pack installed you can hunt its submarines too: they start in deep water ahead of you, are marked once, and dive. They carry conventional weapons and shoot back.
-- **Aces**: call in a NO Aces High squadron: by tier, in random modded jets or superplanes, or a named one. Squadrons you switched off in the Aces menu never come at random; the list keeps them at the end. In this mission aces come only when called.
+- **Aces**: call in a NO Aces High squadron: by tier, in random modded jets or superplanes, or a named one. Squadrons you switched off in the Aces menu never come at random; the list keeps them at the end, unless another squadron of the same name is on. In this mission aces come only when called.
 - **Targets**: turn respawning off, let every target shoot back, put damaged targets back, or end all fights.
 
 Destroyed targets return after 30 seconds. Areas far behind you are cleared away and return when you do, so the whole

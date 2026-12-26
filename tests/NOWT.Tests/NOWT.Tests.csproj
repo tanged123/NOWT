@@ -22,6 +22,7 @@
     <Compile Include="../../src/NOWT.Core/Ui/CallsignCut.cs" Link="Linked/CallsignCut.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/CaptionFile.cs" Link="Linked/CaptionFile.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/LeftColumn.cs" Link="Linked/LeftColumn.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/KillBook.cs" Link="Linked/KillBook.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/MapSide.cs" Link="Linked/MapSide.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/VoicePack.cs" Link="Linked/VoicePack.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/WsoPackNames.cs" Link="Linked/WsoPackNames.cs" />
