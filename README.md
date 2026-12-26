@@ -159,8 +159,8 @@ On the full-screen map, the two faction buttons open NOWT panels: a side's score
 forces, reserves, losses, bases, players or totals. Aircraft and ships are listed by name, and only the ones that side has.
 
 While the camera follows another unit, a band of live telemetry along the bottom shows how it is doing. On its left is
-the unit seen from above (for an aircraft, the damage picture its own pilot has): parts turn yellow, orange and red as they
-are hit, and red marks on the ring show where missiles are coming from. For an aircraft the ring is its radar warning
+the unit seen from above (for an aircraft, the damage picture its own pilot has): parts turn yellow, then red as they
+are hit and dark red when they are gone, and red marks on the ring show where missiles are coming from. For an aircraft the ring is its radar warning
 receiver too, with each radar's label at its bearing: faint when it only sweeps past, green when it sees the aircraft,
 amber when it has it targeted or locked, red when it guides a missile. Beside it are its name, side and kills, speed, height and G
 with their last half minute, target and what it is doing, and for your own side (or everyone's, without a side) its

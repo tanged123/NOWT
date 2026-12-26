@@ -272,7 +272,6 @@ namespace NOWT.UI
         private static readonly Image[] escFill = new Image[3];
         private static Image escMarker;
         private const float EscW = 560f, EscSegW = (EscW - 4f) / 3f, FundsW = 200f;
-        private static readonly Color Amber = new Color32(0xE8, 0xA3, 0x3D, 255);
 
         private static void BuildHeader(Transform t)
         {
@@ -331,10 +330,10 @@ namespace NOWT.UI
             escGroup = MenuKit.TL(t, "Escalation", ex, 22, EscW, 70);
             S.Label(escGroup, "L", Fc.Wide, 16, S.Dim, 0, 0, 200, 22, 0.18f).text = "ESCALATION";
             escState = S.Label(escGroup, "State", Fc.Wide, 16, S.White, 120, 0, EscW - 120, 22, 0.1f, TextAlignmentOptions.MidlineRight);
-            Color[] bg = { new Color32(0x3A, 0x3D, 0x42, 255), MenuKit.A(Amber, 0.35f), MenuKit.A(S.Red, 0.35f) };
-            Color[] fill = { S.Body, Amber, S.Red };
+            Color[] bg = { S.Line, MenuKit.A(S.Amber, 0.35f), MenuKit.A(S.Red, 0.35f) };
+            Color[] fill = { S.Body, S.Amber, S.Red };
             string[] zones = { "Non-nuclear", "Tactical", "Strategic" };
-            Color[] zc = { new Color32(0x6A, 0x6E, 0x74, 255), Amber, S.Red };
+            Color[] zc = { S.Dim, S.Amber, S.Red };
             for (int i = 0; i < 3; i++)
             {
                 float sx = i * (EscSegW + 2f);
@@ -372,7 +371,7 @@ namespace NOWT.UI
             string state;
             Color sc;
             if (e < tac) { pos = Mathf.InverseLerp(0f, tac, e); state = "NON-NUCLEAR"; sc = S.White; }
-            else if (e < strat) { pos = 1f + Mathf.InverseLerp(tac, strat, e); state = "TACTICAL"; sc = Amber; }
+            else if (e < strat) { pos = 1f + Mathf.InverseLerp(tac, strat, e); state = "TACTICAL"; sc = S.Amber; }
             else { pos = 2f + Mathf.InverseLerp(strat, 2f * strat, e); state = "STRATEGIC"; sc = S.Red; }
             for (int i = 0; i < 3; i++)
                 escFill[i].rectTransform.sizeDelta = new Vector2(EscSegW * Mathf.Clamp01(pos - i), 12f);
@@ -441,8 +440,6 @@ namespace NOWT.UI
         /// <summary>A box button's label spans it (centred); a shaped one sits between its paddings.</summary>
         private static float LabelW(SBtn b, float w) => b.padL == b.padR ? w : Mathf.Max(10f, w - b.padL - b.padR);
 
-        internal static readonly Color HoverFill = new Color32(0x22, 0x25, 0x29, 255);
-        private static readonly Color NextText = new Color32(0x0A, 0x0A, 0x0A, 255);
 
         /// <summary>A box over the hangar view that lets a little of it through.</summary>
         private static readonly Color OverView = new Color(18 / 255f, 20 / 255f, 22 / 255f, 0.88f);
@@ -456,7 +453,7 @@ namespace NOWT.UI
             {
                 b.neon.SetFill(hot ? Color.Lerp(S.Gold, S.White, 0.18f) : S.Gold);
                 b.neon.SetTube(Color.clear, Color.clear, 0f);
-                b.label.color = NextText;
+                b.label.color = S.Ink;
                 return;
             }
             // outline buttons sit on a dark panel so they read over the game's hangar view

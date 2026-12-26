@@ -133,7 +133,7 @@ namespace NOWT.UI
             }
             else
             {
-                var t = SortieKit.Label(root.transform, "NUCLEAR OPTION", SortieKit.Face.Wide, 44, MenuKit.Text, 0, 0, 1200, 100, 0f, TextAlignmentOptions.Center);
+                var t = SortieKit.Label(root.transform, "NUCLEAR OPTION", SortieKit.Face.Wide, 44, SortieKit.White, 0, 0, 1200, 100, 0f, TextAlignmentOptions.Center);
                 t.rectTransform.pivot = new Vector2(0.5f, 0.5f);
                 t.rectTransform.anchorMin = t.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
                 t.rectTransform.sizeDelta = new Vector2(1200, 100);
@@ -147,16 +147,16 @@ namespace NOWT.UI
             bar.pivot = new Vector2(0.5f, 0f);
             bar.sizeDelta = new Vector2(BarW, 4);
             bar.anchoredPosition = new Vector2(0, 150);
-            Image track = Ui.Image(bar, "Track", MenuKit.A(MenuKit.Text, 0.12f));
+            Image track = Ui.Image(bar, "Track", MenuKit.A(SortieKit.White, 0.12f));
             Ui.Fill(track.rectTransform);
             track.raycastTarget = false;
-            Image f = Ui.Image(bar, "Fill", MenuKit.Amber);
+            Image f = Ui.Image(bar, "Fill", SortieKit.Gold);
             f.raycastTarget = false;
             fill = f.rectTransform;
             fill.anchorMin = new Vector2(0, 0); fill.anchorMax = new Vector2(0, 1); fill.pivot = new Vector2(0, 0.5f);
             fill.anchoredPosition = Vector2.zero; fill.sizeDelta = new Vector2(0, 0);
 
-            caption = SortieKit.Label(root.transform, "Caption", SortieKit.Face.Wide, 11, MenuKit.Sub, 0, 0, BarW, 24, 0f, TextAlignmentOptions.Center);
+            caption = SortieKit.Label(root.transform, "Caption", SortieKit.Face.Wide, 11, SortieKit.Body, 0, 0, BarW, 24, 0f, TextAlignmentOptions.Center);
             RectTransform c = caption.rectTransform;
             c.anchorMin = c.anchorMax = new Vector2(0.5f, 0f);
             c.pivot = new Vector2(0.5f, 0f);

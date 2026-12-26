@@ -300,7 +300,7 @@ namespace NOWT.UI
             public void Paint(bool on, bool whole)
             {
                 H.Fade(group, whole);
-                bg.color = on ? MenuKit.A(S.Gold, 0.16f) : hit.hover ? H.HoverFill : Color.clear;
+                bg.color = on ? MenuKit.A(S.Gold, 0.16f) : hit.hover ? S.Hover : Color.clear;
                 bar.color = on ? S.Gold : Color.clear;
                 name.color = on ? S.Gold : hit.hover ? S.White : S.Body;
             }

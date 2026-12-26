@@ -32,7 +32,6 @@ namespace NOWT.UI
         private const float CardH = 92f, CardGap = 8f, CardStripH = 34f, CardCutX = 52f;
         private const float MenuCutX = 40f, MenuCutY = 56f, MenuPadB = 48f, NoteH = 60f;
         private const string AllTypes = "ALL";
-        private static readonly Color CardStrip = new Color32(0x1E, 0x21, 0x25, 255), CardStripSel = new Color32(0x24, 0x23, 0x1C, 255);
 
         private static readonly List<Slot> slots = new List<Slot>();
         private static int selSlot = 1, listScroll;
@@ -153,7 +152,7 @@ namespace NOWT.UI
         {
             Image field = MenuKit.Box(p, name, x, y, w, h, Color.clear);
             field.raycastTarget = true;
-            Neon.Add(field.transform, behind: true).SetFill(new Color32(0x0E, 0x10, 0x12, 255));
+            Neon.Add(field.transform, behind: true).SetFill(S.Inset);
             float left = magnifier ? 48f : 20f, right = clear ? 48f : 16f;
             if (magnifier)
             {
@@ -272,8 +271,8 @@ namespace NOWT.UI
                 s.label.color = on ? S.Gold : S.Dim;
                 s.value.color = !s.usable || s.valueText == "Empty" || s.valueText == "-" ? S.Faint : S.White;
                 s.neon.SetGold(on);
-                s.neon.SetFill(s.hit.hover && !on && s.usable ? HoverFill : S.BoxBg);
-                s.strip.color = on ? CardStripSel : CardStrip;
+                s.neon.SetFill(s.hit.hover && !on && s.usable ? S.Hover : S.BoxBg);
+                s.strip.color = on ? S.Picked : S.Strip;
                 s.stripLine.color = on ? MenuKit.A(S.Gold, 0.55f) : Neon.Faint(0.5f);
                 float stripRight = DrawSlotSplit(s);
                 float bodyRight = DrawSlotCargo(s, ch, ref stripRight);
@@ -312,7 +311,7 @@ namespace NOWT.UI
             s.hit = MenuKit.Hit(s.bg, () => SelectSlot(idx));
             s.neon = Neon.Add(s.rt, behind: true);
             // the name strip on top, the fitted weapon below
-            s.strip = MenuKit.Box(s.rt, "Strip", 2, 2, HpW - 4, CardStripH - 2, CardStrip);
+            s.strip = MenuKit.Box(s.rt, "Strip", 2, 2, HpW - 4, CardStripH - 2, S.Strip);
             s.stripLine = MenuKit.Box(s.rt, "StripLine", 2, CardStripH, HpW - 4, 2, Neon.Faint(0.5f));
             s.label = S.Label(s.rt, "Label", Fc.Wide, 16, S.Dim, 20, 3, HpW - 40, CardStripH - 2, 0.18f);
             s.label.overflowMode = TextOverflowModes.Ellipsis;
@@ -443,7 +442,7 @@ namespace NOWT.UI
                 if (r.key != null) r.name.rectTransform.sizeDelta = new Vector2(TypeW - 60f - 44f - 10f - r.count.preferredWidth, TypeRowH);
             }
             r.count.color = sel ? S.Gold : S.Faint;
-            r.chev.color = sel ? S.Gold : (Color)new Color32(0x55, 0x59, 0x5E, 255);
+            r.chev.color = sel ? S.Gold : S.Faint;
         }
 
         // ---------- the weapon list ----------

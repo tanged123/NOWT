@@ -96,7 +96,6 @@ namespace NOWT.UI
         private static float CW => PanelW - 2 * Pad; // the page's width
         private const float Gap = 14;
 
-        private static readonly Color CardFill = new Color32(0x10, 0x12, 0x14, 255);
 
         private static readonly List<NavBtn> nav = new List<NavBtn>();
         private static HangarScreen.SBtn backB, settingsB, ownB, switchB;
@@ -436,7 +435,7 @@ namespace NOWT.UI
         // ---------- pieces ----------
 
         private static Transform Card(float x, float y, float w, float h, bool gold = false)
-            => SS.NBox(content, "Card", x, y, w, h, out _, gold: gold, fill: CardFill).transform;
+            => SS.NBox(content, "Card", x, y, w, h, out _, gold: gold, fill: S.Inset).transform;
 
         private static float Heading(float y, string text, string right)
         {

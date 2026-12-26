@@ -25,8 +25,6 @@ namespace NOWT.UI
         private static float W => S.RefW;
         private const float CardW = 840f, CardH = 760f, CardGap = 80f, CardCut = 80f, CardPad = 32f;
         private const float FootY = H - 40f - BtnH, HintY = FootY - 52f - 24f;
-        private static readonly Color CardFill = new Color32(0x16, 0x18, 0x1B, 255);
-        private static readonly Color EmblemFill = new Color32(0x10, 0x12, 0x14, 255);
 
         private static GameObject root;
         private static RectTransform frame, cardsRoot;
@@ -177,14 +175,14 @@ namespace NOWT.UI
             Image bg = MenuKit.Box(cardsRoot, "Card", x, y, CardW, CardH, Color.clear);
             c.rt = bg.rectTransform;
             c.neon = Neon.Add(c.rt, false, true);
-            c.neon.SetFill(CardFill);
+            c.neon.SetFill(S.BoxBg);
             c.neon.SetCuts(cutRight ? CardCut : 0f, cutRight ? CardCut : 0f, cutLeft ? CardCut : 0f, cutLeft ? CardCut : 0f);
 
             float iw = CardW - 2 * CardPad;
             Image eb = MenuKit.Box(c.rt, "EmblemBox", CardPad, CardPad, iw, 472, Color.clear);
             Neon en = Neon.Add(eb.transform, false, true);
-            en.SetFill(EmblemFill);
-            en.SetTube(Neon.Green, Neon.GreenCore, 0.4f);
+            en.SetFill(S.Inset);
+            en.SetGold(false);
             c.emblem = MenuKit.Box(eb.transform, "Emblem", 24, 24, iw - 48, 472 - 48, Color.white);
             c.emblem.preserveAspect = true;
             c.emblem.raycastTarget = false;

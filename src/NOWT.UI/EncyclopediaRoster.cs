@@ -350,7 +350,7 @@ namespace NOWT.UI
                     code.text = c.def.code;
                     nation.text = c.tags.NationCode;
                 }
-                neon.SetFill(hit.hover && !on ? H.HoverFill : S.BoxBg);
+                neon.SetFill(hit.hover && !on ? S.Hover : S.BoxBg);
                 neon.SetGold(on);
                 icon.color = on ? S.Gold : S.Body;
                 H.LightBars(bars, c.tags.LitBars, on ? S.Gold : S.Dim);

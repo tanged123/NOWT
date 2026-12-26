@@ -706,7 +706,7 @@ namespace NOWT.UI
             MenuKit.Strips(t, 166, 968);
 
             // header
-            headBack = MenuKit.Box(t, "HeadBack", 80, 44, 44, 44, MenuKit.Card);
+            headBack = MenuKit.Box(t, "HeadBack", 80, 44, 44, 44, S.BoxBg);
             Chevron(headBack.transform, 22, 22, true, S.White, 1f);
             headBackHit = MenuKit.Hit(headBack, Back);
             headBack.gameObject.SetActive(false); // the boards have none: the footer's back button and Esc
@@ -749,14 +749,9 @@ namespace NOWT.UI
                 if (page == Page.Controls) { if (groupIndex < groups.Count) StageDefault(groups[groupIndex]); }
                 else { foreach (BindRow r in BindModel.Rows) BindModel.ResetRow(r); BindModel.KeepBoth.Clear(); Changed(); Say("ALL KEYS SET TO DEFAULTS · APPLY TO SAVE"); }
             }, size: 15f);
-            Image escKey = NBtn(t, "EscKey", 0, 993, 56, 30, out Neon escN);
-            escN.SetTube(S.Edge, S.Edge, 0f);
-            W(escKey.transform, "K", 11, S.White, 0, 0, 56, 30, TextAlignmentOptions.Center, 0.08f).text = "ESC";
-            var escL = W(t, "EscLabel", 12, S.Dim, 0, 980, 200, 56, TextAlignmentOptions.MidlineLeft, 0.18f);
-            escL.text = "BACK";
-            float ew = 56 + 10 + S.Width(escL);
-            MenuKit.Move(escKey.rectTransform, (MenuKit.Wide - ew) / 2, 993, 56, 30);
-            MenuKit.Move(escL.rectTransform, (MenuKit.Wide - ew) / 2 + 66, 980, 200, 56);
+            var esc = MenuKit.TL(t, "Esc", 0, 980, 10, 56);
+            float ew = MissionsScreen.KeyHint(esc, 0, "ESC", "BACK");
+            MenuKit.Move(esc, (MenuKit.Wide - ew) / 2f, 980, ew, 56);
             statusText = W(t, "Status", 12, S.Dim, MenuKit.Right - 800, 30, 800, 50, TextAlignmentOptions.MidlineRight);
 
             root.SetActive(false);
@@ -772,7 +767,7 @@ namespace NOWT.UI
             float w = S.Width(tb.label) + 40;
             tb.bg.rectTransform.sizeDelta = new Vector2(w, 52);
             tb.label.rectTransform.sizeDelta = new Vector2(w, 52);
-            tb.bar = MenuKit.Box(tb.bg.transform, "Bar", 0, 49, w, 3, Color.clear);
+            tb.bar = MenuKit.Box(tb.bg.transform, "Bar", 0, 48, w, 4, Color.clear);
             tb.hit = MenuKit.Hit(tb.bg, null);
             x += w + 8;
             return tb;
@@ -781,8 +776,7 @@ namespace NOWT.UI
         private static void PaintTab(Tab tb)
         {
             tb.bg.color = Color.clear;
-            tb.label.color = tb.on ? S.Gold : tb.hit.hover ? S.White : S.Dim;
-            tb.bar.color = Color.clear;
+            S.PaintTab(tb.label, tb.bar, tb.on, tb.hit.hover);
         }
 
         private static string Spaced(string s, float em) => $"<cspace={em}em>{s}</cspace>";
@@ -909,9 +903,9 @@ namespace NOWT.UI
             for (int i = 0; i < 14; i++)
             {
                 var k = new KeyRef();
-                k.bg = MenuKit.Box(keyPanel, "Key", 0, 0, 40, 28, MenuKit.KeyBg);
-                k.key = L(k.bg.transform, "Text", 12, S.White, 0, 0, 40, 28, TextAlignmentOptions.Center);
-                MenuKit.Box(k.bg.transform, "Edge", 0, 26, 400, 2, MenuKit.KeyEdge).rectTransform.anchorMax = new Vector2(1, 1);
+                k.bg = MenuKit.Box(keyPanel, "Key", 0, 0, 40, 28, Color.clear);
+                k.key = W(k.bg.transform, "Text", 9, S.White, 0, 0, 40, 28, TextAlignmentOptions.Center, 0.04f);
+                S.Outline(k.bg.transform, S.Edge);
                 k.frame = MenuKit.Frame(k.bg.transform, S.Gold);
                 k.action = L(keyPanel, "Action", 19, S.White, 158, 0, 340, 40, TextAlignmentOptions.MidlineLeft, false);
                 KeyRef kk = k;
@@ -1122,7 +1116,7 @@ namespace NOWT.UI
             public BindRow row;
             public SlotUi[] slots = new SlotUi[2];
         }
-        private class SlotUi { public Image bg, edge; public TextMeshProUGUI text, flag; public GameObject frame; public Hit hit; }
+        private class SlotUi { public Image bg; public TextMeshProUGUI text, flag; public GameObject edge, frame; public Hit hit; }
 
         private static readonly List<GroupBtn> bindGroupBtns = new List<GroupBtn>();
         private static readonly List<BindRowUi> bindRows = new List<BindRowUi>();
@@ -1182,9 +1176,10 @@ namespace NOWT.UI
             {
                 dCapName[i] = L(dCapsRow, "Name", 10, S.Dim, i * 213, 0, 203, 16);
                 dCapName[i].text = Spaced(i == 0 ? "PRIMARY" : "SECONDARY", 0.1f);
-                dCaps[i] = MenuKit.Box(dCapsRow, "Cap", i * 213, 20, 203, 56, MenuKit.KeyBg);
-                MenuKit.Box(dCaps[i].transform, "Edge", 0, 52, 203, 4, MenuKit.KeyEdge);
-                dCapText[i] = L(dCaps[i].transform, "Text", 20, S.White, 0, 0, 203, 52, TextAlignmentOptions.Center);
+                dCaps[i] = MenuKit.Box(dCapsRow, "Cap", i * 213, 20, 203, 56, Color.clear);
+                S.Outline(dCaps[i].transform, S.Edge);
+                dCapText[i] = W(dCaps[i].transform, "Text", 14, S.White, 8, 0, 187, 56, TextAlignmentOptions.Center, 0.04f);
+                HangarScreen.ShrinkToFit(dCapText[i], 8f);
             }
 
             dConflictBox = MenuKit.Box(detail, "Conflict", 18, 0, 416, 140, MenuKit.A(S.Red, 0.12f));
@@ -1193,17 +1188,20 @@ namespace NOWT.UI
             dConflict = P(dConflictBox.transform, "Text", 18, S.White, 14, 30, 388, 60);
             dUnbind = MenuKit.Box(dConflictBox.transform, "Unbind", 14, 0, 250, 44, S.Red);
             dUnbindText = L(dUnbind.transform, "T", 18, S.Black, 12, 0, 230, 44);
-            dKeep = MenuKit.Box(dConflictBox.transform, "Keep", 272, 0, 130, 44, MenuKit.KeyBg);
-            L(dKeep.transform, "T", 18, S.White, 0, 0, 130, 44, TextAlignmentOptions.Center).text = "Keep both";
+            dKeep = MenuKit.Box(dConflictBox.transform, "Keep", 272, 0, 130, 44, Color.clear);
+            S.Outline(dKeep.transform, S.Line);
+            W(dKeep.transform, "T", 11, S.White, 0, 0, 130, 44, TextAlignmentOptions.Center, 0.06f).text = "KEEP BOTH";
             MenuKit.Hit(dUnbind, UnbindOther);
             MenuKit.Hit(dKeep, KeepBoth);
 
             dButtons = MenuKit.TL(detail, "Buttons", 18, 0, 416, 44);
-            dClear = MenuKit.Box(dButtons, "Clear", 0, 0, 204, 44, MenuKit.A(S.White, 0.06f));
-            L(dClear.transform, "T", 18, S.Body, 14, 0, 180, 44).text = "Clear keys";
-            dDefault = MenuKit.Box(dButtons, "Default", 212, 0, 204, 44, MenuKit.A(S.White, 0.06f));
-            L(dDefault.transform, "T", 18, S.Body, 14, 0, 80, 44).text = "Default";
-            dDefaultText = L(dDefault.transform, "V", 12, S.Dim, 80, 0, 112, 44, TextAlignmentOptions.MidlineRight);
+            dClear = MenuKit.Box(dButtons, "Clear", 0, 0, 204, 44, Color.clear);
+            S.Outline(dClear.transform, S.Line);
+            W(dClear.transform, "T", 11, S.White, 0, 0, 204, 44, TextAlignmentOptions.Center).text = "CLEAR KEYS";
+            dDefault = MenuKit.Box(dButtons, "Default", 212, 0, 204, 44, Color.clear);
+            S.Outline(dDefault.transform, S.Line);
+            W(dDefault.transform, "T", 11, S.White, 14, 0, 100, 44).text = "DEFAULT";
+            dDefaultText = L(dDefault.transform, "V", 12, S.Dim, 112, 0, 80, 44, TextAlignmentOptions.MidlineRight);
             MenuKit.Hit(dClear, () => { if (selected != null) { KeyCapture.Cancel(); BindModel.Clear(selected); Changed(); } });
             MenuKit.Hit(dDefault, () => { if (selected != null) { KeyCapture.Cancel(); BindModel.ResetRow(selected); Changed(); } });
         }
@@ -1227,9 +1225,10 @@ namespace NOWT.UI
             for (int i = 0; i < 2; i++)
             {
                 var s = new SlotUi();
-                s.bg = MenuKit.Box(u.rt, "Slot", BindW - (i == 0 ? 414 : 212), 5, 190, 36, MenuKit.KeyBg);
-                s.edge = MenuKit.Box(s.bg.transform, "Edge", 0, 33, 190, 3, MenuKit.KeyEdge);
-                s.text = L(s.bg.transform, "Text", 14, S.White, 12, 0, 150, 36);
+                s.bg = MenuKit.Box(u.rt, "Slot", BindW - (i == 0 ? 414 : 212), 5, 190, 36, Color.clear);
+                s.edge = S.Outline(s.bg.transform, S.Edge);
+                s.text = W(s.bg.transform, "Text", 11, S.White, 12, 0, 150, 36, spacing: 0.04f);
+                HangarScreen.ShrinkToFit(s.text, 7.5f);
                 s.flag = L(s.bg.transform, "Flag", 15, S.Red, 160, 0, 20, 36, TextAlignmentOptions.MidlineRight);
                 s.frame = MenuKit.Frame(s.bg.transform, S.Gold);
                 int slot = i;
@@ -1789,7 +1788,7 @@ namespace NOWT.UI
                 k.key.rectTransform.sizeDelta = new Vector2(w, 28);
                 k.bg.rectTransform.anchoredPosition = new Vector2(144 - w, k.bg.rectTransform.anchoredPosition.y);
                 k.key.color = listening ? S.Gold : S.White;
-                k.bg.color = listening ? MenuKit.A(S.Gold, 0.16f) : k.hit.hover && k.row != null ? MenuKit.A(S.White, 0.14f) : MenuKit.KeyBg;
+                k.bg.color = listening ? MenuKit.A(S.Gold, 0.16f) : k.hit.hover && k.row != null ? MenuKit.A(S.White, 0.14f) : Color.clear;
                 k.frame.SetActive(listening);
             }
         }
@@ -1818,8 +1817,8 @@ namespace NOWT.UI
                     Ui.SetText(s.flag, clash && !listening ? "!" : "");
                     s.text.color = listening ? S.Gold : b != null ? S.White : S.Faint;
                     s.bg.color = disabled ? Color.clear : listening ? MenuKit.A(S.Gold, 0.16f)
-                        : s.hit.hover ? MenuKit.A(S.White, 0.14f) : b != null ? MenuKit.KeyBg : MenuKit.KeyEmpty;
-                    s.edge.color = disabled ? Color.clear : MenuKit.KeyEdge;
+                        : s.hit.hover ? MenuKit.A(S.White, 0.14f) : Color.clear;
+                    s.edge.SetActive(!disabled);
                     s.frame.SetActive(listening || clash);
                     if (listening || clash) MenuKit.Recolor(s.frame, listening ? S.Gold : S.Red);
                 }

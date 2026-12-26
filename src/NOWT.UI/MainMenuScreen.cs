@@ -75,7 +75,6 @@ namespace NOWT.UI
         private static TextMeshProUGUI desc, quitLabel, classicLabel;
         private static Hit quitHit, classicHit, hideHit, showHit;
         private static Neon quitBox;
-        private static readonly Color QuitRed = new Color32(0xE0, 0x6A, 0x3A, 255);
         private class LinkBtn { public TextMeshProUGUI label; public Hit hit; }
         private static readonly List<LinkBtn> linkBtns = new List<LinkBtn>();
 
@@ -600,7 +599,7 @@ namespace NOWT.UI
                 if (e.box.enabled != on) e.box.enabled = on;
             }
             if (quitBox.enabled != quitHot) quitBox.enabled = quitHot;
-            quitLabel.color = quitHot ? QuitRed : S.Dim;
+            quitLabel.color = quitHot ? S.Red : S.Dim;
             Ui.SetText(desc, quitHot ? "Close the game" : Items[sel].desc);
             foreach (LinkBtn b in linkBtns) b.label.color = b.hit.hover ? S.White : S.Body;
             classicLabel.color = classicHit.hover ? S.White : S.Dim;

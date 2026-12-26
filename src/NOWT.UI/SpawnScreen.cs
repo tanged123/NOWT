@@ -353,7 +353,7 @@ namespace NOWT.UI
         }
 
         private static string Status(State s) => s == State.Ready ? "READY" : s == State.Full ? "NO HANGARS" : "DISABLED";
-        private static Color StatusColor(State s) => s == State.Ready ? Neon.Green : s == State.Full ? S.Dim : S.Red;
+        private static Color StatusColor(State s) => s == State.Ready ? S.Good : s == State.Full ? S.Dim : S.Red;
         private static string Tag(FactionHQ h) => h != null && h.faction != null && !string.IsNullOrEmpty(h.faction.factionTag) ? h.faction.factionTag.ToUpperInvariant() : "-";
 
         // ---------- actions ----------
@@ -478,7 +478,7 @@ namespace NOWT.UI
             r.name = SS.L(r.bg.transform, "Name", 22, S.Body, 84, 0, RowW - 84 - 130, RowH);
             r.name.overflowMode = TextOverflowModes.Ellipsis;
             r.name.enableWordWrapping = false;
-            r.status = SS.W(r.bg.transform, "Status", 11, Neon.Green, RowW - 16 - 130, 0, 130, RowH, TextAlignmentOptions.MidlineRight, 0.12f);
+            r.status = SS.W(r.bg.transform, "Status", 11, S.Good, RowW - 16 - 130, 0, 130, RowH, TextAlignmentOptions.MidlineRight, 0.12f);
             Row rr = r;
             r.hit = MenuKit.Hit(r.bg, () => { if (rr.info != null) Click(rr.info); });
             rows.Add(r);
@@ -505,7 +505,7 @@ namespace NOWT.UI
             // the picked base's hangar counts beside it, as the game's map tooltip shows them
             Image c = SS.NBox(mapOverlay, "Card", 0, 0, 190, 6 * 26 + 20, out Neon cn, fill: new Color(10 / 255f, 12 / 255f, 14 / 255f, 0.92f));
             c.raycastTarget = false;
-            cn.SetTube(Neon.Green, Neon.GreenCore, 0.6f);
+            cn.SetGold(false);
             card = c.rectTransform;
             card.anchorMin = card.anchorMax = new Vector2(0.5f, 0.5f);
             card.pivot = new Vector2(0f, 1f);
@@ -544,7 +544,7 @@ namespace NOWT.UI
             box.raycastTarget = true;
             detBox = box.rectTransform;
             SS.W(detBox, "Lbl", 11, S.Dim, 20, 14, 250, 30, TextAlignmentOptions.MidlineLeft, 0.18f).text = "HOME AIRBASE";
-            detStatus = SS.W(detBox, "Status", 11, Neon.Green, RightW - 20 - 220, 14, 220, 30, TextAlignmentOptions.MidlineRight, 0.18f);
+            detStatus = SS.W(detBox, "Status", 11, S.Good, RightW - 20 - 220, 14, 220, 30, TextAlignmentOptions.MidlineRight, 0.18f);
             detName = SS.W(detBox, "Name", 18, S.Gold, 20, 46, RightW - 40, 32);
             detName.overflowMode = TextOverflowModes.Ellipsis;
             detGrid = SS.W(detBox, "Grid", 11, S.Dim, 20, 78, 300, 26, TextAlignmentOptions.MidlineLeft, 0.18f);
@@ -571,24 +571,9 @@ namespace NOWT.UI
             RectTransform hints = MenuKit.TL(t, "Hints", 0, FootY, 10, FootH);
             float hx = 0;
             foreach (var (key, what) in new[] { ("DRAG", "PAN"), ("WHEEL", "ZOOM"), ("ENTER", "HANGAR"), ("ESC", "MENU") })
-                hx = KeyHint(hints, hx, key, what) + 30;
+                hx = MissionsScreen.KeyHint(hints, hx, key, what) + 30;
             hx -= 30;
             MenuKit.Move(hints, (MenuKit.Wide - hx) / 2f, FootY, hx, FootH);
-        }
-
-        /// <summary>A key cap in a dim tube with its action after it; returns the right edge.</summary>
-        private static float KeyHint(Transform p, float x, string key, string what)
-        {
-            Image cap = SS.NBtn(p, "Cap", x, 13, 40, 30, out Neon n);
-            n.SetTube(S.Edge, S.Edge, 0f);
-            var k = SS.W(cap.transform, "Key", 11, S.White, 0, 0, 40, 30, TextAlignmentOptions.Center, 0.08f);
-            k.text = key;
-            float kw = Mathf.Max(40f, S.Width(k) + 22f);
-            cap.rectTransform.sizeDelta = new Vector2(kw, 30);
-            k.rectTransform.sizeDelta = new Vector2(kw, 30);
-            var l = SS.W(p, "What", 12, S.Dim, x + kw + 10, 0, 300, 56, TextAlignmentOptions.MidlineLeft, 0.18f);
-            l.text = what;
-            return x + kw + 10 + S.Width(l);
         }
 
         // ---------- the map panels (tabs) ----------
@@ -660,7 +645,7 @@ namespace NOWT.UI
                 MenuKit.Move(b.bg.rectTransform, x, 10, w, 42);
                 b.label.rectTransform.sizeDelta = new Vector2(w, 42);
                 b.under.rectTransform.sizeDelta = new Vector2(w, 4);
-                b.label.color = i == tab ? S.Gold : b.hit.hover ? S.White : S.Dim;
+                S.PaintTab(b.label, b.under, i == tab, b.hit.hover);
                 x += w;
             }
         }
@@ -968,9 +953,9 @@ namespace NOWT.UI
                 Ui.SetText(r.name, MissionsScreen.Esc(o.SavedObjective.DisplayName ?? ""));
                 Ui.SetText(r.state, done ? "COMPLETE" : o.Status.ToString().ToUpperInvariant());
                 Ui.SetText(r.pct, done ? "100%" : $"{100f * o.CompletePercent:F0}%");
-                Color c = done ? Neon.Green : S.White;
-                r.name.color = done ? Neon.Green : r.hit.hover ? S.White : S.Body;
-                r.state.color = done ? Neon.Green : S.Dim;
+                Color c = done ? S.Good : S.White;
+                r.name.color = done ? S.Good : r.hit.hover ? S.White : S.Body;
+                r.state.color = done ? S.Good : S.Dim;
                 r.pct.color = c;
                 y += 42;
                 if (!open) continue;

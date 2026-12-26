@@ -30,7 +30,6 @@ namespace NOWT.UI
         // ---------- tabs and header ----------
 
         public class Tab { public Image bg, line; public TextMeshProUGUI label; public Hit hit; }
-        private static readonly Color TabLit = new Color32(0x24, 0x23, 0x1C, 255);
 
         public static Tab MakeTab(Transform p, string text, float x, float y, float w, Action click)
         {
@@ -45,9 +44,7 @@ namespace NOWT.UI
 
         public static void PaintTab(Tab t, bool on)
         {
-            t.bg.color = on ? TabLit : Color.clear;
-            t.line.color = on ? S.Gold : S.Line;
-            t.label.color = on ? S.Gold : t.hit.hover ? S.White : S.Dim;
+            S.PaintTab(t.label, t.line, on, t.hit.hover);
         }
 
         /// <summary>The top and bottom strips: back, the title, the category tabs, and the keys.</summary>
@@ -68,9 +65,9 @@ namespace NOWT.UI
                     float w = MidW / tabs.Length;
                     tabs[i] = MakeTab(t, EncyclopediaScreen.CatNames[i], MidX + i * w, 40, w, () => goTo(cat));
                 }
-                float x = Pad;
+                footBack = H.MakeBtn(t, "Back", Pad, 1312, 80, "‹ BACK", false, back, shape: H.Shape.Back);
+                float x = Pad + footBack.rt.sizeDelta.x + 36f;
                 foreach ((string key, string what) in hints) x = S.KeyHint(t, x, 1326, key, what, out _) + 28f;
-                footBack = H.MakeBtn(t, "Back", W - Pad - 200f, 1312, 80, "BACK", false, back, 200f);
             }
 
             public void Paint(int category)

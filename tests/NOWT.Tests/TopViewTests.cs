@@ -50,21 +50,17 @@ namespace NOWT.Tests
         public void Each_part_gets_the_colour_of_its_own_health()
         {
             byte[] p = Two(1f).Paint(new[] { 1f, 0.05f }, 255, 255, 255);
-            TopView.Fill(1f, out byte r, out byte g, out byte b);
-            Assert.Equal((r, g, b, (byte)255), Point(p, 64, 64));
-            TopView.Fill(0.05f, out r, out g, out b);
-            Assert.Equal((r, g, b, (byte)255), Point(p, 192, 64));
+            Assert.Equal(0, Point(p, 64, 64).a); // whole: only its outline
+            TopView.Tint(0.05f, out byte r, out byte g, out byte b, out byte opacity);
+            Assert.Equal((r, g, b, opacity), Point(p, 192, 64));
         }
 
         [Fact]
-        public void A_lost_part_is_empty_inside_a_broken_outline()
+        public void A_lost_part_keeps_its_place_in_a_colour_of_its_own()
         {
-            byte[] p = Two(1f).Paint(new[] { 1f, TopView.Lost }, 255, 255, 255);
-            Assert.Equal(0, Point(p, 192, 64).a);
-            int drawn = 0, open = 0;
-            for (int column = 140; column < 240; column++)
-                if (Point(p, column, 1).a > 0) drawn++; else open++;
-            Assert.True(drawn > 20 && open > 20, $"{drawn} drawn, {open} open");
+            byte[] p = Two(1f).Paint(new[] { 0f, TopView.Lost }, 255, 255, 255);
+            Assert.Equal(((byte)0xB3, (byte)0, (byte)0x40, (byte)255), Point(p, 192, 64));
+            Assert.NotEqual(Point(p, 64, 64), Point(p, 192, 64));
         }
 
         [Fact]
@@ -77,11 +73,11 @@ namespace NOWT.Tests
         [Fact]
         public void Damage_goes_from_yellow_to_red()
         {
-            TopView.Fill(0.9f, out _, out byte yellow, out _);
-            TopView.Fill(0.45f, out _, out byte orange, out _);
-            TopView.Fill(0f, out byte red, out byte low, out _);
-            Assert.True(yellow > orange && orange > low);
-            Assert.True(red > 2 * low);
+            TopView.Tint(0.9f, out byte red, out byte yellow, out _, out byte faint);
+            TopView.Tint(0.25f, out _, out byte orange, out _, out byte strong);
+            TopView.Tint(0f, out _, out byte none, out _, out byte full);
+            Assert.True(red == 255 && yellow == 255 && yellow > orange && orange > none);
+            Assert.True(faint < strong && strong < full);
         }
 
         [Fact]

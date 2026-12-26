@@ -269,7 +269,7 @@ namespace NOWT.UI
         /// <summary>This scene has no world to show, only the game's menu, which is hidden: a plain dark ground.</summary>
         internal static GameObject Backdrop(Transform t)
         {
-            Image dark = Ui.Image(t, "Backdrop", new Color32(0x0A, 0x0B, 0x0D, 255));
+            Image dark = Ui.Image(t, "Backdrop", S.Inset);
             Ui.Fill(dark.rectTransform, -4000, -4000, -4000, -4000);
             dark.raycastTarget = true;
             return dark.gameObject;
@@ -395,7 +395,7 @@ namespace NOWT.UI
         {
             Transform d = SS.NBox(t, "Detail", DetX, Top, DetW, BoxH, out _, SS.Cut).transform;
             float w = DetW - 44;
-            Image img = SS.NBox(d, "Picture", 22, 22, w, ImgH, out _, fill: new Color32(0x10, 0x12, 0x14, 255));
+            Image img = SS.NBox(d, "Picture", 22, 22, w, ImgH, out _, fill: S.Inset);
             RectTransform pic = MenuKit.TL(img.transform, "Clip", 0, 0, w, ImgH);
             pic.gameObject.AddComponent<RectMask2D>();
             imgNote = SS.W(pic, "Map", 26, MenuKit.A(S.White, 0.08f), 0, 0, w, ImgH, TextAlignmentOptions.Center);

@@ -265,7 +265,7 @@ namespace NOWT.UI
         private static void InTheAir(float y)
         {
             float h = Bot - Top - y - Pad;
-            Transform b = SS.NBox(columns[3], "RowAir", Pad, y, InW, h, out _, fill: new Color32(0x10, 0x12, 0x14, 255)).transform;
+            Transform b = SS.NBox(columns[3], "RowAir", Pad, y, InW, h, out _, fill: S.Inset).transform;
             const float p = 14f, col = 96f;
             float w = InW - 2 * p;
             SS.W(b, "T", 10, S.White, p, 6, w - 2 * col, 26, TextAlignmentOptions.MidlineLeft, 0.1f).text = "IN THE AIR";

@@ -112,7 +112,7 @@ namespace NOWT.UI
             sellBtn = MakeBtn(p, "Sell", FiguresX, BuyY, BtnH, "SELL", false, () => Press(F<Button>(inv(), "sellButton")));
 
             // footer
-            backBtn = MakeBtn(p, "Back", Pad, FootY, BtnH, "‹ BACK", false, () => menu.ReturnToMap());
+            backBtn = MakeBtn(p, "Back", Pad, FootY, BtnH, "‹ BACK", false, () => menu.ReturnToMap(), shape: Shape.Back);
             playerLine = S.Label(p, "Player", Fc.Wide, 20, S.Dim, Pad + backBtn.rt.sizeDelta.x + Gap, FootY, 760, BtnH, 0.14f);
             toLoadoutBtn = MakeBtn(p, "ToLoadout", 0, FootY, BtnH, "NEXT: LOADOUT", true, () => GoTo(1), shape: Shape.Next);
             toLoadoutBtn.rt.anchoredPosition = new Vector2(W - Pad - toLoadoutBtn.rt.sizeDelta.x, -FootY);
