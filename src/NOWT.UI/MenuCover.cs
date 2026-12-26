@@ -10,8 +10,8 @@ namespace NOWT.UI
 {
     /// <summary>
     /// Keeps the HUD pieces of other mods and of the game off NOWT's full-screen menus in a mission (pause, settings,
-    /// hangar, spawn map, faction choice, test range), and off the screen after "Hide UI", and brings them back when the menu closes. A piece is put away for
-    /// what it is, not by name:
+    /// hangar, spawn map, faction choice, test range) and off the screen after "Hide UI", and brings them back when the
+    /// menu closes. A piece is put away for what it is, not by name:
     /// • what a mod draws in OnGUI, which Unity puts over every canvas: skipped, unless it has buttons, windows or fields
     ///   (<see cref="OverlayRules"/>). An OnGUI that calls other methods for both is judged call by call, so a mod's
     ///   gauges go and its menus stay;
@@ -50,7 +50,7 @@ namespace NOWT.UI
                 foreach (Canvas c in off) if (c != null && c.enabled) c.enabled = false; // its mod switched it on again
                 if (Time.unscaledTime < next) return;
                 next = Time.unscaledTime + CheckEvery;
-                foreach (Canvas c in UnityEngine.Object.FindObjectsOfType<Canvas>())
+                foreach (Canvas c in UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
                     if (c.enabled && Hides(c))
                     {
                         c.enabled = false;
