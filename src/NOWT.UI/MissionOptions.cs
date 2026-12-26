@@ -23,6 +23,7 @@ namespace NOWT.UI
         public Func<int, float> Get;
         public Action<int, float> Set;
         public float[] Original; // per side, when the mission was opened
+        public bool OwnSetting; // one of NOWT's settings: kept for every mission, never written into one
 
         public bool Changed
         {
@@ -39,7 +40,7 @@ namespace NOWT.UI
     /// <summary>
     /// A mission being customized: its settings, read from and written to the mission's own fields, except the AI
     /// aircraft limits. Those are shown as the number in the air (what Battle Size makes of the mission's own), and
-    /// <see cref="WriteAiLimits"/> puts them in the mission at the end.
+    /// <see cref="WriteAiLimits"/> puts them in the mission at the end. Pilot skill is a NOWT setting shown along with them.
     /// </summary>
     internal sealed class MissionOptions
     {
@@ -61,12 +62,13 @@ namespace NOWT.UI
             ReadMission(mission.missionSettings);
             ReadEnvironment(mission.environment);
             ReadSides();
-            foreach (MissionOption o in all)
+            foreach (MissionOption o in all.Where(o => !o.OwnSetting))
                 o.Original = Enumerable.Range(0, o.PerSide ? Sides.Count : 1).Select(o.Get).ToArray();
         }
 
         public int ChangedCount => all.Count(o => o.Changed);
-        public bool Changed => all.Any(o => o.Changed);
+        /// <summary>The mission itself was changed, so it has to be flown from a copy.</summary>
+        public bool Changed => all.Any(o => o.Changed && !o.OwnSetting);
         public void Reset() { foreach (MissionOption o in all) o.Reset(); }
 
         /// <summary>The limit the mission came with, before Battle Size.</summary>
@@ -86,6 +88,13 @@ namespace NOWT.UI
             Slide(Rank, "Successful sortie bonus", 0, 2, 0.05f, Percent, () => s.successfulSortieBonus, v => s.successfulSortieBonus = v);
             Switch(Rank, "Player respawn", () => s.allowRespawn, v => s.allowRespawn = v);
             Switch(Rank, "Event content", () => s.allowEventContent, v => s.allowEventContent = v);
+            if (Bridge.PilotSkillPick != null && Bridge.PickPilotSkill != null)
+                Add(Rank, new MissionOption
+                {
+                    Label = "Your pilot", Max = (float)PilotSkill.ByRank, Text = v => PilotSkills.Text((PilotSkill)(int)v),
+                    Get = _ => (float)Bridge.PilotSkillPick(), Set = (_, v) => Bridge.PickPilotSkill((PilotSkill)(int)v),
+                    OwnSetting = true, Original = new[] { (float)PilotSkills.Default },
+                });
 
             // strategic never comes before tactical, as in the game
             Slide(Nuclear, "Tactical threshold", 0, 6000, 25, Whole, () => s.nuclearEscalationThreshold, v =>

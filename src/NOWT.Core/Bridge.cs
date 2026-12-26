@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using NuclearOption.Networking;
 using NuclearOption.SavedMission;
 using UnityEngine;
 
@@ -80,5 +81,16 @@ namespace NOWT
 
         /// <summary>From NOWT-Tweaks: how many of a picked number still launch while the frame rate is too low.</summary>
         public static Func<int, int> AiAircraftWhileSlow = picked => picked;
+
+        // --- Pilot skill (NOWT-Tweaks) ---
+
+        /// <summary>The picked pilot skill, which is a setting and not part of any mission. Null without NOWT-Tweaks.</summary>
+        public static Func<PilotSkill> PilotSkillPick;
+
+        /// <summary>Changes the picked pilot skill. Null without NOWT-Tweaks.</summary>
+        public static Action<PilotSkill> PickPilotSkill;
+
+        /// <summary>The level this player, the local one, flies at right now. Null without NOWT-Tweaks.</summary>
+        public static Func<Player, PilotSkill> PilotLevel;
     }
 }

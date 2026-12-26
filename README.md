@@ -90,6 +90,17 @@ off with "8. Crosshair > Show Flight Path Marker" in `nowt.mouseflight.cfg`.
 
 G effects show in every view, not just the cockpit, and build up gradually: the edges close in, then the colour drains, then the picture dims to black (**3. Pilot** in `nowt.tweaks.cfg`).
 
+Pilot skill (**3. Pilot > Pilot Skill** in `nowt.tweaks.cfg`, or **Your pilot** on the Customize Mission page) sets how much G your pilot takes:
+
+| Level | Holds for ever | Blacks out at a steady 9 G after |
+|---|---|---|
+| Rookie | 5.6 G | 5 s |
+| Experienced (default, the game's own pilot) | 7 G | 10 s |
+| Veteran | 8.4 G | 40 s |
+| Ace | 9.8 G | never |
+
+**Grows with rank** starts at rookie and reaches ace near the top rank as you rank up in a mission. The pick stays for every mission until you change it, and the hangar's check step shows the level you fly at. Only your own pilot has a G limit: AI pilots never black out in this game. In a multiplayer game someone else hosts, the game's own pilot flies.
+
 Camera inertia (**4. Camera Inertia** in `nowt.tweaks.cfg`, idea from JUSTJ7780's Inertia mod): in the cockpit the view lags a little behind rolls, pitches and yaws and then catches up, like a head with weight; each axis has its own strength, plus a lag time and a cap. In chase view the camera drifts against G, so the aircraft moves in the frame when you pull, brake or slip, and NOWT's mouse aim chase camera sways into rolls. G moving your head inside the cockpit is left to the game's own cockpit camera inertia setting.
 
 Bigger air battles (**5. Battle Size** in `nowt.tweaks.cfg`): each side may have 3 times the AI aircraft the mission allows in the air, up to 16. The extra aircraft are ordinary launches from the faction's own stock. While the game runs below 50 frames per second no extra ones launch, and a mission can be left alone by name. In multiplayer only the host's setting counts. Set the multiplier to 1 for the mission's own number.
