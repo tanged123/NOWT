@@ -96,6 +96,7 @@ namespace NOWT.UI
             public Ship from;
             public float at, offAt = -1f, height; // height: over the ship's origin, on deck
             public float overSea; // when last seen flying (m)
+            public float lowestNose = 90f; // past the bow (degrees over the horizon)
             public bool Off => offAt >= 0f;
         }
 
@@ -653,7 +654,7 @@ namespace NOWT.UI
                 {
                     l.offAt = now;
                     l.overSea = l.plane.transform.position.y - Datum.LocalSeaY;
-                    Plugin.Log.LogInfo($"Main menu battle: {l.plane.definition.unitName} took off from the {l.from.definition.unitName} after {now - l.at:0} s, at {l.plane.speed:0} m/s");
+                    Plugin.Log.LogInfo($"Main menu battle: {l.plane.definition.unitName} took off from the {l.from.definition.unitName} after {now - l.at:0} s, at {l.plane.speed:0} m/s, nose {Nose(l.plane):0} degrees up");
                 }
                 else if (now - l.at > StuckAfter)
                 {
@@ -667,7 +668,10 @@ namespace NOWT.UI
 
         /// <summary>
         /// Helps a jet along its take-off run and over the bow, like a catapult. Left to themselves about half of them, the
-        /// game's own KR-67 included, leave the deck too slowly and are in the sea three seconds later.
+        /// game's own KR-67 included, are in the sea three seconds after the bow. The ramp turns the nose up, and
+        /// from the game's code both the pilot, who still aims along the deck, and the fly-by-wire, which wants no turning,
+        /// answer with down elevator. It builds up, and past the bow it is a dive. So it is taken out for as long as the
+        /// nose is low, and past the bow the nose is kept up.
         /// </summary>
         private static void Push(Aircraft a)
         {
@@ -676,9 +680,13 @@ namespace NOWT.UI
             if (a.rb == null || pilot == null || pilot.AITakeoffState == null || pilot.currentState != pilot.AITakeoffState || par.verticalLanding) return;
             if (a.GetInputs().throttle < 0.9f) return; // still lining up
             Vector3 v = a.rb.linearVelocity;
-            (float ahead, float up) = MenuBattlePlan.LaunchPush(v.magnitude, par.takeoffSpeed, v.y, a.radarAlt < 3f);
-            if (ahead <= 0f && up <= 0f) return;
-            Vector3 way = a.transform.forward;
+            bool onDeck = a.radarAlt < 3f;
+            (float ahead, float up) = MenuBattlePlan.LaunchPush(v.magnitude, par.takeoffSpeed, v.y, onDeck);
+            if (onDeck || Nose(a) < MenuBattlePlan.NoseUp + 2f) UnwindElevator(a); // or it would dive as soon as the help ends
+            Vector3 forward = a.transform.forward, noseUp = Vector3.Cross(forward, Vector3.up).normalized; // the axis it turns up around
+            float turn = onDeck ? 0f : MenuBattlePlan.NoseHelp(Nose(a), Vector3.Dot(a.rb.angularVelocity, noseUp), Time.deltaTime);
+            if (ahead <= 0f && up <= 0f && turn <= 0f) return;
+            Vector3 way = forward;
             way.y = Mathf.Max(way.y, 0f);
             Vector3 add = (way.normalized * ahead + Vector3.up * up) * Time.deltaTime;
             // every part alike, so nothing strains; in simple physics the parts share the aircraft's body
@@ -686,18 +694,43 @@ namespace NOWT.UI
             pushed.Add(a.rb);
             foreach (UnitPart part in a.partLookup)
                 if (part != null && part.rb != null && !part.IsDetached()) pushed.Add(part.rb);
-            foreach (Rigidbody body in pushed) if (!body.isKinematic) body.linearVelocity += add;
+            Vector3 spin = noseUp * turn, centre = a.rb.worldCenterOfMass;
+            foreach (Rigidbody body in pushed)
+            {
+                if (body.isKinematic) continue;
+                body.linearVelocity += add + Vector3.Cross(spin, body.worldCenterOfMass - centre);
+                body.angularVelocity += spin;
+            }
+        }
+
+        /// <summary>The nose's angle over the horizon (degrees).</summary>
+        private static float Nose(Aircraft a) => Mathf.Asin(Mathf.Clamp(a.transform.forward.y, -1f, 1f)) * Mathf.Rad2Deg;
+
+        private static readonly System.Reflection.FieldInfo elevator = AccessTools.Field(typeof(ControlsFilter.FlyByWire), "pitchAdjuster"),
+            elevatorSum = AccessTools.Field(typeof(ControlsFilter.FlyByWire), "i");
+
+        /// <summary>Takes out the down elevator the fly-by-wire has built up. Up elevator stays.</summary>
+        private static void UnwindElevator(Aircraft a)
+        {
+            ControlsFilter.FlyByWire wire = a.GetControlsFilter()?.GetFlyByWire();
+            if (wire == null || elevator == null || elevatorSum == null) return;
+            if ((float)elevator.GetValue(wire) > 0f) elevator.SetValue(wire, 0f);
+            if ((float)elevatorSum.GetValue(wire) < 0f) elevatorSum.SetValue(wire, 0f);
         }
 
         /// <summary>Watches a jet that has left the deck until it is safely away. False when there is nothing more to watch.</summary>
         private static bool FollowOut(Launch l, float now)
         {
             bool up = Up(l.plane);
-            if (up) l.overSea = l.plane.transform.position.y - Datum.LocalSeaY;
+            if (up)
+            {
+                l.overSea = l.plane.transform.position.y - Datum.LocalSeaY;
+                l.lowestNose = Mathf.Min(l.lowestNose, Nose(l.plane));
+            }
             float since = now - l.offAt;
             if (!MenuBattlePlan.FellIn(up, l.overSea, since)) return up && since < MenuBattlePlan.ClimbOut;
             AircraftDefinition d = l.type;
-            Plugin.Log.LogWarning($"Main menu battle: {d.unitName} went into the sea {since:0} s after leaving the deck, at {1f / Mathf.Max(Time.smoothDeltaTime, 0.001f):0} fps, no more of those");
+            Plugin.Log.LogWarning($"Main menu battle: {d.unitName} went into the sea {since:0} s after leaving the deck, nose down to {l.lowestNose:0} degrees, at {1f / Mathf.Max(Time.smoothDeltaTime, 0.001f):0} fps, no more of those");
             grounded.Add(d.jsonKey);
             return false;
         }

@@ -73,14 +73,29 @@ namespace NOWT
         /// <summary>
         /// The push (m/s²) that gets a jet off a carrier safely, on top of its own engines. On the deck it brings the jet to
         /// its take-off speed and no further, for the sake of its wheels on the ramp. Past the bow it speeds the jet up to half
-        /// as much again and holds it up until then.
+        /// as much again, and holds it up at any speed until it climbs.
         /// </summary>
         public static (float ahead, float up) LaunchPush(float speed, float takeoffSpeed, float climb, bool onDeck)
         {
             float enough = Math.Min(Math.Max(takeoffSpeed, 50f), 100f); // some mods leave the number out, or have it far too high
             if (onDeck) return (speed < enough ? 12f : 0f, 0f);
-            if (speed >= enough * 1.5f) return (0f, 0f);
-            return (15f, Math.Min(Math.Max((4f - climb) * 3f, 0f), 14f));
+            return (speed < enough * 1.5f ? 15f : 0f, Math.Min(Math.Max((8f - climb) * 3f, 0f), 14f));
+        }
+
+        /// <summary>Where a jet's nose is kept past the bow (degrees above the horizon), at least.</summary>
+        public const float NoseUp = 8f;
+
+        /// <summary>
+        /// How much to add this frame to the rate (rad/s) at which a jet past the bow raises its nose, so that it doesn't
+        /// go below <see cref="NoseUp"/>. Never pushes the nose down.
+        /// </summary>
+        /// <param name="nose">Degrees above the horizon.</param>
+        /// <param name="rate">How fast the nose rises now (rad/s).</param>
+        /// <param name="frame">Length of the frame (s).</param>
+        public static float NoseHelp(float nose, float rate, float frame)
+        {
+            float wanted = Math.Min(Math.Max((NoseUp - nose) * 0.04f, -0.35f), 0.35f);
+            return Math.Min(Math.Max(wanted - rate, 0f), 3f * frame);
         }
 
         /// <summary>A line's ships lie this far apart along it (m); ships start to avoid each other below 500 m.</summary>

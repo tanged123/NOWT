@@ -182,6 +182,38 @@ namespace NOWT.Tests
             Assert.True(lowest > 10f, $"{lowest} m");
         }
 
+        [Fact]
+        public void LaunchPush_HoldsUpAFastJetToo()
+        {
+            Assert.Equal((0f, 14f), MenuBattlePlan.LaunchPush(150f, 70f, -3f, false)); // diving
+            Assert.Equal((0f, 0f), MenuBattlePlan.LaunchPush(150f, 70f, 9f, false)); // climbing by itself
+        }
+
+        /// <summary>Off the ramp nose up, but turning down with the elevator hard over for the first second.</summary>
+        [Theory]
+        [InlineData(0.016f)]
+        [InlineData(0.05f)]
+        public void NoseHelp_StopsADiveOffTheRamp(float frame)
+        {
+            float nose = 12f, rate = -0.3f, lowest = nose;
+            for (float t = 0f; t < 4f; t += frame)
+            {
+                if (t < 1f) rate -= 1.5f * frame;
+                rate += MenuBattlePlan.NoseHelp(nose, rate, frame);
+                nose += rate * 57.3f * frame;
+                lowest = Math.Min(lowest, nose);
+            }
+            Assert.True(lowest > 0f, $"{lowest} degrees");
+            Assert.InRange(nose, 6f, 10f);
+        }
+
+        [Fact]
+        public void NoseHelp_LeavesAClimbingJetAlone()
+        {
+            Assert.Equal(0f, MenuBattlePlan.NoseHelp(15f, 0f, 0.02f));
+            Assert.Equal(0f, MenuBattlePlan.NoseHelp(4f, 0.5f, 0.02f)); // already coming up
+        }
+
         [Theory]
         [InlineData(true, 18f, 1f, false)] // just past the bow, as low as the deck
         [InlineData(true, 1f, 4f, true)] // in the water
