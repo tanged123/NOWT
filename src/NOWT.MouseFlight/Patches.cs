@@ -210,13 +210,22 @@ namespace NOWT.MouseFlight
 
         private static void Postfix(PilotPlayerState __instance)
         {
-            if (!MouseAim.IsLive) return;
+            if (!Plugin.AllowedHere()) return;
             Pilot pilot = PilotRef(__instance);
-            if (pilot == null || pilot.aircraft == null || pilot.aircraft != MouseAim.Aircraft) return;
+            if (pilot == null || pilot.aircraft == null || pilot.aircraft.cockpit == null) return;
+            if (MouseAim.IsLive && pilot.aircraft != MouseAim.Aircraft) return;
             if (pilot.aircraft.cockpit.IsDetached()) return;
             if (StrengthRef(__instance) < 0.2f) return; // blacked out (G-LOC): no control, same as vanilla
             ControlInputs inputs = InputsRef(__instance);
             if (inputs == null) return;
+            if (!MouseAim.IsLive)
+            {
+                // Mouse aim is off or another view is up: the player flies by hand.
+                Aircraft ac = pilot.aircraft;
+                bool onGround = ac.radarAlt < ac.definition.spawnOffset.y + 0.5f || FlightController.WeightOnWheels(ac);
+                HeliKeys.Apply(ac, onGround, ref inputs.pitch, ref inputs.roll);
+                return;
+            }
             FlightController.Apply(pilot.aircraft, inputs);
 
             // The game's virtual-joystick marker isn't used while mouse aim flies the plane.

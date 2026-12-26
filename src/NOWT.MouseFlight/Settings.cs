@@ -75,6 +75,8 @@ namespace NOWT.MouseFlight
         public ConfigEntry<float> HoverAngle, HoverRollP, HoverRollD;
         public ConfigEntry<float> HoverYawRate, HoverYawGain, AimFeedForward, FineBankPerDegree, FineBankMax;
         public ConfigEntry<float> HeliBankStartSpeed, HeliBankFullSpeed, HeliMaxBank, HeliBankPerDegree;
+        public ConfigEntry<bool> HeliKeysOn, HeliKeysStop;
+        public ConfigEntry<float> HeliKeysPitch, HeliKeysBank, HeliKeysPitchFast, HeliKeysBankFast, HeliKeysResponse;
         public ConfigEntry<bool> OscillationGuard;
         public ConfigEntry<StallRecoveryMode> StallRecovery;
         public ConfigEntry<float> StallRecoveryMargin;
@@ -197,6 +199,23 @@ namespace NOWT.MouseFlight
             HeliBankPerDegree = cfg.Bind("5. Helicopter Tuning", "Bank Per Degree", 1.5f,
                 "Degrees of bank per degree of heading error in forward flight. Higher banks harder for small turns.");
             Heli.BindFineAim(cfg, "5. Helicopter Tuning", zone: 6f, boost: 2.2f, i: 0.04f, iMax: 0.25f);
+
+            const string hk = "9. Helicopter Keys";
+            HeliKeysOn = cfg.Bind(hk, "Easy Helicopter Keys", true,
+                "Helicopters, and tiltrotors while their rotors point up: hold a pitch or roll key to lean to an angle, let go to level out. " +
+                "Works with mouse aim off, and while your keys override mouse aim. Off = the game's own controls, where the lean stays until you undo it.");
+            HeliKeysStop = cfg.Bind(hk, "Stop When Released", true,
+                "Flying slowly with the pitch and roll keys released, lean against the drift until the aircraft stands still. Off = only level out.");
+            HeliKeysPitch = cfg.Bind(hk, "Hover Pitch Angle", 20f,
+                new ConfigDescription("How far (degrees) a held pitch key tips the nose while slow.", new AcceptableValueRange<float>(5f, 45f)));
+            HeliKeysBank = cfg.Bind(hk, "Hover Bank Angle", 25f,
+                new ConfigDescription("How far (degrees) a held roll key banks while slow.", new AcceptableValueRange<float>(5f, 45f)));
+            HeliKeysPitchFast = cfg.Bind(hk, "Cruise Pitch Angle", 45f,
+                new ConfigDescription("Furthest (degrees) the pitch keys move the nose up or down in forward flight. There the nose stays where you let go.", new AcceptableValueRange<float>(10f, 80f)));
+            HeliKeysBankFast = cfg.Bind(hk, "Cruise Bank Angle", 55f,
+                new ConfigDescription("How far (degrees) a held roll key banks in forward flight. Letting go levels out.", new AcceptableValueRange<float>(10f, 80f)));
+            HeliKeysResponse = cfg.Bind(hk, "Response", 2.5f,
+                new ConfigDescription("How quickly the aircraft goes to the angle. Lower = gentler; lower it if an aircraft rocks.", new AcceptableValueRange<float>(0.5f, 6f)));
 
             const string ff = "4. Flight Feel";
             Controller = cfg.Bind(ff, "Flight Controller", FlightControllerMode.Instructor,

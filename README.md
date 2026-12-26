@@ -19,6 +19,12 @@ All keys can be changed in the settings (`BepInEx\config\nowt.*.cfg`, or F1 in g
 | F10 | Start / stop recording flight telemetry |
 | F11 | Show / hide the flight debug overlay |
 
+**Helicopters and tiltrotors with the keys:** hold a pitch or roll key to lean, let go to level out. Flying slowly,
+letting go also stops the aircraft; faster than about 125 km/h the nose stays where you let go, so it keeps cruising,
+and only the bank levels. It works with mouse aim off (F8) and while your keys override mouse aim. A tiltrotor goes
+back to the game's own controls as its rotors swing forward. Angles, speed of response and an off switch are under
+"9. Helicopter Keys" in `nowt.mouseflight.cfg`.
+
 Flights start in the chase (third-person) view. To start in the cockpit as the game does, turn off "3. Camera > Start In Chase View".
 
 If the plane ends up deep in a stall (angle of attack well past the controller's limit), mouse aim stops chasing the
