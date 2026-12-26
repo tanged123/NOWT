@@ -17,6 +17,9 @@ namespace NOWT.UI
     /// overlays. When the count drops to half or less, or a layer goes off, and comes back within half a second, it logs one
     /// "HUD blink:" line: what went, for how many frames, the camera, and who switched the flight HUD canvas or the
     /// camera state in that window (FlightHud.EnableCanvas and CameraStateManager.SwitchState callers).
+    /// Dec 26: the blinks Eddie sees are unit markers vanishing for a few frames in chase view with nothing switched,
+    /// so each line also says what state the vanished markers were in on the blink's first frame (see Why), and
+    /// CombatHUD.SetLegacyMarkersVisible(false) callers are recorded with the others.
     /// </summary>
     internal static class HudBlinkLog
     {
@@ -30,6 +33,7 @@ namespace NOWT.UI
         private static readonly AccessTools.FieldRef<CombatHUD, List<HUDUnitMarker>> Markers = AccessTools.FieldRefAccess<CombatHUD, List<HUDUnitMarker>>("markers");
         private static readonly AccessTools.FieldRef<ObjectiveOverlay, Image> Pointer = AccessTools.FieldRefAccess<ObjectiveOverlay, Image>("objectivePointer");
         private static readonly AccessTools.FieldRef<ObjectiveOverlay, Image> Dot = AccessTools.FieldRefAccess<ObjectiveOverlay, Image>("objectiveDot");
+        private static readonly AccessTools.FieldRef<HUDUnitMarker, bool> Hidden = AccessTools.FieldRefAccess<HUDUnitMarker, bool>("hidden");
 
         private const int MaxLines = 300;
         private const float MaxBlink = 0.5f; // "so fast I can't screenshot it": a turn that hides markers behind the camera takes longer
@@ -40,6 +44,13 @@ namespace NOWT.UI
         private static Sample last, before, worst;
         private static int dipFrame, lines;
         private static float dipTime, nextOverlayScan;
+        private static readonly HashSet<HUDUnitMarker> shownLast = new HashSet<HUDUnitMarker>();
+        private static readonly HashSet<HUDUnitMarker> shownNow = new HashSet<HUDUnitMarker>();
+        private static string why;
+        private static int markersUpdatedFrame = -1;
+
+        /// <summary>Frame of the last CombatHUD.UpdateMarkers run (postfix), to tell a skipped update from a hiding one.</summary>
+        internal static void MarkersUpdated() => markersUpdatedFrame = Time.frameCount;
 
         private static bool On => Plugin.Cfg.HudStutterLog.Value && !broken && lines < MaxLines;
 
@@ -95,6 +106,7 @@ namespace NOWT.UI
                     worst = s;
                     dipFrame = Time.frameCount;
                     dipTime = Time.unscaledTime;
+                    why = Why(hud);
                 }
                 else if (inDip)
                 {
@@ -108,6 +120,8 @@ namespace NOWT.UI
                     else if (Time.unscaledTime - dipTime > MaxBlink) inDip = false; // a real change, not a blink
                 }
                 last = s;
+                shownLast.Clear();
+                shownLast.UnionWith(shownNow);
             }
             catch (Exception e)
             {
@@ -124,9 +138,14 @@ namespace NOWT.UI
             s.Canvas = c != null && c.isActiveAndEnabled;
             s.Layer = hud.iconLayer != null && hud.iconLayer.gameObject.activeInHierarchy;
             List<HUDUnitMarker> list = Markers(hud);
+            shownNow.Clear();
             if (list != null)
                 foreach (HUDUnitMarker m in list)
-                    if (m?.image != null && m.image.enabled && m.image.gameObject.activeInHierarchy && m.image.color.a > 0.01f) s.Units++;
+                    if (m?.image != null && m.image.enabled && m.image.gameObject.activeInHierarchy && m.image.color.a > 0.01f)
+                    {
+                        s.Units++;
+                        shownNow.Add(m);
+                    }
             if (Time.unscaledTime >= nextOverlayScan)
             {
                 nextOverlayScan = Time.unscaledTime + 2f;
@@ -140,6 +159,44 @@ namespace NOWT.UI
                 if ((p != null && p.enabled && p.gameObject.activeInHierarchy) || (d != null && d.enabled && d.gameObject.activeInHierarchy)) s.Objectives++;
             }
             return s;
+        }
+
+        /// <summary>
+        /// For the unit markers that were showing last frame and aren't now: what state each is in, by count. Covers
+        /// every way the game and NO_Optimisation hide one: drawUnitMarkers off (SetLegacyMarkersVisible), hidden,
+        /// outdated with no known position (UpdatePosition returns early), behind the camera's forward plane, the
+        /// image's object switched off (NO_Optimisation's distance cull), see-through, or plain image off.
+        /// </summary>
+        private static string Why(CombatHUD hud)
+        {
+            int gone = 0, offObject = 0, clear = 0, imageOff = 0, hiddenN = 0, outdatedN = 0, noKnown = 0, behind = 0, selectedN = 0, offScreen = 0;
+            CameraStateManager csm = SceneSingleton<CameraStateManager>.i;
+            Camera cam = csm != null ? csm.mainCamera : null;
+            FactionHQ hq = hud.aircraft != null ? hud.aircraft.NetworkHQ : null;
+            foreach (HUDUnitMarker m in shownLast)
+            {
+                if (m?.image == null || shownNow.Contains(m)) continue;
+                gone++;
+                if (!m.image.gameObject.activeInHierarchy) offObject++;
+                else if (m.image.color.a <= 0.01f) clear++;
+                else imageOff++;
+                if (Hidden(m)) hiddenN++;
+                if (m.selected) selectedN++;
+                if (m.unit == null || cam == null) continue;
+                GlobalPosition pos = m.unit.GlobalPosition();
+                if (m.outdated)
+                {
+                    outdatedN++;
+                    if (hq == null || !hq.TryGetKnownPosition(m.unit, out pos)) { noKnown++; continue; }
+                }
+                if (Vector3.Dot(pos - csm.transform.GlobalPosition(), csm.transform.forward) < 0f) behind++;
+                Vector3 sp = cam.WorldToScreenPoint(pos.ToLocalPosition());
+                if (sp.z > 0f && (sp.x < 0f || sp.y < 0f || sp.x > Screen.width || sp.y > Screen.height)) offScreen++;
+            }
+            int sinceUpdate = markersUpdatedFrame < 0 ? -1 : Time.frameCount - markersUpdatedFrame;
+            return $" Markers gone {gone}: image off {imageOff}, object off {offObject}, see-through {clear};"
+                   + $" hidden {hiddenN}, outdated {outdatedN} ({noKnown} with no known position), behind camera {behind}, off screen {offScreen}, selected {selectedN}."
+                   + $" drawUnitMarkers {hud.drawUnitMarkers}, markers updated {sinceUpdate} frame(s) ago, camera state {csm?.currentState?.GetType().Name ?? "none"}.";
         }
 
         private static int Score(Sample s) => (s.Canvas ? 1000 : 0) + (s.Layer ? 1000 : 0) + s.Units + s.Objectives;
@@ -157,6 +214,7 @@ namespace NOWT.UI
             sb.Append($"HUD blink: {frames} frame(s), {secs * 1000f:F0} ms from frame {dipFrame}.");
             sb.Append($" Flight HUD canvas {OnOff(was.Canvas)}->{OnOff(low.Canvas)}, marker layer {OnOff(was.Layer)}->{OnOff(low.Layer)},");
             sb.Append($" unit markers {was.Units}->{low.Units}, objectives {was.Objectives}->{low.Objectives}; camera {CameraStateManager.cameraMode}.");
+            sb.Append(why);
             float from = dipTime - 0.5f;
             bool any = false;
             foreach (var c in calls)
@@ -165,7 +223,7 @@ namespace NOWT.UI
                 sb.Append(any ? " | " : " Calls: ").Append(c.Value);
                 any = true;
             }
-            if (!any) sb.Append(" No EnableCanvas or SwitchState call around it.");
+            if (!any) sb.Append(" No EnableCanvas, SwitchState or drawUnitMarkers-off call around it.");
             Plugin.Log.LogInfo(sb.ToString());
             if (lines == MaxLines) Plugin.Log.LogInfo("HUD blink: that's the limit for this session; no more blink lines.");
         }
@@ -177,6 +235,22 @@ namespace NOWT.UI
     internal static class BlinkEnableCanvasPatch
     {
         private static void Prefix(bool enable) => HudBlinkLog.Note($"FlightHud.EnableCanvas({enable})");
+    }
+
+    [HarmonyPatch(typeof(CombatHUD), nameof(CombatHUD.SetLegacyMarkersVisible))]
+    internal static class BlinkLegacyMarkersPatch
+    {
+        private static void Prefix(bool visible)
+        {
+            if (!visible) HudBlinkLog.Note("CombatHUD.SetLegacyMarkersVisible(False)");
+        }
+    }
+
+    [HarmonyPatch(typeof(CombatHUD), "UpdateMarkers")]
+    internal static class BlinkMarkersUpdatedPatch
+    {
+        // Postfix runs even when NO_Optimisation's prefix replaces the original.
+        private static void Postfix() => HudBlinkLog.MarkersUpdated();
     }
 
     [HarmonyPatch(typeof(CameraStateManager), nameof(CameraStateManager.SwitchState))]
