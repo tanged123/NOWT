@@ -57,6 +57,7 @@
     <Compile Include="../../src/NOWT.Core/Ui/MissionOptionMath.cs" Link="Linked/MissionOptionMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/ServerListMath.cs" Link="Linked/ServerListMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/ForceTally.cs" Link="Linked/ForceTally.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/SpectatorText.cs" Link="Linked/SpectatorText.cs" />
     <Compile Include="../../src/NOWT.LockOverhaul/MultiLock.cs" Link="Linked/MultiLock.cs" />
     <Compile Include="../../src/NOWT.MouseFlight/Flight/StallGuard.cs" Link="Linked/StallGuard.cs" />
     <Compile Include="../../src/NOWT.MouseFlight/Flight/KeyStallMath.cs" Link="Linked/KeyStallMath.cs" />

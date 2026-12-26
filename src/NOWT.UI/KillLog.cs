@@ -279,5 +279,31 @@ namespace NOWT.UI
             }
             return isAce != null && isAce(unit);
         }
+
+        private static System.Reflection.MethodInfo encounterOf;
+        private static System.Reflection.FieldInfo squadronName, squadronTier;
+        private static bool lookedSquadron;
+
+        /// <summary>The squadron an ace flies with and its tier; "" and 0 where NO Aces High doesn't say.</summary>
+        internal static void Squadron(Aircraft ace, out string name, out int tier)
+        {
+            name = "";
+            tier = 0;
+            if (!lookedSquadron)
+            {
+                lookedSquadron = true;
+                System.Type t = LoadedTypes.Find("NOAcesHigh.Encounters"), enc = LoadedTypes.Find("NOAcesHigh.ActiveEncounter");
+                encounterOf = t != null ? AccessTools.Method(t, "EncounterOf", new[] { typeof(Aircraft) }) : null;
+                squadronName = enc != null ? AccessTools.Field(enc, "SquadronName") : null;
+                squadronTier = enc != null ? AccessTools.Field(enc, "Tier") : null;
+                if (encounterOf == null || squadronName == null || squadronTier == null)
+                    Plugin.Log.LogWarning("Spectator panel: can't read NO Aces High's squadrons; aces show without one.");
+            }
+            if (encounterOf == null || squadronName == null || squadronTier == null) return;
+            object encounter = encounterOf.Invoke(null, new object[] { ace });
+            if (encounter == null) return;
+            name = squadronName.GetValue(encounter) as string ?? "";
+            tier = squadronTier.GetValue(encounter) is int n ? n : 0;
+        }
     }
 }

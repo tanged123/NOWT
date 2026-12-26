@@ -8,13 +8,13 @@ namespace NOWT.UI
     {
         public ConfigEntry<bool> NewHud, HudFunds, HudMarkerSync, HudMissileRadar, HudRestyleAces, HudRestyleOverwatch, RadioSpeakPrompts, RadioSaysCallsign, HudCnoTsd, HudHideKaceyRwr, HudMinimapV2, MinimapMissiles, SpawnScreen, HangarScreen, ShowObjectiveMarkers, RestyleObjectiveMarkers;
         public ConfigEntry<bool> HudMoveMinimap, HudHideGameWeapons, HudHideGameFlight, HudHideBackdrops, HudMoveDamage, HudDamageAlwaysOn,
-            HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudKillLogSides, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight, HudRestyleGunSight, HudGunPip, HudNotchCue, HudImpactCam, HudKillCam, HudStutterLog;
+            HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudKillLogSides, HudSpectator, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight, HudRestyleGunSight, HudGunPip, HudNotchCue, HudImpactCam, HudKillCam, HudStutterLog;
         public ConfigEntry<float> MissileRadarRange, MinimapZoom, ImpactCamLead, RadioChatterVolume;
         public ConfigEntry<RadioCallLevel> RadioCalls;
         public ConfigEntry<int> ImpactCamPanels;
         public ConfigEntry<JamFlicker> JammingMarkerFlicker;
         public ConfigEntry<bool> ImpactCamUnguided;
-        public ConfigEntry<KeyCode> MinimapZoomKey, ObjectiveMarkersKey, HudDumpKey;
+        public ConfigEntry<KeyCode> MinimapZoomKey, ObjectiveMarkersKey, HudDumpKey, SpectateNextKey, SpectatePreviousKey;
         public ConfigEntry<string> AircraftGroups, AircraftFamilies;
         public ConfigEntry<bool> MainMenuWorld, MenuBattle, ControlsScreen;
 
@@ -117,6 +117,10 @@ namespace NOWT.UI
                 "Replace the game's top-left kill feed with one that keeps aircraft, ships, aces and your own kills on top for longer, and folds missiles shot down into a running count per side (still uses the game's kill feed filter settings).");
             HudKillLogSides = cfg.Bind(h, "Kill Feed Side Colours", true,
                 "In NOWT's kill feed, show enemy units in the colour the game's HUD marks them with. Off: everything in the HUD's green.");
+            HudSpectator = cfg.Bind(h, "Spectator Panel", true,
+                "While the camera follows another unit, show NOWT's panel about it (speed, height, target, what it is doing, missiles on their way to it, weapons) in place of the game's row of boxes along the bottom.");
+            SpectateNextKey = cfg.Bind(h, "Spectate Next Key", KeyCode.RightArrow, "Watch the next aircraft of the same side, while you have no aircraft yourself. Only works with the Spectator Panel on. None = no key.");
+            SpectatePreviousKey = cfg.Bind(h, "Spectate Previous Key", KeyCode.LeftArrow, "Watch the previous aircraft of the same side, while you have no aircraft yourself. Only works with the Spectator Panel on. None = no key.");
             HudRangeBar = cfg.Bind(h, "Missile Range Bar", true,
                 "Replace the game's green missile range ladder and its big X with the style C range bar next to the crosshair, and show an orange X on the crosshair while the missile can't be fired.");
             HudHeli = cfg.Bind(h, "Heli HUD", true,

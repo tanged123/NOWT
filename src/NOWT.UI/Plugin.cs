@@ -57,6 +57,7 @@ namespace NOWT.UI
             Hooks.OnLateUpdate("Kill feed + game messages", 95, Feeds.LateUpdate); // before the HUD: it lifts the damage diagram above the messages
             Hooks.OnLateUpdate("WSO under the aces", 96, WsoVoice.LateUpdate);
             Hooks.OnLateUpdate("HUD", 100, HudRoot.LateUpdate);
+            Hooks.OnLateUpdate("Spectator panel", 105, SpectatorPanel.LateUpdate);
             Hooks.OnLateUpdate("Spawn screen", 110, SpawnScreen.LateUpdate);
             Hooks.OnLateUpdate("Hangar screen", 115, HangarScreen.LateUpdate);
             Hooks.OnLateUpdate("Faction screen", 116, FactionScreen.LateUpdate);

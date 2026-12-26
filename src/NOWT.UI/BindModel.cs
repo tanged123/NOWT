@@ -215,6 +215,11 @@ namespace NOWT.UI
             AddNowt(NowtCfg.Tweaks, "2. Weapons", "Multi Lock Key", "Add a lock (hold with Target select)", true);
             AddNowt(Plugin.Guid, "1. HUD", "Objective Markers Key", "Objective markers", false);
             AddNowt(Plugin.Guid, "1. HUD", "Minimap Zoom Key", "Minimap zoom", false);
+            foreach (var (key, label) in new[] { ("Spectate Next Key", "Watch the next aircraft"), ("Spectate Previous Key", "Watch the previous aircraft") })
+            {
+                BindRow watch = AddNowt(Plugin.Guid, "1. HUD", key, label, false);
+                if (watch != null) watch.Ctx = "spectate"; // only without an aircraft of your own: no clash with the flying keys
+            }
             AddNowt(Plugin.Guid, "1. HUD", "HUD Debug Dump Key", "HUD debug dump", false);
             AddNowt(NowtCfg.MouseFlight, "6. Advanced", "Telemetry Key", "Record flight telemetry", false);
             AddNowt(NowtCfg.MouseFlight, "6. Advanced", "Debug Overlay Key", "Flight debug overlay", false);
