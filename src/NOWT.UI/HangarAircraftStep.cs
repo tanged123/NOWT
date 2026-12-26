@@ -26,7 +26,9 @@ namespace NOWT.UI
         /// <summary>Tiers and nations have a second row of filters, if a mod gives them.</summary>
         private static bool Tagged => ModCompat.ModpackBalance.HasTags;
         private static float GridY => FilterY + FilterH + (Tagged ? FilterH + 8f : 0f) + 14f;
-        private const float GlowM = 22f, GlowV = 10f; // the roster's clip reaches this far round the tiles so their glow shows (less than a row gap up and down, or the next row peeks in)
+        /// <summary>The height left for the tiles over a saved loadouts box this tall.</summary>
+        private static float GridHeight(float savedH) => BodyY + BodyH - savedH - 20f - GridY;
+        private const float GlowM = 22f, GlowV = 10f; // the roster's clip reaches this far round the tiles so their glow shows
         // the information box is a low strip along the bottom, so the aircraft has the height above it: name and
         // description on the left, figures and buttons on the right
         private const float S1Bottom = BodyY + BodyH, InfoH = 364f, InfoY = S1Bottom - InfoH;
@@ -118,7 +120,7 @@ namespace NOWT.UI
 
         private static void DrawAircraft(AircraftInventoryMenu inv, Player player, AircraftDefinition selected)
         {
-            float gridH = DrawSavedList(selected) - 20f - GridY;
+            float gridH = GridHeight(BodyY + BodyH - DrawSavedList(selected));
             rosterBack.sizeDelta = new Vector2(S1LeftW + 20f, gridH + 16f);
             tilesScroll.viewport.sizeDelta = new Vector2(S1LeftW + 2 * GlowM, gridH + 2 * GlowV);
             ((RectTransform)tilesScroll.verticalScrollbar.transform).sizeDelta = new Vector2(6f, gridH);
