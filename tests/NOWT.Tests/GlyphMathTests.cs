@@ -75,6 +75,33 @@ namespace NOWT.Tests
         }
 
         [Fact]
+        public void Unusable_SaysWhatIsWrong()
+        {
+            var pairs = new List<GlyphMath.Pair> { new GlyphMath.Pair(0, 0, 0, 0) };
+            Assert.Equal("only 1 of its fixed parts have a picture", GlyphMath.Unusable(pairs));
+            // Full-size pictures stacked on each other, placed by their frames: every part seems to be in the middle.
+            for (int i = 1; i < 6; i++) pairs.Add(new GlyphMath.Pair(i, -i, 0, 0));
+            Assert.Equal("its part pictures are all in one place", GlyphMath.Unusable(pairs));
+            pairs.Add(new GlyphMath.Pair(2, 3, 20, 30));
+            Assert.Null(GlyphMath.Unusable(pairs));
+
+            pairs.Clear();
+            for (int i = 0; i < 6; i++) pairs.Add(new GlyphMath.Pair(0, 0, i, i));
+            Assert.Equal("its parts are all in one place", GlyphMath.Unusable(pairs));
+        }
+
+        [Fact]
+        public void Middle_IsOfWhatIsPainted_NotOfTheFrame()
+        {
+            var painted = new bool[10 * 8];
+            Assert.False(GlyphMath.Middle(painted, 10, 8, out _, out _));
+            painted[1 * 10 + 6] = painted[2 * 10 + 9] = true; // x 6..9, y 1..2
+            Assert.True(GlyphMath.Middle(painted, 10, 8, out float x, out float y));
+            Assert.Equal(0.8f, x, 4);
+            Assert.Equal(0.25f, y, 4);
+        }
+
+        [Fact]
         public void Fit_GivesUp_WithTooLittleToGoOn()
         {
             var pairs = new List<GlyphMath.Pair> { new GlyphMath.Pair(0, 0, 0, 0), new GlyphMath.Pair(1, 1, 1, 1) };

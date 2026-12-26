@@ -126,6 +126,41 @@ namespace NOWT
             return scale > 0f;
         }
 
+        /// <summary>
+        /// Why these pairs can't tell where the aircraft sits, in words for the log; null when they look usable.
+        /// </summary>
+        public static string Unusable(IReadOnlyList<Pair> pairs)
+        {
+            if (pairs.Count < 4) return $"only {pairs.Count} of its fixed parts have a picture";
+            float x0 = float.MaxValue, x1 = float.MinValue, z0 = x0, z1 = x1, u0 = x0, u1 = x1, v0 = x0, v1 = x1;
+            foreach (Pair p in pairs)
+            {
+                x0 = Math.Min(x0, p.X); x1 = Math.Max(x1, p.X); z0 = Math.Min(z0, p.Z); z1 = Math.Max(z1, p.Z);
+                u0 = Math.Min(u0, p.U); u1 = Math.Max(u1, p.U); v0 = Math.Min(v0, p.V); v1 = Math.Max(v1, p.V);
+            }
+            if (Math.Max(x1 - x0, z1 - z0) < 0.1f) return "its parts are all in one place";
+            if (Math.Max(u1 - u0, v1 - v0) < 1f) return "its part pictures are all in one place";
+            return null;
+        }
+
+        /// <summary>
+        /// The middle of what is painted (true) in a picture, as fractions of its size from the bottom left. False for
+        /// an empty picture.
+        /// </summary>
+        public static bool Middle(bool[] painted, int width, int height, out float x, out float y)
+        {
+            int x0 = width, y0 = height, x1 = -1, y1 = -1;
+            for (int i = 0; i < painted.Length; i++)
+            {
+                if (!painted[i]) continue;
+                int px = i % width, py = i / width;
+                x0 = Math.Min(x0, px); x1 = Math.Max(x1, px); y0 = Math.Min(y0, py); y1 = Math.Max(y1, py);
+            }
+            x = (x0 + x1 + 1) * 0.5f / width;
+            y = (y0 + y1 + 1) * 0.5f / height;
+            return x1 >= 0;
+        }
+
         /// <summary>A mask (width·height, true = set) grown by radius pixels every way, corners included.</summary>
         public static bool[] Grow(bool[] mask, int width, int height, int radius)
         {
