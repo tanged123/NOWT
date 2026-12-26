@@ -127,7 +127,7 @@ namespace NOWT.UI
         }
 
         /// <summary>The game's own fields. Apart, so one renamed in a game update only turns this class off, not the HUD that asks <see cref="Visible"/>.</summary>
-        private static class Game
+        internal static class Game
         {
             internal static readonly AccessTools.FieldRef<VirtualMFD, List<Button>> LeftButtons = AccessTools.FieldRefAccess<VirtualMFD, List<Button>>("leftButtons");
             internal static readonly AccessTools.FieldRef<VirtualMFD, List<Button>> RightButtons = AccessTools.FieldRefAccess<VirtualMFD, List<Button>>("rightButtons");

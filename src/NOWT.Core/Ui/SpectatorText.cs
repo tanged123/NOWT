@@ -30,6 +30,10 @@ namespace NOWT
             }
         }
 
+        /// <summary>A unit's condition, from what is left of its parts (0 to 1). Full only when nothing is missing.</summary>
+        public static string Condition(float left, bool gone) =>
+            gone ? "Destroyed" : $"{(int)Math.Floor(Math.Max(0f, Math.Min(1f, left)) * 100f + 0.001f)}%";
+
         /// <summary>The missile warning; empty when there is none. distance: how far off the nearest one is, or null.</summary>
         public static string Incoming(int missiles, string distance)
         {
