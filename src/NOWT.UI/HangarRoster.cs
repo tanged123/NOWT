@@ -63,7 +63,7 @@ namespace NOWT.UI
 
         private static readonly Rail[] rails = new Rail[AircraftRanks.Count];
         private static readonly int[] rankSize = new int[AircraftRanks.Count], rankShown = new int[AircraftRanks.Count];
-        private static readonly GroupPlace[] rankPlace = new GroupPlace[AircraftRanks.Count];
+        private static readonly float[] rankTop = new float[AircraftRanks.Count];
         private static readonly int[] roleSize = new int[AircraftGroups.Count];
 
         // the filters; kept for the session
@@ -107,7 +107,7 @@ namespace NOWT.UI
                 f.rank = Lowest(f.listed).rank;
                 rankShown[f.rank]++;
             }
-            float bottom = RosterLayout.Place(rankShown, TileCols, sizes, rankPlace, share: false);
+            float bottom = RosterLayout.Place(rankShown, TileCols, sizes, rankTop);
             DrawFilters(player);
 
             foreach (Rail r in rails) r.Begin();
@@ -120,7 +120,7 @@ namespace NOWT.UI
                 if (n >= tiles.Count) tiles.Add(new Tile(tilesContent, "Tile" + n, true));
                 Tile t = tiles[n++];
                 int at = rankShown[f.rank]++;
-                float y = rankPlace[f.rank].y + sizes.head + at / TileCols * (sizes.tile + sizes.gap);
+                float y = rankTop[f.rank] + sizes.head + at / TileCols * (sizes.tile + sizes.gap);
                 t.rt.anchoredPosition = new Vector2(GlowM + RailW + at % TileCols * (tileW + TileGap), -GlowV - y);
                 t.SetSize(tileW, sizes.tile);
                 bool whole = RosterLayout.Whole(GlowV + y, GlowV + y + sizes.tile, tilesContent.anchoredPosition.y, tilesScroll.viewport.sizeDelta.y);
@@ -191,7 +191,7 @@ namespace NOWT.UI
             LayOutFilters();
             // for the whole list, so that a filter doesn't change the tiles' size; and with room for one saved loadout if
             // that can be had, so that selecting an aircraft that has one doesn't either
-            sizes = RosterLayout.Fit(tilesIn, TileCols, NormalSizes, TightSizes, false, GridHeight(SavedHeight(1)), GridHeight(SavedHeight(0)));
+            sizes = RosterLayout.Fit(tilesIn, TileCols, NormalSizes, TightSizes, GridHeight(SavedHeight(1)), GridHeight(SavedHeight(0)));
         }
 
         /// <summary>

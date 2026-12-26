@@ -54,7 +54,7 @@ namespace NOWT.UI
         private class Heading { public RectTransform rt, rule; public CanvasGroup group; public TextMeshProUGUI count; }
         private static readonly Heading[] headings = new Heading[AircraftGroups.Count];
         private static readonly int[] shownIn = new int[AircraftGroups.Count];
-        private static readonly GroupPlace[] places = new GroupPlace[AircraftGroups.Count];
+        private static readonly float[] tops = new float[AircraftGroups.Count];
 
         private static H.SBtn allBtn, rebalancedBtn, moddedBtn;
         private static readonly H.SBtn[] groupBtns = new H.SBtn[AircraftGroups.Count];
@@ -204,7 +204,7 @@ namespace NOWT.UI
             // for the whole list, so that a filter doesn't change the tiles' size
             var inGroup = new int[AircraftGroups.Count];
             foreach (Family f in families) inGroup[f.group]++;
-            sizes = RosterLayout.Fit(inGroup, Cols, NormalSizes, TightSizes, true, h);
+            sizes = RosterLayout.Fit(inGroup, Cols, NormalSizes, TightSizes, h);
         }
 
         // ---------- draw ----------
@@ -219,17 +219,17 @@ namespace NOWT.UI
                     if (filter.Passes(f.group, c.tags, c.facts, c.def.code, c.def.unitName)) f.listed.Add(c);
                 if (f.listed.Count > 0) shownIn[f.group]++;
             }
-            float height = RosterLayout.Place(shownIn, Cols, sizes, places);
+            float height = RosterLayout.Place(shownIn, Cols, sizes, tops);
             for (int g = 0; g < headings.Length; g++)
             {
                 Heading h = headings[g];
                 bool any = shownIn[g] > 0;
                 if (h.rt.gameObject.activeSelf != any) h.rt.gameObject.SetActive(any);
                 if (!any) continue;
-                h.rt.anchoredPosition = new Vector2(places[g].column * (TileW + TileGap), -places[g].y);
-                ShowIfWhole(h.group, places[g].y, places[g].y + sizes.head + sizes.tile); // not without its first row
+                h.rt.anchoredPosition = new Vector2(0f, -tops[g]);
+                ShowIfWhole(h.group, tops[g], tops[g] + sizes.head + sizes.tile); // not without its first row
                 Ui.SetText(h.count, shownIn[g].ToString());
-                h.rule.sizeDelta = new Vector2(Mathf.Max(0f, places[g].columns * (TileW + TileGap) - TileGap - h.rule.anchoredPosition.x), 2f);
+                h.rule.sizeDelta = new Vector2(Mathf.Max(0f, ListW - h.rule.anchoredPosition.x), 2f);
             }
 
             listed.Clear();
@@ -244,9 +244,8 @@ namespace NOWT.UI
                     listed.AddRange(f.listed);
                     if (n >= tiles.Count) tiles.Add(new Tile(n));
                     Tile t = tiles[n++];
-                    GroupPlace p = places[g];
-                    float y = p.y + sizes.head + at / p.columns * (sizes.tile + sizes.gap);
-                    t.rt.anchoredPosition = new Vector2((p.column + at % p.columns) * (TileW + TileGap), -y);
+                    float y = tops[g] + sizes.head + at / Cols * (sizes.tile + sizes.gap);
+                    t.rt.anchoredPosition = new Vector2(at % Cols * (TileW + TileGap), -y);
                     at++;
                     t.SetHeight(sizes.tile);
                     ShowIfWhole(t.group, y, y + sizes.tile);
