@@ -16,13 +16,15 @@ namespace NOWT.UI
         public ConfigEntry<bool> ImpactCamUnguided;
         public ConfigEntry<KeyCode> MinimapZoomKey, ObjectiveMarkersKey, HudDumpKey;
         public ConfigEntry<string> AircraftGroups, AircraftFamilies;
-        public ConfigEntry<bool> MainMenuWorld, ControlsScreen;
+        public ConfigEntry<bool> MainMenuWorld, MenuBattle, ControlsScreen;
 
         public Settings(ConfigFile cfg)
         {
             const string m = "2. Main Menu";
             MainMenuWorld = cfg.Bind(m, "3D World Background", true,
                 "Experimental. The main menu runs a mission in the background (offline, nobody flies) and shows the menu over it: a sea battle with the installed ships and fighters, a new one each time. Off: the game's own main menu.");
+            MenuBattle = cfg.Bind(m, "Staged Sea Battle", true,
+                "The background is a sea battle with your installed ships and jets taking off from a carrier. Off: one of the game's own missions, the camera circling its carrier.");
             ControlsScreen = cfg.Bind(m, "Controls Screen", true,
                 "Style C Settings screen in place of the game's settings menu (main menu and pause menu): every tab, plus Key Bindings. It sets the game's own options and key bindings and NOWT's. Off: the game's settings menu.");
 
