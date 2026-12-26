@@ -18,6 +18,9 @@ namespace NOWT.UI
     /// does with the 3D HUD off, and builds it again when the camera goes in or out of the cockpit, without the
     /// weapon-switch click. Guns and missiles keep the 3D HUD's display: NOWT already covers them in the chase
     /// view (GunPip, the range bar, NotchCue).
+    ///
+    /// Cargo too with the Cargo Reticle mod, whose sight (a copy of the game's bomb sight) shows on whichever
+    /// cargo display is up.
     /// </summary>
     internal static class ChaseFlatWeapons
     {
@@ -39,7 +42,8 @@ namespace NOWT.UI
             if (s.HasTurret()) return true;
             if (w.boresight) return false;
             if (w.bomb) return true;
-            if (w.cargo || w.troops || w.sling) return false;
+            if (w.cargo) return ModCompat.CargoReticle.Installed;
+            if (w.troops || w.sling) return false;
             return w.laserGuided;
         }
 
@@ -114,20 +118,35 @@ namespace NOWT.UI
         /// the 3D HUD is on (it's hidden then). In the chase view, put that hidden marker where the aircraft is going
         /// first, the way FlightHud would, so the line points at the flight path marker.
         /// </summary>
+        private static void AimLine(Aircraft aircraft)
+        {
+            if (!ChaseMarkersPatch.FlatOverride || aircraft == null || aircraft.cockpit == null) return;
+            var fh = SceneSingleton<FlightHud>.i;
+            var csm = SceneSingleton<CameraStateManager>.i;
+            Rigidbody rb = aircraft.cockpit.rb;
+            if (fh == null || fh.velocityVector == null || csm == null || csm.mainCamera == null || rb == null) return;
+            Vector3 v = rb.linearVelocity;
+            Vector3 p = csm.mainCamera.WorldToScreenPoint(aircraft.cockpit.transform.position + v * 1000f);
+            if (Vector3.Dot(csm.transform.forward, v) > 0f) p.z = 0f;
+            fh.velocityVector.transform.position = p;
+        }
+
         [HarmonyPatch(typeof(HUDBombingState), nameof(HUDBombingState.UpdateWeaponDisplay))]
         internal static class BombLinePatch
         {
             private static void Prefix(Aircraft aircraft, bool __runOriginal)
             {
-                if (!__runOriginal || !ChaseMarkersPatch.FlatOverride || aircraft == null || aircraft.cockpit == null) return;
-                var fh = SceneSingleton<FlightHud>.i;
-                var csm = SceneSingleton<CameraStateManager>.i;
-                Rigidbody rb = aircraft.cockpit.rb;
-                if (fh == null || fh.velocityVector == null || csm == null || csm.mainCamera == null || rb == null) return;
-                Vector3 v = rb.linearVelocity;
-                Vector3 p = csm.mainCamera.WorldToScreenPoint(aircraft.cockpit.transform.position + v * 1000f);
-                if (Vector3.Dot(csm.transform.forward, v) > 0f) p.z = 0f;
-                fh.velocityVector.transform.position = p;
+                if (__runOriginal) AimLine(aircraft);
+            }
+        }
+
+        /// <summary>The Cargo Reticle mod draws its sight right after this method, with the same line.</summary>
+        [HarmonyPatch(typeof(HUDCargoState), nameof(HUDCargoState.UpdateWeaponDisplay))]
+        internal static class CargoLinePatch
+        {
+            private static void Prefix(Aircraft aircraft)
+            {
+                if (ModCompat.CargoReticle.Installed) AimLine(aircraft);
             }
         }
 
