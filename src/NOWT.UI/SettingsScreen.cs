@@ -729,7 +729,7 @@ namespace NOWT.UI
             search = MenuKit.Field(deviceTabs, MenuKit.Right - 440, 6, 360, 40, "Find an action or key");
             NeonField(search);
             var lens = MenuKit.TL(search.transform, "Lens", 12, 12, 16, 16);
-            Ui.Label(lens, "o", 18, S.Dim, TextAlignmentOptions.Center, true).rectTransform.sizeDelta = new Vector2(16, 16);
+            MenuKit.Label(lens, "o", 18, S.Dim, 0, 0, 16, 16, TextAlignmentOptions.Center);
             search.onValueChanged.AddListener(s => { query = s ?? ""; layoutDirty = true; });
 
             controlsPage = MenuKit.TL(t, "ControlsPage", 0, 0, MenuKit.Wide, 1080);

@@ -18,7 +18,7 @@ namespace NOWT.UI
     }
 
     /// <summary>
-    /// The game's "RANK n" / "+1 aircraft" banner, in style B: green B612 Mono with glow, no dark
+    /// The game's "RANK n" / "+1 aircraft" banner, in style B: green HUD text with glow, no dark
     /// gradient behind it. Sounds and timing stay the game's.
     /// </summary>
     internal static class RankBanner

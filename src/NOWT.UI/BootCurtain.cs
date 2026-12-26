@@ -133,7 +133,8 @@ namespace NOWT.UI
             }
             else
             {
-                var t = Ui.Label(root.transform, "NUCLEAR OPTION", 64, MenuKit.Text, TextAlignmentOptions.Center, true);
+                var t = SortieKit.Label(root.transform, "NUCLEAR OPTION", SortieKit.Face.Wide, 44, MenuKit.Text, 0, 0, 1200, 100, 0f, TextAlignmentOptions.Center);
+                t.rectTransform.pivot = new Vector2(0.5f, 0.5f);
                 t.rectTransform.anchorMin = t.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
                 t.rectTransform.sizeDelta = new Vector2(1200, 100);
                 t.rectTransform.anchoredPosition = new Vector2(0, 40);
@@ -155,7 +156,7 @@ namespace NOWT.UI
             fill.anchorMin = new Vector2(0, 0); fill.anchorMax = new Vector2(0, 1); fill.pivot = new Vector2(0, 0.5f);
             fill.anchoredPosition = Vector2.zero; fill.sizeDelta = new Vector2(0, 0);
 
-            caption = Ui.Label(root.transform, "Caption", 14, MenuKit.Sub, TextAlignmentOptions.Center, true);
+            caption = SortieKit.Label(root.transform, "Caption", SortieKit.Face.Wide, 11, MenuKit.Sub, 0, 0, BarW, 24, 0f, TextAlignmentOptions.Center);
             RectTransform c = caption.rectTransform;
             c.anchorMin = c.anchorMax = new Vector2(0.5f, 0f);
             c.pivot = new Vector2(0.5f, 0f);

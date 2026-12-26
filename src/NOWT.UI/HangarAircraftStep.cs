@@ -69,7 +69,7 @@ namespace NOWT.UI
             search.textViewport = area;
             search.textComponent = txt;
             search.placeholder = ph;
-            search.fontAsset = S.FontFor(Fc.Text);
+            search.fontAsset = txt.font;
             search.pointSize = 28;
             search.caretColor = S.Gold;
             search.selectionColor = MenuKit.A(S.Gold, 0.35f);

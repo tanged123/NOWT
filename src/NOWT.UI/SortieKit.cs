@@ -3,6 +3,7 @@ using System.IO;
 using BepInEx;
 using TMPro;
 using UnityEngine;
+using UnityEngine.TextCore;
 using UnityEngine.TextCore.LowLevel;
 using UnityEngine.UI;
 
@@ -10,9 +11,16 @@ namespace NOWT.UI
 {
     /// <summary>
     /// The "Sortie" look of the UI overhaul (hangar canvas HangarFlow, main menu canvas Sortie boards): black,
-    /// wide-spaced Michroma labels, Saira Semi Condensed text, one gold accent. The two fonts (SIL Open Font
+    /// wide-spaced Michroma labels, Saira Semi Condensed text, one gold accent. The fonts (SIL Open Font
     /// License, licences next to them in Fonts/) ship inside this DLL; they are written to BepInEx/cache once
     /// and loaded as dynamic TMP fonts. If that fails the game's own font stands in.
+    ///
+    /// THE FONT RULE, for every screen and the HUD. Two fonts:
+    /// - Michroma (Wide): titles, labels, buttons and key names; short, and in capitals unless it is a unit's name.
+    /// - Saira Semi Condensed: everything that is read. Text for sentences, TextMedium for names and values, TextBold
+    ///   for the one thing on a screen that matters most. The flight HUD uses it for its labels too (Hud).
+    /// Make text with <see cref="Label"/>, MenuKit.Label, HudB.Label or the helpers built on them; none of them needs a
+    /// font set afterwards. FontRuleTests fails when a screen picks a font itself.
     /// Sizes here are in 1920x1080 units: twice the numbers on the design boards (drawn at 960x540).
     /// </summary>
     internal static class SortieKit
@@ -37,14 +45,16 @@ namespace NOWT.UI
         public static readonly Color Red = new Color32(0xE0, 0x6A, 0x3A, 255);
         public static readonly Color Blue = new Color32(0x6F, 0xA8, 0xDC, 255);
 
-        public enum Face { Wide, Text, TextMedium, TextBold, Mono }
+        public enum Face { Wide, Text, TextMedium, TextBold, Hud, Symbols }
 
         private static readonly string[] Files =
             { "Michroma-Regular.ttf", "SairaSemiCondensed-Regular.ttf", "SairaSemiCondensed-Medium.ttf", "SairaSemiCondensed-SemiBold.ttf",
-              "B612Mono-Regular.ttf" }; // Mono: the flight HUD (style B, collimated)
-        private static readonly TMP_FontAsset[] fonts = new TMP_FontAsset[5];
-        private static readonly Font[] sources = new Font[5]; // kept alive: the dynamic atlases read from them
-        private static readonly bool[] tried = new bool[5];
+              "SairaSemiCondensed-Medium.ttf", // Hud: TextMedium with the line height the HUD was laid out for
+              "B612Mono-Regular.ttf" };        // Symbols: never picked for text, it only lends Hud the signs Saira lacks (α, ▸)
+        private static readonly TMP_FontAsset[] fonts = new TMP_FontAsset[Files.Length];
+        private static readonly Font[] sources = new Font[Files.Length]; // kept alive: the dynamic atlases read from them
+        private static readonly bool[] tried = new bool[Files.Length];
+        private static readonly bool[] backed = new bool[Files.Length]; // has the game's font for missing characters
 
         public static TMP_FontAsset FontFor(Face f)
         {
@@ -55,7 +65,13 @@ namespace NOWT.UI
                 try { fonts[i] = Load(i); }
                 catch (Exception e) { Plugin.Log.LogWarning($"Sortie font {Files[i]}: {e.Message}. Using the game's font."); }
             }
-            return fonts[i] != null ? fonts[i] : Ui.Font;
+            if (fonts[i] == null) return Ui.Font;
+            if (!backed[i] && Ui.Font != null && Ui.FontReady) // the first screens come up before the game's font does
+            {
+                backed[i] = true;
+                fonts[i].fallbackFontAssetTable?.Add(Ui.Font);
+            }
+            return fonts[i];
         }
 
         private static TMP_FontAsset Load(int i)
@@ -80,7 +96,9 @@ namespace NOWT.UI
                     return null;
                 }
                 fa.name = Path.GetFileNameWithoutExtension(file) + " SDF (NOWT)";
-                if (Ui.Font != null && fa.fallbackFontAssetTable != null) fa.fallbackFontAssetTable.Add(Ui.Font);
+                if (fa.fallbackFontAssetTable == null) fa.fallbackFontAssetTable = new System.Collections.Generic.List<TMP_FontAsset>();
+                if (file.StartsWith("Saira", StringComparison.Ordinal)) EvenDigits(fa);
+                if ((Face)i == Face.Hud) FitHud(fa);
                 sources[i] = font;
                 font.hideFlags |= HideFlags.DontUnloadUnusedAsset;
                 fa.hideFlags |= HideFlags.DontUnloadUnusedAsset;
@@ -89,6 +107,40 @@ namespace NOWT.UI
                 Plugin.Log.LogInfo($"Sortie font loaded: {file}.");
                 return fa;
             }
+        }
+
+        /// <summary>
+        /// Makes all ten digits as wide as the widest, each centred in its place: Saira's own differ (a 1 is a third
+        /// narrower than a 0), so a running number would shake and columns wouldn't line up.
+        /// </summary>
+        private static void EvenDigits(TMP_FontAsset fa)
+        {
+            if (!fa.TryAddCharacters("0123456789")) return;
+            float widest = 0f;
+            for (char c = '0'; c <= '9'; c++) widest = Mathf.Max(widest, fa.characterLookupTable[c].glyph.metrics.horizontalAdvance);
+            for (char c = '0'; c <= '9'; c++)
+            {
+                Glyph g = fa.characterLookupTable[c].glyph;
+                GlyphMetrics m = g.metrics;
+                g.metrics = new GlyphMetrics(m.width, m.height, m.horizontalBearingX + (widest - m.horizontalAdvance) / 2f, m.horizontalBearingY, widest);
+            }
+        }
+
+        /// <summary>
+        /// The HUD was laid out for B612 Mono. Saira's capitals are lower and its line taller, so here it is drawn 8%
+        /// bigger on B612's line: every line of the HUD keeps its height and place and only gets narrower.
+        /// </summary>
+        private static void FitHud(TMP_FontAsset fa)
+        {
+            const float Bigger = 1.08f, Up = 0.965f, Down = -0.25f; // B612's ascent and descent, in em
+            FaceInfo f = fa.faceInfo;
+            f.scale = Bigger;
+            f.ascentLine = f.pointSize * Up / Bigger;
+            f.descentLine = f.pointSize * Down / Bigger;
+            f.lineHeight = f.ascentLine - f.descentLine;
+            fa.faceInfo = f;
+            TMP_FontAsset signs = FontFor(Face.Symbols);
+            if (signs != Ui.Font) fa.fallbackFontAssetTable.Add(signs);
         }
 
         /// <summary>True when the font can draw every one of these characters (arrows and marks).</summary>

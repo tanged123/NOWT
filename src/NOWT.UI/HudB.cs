@@ -7,7 +7,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// The flight HUD's look, style B "Collimated" (design canvas NOWT Screens, boards "Flight HUD · B Collimated"
-    /// and "Heli HUD · B Collimated"): no panels, one phosphor green for everything, B612 Mono, thin stroked shapes
+    /// and "Heli HUD · B Collimated"): no panels, one phosphor green for everything, Saira like the menus, thin stroked shapes
     /// with a soft green glow. Selected or warning items show in inverse (green block, dark text).
     /// Positions are the boards' 1920x1080 pixels, top-left origin.
     /// </summary>
@@ -27,7 +27,7 @@ namespace NOWT.UI
         /// <summary>The colour with another alpha.</summary>
         public static Color WithAlpha(Color c, float a) { c.a = a; return c; }
 
-        public static TMP_FontAsset Font => SortieKit.FontFor(SortieKit.Face.Mono);
+        public static TMP_FontAsset Font => SortieKit.FontFor(SortieKit.Face.Hud);
 
         /// <summary>Place a rect by its top-left corner in board pixels.</summary>
         public static RectTransform At(RectTransform rt, float x, float y, float w, float h)
@@ -56,7 +56,7 @@ namespace NOWT.UI
             return rt;
         }
 
-        /// <summary>Green mono label with a dark edge and a faint glow.</summary>
+        /// <summary>Green label with a dark edge and a faint glow.</summary>
         public static TextMeshProUGUI Label(Transform parent, string name, float size,
             TextAlignmentOptions align = TextAlignmentOptions.MidlineLeft, float alpha = 1f)
         {
