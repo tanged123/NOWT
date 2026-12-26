@@ -13,7 +13,7 @@ namespace NOWT.Tweaks
         public ConfigEntry<bool> LockRules, OneLock, SkipEmptyWeapons, BlockFireAfterResume, HoldToUnlock;
         public ConfigEntry<KeyCode> MultiLockKey, DefensiveTargetKey;
         public ConfigEntry<float> HoldToUnlockTime, DoubleTapTime;
-        public ConfigEntry<bool> DoubleTapLock;
+        public ConfigEntry<bool> DoubleTapLock, CounterWeapon;
         public ConfigEntry<bool> GEffectsInEveryView, GradualGEffects;
         public ConfigEntry<PilotSkill> PilotSkill;
         public ConfigEntry<bool> CockpitInertia, InertiaWithTrackIR, ChaseInertia;
@@ -56,6 +56,8 @@ namespace NOWT.Tweaks
                 "Seconds to hold the lock button before locks drop. Always at least the game's click delay + 0.05 s.");
             DefensiveTargetKey = cfg.Bind(w, "Defensive Target Key", KeyCode.CapsLock,
                 "Drop every target and select the nearest missile coming at you, to shoot it down. Press again after firing to take the next nearest missile that none of your missiles is on yet. Only missiles the game's missile warning knows about (seen, or tracked by your side). None = off.");
+            CounterWeapon = cfg.Bind(w, "Switch To Counter Weapon", true,
+                "The Defensive Target Key also selects the best weapon you carry for shooting the missile down: a short range heat seeker first, then another short range missile the game rates against missiles. Judged by the game's own ratings, range and seeker, so modded weapons count too; empty stations are skipped. Keeps your weapon if nothing suits. It only selects: you still fire.");
             DoubleTapLock = cfg.Bind(w, "Double Tap Lock For Defensive Target", false,
                 "For controllers: a double tap of the lock button (the game's 'Select' bind) does the same as the Defensive Target Key while a missile is coming at you. With no missile coming, the taps lock as normal.");
             DoubleTapTime = cfg.Bind(w, "Double Tap Time", 0.3f,
