@@ -46,6 +46,7 @@ namespace NOWT.UI
         private static string weaponQuery = "";
         private static Hit listHit;
         private static float listViewH;
+        private static Scrollbar listBar; // shown when the weapons don't fit the full column
         private static readonly List<OptRow> optRows = new List<OptRow>();
         private static readonly List<TypeRow> typeRows = new List<TypeRow>();
         private static TypeRow emptyRow, allRow;
@@ -128,6 +129,8 @@ namespace NOWT.UI
             NeonRule.Add(listHead, 20, HeadRowH - 4, WListW - 40);
             listRows = MenuKit.TL(listBox, "Rows", 0, 60, WListW, 100);
             listRows.gameObject.AddComponent<RectMask2D>();
+            listBar = MakeScrollbar(listBox, "RowsBar", WListW - 12, 60, 100);
+            listBar.onValueChanged.AddListener(v => listScroll = Mathf.RoundToInt((1f - v) * MaxListScroll()));
             listNote = S.Label(listBox, "Note", Fc.Text, 24, S.Dim, 20, 0, WListW - 40, NoteH, 0f, TextAlignmentOptions.BottomLeft);
             listNote.enableWordWrapping = true;
             listNote.lineSpacing = -10f;
@@ -460,7 +463,6 @@ namespace NOWT.UI
         {
             bool livery = selSlot == 0, all = !livery && selType == AllTypes;
             float x = livery ? S2RightX : WListX, w = livery ? TypeW + InGap + WListW : WListW;
-            MenuKit.Move(listBox, x, BodyY, w, colH);
             if (weaponSearch.gameObject.activeSelf != all)
             {
                 weaponSearch.gameObject.SetActive(all);
@@ -480,24 +482,38 @@ namespace NOWT.UI
                 headValue.rectTransform.anchoredPosition = new Vector2(valueX, -4f);
             }
             float top = heads ? headY + HeadRowH + 4f : 56f;
-            float bottom = colH - MenuPadB - (all ? NoteH + 8f : 0f);
-            listViewH = bottom - top;
-            MenuKit.Move(listRows, 0, top, w, listViewH);
-            if (all) listNote.rectTransform.anchoredPosition = new Vector2(20f, -(colH - MenuPadB - NoteH));
             listTitle.rectTransform.sizeDelta = new Vector2(w - 40f, 24f);
             listSide.rectTransform.sizeDelta = new Vector2(w - 40f, 24f);
 
             TMP_Dropdown dd = SlotDropdown(selSlot);
-            if (dd == null || selSlot >= slots.Count)
+            bool none = dd == null || selSlot >= slots.Count;
+            int shown = 0;
+            optNames.Clear();
+            if (none) entries.Clear();
+            else
+            {
+                foreach (TMP_Dropdown.OptionData o in dd.options) optNames.Add(o.text);
+                shown = BuildEntries(dd, all);
+            }
+
+            // the box is as tall as its rows (at least one), at most the column: then the rows scroll
+            float rowsH = 0f, under = MenuPadB + (all ? NoteH + 8f : 0f);
+            for (int e = 0; e < entries.Count; e++) rowsH += EntryH(e);
+            listViewH = Mathf.Min(Mathf.Max(rowsH, OptH), colH - under - top);
+            float boxH = top + listViewH + under;
+            MenuKit.Move(listBox, x, BodyY, w, boxH);
+            MenuKit.Move(listRows, 0, top, w, listViewH);
+            if (all) listNote.rectTransform.anchoredPosition = new Vector2(20f, -(boxH - MenuPadB - NoteH));
+            bool scrolls = MaxListScroll() > 0;
+            if (listBar.gameObject.activeSelf != scrolls) listBar.gameObject.SetActive(scrolls);
+
+            if (none)
             {
                 Ui.SetText(listTitle, "");
                 Ui.SetText(listSide, "");
                 foreach (OptRow r0 in optRows) if (r0.rt.gameObject.activeSelf) r0.rt.gameObject.SetActive(false);
                 return;
             }
-            optNames.Clear();
-            foreach (TMP_Dropdown.OptionData o in dd.options) optNames.Add(o.text);
-            int shown = BuildEntries(dd, all);
             Ui.SetText(listTitle, livery ? "LIVERY" : all ? "ALL WEAPONS" : selType);
             Ui.SetText(listSide, all ? $"{shown} OF {weaponTotal}" : livery ? "" : slots[selSlot].label.text);
 
@@ -512,6 +528,12 @@ namespace NOWT.UI
             if (listHit.hover && Input.mouseScrollDelta.y != 0f)
                 listScroll -= (int)Mathf.Sign(Input.mouseScrollDelta.y) * 2;
             listScroll = Mathf.Clamp(listScroll, 0, MaxListScroll());
+            if (scrolls)
+            {
+                MenuKit.Move((RectTransform)listBar.transform, w - 12f, top, 6f, listViewH);
+                listBar.size = listViewH / rowsH;
+                listBar.SetValueWithoutNotify(1f - (float)listScroll / MaxListScroll());
+            }
 
             IList mounts = !livery && slots[selSlot].sel != null ? F<IList>(slots[selSlot].sel, "dropdownOptions") : null;
             int hardpoints = Hardpoints(selSlot);
