@@ -100,6 +100,9 @@ for the name, players, who can join and a password. Finding, joining and hosting
 messages (joining, wrong password, server full) show as NOWT notices. If the page ever fails, the game's own browser is
 shown.
 
+On the full-screen map, the two faction buttons open NOWT panels: a side's score, funds, warheads and bases, then its
+forces, reserves, losses, bases, players or totals. Aircraft and ships are listed by name, and only the ones that side has.
+
 ### Missile locks (NOWT-LockOverhaul)
 Air-to-air heat-seeking and radar missiles need a lock before they fire. Everything else fires the game's way:
 surface-attack missiles (unless **Surface Missile Locks** is on), datalink and other special seekers, seekers added
