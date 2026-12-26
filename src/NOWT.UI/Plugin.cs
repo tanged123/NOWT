@@ -64,8 +64,10 @@ namespace NOWT.UI
             Hooks.OnLateUpdate("Main menu world", 120, MainMenuWorld.LateUpdate); // after the game's camera: it places the view
             Hooks.OnGUI("Main menu world", 0, MainMenuWorld.OnGUI); // plain fallback list only
             Hooks.OnLateUpdate("Main menu screen", 122, MainMenuScreen.LateUpdate);
+            Hooks.OnLateUpdate("Server browser", 122, ServersScreen.LateUpdate);
             Hooks.OnLateUpdate("Missions screen", 123, MissionsScreen.LateUpdate);
             Hooks.OnLateUpdate("Customize Mission", 124, CustomizeScreen.LateUpdate); // over the Missions screen
+            Hooks.OnLateUpdate("Host a game", 124, HostDialog.LateUpdate); // over the Missions screen
             Hooks.OnLateUpdate("Workshop screen", 124, WorkshopScreen.LateUpdate);
             Hooks.OnLateUpdate("Aces screen", 124, AcesScreen.LateUpdate);
             Hooks.OnLateUpdate("Encyclopedia screen", 126, EncyclopediaScreen.LateUpdate);

@@ -25,5 +25,6 @@ namespace NOWT.UI
 
         public static string MainMenu => Loader?.MainMenu;
         public static string MissionsMenu => Loader?.MissionsMenu;
+        public static string MultiplayerMenu => Loader?.MultiplayerMenu;
     }
 }

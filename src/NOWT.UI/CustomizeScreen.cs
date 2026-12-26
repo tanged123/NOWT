@@ -32,7 +32,7 @@ namespace NOWT.UI
         internal static bool Failed => failed;
         internal static bool IsOpen => options != null;
 
-        /// <summary>Opens over the Missions screen.</summary>
+        /// <summary>Opens over the Missions screen, whatever that is picking a mission for.</summary>
         internal static void Open(MissionOptions mission, Action onBack, Action onStart) => Show(mission, onBack, onStart, null);
 
         private static void Show(MissionOptions mission, Action onBack, Action onStart, CustomizeMissionMenu menu)
@@ -69,7 +69,7 @@ namespace NOWT.UI
         private static void Tick()
         {
             // the scene it was opened in is gone
-            if (overMenu is null ? !MainMenuWorld.WorldShown : overMenu == null) { Close(); return; }
+            if (overMenu is null ? !MissionsScreen.CanShow : overMenu == null) { Close(); return; }
             NowtCore.EscOwnedFrame = Time.frameCount;
             if (root == null) Build();
             if (fresh) { fresh = false; Fill(); }
@@ -156,10 +156,10 @@ namespace NOWT.UI
             chips.Clear();
             air.Clear();
 
-            backdrop.SetActive(!(overMenu is null));
+            backdrop.SetActive(!(overMenu is null) || MissionsScreen.Hosting);
             Ui.SetText(name_, MissionsScreen.Esc((options.Mission.Name ?? "").ToUpperInvariant()));
             HangarScreen.Relabel(backB, start != null ? "‹ MISSIONS" : "‹ BACK");
-            HangarScreen.Relabel(startB, start != null ? "START MISSION ›" : "DONE ›");
+            HangarScreen.Relabel(startB, start == null ? "DONE ›" : MissionsScreen.StartText);
             float sw = startB.rt.sizeDelta.x, rw = resetB.rt.sizeDelta.x;
             MenuKit.Move(startB.rt, MenuKit.Right - sw, 980, sw, 56);
             MenuKit.Move(resetB.rt, MenuKit.Right - sw - 16 - rw, 980, rw, 56);

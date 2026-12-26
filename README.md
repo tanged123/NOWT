@@ -93,6 +93,13 @@ in the air, with Battle Size already counted, so Escalation opens at 12, not 4. 
 multiplier and the 16 a side don't apply to it. Below the minimum frame rate new aircraft wait at that number divided by
 the multiplier (at most 16).
 
+Multiplayer is a NOWT server browser: search by name, mission or map, filter chips, columns that sort, and the picked
+server's mission, players and ping beside the list, with its password field when it needs one. Enter or a double click
+joins, R looks again. **Host a game** (H) picks the mission on the Missions page, where it can be customized too, then asks
+for the name, players, who can join and a password. Finding, joining and hosting are still done by the game itself, and its
+messages (joining, wrong password, server full) show as NOWT notices. If the page ever fails, the game's own browser is
+shown.
+
 ### Missile locks (NOWT-LockOverhaul)
 Air-to-air heat-seeking and radar missiles need a lock before they fire. Everything else fires the game's way:
 surface-attack missiles (unless **Surface Missile Locks** is on), datalink and other special seekers, seekers added
