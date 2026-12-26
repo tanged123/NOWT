@@ -18,6 +18,23 @@ namespace NOWT.UI
         public ConfigEntry<string> AircraftGroups, AircraftFamilies;
         public ConfigEntry<bool> MainMenuWorld, MenuBattle, ControlsScreen;
 
+        /// <summary>
+        /// The two spectator keys were first called "Spectate Next / Previous Key", on the arrow keys, which are
+        /// Overwatch's radio keys. The new names give everyone the new defaults; a key picked by hand moves along.
+        /// </summary>
+        public void CarrySpectatorKeys(ConfigUpdater before)
+        {
+            Carry(SpectateNextKey, "Spectate Next Key", KeyCode.RightArrow);
+            Carry(SpectatePreviousKey, "Spectate Previous Key", KeyCode.LeftArrow);
+
+            void Carry(ConfigEntry<KeyCode> entry, string oldName, KeyCode oldDefault)
+            {
+                string section = entry.Definition.Section, picked = before.OldValue(section, oldName);
+                if (picked == null || before.OldValue(section, entry.Definition.Key) != null) return; // never had it, or already moved
+                if (System.Enum.TryParse(picked, out KeyCode k) && k != oldDefault) entry.Value = k;
+            }
+        }
+
         public Settings(ConfigFile cfg)
         {
             const string m = "2. Main Menu";
@@ -119,8 +136,8 @@ namespace NOWT.UI
                 "In NOWT's kill feed, show enemy units in the colour the game's HUD marks them with. Off: everything in the HUD's green.");
             HudSpectator = cfg.Bind(h, "Spectator Panel", true,
                 "While the camera follows another unit, show NOWT's panel about it (speed, height, target, what it is doing, missiles on their way to it, weapons) in place of the game's row of boxes along the bottom.");
-            SpectateNextKey = cfg.Bind(h, "Spectate Next Key", KeyCode.RightArrow, "Watch the next aircraft of the same side, while you have no aircraft yourself. Only works with the Spectator Panel on. None = no key.");
-            SpectatePreviousKey = cfg.Bind(h, "Spectate Previous Key", KeyCode.LeftArrow, "Watch the previous aircraft of the same side, while you have no aircraft yourself. Only works with the Spectator Panel on. None = no key.");
+            SpectateNextKey = cfg.Bind(h, "Watch Next Aircraft Key", KeyCode.End, "Watch the next aircraft of the same side, while you have no aircraft yourself. Only works with the Spectator Panel on. None = no key.");
+            SpectatePreviousKey = cfg.Bind(h, "Watch Previous Aircraft Key", KeyCode.Home, "Watch the previous aircraft of the same side, while you have no aircraft yourself. Only works with the Spectator Panel on. None = no key.");
             HudRangeBar = cfg.Bind(h, "Missile Range Bar", true,
                 "Replace the game's green missile range ladder and its big X with the style C range bar next to the crosshair, and show an orange X on the crosshair while the missile can't be fired.");
             HudHeli = cfg.Bind(h, "Heli HUD", true,

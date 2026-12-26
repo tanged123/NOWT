@@ -34,6 +34,7 @@ namespace NOWT.UI
             Instance = this;
             var upd = ConfigUpdater.Begin(Config, Name); // before binding: binding rewrites the file
             Cfg = new Settings(Config);
+            Cfg.CarrySpectatorKeys(upd);
             upd.Finish();
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
 

@@ -115,7 +115,7 @@ forces, reserves, losses, bases, players or totals. Aircraft and ships are liste
 
 While the camera follows another unit, a panel along the bottom shows who it is (with its side, and its squadron if it is
 an ace), its speed, height, G, target and what it is doing, with a warning when missiles are on their way to it and, for
-your own side, the weapons it has left. After you are shot down, the left and right arrow keys step through the other
+your own side, the weapons it has left. After you are shot down, Home and End step through the other
 aircraft of the watched side, and the panel names the key for the map, where you pick a base and go back to the hangar.
 **Spectator Panel** in `nowt.ui.cfg` turns it off.
 
