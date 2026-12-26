@@ -32,6 +32,8 @@ namespace NOWT.Tests
         [InlineData("MS-17", "MS-17 Poacher", "Drones")]
         [InlineData("VL-85", "VL-85 Goliath", "Helicopters")]
         [InlineData("P220", "P220 Primrose", "Support")]
+        [InlineData("SKUA", "Skua MR-7", "Support")]
+        [InlineData("SH-52", "SH-52 Angler", "Helicopters")]
         [InlineData("OHIO", "SSBN-726  /  OHIO MK II", "Subs")]
         [InlineData("K329", "PROJECT 09852  /  BELGOROD", "Subs")]
         [InlineData("MRB-100", "MRB-100 Centurion", "Superheavies")]

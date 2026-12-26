@@ -41,9 +41,9 @@ namespace NOWT
             (AircraftGroup.Drones, "Q-4 FQ-102 FQ-106 QS-46 MS-17"),
             // the giants, whether they carry bombs or cargo: Centurion, Praetor, C-31F, Courier, Bastion
             (AircraftGroup.Superheavies, "MRB-100 SB-150 C-31 JFD-28 BG-280"),
-            (AircraftGroup.Helicopters, "UH-90 SAH-24 SAH-46 RAH-72 AH-16 AH-31 BT-01 KA50 VL-85"),
+            (AircraftGroup.Helicopters, "UH-90 SAH-24 SAH-46 RAH-72 AH-16 AH-31 BT-01 KA50 VL-85 SH-52"),
             // transports, gunships, radar, jamming and patrol aircraft, the laser 747
-            (AircraftGroup.Support, "VL-49 EW-1 EW-25 C-75 MC-260 E-9 P-5 YAL-1 P220"),
+            (AircraftGroup.Support, "VL-49 EW-1 EW-25 C-75 MC-260 E-9 P-5 YAL-1 P220 MR-7"),
             // the Submarine Pack's boats, which are flown like aircraft: Borei, Ohio, Akula, Columbia, Belgorod
             (AircraftGroup.Subs, "B955 OHIO A941 C826 K329"));
 
