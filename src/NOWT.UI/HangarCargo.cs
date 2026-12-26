@@ -24,6 +24,7 @@ namespace NOWT.UI
         private const int LoadedRows = 6; // more kinds than this scroll
         private const float SlotCargoW = 92f, SlotCargoH = 40f;
         private const float CargoRX = CargoPad + BayAreaW + 20f, CargoRW = CargoW - CargoRX - CargoPad;
+        private const string CourierOverlay = "CourierOverlay"; // the name the Courier mod gives its organizer
         private static readonly Color CargoRed = S.Red;
 
         private static RectTransform cargoRoot, bayArea, bayBounds, loadedRows, addRows;
@@ -120,6 +121,19 @@ namespace NOWT.UI
             return false;
         }
 
+        /// <summary>
+        /// True while an aircraft mod shows its own cargo editor in place of the game's, so ours stays away. The
+        /// JFD-28 Courier does: opening the game's editor puts its Cargo Organizer (exact places, drop order,
+        /// parachute or landing rockets per unit) on the game's root canvas, above this screen. It closes the
+        /// game's editor itself when it is done.
+        /// </summary>
+        private static bool HasOwnOrganizer(CargoManagerUI ui)
+        {
+            Canvas c = ui.GetComponentInParent<Canvas>();
+            Transform overlay = c != null ? c.rootCanvas.transform.Find(CourierOverlay) : null;
+            return overlay != null && overlay.gameObject.activeInHierarchy;
+        }
+
         /// <summary>Opens the game's cargo editor for this hardpoint (the same call as its cargo button).</summary>
         private static void OpenCargo(Slot s)
         {
@@ -209,7 +223,8 @@ namespace NOWT.UI
 
         private static void DrawCargo()
         {
-            bool open = FindOpenCargo(out WeaponSelector sel, out CargoManagerUI ui);
+            bool open = FindOpenCargo(out WeaponSelector sel, out CargoManagerUI ui) && !HasOwnOrganizer(ui);
+            if (!open) { sel = null; ui = null; }
             if (!open && !listBox.gameObject.activeSelf) listBox.gameObject.SetActive(true);
             if (cargoRoot.gameObject.activeSelf != open) cargoRoot.gameObject.SetActive(open);
             cargoSel = sel; cargoUi = ui;
