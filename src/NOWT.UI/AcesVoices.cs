@@ -195,6 +195,9 @@ namespace NOWT.UI
                 e => fits.Any(l => ReferenceEquals(ready[l], e)));
         }
 
+        /// <summary>The squadron speaks with recordings of its own, not the pool's voices.</summary>
+        internal static bool HasOwn(object encounter) => pack != null && pack.Has(squadronName.GetValue(encounter) as string ?? VoicePack.Shared);
+
         /// <summary>One of the pack's recordings, and it already sounds like a radio.</summary>
         internal static bool Finished(AudioClip clip) =>
             pack != null && pack.HasRadioEffect && clip && ready.Values.Any(e => ReferenceEquals(entryClip.GetValue(e), clip));
