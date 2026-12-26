@@ -69,6 +69,9 @@ With the game's 3D HUD on, the chase view also gets back what 0.35 draws only on
 lineup (runway outline and glideslope), the airbase / taxi marker, mission objective markers, the laser-guided and
 bomb sights, turret gun sights and the name of a friendly aircraft you look at. The cockpit keeps the 3D HUD's own.
 
+Objective and airbase labels make room for the HUD's own pieces, such as the weapon line and the minimap, and for each
+other. Only the text moves: the arrow or dot stays on its point.
+
 A green flight path marker (circle with wings) shows where the aircraft is actually going, in the chase view too, so
 you can notch a missile while you look around. NOWT hides the game's own velocity vector, so this puts it back. Turn it
 off with "8. Crosshair > Show Flight Path Marker" in `nowt.mouseflight.cfg`.

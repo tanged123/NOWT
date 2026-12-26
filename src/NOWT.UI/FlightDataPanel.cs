@@ -38,6 +38,7 @@ namespace NOWT.UI
             }
 
             altBlock = HudB.ScreenBox(parent, "AltBlock", 1476, 80, 130, 110);
+            HudPieces.Add(altBlock);
             altUnit = HudB.LabelAt(altBlock, "Unit", 12, 0, 0, 130, TextAlignmentOptions.TopRight, 0.85f);
             alt = HudB.PointerBox(altBlock, "Alt", 0, 17, 130, 44, false, 28, out _);
             altFuel = new HudB.Tag(altBlock, "Fuel", 16, TextAlignmentOptions.MidlineRight);

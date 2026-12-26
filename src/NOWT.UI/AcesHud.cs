@@ -175,6 +175,7 @@ namespace NOWT.UI
         {
             this.onMap = onMap;
             root = HudB.ScreenBox(parent, "Aces", onMap ? (1920f - W) / 2f : X, 1080 - Margin, W, BarTop + BarH, bottom: true);
+            if (!onMap) HudPieces.Add(root);
             group = root.gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
             state = new HudB.Tag(root, "State", Size, TextAlignmentOptions.Midline);

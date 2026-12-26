@@ -23,6 +23,7 @@ namespace NOWT.UI
         public CapacitorCard(Transform parent)
         {
             root = HudB.ScreenBox(parent, "Capacitor", X, Y, W, H, bottom: true);
+            HudPieces.Add(root);
             cap = new HudB.Tag(root, "Cap", Size, TextAlignmentOptions.Midline);
             HudB.At(cap.Rect, -6, 0, CapW, H);
             cap.Set("CAP", false, false, 6);
