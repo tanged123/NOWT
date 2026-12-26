@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using NuclearOption.SavedMission;
 using UnityEngine;
 
 namespace NOWT.UI
@@ -19,7 +21,8 @@ namespace NOWT.UI
         public float fuel = -1f;
         public int flares = -1, chaff = -1, decoys = -1;   // CNO-EVIL's counts, -1 = not saved
         public string value = "", summary = "";
-        [NonSerialized] public string path;
+        [NonSerialized] public string path; // null for a ready-made one, which has no file and can't be deleted
+        public bool ReadyMade => path == null;
     }
 
     /// <summary>
@@ -57,6 +60,44 @@ namespace NOWT.UI
             catch (Exception e) { Plugin.Log.LogWarning($"Saved loadouts: {e.Message}"); }
             saved.Sort((a, b) => string.Compare(a.name, b.name, StringComparison.OrdinalIgnoreCase));
             return saved;
+        }
+
+        /// <summary>
+        /// The loadouts that come with the aircraft, which the game only gives to the AI. Those with cargo are left out: they
+        /// are lists of vehicles, not a weapon per hardpoint.
+        /// </summary>
+        public static List<SavedLoadout> ReadyMade(AircraftDefinition def)
+        {
+            var ready = new List<SavedLoadout>();
+            StandardLoadout[] standard = def != null && def.aircraftParameters != null ? def.aircraftParameters.StandardLoadouts : null;
+            Aircraft prefab = def != null && def.unitPrefab != null ? def.unitPrefab.GetComponent<Aircraft>() : null;
+            HardpointSet[] sets = prefab != null && prefab.weaponManager != null ? prefab.weaponManager.hardpointSets : null;
+            if (standard == null || sets == null) return ready;
+            foreach (StandardLoadout s in standard)
+            {
+                if (s?.loadout == null || string.IsNullOrWhiteSpace(s.Name)) continue;
+                List<WeaponMount> mounts = s.loadout.mounts.Take(sets.Length).Select(m => m.WeaponMount).ToList();
+                if (mounts.All(m => m == null) || mounts.Any(m => m != null && (m.Cargo || m.Troops))) continue;
+                var d = new SavedLoadout { name = s.Name, aircraft = def.name, fuel = s.FuelRatio };
+                var rounds = new Dictionary<string, int>();
+                float value = 0f;
+                for (int i = 0; i < mounts.Count; i++)
+                {
+                    WeaponMount m = mounts[i];
+                    d.hardpoints.Add(sets[i]?.name ?? "");
+                    d.mounts.Add(m != null ? m.name : "");
+                    if (m == null) continue;
+                    int points = sets[i]?.hardpoints?.Count ?? 1;
+                    value += points * (m.emptyCost + (m.info != null ? m.info.costPerRound * m.ammo : 0f));
+                    string weapon = m.info != null && !string.IsNullOrEmpty(m.info.weaponName) ? m.info.weaponName : m.mountName ?? "";
+                    rounds.TryGetValue(weapon, out int n);
+                    rounds[weapon] = n + (m.info != null && !m.info.gun ? m.ammo * points : 0);
+                }
+                d.value = UnitConverter.ValueReading(value);
+                d.summary = "Ready-made · " + string.Join(" · ", rounds.Select(r => r.Value > 1 ? $"{r.Key} x{r.Value}" : r.Key));
+                ready.Add(d);
+            }
+            return ready;
         }
 
         /// <summary>Saves a loadout for this aircraft, over an older one of the same name. Throws if the file can't be written.</summary>
