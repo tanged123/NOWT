@@ -533,6 +533,13 @@ namespace NOWT.UI
             return sr;
         }
 
+        /// <summary>Moves a scroll area built with <see cref="Scroller"/>, its bar along with it at the area's right edge.</summary>
+        internal static void MoveScroller(ScrollRect sr, float x, float y, float w, float h)
+        {
+            MenuKit.Move(sr.viewport, x, y, w, h);
+            MenuKit.Move((RectTransform)sr.verticalScrollbar.transform, x + w - 6, y, 6, h);
+        }
+
         /// <summary>The thin vertical bar of a scroll area, 6 wide.</summary>
         private static Scrollbar MakeScrollbar(Transform p, string name, float x, float y, float h)
         {
