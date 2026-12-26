@@ -7,7 +7,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// Funds in style B (board "Flight HUD · B Collimated"): "$12,040,000", right-aligned, 18px, at (1387, 30), right of
-    /// the kill camera. A change shows as a line under it ("+$360,000" in, "-$180,000" out, inverse): it fades in,
+    /// the kill camera; it moves left when the missile radar's header line needs the room. A change shows as a line under it ("+$360,000" in, "-$180,000" out, inverse): it fades in,
     /// holds, then slides up into the counter and fades; the number pops (a quick zoom from its right edge) and
     /// counts to the new total.
     /// Changes that land while a tag is still waiting add up into it.
@@ -19,7 +19,10 @@ namespace NOWT.UI
         private const float FadeIn = 0.15f, RiseAt = 0.9f, Rise = 0.35f, RiseBy = 24f;
         private const float PopUp = 0.12f, PopDown = 0.22f, PopScale = 1.12f, CountTime = 0.6f;
 
+        private const float HeaderGap = 16f, YieldStep = 20f; // room to the missile radar's header line
+
         private readonly RectTransform root;
+        private readonly float homeX;
         private readonly TextMeshProUGUI value;
         private readonly HudB.Tag tag;
         private readonly CanvasGroup tagGroup;
@@ -33,8 +36,8 @@ namespace NOWT.UI
         public FundsCounter(Transform parent)
         {
             Vector2 tr = new Vector2(1, 1);
-            // Right of the top-centre kill camera: pinned to the top centre so it stays beside it on any screen width.
             root = HudB.ScreenBox(parent, "Funds", X, Y, W, H + TagTop + TagH);
+            homeX = root.anchoredPosition.x;
             HudPieces.Add(root);
 
             // Change line first, so it slides up under the counter.
@@ -53,12 +56,16 @@ namespace NOWT.UI
 
         private static string Fmt(double dollars) => Math.Round(Math.Abs(dollars)).ToString("N0", CultureInfo.InvariantCulture);
 
-        public void Update()
+        /// <summary>neighbourLeft: how far the missile radar's header line reaches from the screen's right edge.</summary>
+        public void Update(float neighbourLeft)
         {
             NuclearOption.Networking.Player player = null;
             bool on = Plugin.Cfg.HudFunds.Value && GameManager.GetLocalPlayer(out player) && player != null;
             if (root.gameObject.activeSelf != on) root.gameObject.SetActive(on);
             if (!on) { have = false; return; }
+
+            float x = homeX - HudLayoutMath.YieldLeft(1920f - X - W, neighbourLeft, HeaderGap, YieldStep);
+            if (!Mathf.Approximately(root.anchoredPosition.x, x)) root.anchoredPosition = new Vector2(x, root.anchoredPosition.y);
 
             float now = Time.time;
             double actual = Math.Round((double)player.Allocation * 1e6); // the game keeps money in millions

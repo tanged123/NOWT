@@ -58,8 +58,17 @@ When a radar missile is aimed at you, the chase view shows the game's notch cue:
 path marker to beam the missile's radar (the launching radar for a semi-active missile). The one whose radar is on you
 is bright, with its seeker and distance; up to two more show dim. Like the game's, the box pulses yellow and red
 (green and yellow while the missile is still searching) until your flight path is lined up with it. Lined up it holds
-steady yellow, and turns steady green once your jammer (ECM) is firing too ("Notch Cue" in `nowt.ui.cfg`). Beaming makes chaff
-and jamming far more effective but doesn't break a lock by itself.
+steady yellow, and turns steady green once the missile really has no lock on you ("Notch Cue" in `nowt.ui.cfg`). Beaming
+makes chaff and jamming far more effective but rarely breaks a lock by itself.
+
+The label on the notch box and the missile radar say what a radar missile sees, straight from the game: **NO LOCK** while
+its radar can't find you, **LOST YOU** for 3 seconds after it gives up. It needs 2 to 4 seconds without a lock to give up,
+and until then it can find you again. After that it still flies to where it expects you, with a working fuse, so turn away
+when you see LOST YOU.
+
+Under the minimap, ECM shows its strength now, such as **ECM 40%**. It follows the capacitor: full while that is well
+charged, then falling as it empties. A weak jammer only works very close to a perfect notch, so save it for the last few
+seconds and let the capacitor refill in between.
 
 Under the minimap, the countermeasure that answers the missile coming at you turns amber: FLR for a heat seeker, ECM for
 a radar missile. It pulses until you have it selected, then stays steady. The nearest missile decides; with both sorts
@@ -97,7 +106,7 @@ off with "8. Crosshair > Show Flight Path Marker" in `nowt.mouseflight.cfg`.
 | Esc | Go back one step in menus |
 | Mouse Wheel / Left-drag on the big map | Zoom / pan the map (when the game's binds are missing) |
 
-Flares and ECM (**6. Countermeasures** in `nowt.tweaks.cfg`): firing both costs what it costs in the game, so flares run out and ECM drains the capacitor. An aircraft with only one of them uses that one. In multiplayer it works when you host. **Switch Sound Volume** at 0 turns the sounds off.
+Flares and ECM (**6. Countermeasures** in `nowt.tweaks.cfg`): firing both costs what it costs in the game, so flares run out and ECM drains the capacitor. An aircraft with only one of them uses that one. In multiplayer it works when you host. **Switch Sound Volume** at 0 turns the switch sounds off. **Jammer Volume** sets how loud your own ECM is while it jams; it is now as loud in the chase view as in the cockpit.
 
 G effects show in every view, not just the cockpit, and build up gradually: the edges close in, then the colour drains, then the picture dims to black (**3. Pilot** in `nowt.tweaks.cfg`).
 

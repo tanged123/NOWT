@@ -42,6 +42,7 @@ namespace NOWT.UI
         private static BombSight bombSight;
         private static GunPip gunPip;
         private static NotchCue notchCue;
+        private static readonly LostMissiles lostMissiles = new LostMissiles();
         private static AcesHud aces;
         private static OverwatchPanel overwatch;
         private static RectTransform bottomDock, mapDock, topDock;
@@ -75,12 +76,12 @@ namespace NOWT.UI
                 { long t0 = UiPerf.Mark(); laserSight.Update(); UiPerf.Add("laserSight", t0); }
                 { long t0 = UiPerf.Mark(); bombSight.Update(ac); UiPerf.Add("bombSight", t0); }
                 { long t0 = UiPerf.Mark(); gunPip.Update(ac); UiPerf.Add("gunPip", t0); }
-                { long t0 = UiPerf.Mark(); notchCue.Update(ac); UiPerf.Add("notchCue", t0); }
+                { long t0 = UiPerf.Mark(); lostMissiles.Update(ac); notchCue.Update(ac); UiPerf.Add("notchCue", t0); }
                 { long t0 = UiPerf.Mark(); rangeBar.Update(); UiPerf.Add("rangeBar", t0); } // sets the can't-fire cue NOWT-MouseFlight's crosshair shows
                 { long t0 = UiPerf.Mark(); throttle.Update(ac); UiPerf.Add("throttle", t0); }
                 { long t0 = UiPerf.Mark(); headingTape.Update(ac); UiPerf.Add("headingTape", t0); }
                 { long t0 = UiPerf.Mark(); flightData.Update(ac); UiPerf.Add("flightData", t0); }
-                { long t0 = UiPerf.Mark(); funds.Update(); UiPerf.Add("funds", t0); }
+                { long t0 = UiPerf.Mark(); funds.Update(missileRadar.HeaderLeft); UiPerf.Add("funds", t0); }
                 { long t0 = UiPerf.Mark(); weapons.Update(ac); UiPerf.Add("weapons", t0); }
                 { long t0 = UiPerf.Mark(); capacitor.Update(ac); UiPerf.Add("capacitor", t0); }
                 { long t0 = UiPerf.Mark(); gadgets.Update(ac); UiPerf.Add("gadgets", t0); }
@@ -177,7 +178,7 @@ namespace NOWT.UI
             laserSight = new LaserSight(t);
             bombSight = new BombSight(t);
             gunPip = new GunPip(t);
-            notchCue = new NotchCue(t);
+            notchCue = new NotchCue(t, lostMissiles);
             throttle = new ThrottleBar(t);
             flightData = new FlightDataPanel(t);
             funds = new FundsCounter(t);
@@ -198,7 +199,7 @@ namespace NOWT.UI
             minimap = new MinimapFrame(mapDock);
             minimapV2 = new MinimapV2(mapDock);
             actionLog = new ActionLog(mapDock);
-            missileRadar = new MissileRadar(t);
+            missileRadar = new MissileRadar(t, lostMissiles);
             aces = new AcesHud(t);
             overwatch = new OverwatchPanel(t);
             rangeBar = new RangeBar(t);
