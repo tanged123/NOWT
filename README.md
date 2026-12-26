@@ -34,6 +34,9 @@ and only starts to bank into turns with speed. Two settings from 0 (as flat as i
 to slow down. In the hover it goes to 35 degrees at most ("4. Jet Tuning > Tiltrotor Max Pitch"). With the mouse near
 the horizon and flying slowly, the aircraft stops and holds its position.
 
+**Project Wingman Mk.1 with its skids out:** it hovers and levels itself, so mouse aim only turns it. W and S drive it forward
+and back, A and D slide it sideways, arrow up and down climb and sink.
+
 Flights start in the chase (third-person) view. To start in the cockpit as the game does, turn off "3. Camera > Start In Chase View".
 
 If the plane ends up deep in a stall (angle of attack well past the controller's limit), mouse aim stops chasing the

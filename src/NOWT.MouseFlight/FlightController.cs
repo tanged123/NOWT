@@ -211,7 +211,9 @@ namespace NOWT.MouseFlight
             // ours (ControlsFilter.AutoHover) and sets the nozzles. Two controllers on the roll fought each
             // other, and with the nozzles read under the hover angle ours flew it as a jet and banked toward
             // the aim: barrel rolls. While it is on, it's a hover, and pitch / roll are left to the game (below).
-            bool gameHover = !heli && ac.IsAutoHoverEnabled();
+            // A jet that drives itself in the hover (Project Wingman's Mk.1 with its skids out) levels itself too, and
+            // reads the stick as a speed: a nose-up command would send it backwards. So it gets the same.
+            bool gameHover = !heli && (ac.IsAutoHoverEnabled() || HoverJets.Drives(ac.definition.jsonKey, ac.gearDeployed));
             bool tiltrotor = wingDown >= 0f && !gameHover;
             float tiltFollow = 0f; // how much of the mark's own movement a tiltrotor's nose follows
             if (gameHover) hover = 1f;
