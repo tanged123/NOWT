@@ -48,7 +48,7 @@ namespace NOWT
             OverwatchIntegration = cfg.Bind(m, "Overwatch Integration", true,
                 "With Overwatch (the radio mod) installed: its captions and radio panel are part of NOWT's HUD (\"Restyle Overwatch\" in nowt.ui.cfg), it stays quiet behind NOWT's main menu, " +
                 "NOWT's flight telemetry leaves its radio menu key to it (F10 by default for both), and with NO Aces High too, the two share the radio: Overwatch lowers its voice while an ace talks, " +
-                "and NO Aces High's AWACS goes by Overwatch's name.");
+                "and NO Aces High's AWACS goes by Central Command, so there is one AWACS.");
 
             const string mo = "4. Modules";
             MouseFlightModule = cfg.Bind(mo, "Mouse Flight", true,
