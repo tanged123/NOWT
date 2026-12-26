@@ -525,7 +525,7 @@ namespace NOWT.UI
                 ObjView o = objectives[used++];
                 if (!o.Rt.gameObject.activeSelf) o.Rt.gameObject.SetActive(true);
                 o.Rt.anchoredPosition = p;
-                string text = (target.Length > 0 ? target : verb) + " · " + dist;
+                string text = MarkerText.ForMap(target.Length > 0 ? target : verb) + " · " + dist;
                 Ui.SetText(o.Label, text.ToUpperInvariant());
                 float w = Mathf.Min(o.Label.preferredWidth + 4f, 150f);
                 bool left = p.x > MapW - w - 20f; // label on the left when near the right edge
