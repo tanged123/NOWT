@@ -15,8 +15,10 @@ namespace NOWT.UI
     /// The game's diagram is one still picture, with a small filled picture per part for the damage colours. Those
     /// tell which pixels belong to a moving part: the still picture is cut into the moving pieces and the rest, once
     /// per aircraft, and each piece is turned about its real hinge. The damage pictures of the part turn along.
-    /// Works from the game's own systems, so modded aircraft built on them move too. When something needed can't be
-    /// found the diagram stays the plain one.
+    /// Works from the game's own systems, so modded aircraft built on them move too. A part's place on the diagram is
+    /// where its picture is painted, not where the picture's frame is: the game uses small pictures laid out like the
+    /// aircraft, some mods full-size ones stacked on each other. When something needed can't be found the diagram stays
+    /// the plain one and the log says why.
     /// </summary>
     internal class MovingGlyph
     {
@@ -55,6 +57,13 @@ namespace NOWT.UI
             public float Angle => (float)AngleField.GetValue(Rotator);
         }
 
+        /// <summary>Which pixels of a part's picture are filled.</summary>
+        private sealed class Painting
+        {
+            public bool[] Lit;
+            public int Width, Height;
+        }
+
         private sealed class Disc
         {
             public Transform Hub;
@@ -73,7 +82,9 @@ namespace NOWT.UI
         private readonly List<Vector2> nozzles = new List<Vector2>(), fans = new List<Vector2>(), pushers = new List<Vector2>();
         private readonly List<UnityEngine.Object> made = new List<UnityEngine.Object>();
         private INozzleGauge nozzle;
-        private Rect drawn;              // where the picture is, in the background's own units
+        private Rect drawn;              // where the picture's pixels are, in the background's own units
+        private Rect frame;              // the same with the empty margins Unity may have trimmed off the sprite
+        private readonly Dictionary<Sprite, Painting> paintings = new Dictionary<Sprite, Painting>(); // while building
         private float lastJets = float.NaN;
         private bool shown = true;
 
@@ -103,6 +114,7 @@ namespace NOWT.UI
                     Plugin.Log.LogWarning($"HUD: the damage diagram of {ac.definition?.name} stays still: {e}");
                     Clear();
                 }
+                finally { paintings.Clear(); }
             }
             if (sd == null || background == null || (still == null && jets == null)) return;
             try { Show(true); Move(pusher); }
@@ -171,8 +183,14 @@ namespace NOWT.UI
             nozzle = aircraft.GetComponentInChildren<INozzleGauge>(true);
             bool pusher = aircraft.GetComponentInChildren<CompoundHeloController>(true) != null;
             if (pieces.Count == 0 && nozzle == null && !pusher) return;
-            if (background.sprite == null || background.type != Image.Type.Simple) return;
+            string name = aircraft.definition?.name;
+            if (background.sprite == null || background.type != Image.Type.Simple)
+            {
+                Still(background.sprite == null ? "its damage diagram has no picture" : "its damage diagram isn't a plain picture");
+                return;
+            }
 
+            frame = Frame(background);
             drawn = Drawn(background);
             var pictures = new Dictionary<string, Image>();
             foreach (PartStatusDisplay p in PartsRef(sd))
@@ -188,14 +206,15 @@ namespace NOWT.UI
                 Piece on = PieceOf(part);
                 if (on != null) { on.Pictures.Add(picture); continue; }
                 if (picture.gameObject.activeSelf) stillPictures.Add(picture);
-                Vector2 uv = OnDiagram(picture);
+                if (!OnDiagram(picture, out Vector2 uv)) continue; // nothing painted
                 Vector3 at = aircraft.transform.InverseTransformPoint(Middle(part));
                 byMiddle.Add(new GlyphMath.Pair(at.x, at.z, uv.x, uv.y));
                 at = aircraft.transform.InverseTransformPoint(part.transform.position);
                 byOrigin.Add(new GlyphMath.Pair(at.x, at.z, uv.x, uv.y));
             }
-            float size = Mathf.Max(drawn.width, drawn.height);
-            string name = aircraft.definition?.name;
+            float size = Mathf.Max(frame.width, frame.height);
+            string trouble = GlyphMath.Unusable(byMiddle);
+            if (trouble != null) { Still(trouble); return; }
             bool fits = GlyphMath.Fit(byMiddle, out float scale, out float offsetU, out float offsetV, out float miss);
             // Some mods' parts carry a model that isn't just theirs; their origins may sit better then.
             if (GlyphMath.Fit(byOrigin, out float scale2, out float offsetU2, out float offsetV2, out float miss2) && (!fits || miss2 < miss))
@@ -205,9 +224,7 @@ namespace NOWT.UI
             }
             if (!fits || miss > size * MaxMiss)
             {
-                Plugin.Log.LogInfo($"HUD: {name}: can't tell where the aircraft sits on its damage diagram ({byMiddle.Count} parts, off by {miss:F1} of {size:F0}); it stays still.");
-                pieces.Clear();
-                nozzle = null;
+                Still($"its part pictures aren't laid out like its parts ({byMiddle.Count} parts, off by {miss:F1} of {size:F0})");
                 return;
             }
             Vector2 Place(Vector3 world)
@@ -216,7 +233,9 @@ namespace NOWT.UI
                 return new Vector2(p.x * scale + offsetU, p.z * scale + offsetV);
             }
 
-            pieces.RemoveAll(p => p.Pictures.Count == 0); // the Alkyon's folding fins aren't on its diagram
+            foreach (Piece p in pieces.Where(p => p.Pictures.Count == 0)) // the Alkyon's folding fins aren't on its diagram
+                Plugin.Log.LogInfo($"HUD: {name}: {p.Part.name} moves, but has no picture on the damage diagram.");
+            pieces.RemoveAll(p => p.Pictures.Count == 0);
             foreach (Piece p in pieces) p.Hinge = Place(p.Hub.position);
             if (pieces.Count > 0) Cut(stillPictures);
             ShowsWings = pieces.Count > 0;
@@ -226,16 +245,16 @@ namespace NOWT.UI
             {
                 UnitPart part = c.GetComponentInParent<UnitPart>();
                 Piece on = part != null ? PieceOf(part) : null;
-                if (on == null || !pieces.Contains(on) || !pictures.TryGetValue(part.name, out Image picture)) continue;
+                if (on == null || !pieces.Contains(on) || !pictures.TryGetValue(part.name, out Image picture) || !OnDiagram(picture, out Vector2 centre)) continue;
                 float blade = (float)(c is RotorShaft ? RotorLength : PropLength).GetValue(c);
-                discs.Add(new Disc { Hub = c.transform, On = on, Centre = OnDiagram(picture), Radius = blade * scale });
+                discs.Add(new Disc { Hub = c.transform, On = on, Centre = centre, Radius = blade * scale });
             }
             if (nozzle != null)
             {
                 foreach (JetNozzle n in aircraft.partLookup.Where(p => p != null).SelectMany(p => p.GetComponentsInChildren<JetNozzle>(true)).Distinct())
                     nozzles.Add(Place(n.transform.position));
                 foreach (KeyValuePair<string, Image> p in pictures)
-                    if (p.Key.IndexOf("liftfan", StringComparison.OrdinalIgnoreCase) >= 0) fans.Add(OnDiagram(p.Value));
+                    if (p.Key.IndexOf("liftfan", StringComparison.OrdinalIgnoreCase) >= 0 && OnDiagram(p.Value, out Vector2 fan)) fans.Add(fan);
             }
             if (pusher)
                 foreach (DuctedFan f in aircraft.partLookup.Where(p => p != null).SelectMany(p => p.GetComponentsInChildren<DuctedFan>(true)).Distinct())
@@ -245,11 +264,19 @@ namespace NOWT.UI
             {
                 jets = Child("Jets").AddComponent<HudB.Lines>();
                 jets.raycastTarget = false;
-                jets.Width = 1.5f * Mathf.Max(drawn.width / BoardW, drawn.height / BoardH); // 1.5 on the HUD board
+                jets.Width = 1.5f * Mathf.Max(frame.width / BoardW, frame.height / BoardH); // 1.5 on the HUD board
                 Ui.Fill(jets.rectTransform);
             }
             Plugin.Log.LogInfo($"HUD: {name}'s damage diagram moves: {pieces.Count} pieces ({Motion ?? "-"}), {discs.Count} rotors, {nozzles.Count} nozzles, {pushers.Count} pushers " +
                 $"({scale:F2} per metre, off by {miss:F1} of {size:F0}).");
+        }
+
+        /// <summary>Leave the diagram as the game draws it, and say why in the log.</summary>
+        private void Still(string why)
+        {
+            Plugin.Log.LogInfo($"HUD: {aircraft.definition?.name}'s damage diagram stays still: {why}.");
+            pieces.Clear();
+            nozzle = null;
         }
 
         private static IEnumerable<Component> Rotors(UnitPart p) =>
@@ -307,14 +334,55 @@ namespace NOWT.UI
             return mesh != null ? part.transform.TransformPoint(mesh.bounds.center) : part.transform.position;
         }
 
-        private Vector2 OnDiagram(Image picture)
+        /// <summary>The middle of what a part's picture paints on the diagram; false if that is nothing.</summary>
+        private bool OnDiagram(Image picture, out Vector2 at)
         {
-            RectTransform rt = picture.rectTransform;
-            return background.rectTransform.InverseTransformPoint(rt.TransformPoint(rt.rect.center));
+            at = default;
+            if (picture.sprite == null) return false;
+            Painting p = PaintingOf(picture.sprite);
+            if (!GlyphMath.Middle(p.Lit, p.Width, p.Height, out float x, out float y)) return false;
+            Rect r = Drawn(picture);
+            at = background.rectTransform.InverseTransformPoint(
+                picture.rectTransform.TransformPoint(new Vector3(r.x + x * r.width, r.y + y * r.height, 0f)));
+            return true;
         }
 
-        /// <summary>Where an image's picture is inside its rect.</summary>
+        private Painting PaintingOf(Sprite sprite)
+        {
+            if (paintings.TryGetValue(sprite, out Painting p)) return p;
+            Rect tex = sprite.textureRect;
+            p = new Painting
+            {
+                Width = Mathf.Clamp(Mathf.RoundToInt(tex.width), 1, 256),
+                Height = Mathf.Clamp(Mathf.RoundToInt(tex.height), 1, 256),
+            };
+            Color32[] pixels = Read(sprite, p.Width, p.Height);
+            p.Lit = new bool[pixels.Length];
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                Color32 c = pixels[i];
+                // The game's pictures are light on solid black, mods' may be light on transparent.
+                p.Lit[i] = Mathf.Max(c.r, c.g, c.b) * c.a > 90 * 255;
+            }
+            paintings.Add(sprite, p);
+            return p;
+        }
+
+        /// <summary>
+        /// Where the pixels of an image's sprite are inside its rect. Unity trims a sprite's empty margins when it is
+        /// imported with a tight mesh; the image still leaves room for them.
+        /// </summary>
         private static Rect Drawn(Image image)
+        {
+            Rect f = Frame(image);
+            if (image.sprite == null) return f;
+            Vector2 whole = image.sprite.rect.size, offset = image.sprite.textureRectOffset, kept = image.sprite.textureRect.size;
+            return new Rect(f.x + offset.x / whole.x * f.width, f.y + offset.y / whole.y * f.height,
+                kept.x / whole.x * f.width, kept.y / whole.y * f.height);
+        }
+
+        /// <summary>Where an image draws its whole sprite inside its rect, empty margins included.</summary>
+        private static Rect Frame(Image image)
         {
             Rect r = image.rectTransform.rect;
             if (!image.preserveAspect || image.sprite == null) return r;
@@ -366,8 +434,10 @@ namespace NOWT.UI
             still = Child("Still").AddComponent<Image>();
             still.raycastTarget = false;
             still.material = background.material;
-            still.preserveAspect = background.preserveAspect;
-            Ui.Fill(still.rectTransform).pivot = background.rectTransform.pivot;
+            RectTransform at = Ui.Fill(still.rectTransform);
+            Rect all = background.rectTransform.rect;
+            at.offsetMin = drawn.min - all.min;
+            at.offsetMax = drawn.max - all.max;
             still.transform.SetAsFirstSibling();
             Sprite s = Sprite.Create(Picture(whole, w, h), new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
             made.Add(s);
@@ -397,9 +467,8 @@ namespace NOWT.UI
         private void Stamp(Image picture, bool[] mask, int w, int h)
         {
             if (picture.sprite == null) return;
-            Rect tex = picture.sprite.textureRect;
-            int pw = Mathf.Clamp(Mathf.RoundToInt(tex.width), 1, 256), ph = Mathf.Clamp(Mathf.RoundToInt(tex.height), 1, 256);
-            Color32[] fill = Read(picture.sprite, pw, ph);
+            Painting fill = PaintingOf(picture.sprite);
+            int pw = fill.Width, ph = fill.Height;
             Rect r = Drawn(picture);
             Matrix4x4 to = background.rectTransform.worldToLocalMatrix * picture.rectTransform.localToWorldMatrix, back = to.inverse;
 
@@ -417,9 +486,7 @@ namespace NOWT.UI
                     Vector3 p = back.MultiplyPoint3x4(new Vector3(drawn.xMin + (x + 0.5f) / w * drawn.width, drawn.yMin + (y + 0.5f) / h * drawn.height, 0f));
                     int u = Mathf.FloorToInt((p.x - r.xMin) / r.width * pw), v = Mathf.FloorToInt((p.y - r.yMin) / r.height * ph);
                     if (u < 0 || v < 0 || u >= pw || v >= ph) continue;
-                    Color32 c = fill[v * pw + u];
-                    // The game's pictures are light on solid black, mods' may be light on transparent.
-                    if (Mathf.Max(c.r, c.g, c.b) * c.a > 90 * 255) mask[y * w + x] = true;
+                    if (fill.Lit[v * pw + u]) mask[y * w + x] = true;
                 }
         }
 
