@@ -55,6 +55,7 @@
     <Compile Include="../../src/NOWT.Core/Ui/NavalGroups.cs" Link="Linked/NavalGroups.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/MenuBattlePlan.cs" Link="Linked/MenuBattlePlan.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/ImpactCamMath.cs" Link="Linked/ImpactCamMath.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/DamageCall.cs" Link="Linked/DamageCall.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/OverlayRules.cs" Link="Linked/OverlayRules.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/JamFlicker.cs" Link="Linked/JamFlicker.cs" />
     <Compile Include="../../src/NOWT.Tweaks/GForceVisionMath.cs" Link="Linked/GForceVisionMath.cs" />
