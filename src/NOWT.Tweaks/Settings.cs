@@ -19,6 +19,8 @@ namespace NOWT.Tweaks
         public ConfigEntry<bool> CockpitInertia, InertiaWithTrackIR, ChaseInertia;
         public ConfigEntry<float> CockpitRollLag, CockpitPitchLag, CockpitYawLag, CockpitLagTime, CockpitMaxLagAngle;
         public ConfigEntry<float> ChaseRollSway, ChaseMaxSwayAngle, ChaseDriftPerG, ChaseMaxDrift, ChaseInertiaTime;
+        public ConfigEntry<float> CountermeasureSoundVolume;
+        public ConfigEntry<KeyCode> BothCountermeasuresKey, BothCountermeasuresToggleKey;
         public ConfigEntry<float> BattleMultiplier;
         public ConfigEntry<int> BattleMostPerSide, BattleMinFps;
         public ConfigEntry<string> BattleSkipMissions;
@@ -114,6 +116,16 @@ namespace NOWT.Tweaks
                     new AcceptableValueRange<int>(0, 144)));
             BattleSkipMissions = cfg.Bind(b, "Leave These Missions Alone", "15. Breaking the Atoll, 16. Palace Arrest, Breakout",
                 "Names of missions (comma-separated) that keep their own number of AI aircraft. The ones listed give only one side aircraft to launch, so a multiplier would tip the balance.");
+
+            const string c = "6. Countermeasures";
+            CountermeasureSoundVolume = cfg.Bind(c, "Switch Sound Volume", 0.5f,
+                new ConfigDescription("Sound when you switch countermeasure: two soft pops for flares, a rising electronic sweep for ECM. 0 = no sound.", new AcceptableValueRange<float>(0f, 1f)));
+            BothCountermeasuresKey = cfg.Bind(c, "Flares And ECM Key", KeyCode.Y,
+                "Hold to release flares and jam with ECM at the same time, whichever is selected. Flares run out and ECM drains the capacitor as usual. " +
+                "In multiplayer only when you host. None = off.");
+            BothCountermeasuresToggleKey = cfg.Bind(c, "Flares And ECM Toggle Key", KeyCode.U,
+                "Press to make the game's own Countermeasures key release flares and ECM together; press again for the selected one only. " +
+                "Off again in each new aircraft. In multiplayer only when you host. None = off.");
         }
     }
 }

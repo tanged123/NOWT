@@ -1,3 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Settings and references are in Directory.Build.props; this module also references NOWT.Core. -->
+  <ItemGroup>
+    <!-- Countermeasures: the switch sounds. -->
+    <Reference Include="UnityEngine.AudioModule"><HintPath>$(ManagedDir)UnityEngine.AudioModule.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
 </Project>

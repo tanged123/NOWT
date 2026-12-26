@@ -45,6 +45,11 @@ namespace NOWT
         /// </summary>
         public static Action KeepPlayerSelection = () => { };
 
+        // --- From NOWT-Tweaks ---
+
+        /// <summary>True while this aircraft's flares and ECM fire together (the HUD then marks both as selected).</summary>
+        public static Func<Aircraft, bool> BothCountermeasures = _ => false;
+
         // --- From NOWT-UI ---
 
         /// <summary>True while NOWT-UI's HUD is on screen.</summary>

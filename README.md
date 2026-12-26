@@ -61,6 +61,11 @@ is bright, with its seeker and distance; up to two more show dim. Like the game'
 steady yellow, and turns steady green once your jammer (ECM) is firing too ("Notch Cue" in `nowt.ui.cfg`). Beaming makes chaff
 and jamming far more effective but doesn't break a lock by itself.
 
+Under the minimap, the countermeasure that answers the missile coming at you turns amber: FLR for a heat seeker, ECM for
+a radar missile. It pulses until you have it selected, then stays steady. The nearest missile decides; with both sorts
+within 5 km, both light up. Neither helps against optical, laser and anti-radiation missiles ("Countermeasure Advice" in
+`nowt.ui.cfg`).
+
 Incoming missiles can also show on the minimap, off by default since the missile radar already lists them: a dart
 pointing the way each one flies, a line from you to it, and its seeker and seconds to impact ("Minimap Missile Tracks"
 in `nowt.ui.cfg`).
@@ -85,8 +90,13 @@ off with "8. Crosshair > Show Flight Path Marker" in `nowt.mouseflight.cfg`.
 | Hold lock button | With **Hold Select To Drop Locks** on: drop all locks (instead of the game's hold-to-paint) |
 | Caps Lock | Defensive target: drop all targets and select the nearest missile coming at you. Press again after firing to take the next nearest one you haven't fired at |
 | Double tap lock button | With **Double Tap Lock For Defensive Target** on (for controllers): same as Caps Lock while a missile is coming at you |
+| V (the game's Next Countermeasure key) | Switch countermeasure, now with a sound: two soft pops for flares, a rising electronic sweep for ECM |
+| Hold Y | Release flares and jam with ECM at the same time, whichever is selected |
+| U | Make the game's Countermeasures key (X) do both; press again for the selected one only |
 | Esc | Go back one step in menus |
 | Mouse Wheel / Left-drag on the big map | Zoom / pan the map (when the game's binds are missing) |
+
+Flares and ECM (**6. Countermeasures** in `nowt.tweaks.cfg`): firing both costs what it costs in the game, so flares run out and ECM drains the capacitor. An aircraft with only one of them uses that one. In multiplayer it works when you host. **Switch Sound Volume** at 0 turns the sounds off.
 
 G effects show in every view, not just the cockpit, and build up gradually: the edges close in, then the colour drains, then the picture dims to black (**3. Pilot** in `nowt.tweaks.cfg`).
 

@@ -8,7 +8,7 @@ namespace NOWT.UI
     {
         public ConfigEntry<bool> NewHud, HudFunds, HudMarkerSync, HudMissileRadar, HudRestyleAces, HudRestyleOverwatch, RadioSpeakPrompts, RadioSaysCallsign, HudCnoTsd, HudHideKaceyRwr, HudMinimapV2, MinimapMissiles, SpawnScreen, HangarScreen, ShowObjectiveMarkers, RestyleObjectiveMarkers;
         public ConfigEntry<bool> HudMoveMinimap, HudHideGameWeapons, HudHideGameFlight, HudHideBackdrops, HudMoveDamage, HudDamageAlwaysOn,
-            HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudKillLogSides, HudSpectator, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight, HudRestyleGunSight, HudGunPip, HudNotchCue, HudImpactCam, HudKillCam, HudStutterLog;
+            HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudKillLogSides, HudSpectator, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight, HudRestyleGunSight, HudGunPip, HudNotchCue, HudCountermeasureAdvice, HudImpactCam, HudKillCam, HudStutterLog;
         public ConfigEntry<float> MissileRadarRange, MinimapZoom, ImpactCamLead, RadioChatterVolume;
         public ConfigEntry<RadioCallLevel> RadioCalls;
         public ConfigEntry<int> ImpactCamPanels;
@@ -134,6 +134,9 @@ namespace NOWT.UI
                 "Radar missiles aimed at you, in the chase view: a tall box where to put your flight path marker to beam the missile's radar, like the game's cockpit threat cue " +
                 "(the game shows that one only on the cockpit's 3D HUD). The missile whose radar is on you is bright with its seeker and distance; up to two more show dim. " +
                 "Beaming makes chaff and jamming far more effective but doesn't break a lock by itself.");
+            HudCountermeasureAdvice = cfg.Bind(h, "Countermeasure Advice", true,
+                "With a missile coming at you, the countermeasure that answers it turns amber under the minimap: FLR for a heat seeker, ECM for a radar missile. " +
+                "It pulses until you have it selected, then stays steady. Both light up when both sorts are close.");
             HudGunPip = cfg.Bind(h, "Gun Lead Pip", true,
                 "Guns in the chase view: a ring where to point the gun so its rounds meet the selected target, like the game's cockpit gun pip " +
                 "(the game shows that one only on the cockpit's 3D HUD). Put the nose marker on it and fire; its dot fills in when the shot is good. " +
