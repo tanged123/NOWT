@@ -128,6 +128,25 @@ namespace NOWT.MouseFlight
         private static readonly StallGuard stallGuard = new StallGuard();
         private static float lastStallLog = -100f;
 
+        private static readonly FlipRecorder flips = new FlipRecorder();
+        private static Aircraft flipAc;
+
+        /// <summary>Logs the seconds before a jet flips far past its stall, so a sudden departure can be explained afterwards.</summary>
+        private static void WatchForFlip(Aircraft ac, bool jetFlight, float aoa, float noseUpRate, float rollRate, float stick, string pilot)
+        {
+            // Below 30 m/s the angle of attack says little (tail slides, a jump jet settling).
+            if (ac != flipAc || !jetFlight || ac.speed < 30f) { flips.Reset(); flipAc = ac; }
+            if (!jetFlight || ac.speed < 30f) return;
+            string story = flips.Add(new FlipRecorder.Moment
+            {
+                Time = Time.fixedTime, Speed = ac.speed, AoA = aoa, NoseUpRate = noseUpRate, RollRate = rollRate, Stick = stick, Pilot = pilot,
+            });
+            if (story == null) return;
+            int lost = ac.partLookup.Count(p => p != null && p.IsDetached());
+            Plugin.Log.LogInfo($"Flight: {Learner.KeyOf(ac)} flipped, {ac.GetMass() / 1000f:0.0} t, stability assist {(ac.flightAssist ? "on" : "off")}, " +
+                               $"throttle {ac.GetInputs().throttle:0.0}, {lost} part(s) lost: {story}");
+        }
+
         /// <summary>True while mouse aim is recovering from (or handing back after) a stall.</summary>
         public static bool StallRecovery => stallGuard.Weight > 0f;
 
@@ -490,7 +509,11 @@ namespace NOWT.MouseFlight
 
             // Keyboard / stick override: held axes are the player's (all of them in AllAxes mode). On
             // release each axis blends back from the player's last input to mouse aim over Hand Back.
-            if (ManualControl) HeliKeys.Apply(ac, onGround, ref mp, ref mr);
+            if (ManualControl)
+            {
+                HeliKeys.Apply(ac, onGround, ref mp, ref mr);
+                KeyStall.Apply(ac, jetFlight, ref mp);
+            }
             float dtF = Time.fixedDeltaTime, hb = Mathf.Max(cfg.HandBackTime.Value, 0.01f);
             pitch = Blend(0, hp, mp, pitch, dtF, hb);
             roll = Blend(1, hr, mr, roll, dtF, hb);
@@ -499,6 +522,9 @@ namespace NOWT.MouseFlight
             inputs.pitch = Mathf.Clamp(pitch, -1f, 1f);
             inputs.roll = Mathf.Clamp(roll, -1f, 1f);
             inputs.yaw = Mathf.Clamp(yaw, -1f, 1f);
+
+            WatchForFlip(ac, jetFlight, aoa, noseUpRate, rollRightRate, -inputs.pitch,
+                ManualControl ? "keys" : stallW > 0f ? "stall recovery" : "mouse aim");
 
             // Learn how this aircraft answers its controls (any controller, keyboard included).
             Learner.Observe(Learner.KeyOf(ac), new Vector3(noseUpRate, rollRightRate, yawRightRate),

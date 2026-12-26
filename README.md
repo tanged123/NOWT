@@ -33,6 +33,11 @@ aim point, pushes the nose toward the flight path and stops any spin, then hands
 bobs its nose, the oscillation guard turns that axis down for that aircraft type ("6. Advanced > Oscillation Guard").
 After updating, setting "4. Flight Feel > Reset Learned Flight Data" once clears response data learned in stalls.
 
+Held keys go straight to the game's fly-by-wire. On a jet whose own angle-of-attack limiter is too weak to matter (the
+F-16M King Viper), a slow, nose-high pull could flip it into a stall it can't leave, so NOWT holds a held pull under the
+limit mouse aim uses ("4. Flight Feel > Key Stall Protection"). Other aircraft, and the F-16M with its Stability Assist
+off, take the full pull as before. If a jet ever does flip, the log gets one line, "flipped", with the last three seconds.
+
 ### HUD (NOWT-UI)
 | Control | Action |
 |---|---|
