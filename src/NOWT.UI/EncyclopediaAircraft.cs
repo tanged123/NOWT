@@ -21,6 +21,7 @@ namespace NOWT.UI
     {
         private static GameObject root;
         private static bool failed, visible, wasTyping;
+        internal static bool Visible => visible;
         private static AircraftDefinition current; // what the page is drawn for
         private static Aircraft shown;             // the game's spawned aircraft
 

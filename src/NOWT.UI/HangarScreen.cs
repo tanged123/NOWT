@@ -115,10 +115,12 @@ namespace NOWT.UI
             }
         }
 
+        /// <summary>This screen stands in for the game's hangar menu, whether or not it is open now.</summary>
+        internal static bool Wanted => !failed && Plugin.Cfg.HangarScreen.Value && Plugin.Cfg.NewHud.Value && !ModCompat.UiPlus.OwnsHud && Plugin.AllowedHere();
+
         private static bool ShouldShow()
         {
-            if (!Plugin.Cfg.HangarScreen.Value || !Plugin.Cfg.NewHud.Value) return false;
-            if (ModCompat.UiPlus.OwnsHud || !Plugin.AllowedHere()) return false;
+            if (!Wanted) return false;
             if (menu == null || !menu.isActiveAndEnabled || GameplayUI.GameIsPaused) return false;
             return CameraStateManager.cameraMode == CameraMode.selection;
         }
