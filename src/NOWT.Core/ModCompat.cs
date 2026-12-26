@@ -373,7 +373,7 @@ namespace NOWT
         /// that stretch, and NOWT's HUD, crosshair and throttle readout stand down for it.
         ///
         /// Read by reflection only (HudLayoutBridge.Health / Threat places, SquadronHealth.Current, ThreatBar.Read,
-        /// IntroDirector.Playing / CameraCut / Clock / Plan, IntroPlan.CameraEnd); a renamed member turns that part
+        /// IntroDirector.Playing / CameraCut, and the camera on its nested camera state); a renamed member turns that part
         /// of the integration off with one warning.
         /// </summary>
         internal static class AcesHigh
@@ -396,8 +396,8 @@ namespace NOWT
             private static PropertyInfo healthPlace, threatPlace;
             private static MethodInfo healthCurrent, threatRead;
             private static FieldInfo placeX, placeY, placeScale, readingShow;
-            private static PropertyInfo introPlaying, introCut, introClock, introPlan;
-            private static FieldInfo planCameraEnd;
+            private static PropertyInfo introPlaying, introCut;
+            private static Type introDirector;
             private static bool introBroken;
             private static int introFrame = -1;
             private static bool introCinematic;
@@ -441,10 +441,9 @@ namespace NOWT
                     try
                     {
                         if (!(bool)introPlaying.GetValue(null) || !(bool)introCut.GetValue(null)) return false;
-                        object plan = introPlan.GetValue(null);
-                        if (plan == null) return false;
-                        introCinematic = ForeignHudMath.AcesIntroCovers(true, true,
-                            (float)introClock.GetValue(null), (float)planCameraEnd.GetValue(plan));
+                        // The intro's camera state is a class nested in IntroDirector (IntroCameraState).
+                        Type state = SceneSingleton<CameraStateManager>.i?.currentState?.GetType();
+                        introCinematic = ForeignHudMath.AcesIntroCovers(true, true, state != null && state.DeclaringType == introDirector);
                     }
                     catch (Exception e)
                     {
@@ -505,13 +504,10 @@ namespace NOWT
                 readingShow = reading != null ? AccessTools.Field(reading, "Show") : null;
 
                 Type director = LoadedTypes.Find("NOAcesHigh.IntroDirector");
-                Type plan = LoadedTypes.Find("NOAcesHigh.IntroPlan");
+                introDirector = director;
                 introPlaying = director != null ? AccessTools.Property(director, "Playing") : null;
                 introCut = director != null ? AccessTools.Property(director, "CameraCut") : null;
-                introClock = director != null ? AccessTools.Property(director, "Clock") : null;
-                introPlan = director != null ? AccessTools.Property(director, "Plan") : null;
-                planCameraEnd = plan != null ? AccessTools.Field(plan, "CameraEnd") : null;
-                if (introPlaying == null || introCut == null || introClock == null || introPlan == null || planCameraEnd == null)
+                if (introPlaying == null || introCut == null)
                 {
                     introBroken = true;
                     NowtCore.Log.LogWarning($"NO Aces High {info.Metadata?.Version} found, but its intro can't be read (renamed in an update?): " +

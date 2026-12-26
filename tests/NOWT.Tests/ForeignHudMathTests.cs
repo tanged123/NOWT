@@ -69,18 +69,17 @@ namespace NOWT.Tests
         }
     
         [Fact]
-        public void AcesIntro_CoversWhileCameraCutAndCardFading()
+        public void AcesIntro_CoversOnlyWhileTheCameraIsOnTheAces()
         {
-            Assert.True(ForeignHudMath.AcesIntroCovers(true, true, 0f, 5.1f));
-            Assert.True(ForeignHudMath.AcesIntroCovers(true, true, 5.1f + ForeignHudMath.AcesCardFade - 0.01f, 5.1f));
-            Assert.False(ForeignHudMath.AcesIntroCovers(true, true, 5.1f + ForeignHudMath.AcesCardFade, 5.1f));
+            Assert.True(ForeignHudMath.AcesIntroCovers(true, true, true));
+            Assert.False(ForeignHudMath.AcesIntroCovers(true, true, false)); // card fading in before the cut, or out after it
         }
 
         [Fact]
         public void AcesIntro_TitleCardOnlyOrIdle_DoesNotCover()
         {
-            Assert.False(ForeignHudMath.AcesIntroCovers(true, false, 1f, 5.1f)); // card over normal flight
-            Assert.False(ForeignHudMath.AcesIntroCovers(false, true, 1f, 5.1f)); // waiting or finished
+            Assert.False(ForeignHudMath.AcesIntroCovers(true, false, false)); // card over normal flight
+            Assert.False(ForeignHudMath.AcesIntroCovers(false, true, true)); // waiting or finished
         }
 
         [Fact]
