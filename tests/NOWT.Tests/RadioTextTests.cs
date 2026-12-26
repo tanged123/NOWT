@@ -27,8 +27,8 @@ namespace NOWT.Tests
         [Fact]
         public void Controller_OnlyRenamesAwacs()
         {
-            Assert.Equal("OVERWATCH", RadioText.Controller("AWACS"));
-            Assert.Equal("OVERWATCH", RadioText.Controller(" Awacs"));
+            Assert.Equal("CENTRAL COMMAND", RadioText.Controller("AWACS"));
+            Assert.Equal("CENTRAL COMMAND", RadioText.Controller(" Awacs"));
             Assert.Equal("MISTER X", RadioText.Controller("MISTER X"));
             Assert.Null(RadioText.Controller(null));
         }

@@ -8,8 +8,8 @@ namespace NOWT
     /// </summary>
     internal static class RadioText
     {
-        /// <summary>Overwatch's name on the radio, as its captions write it.</summary>
-        public const string Overwatch = "OVERWATCH";
+        /// <summary>Who announces NO Aces High's squadrons when Overwatch is the AWACS already.</summary>
+        public const string CentralCommand = "CENTRAL COMMAND";
 
         /// <summary>Captions on screen at once; more would reach down to the speed and throttle readouts.</summary>
         public const int CaptionRows = 3;
@@ -50,11 +50,11 @@ namespace NOWT
         }
 
         /// <summary>
-        /// The speaker of a NO Aces High line when Overwatch is there too: its "AWACS" is the same controller, so the
-        /// line goes out under Overwatch's name. Anyone else keeps theirs.
+        /// The speaker of a NO Aces High line when Overwatch is there too: Overwatch is the AWACS, so the
+        /// mod's own "AWACS" is somebody else, Central Command. Anyone else keeps their name.
         /// </summary>
         public static string Controller(string speaker) =>
-            string.Equals((speaker ?? "").Trim(), "AWACS", StringComparison.OrdinalIgnoreCase) ? Overwatch : speaker;
+            string.Equals((speaker ?? "").Trim(), "AWACS", StringComparison.OrdinalIgnoreCase) ? CentralCommand : speaker;
 
         /// <summary>
         /// What keeps the radio from working, in a few words for the HUD, or null while it works: missing recordings

@@ -12,7 +12,7 @@ namespace NOWT.UI
     /// they stayed in the game's grey box. This notes who is talking while it shows a line, and
     /// <see cref="AcesRadioRedirect"/> takes the line it then sends to the box. Its recorded voices, its "show subtitles"
     /// setting and its UI Plus subtitles work as before. With "Game Messages" or "Restyle NO Aces High" off, the
-    /// lines stay in the game's box. With Overwatch installed, NO Aces High's "AWACS" goes by Overwatch's name.
+    /// lines stay in the game's box. With Overwatch installed, NO Aces High's "AWACS" goes by Central Command.
     /// </summary>
     [HarmonyPatch]
     internal static class AcesRadio
