@@ -171,6 +171,7 @@ namespace NOWT.UI
             // the game never takes a destroyed unit's name off its list, and refuses the new unit's while it is there
             if (Names().TryGetValue(u.UniqueName, out Unit old) && old == null) Names().Remove(u.UniqueName);
             NetworkSceneSingleton<Spawner>.i.SpawnSavedUnit(u);
+            Physics.SyncTransforms(); // as the game does: until then a new ship is at the origin for the physics
         }
 
         internal static void Remove(Unit u)

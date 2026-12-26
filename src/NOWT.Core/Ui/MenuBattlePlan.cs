@@ -46,11 +46,17 @@ namespace NOWT
         /// <summary>Escorts beside each flagship.</summary>
         public const int Escorts = 3;
 
-        /// <summary>From the middle of the battle to each line (m): near enough to have both lines in the picture.</summary>
-        public const float HalfGap = 850f;
+        /// <summary>From the middle of the battle to each line (m): well apart, but near enough to have both lines in the picture.</summary>
+        public const float HalfGap = 1500f;
+
+        /// <summary>The same where the water isn't wide enough for that.</summary>
+        public const float NarrowHalfGap = 1000f;
+
+        /// <summary>The fleets sail this long (s) before anyone shoots: time for the carrier and its first jets.</summary>
+        public const float Calm = 25f;
 
         /// <summary>A line's ships lie this far apart along it (m); ships start to avoid each other below 500 m.</summary>
-        public const float Spacing = 650f;
+        public const float Spacing = 800f;
 
         /// <summary>A battle ends after this long (s) if neither side has lost by then.</summary>
         public const float LongestBattle = 480f;
@@ -120,13 +126,14 @@ namespace NOWT
         /// <summary>
         /// Share of a hit a ship feels. A fleet's first salvo can sink a destroyer: at first ships shrug most of it off,
         /// so there is a battle to watch, and from the fourth minute hits count in full so that it ends. A carrier whose
-        /// jets the camera is waiting for never feels more than the first share.
+        /// jets the camera is waiting for never feels more than the first share. Before the fight (a negative age) nothing hurts.
         /// </summary>
-        public static float DamageShare(float battleAge, bool launching)
+        public static float DamageShare(float fightAge, bool launching)
         {
+            if (fightAge < 0f) return 0f;
             const float Start = 0.2f, From = 40f, Full = 240f;
             if (launching) return Start;
-            float t = Math.Max(0f, Math.Min(1f, (battleAge - From) / (Full - From)));
+            float t = Math.Max(0f, Math.Min(1f, (fightAge - From) / (Full - From)));
             return Start + (1f - Start) * t;
         }
 

@@ -99,6 +99,22 @@ namespace NOWT.Tests
         }
 
         [Fact]
+        public void DamageShare_NothingBeforeTheFight()
+        {
+            Assert.Equal(0f, MenuBattlePlan.DamageShare(-0.1f, false));
+            Assert.Equal(0f, MenuBattlePlan.DamageShare(-MenuBattlePlan.Calm, true));
+        }
+
+        [Fact]
+        public void Lines_LeaveRoomForTheLongestShips()
+        {
+            const float LongestShip = 400f;
+            Assert.True(MenuBattlePlan.Spacing >= 1.5f * LongestShip);
+            Assert.True(2f * MenuBattlePlan.NarrowHalfGap >= 4f * LongestShip);
+            Assert.True(MenuBattlePlan.HalfGap > MenuBattlePlan.NarrowHalfGap);
+        }
+
+        [Fact]
         public void Next_First_OpensOnTheProvenCarrier()
         {
             HashSet<string> all = Everything();
