@@ -1,0 +1,198 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace NOWT
+{
+    /// <summary>One side of a main menu battle: one of the flagships, and escorts picked from a list (unit keys).</summary>
+    internal sealed class MenuFleet
+    {
+        public readonly string[] flagships, escorts;
+
+        public MenuFleet(string flagships, string escorts)
+        {
+            this.flagships = flagships.Split(' ');
+            this.escorts = escorts.Split(' ');
+        }
+    }
+
+    /// <summary>A sea battle for the main menu: which two fleets meet.</summary>
+    internal sealed class MenuBattleKind
+    {
+        public readonly string name;
+        public readonly MenuFleet left, right;
+
+        public MenuBattleKind(string name, MenuFleet left, MenuFleet right)
+        {
+            this.name = name;
+            this.left = left;
+            this.right = right;
+        }
+    }
+
+    /// <summary>A battle with its ships picked, each side's flagship first.</summary>
+    internal sealed class MenuCast
+    {
+        public string name;
+        public List<string> left, right;
+    }
+
+    /// <summary>
+    /// The main menu's battles (game-free, unit tested): who meets whom, where the ships go, how much damage they take
+    /// and how far the view tilts. Two lines of ships steam side by side and shoot it out.
+    /// </summary>
+    internal static class MenuBattlePlan
+    {
+        /// <summary>Escorts beside each flagship.</summary>
+        public const int Escorts = 3;
+
+        /// <summary>From the middle of the battle to each line (m): near enough to have both lines in the picture.</summary>
+        public const float HalfGap = 850f;
+
+        /// <summary>A line's ships lie this far apart along it (m); ships start to avoid each other below 500 m.</summary>
+        public const float Spacing = 650f;
+
+        /// <summary>A battle ends after this long (s) if neither side has lost by then.</summary>
+        public const float LongestBattle = 480f;
+
+        /// <summary>The game's own ships: always installed.</summary>
+        public static readonly MenuBattleKind Vanilla = new MenuBattleKind("carrier duel",
+            new MenuFleet("FleetCarrier1", "Destroyer1 Frigate1 Corvette1"),
+            new MenuFleet("AssaultCarrier1", "Destroyer1 Frigate1 Corvette1"));
+
+        // No nuclear Destrier, submarines or superweapons: nothing that whites out the menu.
+        public static readonly MenuBattleKind[] Kinds =
+        {
+            new MenuBattleKind("battleships",
+                new MenuFleet("Missouri_BB YamatoAegis_BB SuperAlsace_BB", "Gravely_DD Ticonderoga_CG Akizuki_DD Takanami_DD Shirane_DD"),
+                new MenuFleet("Huaqing_BB Teton_BB Defiant_BB", "Type055_DD Type052D_DD Liren_CG Project956EM_DD Type052C_DD")),
+            new MenuBattleKind("carrier groups",
+                new MenuFleet("FleetCarrier1 R91CharlesDeGaulle_CVN Aryx_Supercarrier1", "Gravely_DD Ticonderoga_CG Constellation_FFG Mogami_FFG AdmiralGorshkov_FFG"),
+                new MenuFleet("Reasonix_Carrier004_Graybox", "Type055_DD Type052D_DD Type054B_FFG Liren_CG")),
+            new MenuBattleKind("future fleets",
+                new MenuFleet("Aryx_Battlecruiser1 Aryx_StrikeCarrier1", "Aryx_HeavyFrigate1 Destroyer1 1509_Frigate2 Frigate1"),
+                new MenuFleet("P_SuperCarrier1 Battlecruiser2000_CG", "P_Cruiser1 P_Corvette1 Destroyer1 1509_Frigate2")),
+            new MenuBattleKind("cruisers and battleships",
+                new MenuFleet("1509_Battleship1 Aryx_Battlecruiser1", "1509_Frigate2 Destroyer1 Aryx_HeavyFrigate1 Frigate1"),
+                new MenuFleet("Defiant_BB Battlecruiser2000_CG", "Ticonderoga_CG Gravely_DD Constellation_FFG")),
+        };
+
+        /// <summary>The next battle: one that hasn't come up lately and has a flagship and an escort installed on both sides.</summary>
+        public static MenuCast Next(ICollection<string> installed, RangePicker picker)
+        {
+            MenuBattleKind kind = picker.Fresh(Kinds.Where(k => Ready(k.left, installed) && Ready(k.right, installed)), k => "battle " + k.name);
+            if (kind == null && Ready(Vanilla.left, installed) && Ready(Vanilla.right, installed)) kind = Vanilla;
+            return kind == null ? null : new MenuCast { name = kind.name, left = Pick(kind.left, installed, picker), right = Pick(kind.right, installed, picker) };
+        }
+
+        private static bool Ready(MenuFleet f, ICollection<string> installed) => f.flagships.Any(installed.Contains) && f.escorts.Any(installed.Contains);
+
+        private static List<string> Pick(MenuFleet f, ICollection<string> installed, RangePicker picker)
+        {
+            var ships = new List<string> { picker.Fresh(f.flagships.Where(installed.Contains), x => x) };
+            List<string> escorts = f.escorts.Where(installed.Contains).ToList();
+            for (int i = 0; i < Escorts; i++) ships.Add(picker.Fresh(escorts, x => x)); // the same class again if few are installed
+            return ships;
+        }
+
+        /// <summary>
+        /// A ship's place from its line's middle (m): along the way it sails, and outward, away from the enemy. The
+        /// flagship has the middle, escorts go ahead and astern of it in turn, each further one a little further out.
+        /// </summary>
+        public static void Place(int index, out float along, out float outward)
+        {
+            int rank = (index + 1) / 2;
+            along = (index % 2 == 1 ? 1f : -1f) * rank * Spacing;
+            outward = rank * 150f;
+        }
+
+        /// <summary>
+        /// Share of a hit a ship feels. A fleet's first salvo can sink a destroyer: at first ships shrug most of it off,
+        /// so there is a battle to watch, and from the fourth minute hits count in full so that it ends.
+        /// </summary>
+        public static float DamageShare(float battleAge)
+        {
+            const float Start = 0.2f, From = 40f, Full = 240f;
+            float t = Math.Max(0f, Math.Min(1f, (battleAge - From) / (Full - From)));
+            return Start + (1f - Start) * t;
+        }
+
+        /// <summary>The battle is decided: one side is down to its last ship or has none, or it has gone on long enough.</summary>
+        public static bool Over(float age, int left, int right) => age >= LongestBattle || (age > 45f && Math.Min(left, right) <= 1);
+
+        /// <summary>
+        /// Degrees to tilt the camera down so that its subject sits in the middle of what the menu's bars leave free
+        /// (the lower one is higher), for a vertical field of view in degrees. Bars in units of a 1080 high canvas.
+        /// </summary>
+        public static float TiltDown(float fov, float topBar, float bottomBar)
+        {
+            double up = (bottomBar - topBar) / 1080.0; // of half the screen's height
+            return (float)(Math.Atan(up * Math.Tan(fov * Math.PI / 360.0)) * 180.0 / Math.PI);
+        }
+    }
+
+    /// <summary>The main menu camera's ways of showing the battle.</summary>
+    internal enum MenuShot
+    {
+        /// <summary>Slowly round a ship, the enemy line behind it.</summary>
+        Orbit,
+        /// <summary>Low on the water off a ship's bow, moving with it.</summary>
+        Bow,
+        /// <summary>Fixed just above the water while a ship goes by.</summary>
+        FlyPast,
+        /// <summary>Behind a fighter.</summary>
+        Chase,
+        /// <summary>Fixed in the air while a fighter goes by.</summary>
+        Buzz,
+        /// <summary>Behind a missile on its way to a ship.</summary>
+        Missile,
+    }
+
+    /// <summary>Picks the camera's next shot: never the same twice in a row, and ships and the air in turn.</summary>
+    internal sealed class MenuShotPicker
+    {
+        private readonly Random random;
+        private MenuShot? last;
+
+        public MenuShotPicker(Random random) => this.random = random;
+
+        private static bool OfShip(MenuShot s) => s == MenuShot.Orbit || s == MenuShot.Bow || s == MenuShot.FlyPast;
+
+        /// <summary>A new battle opens on its flagship.</summary>
+        public MenuShot Opening()
+        {
+            last = MenuShot.Orbit;
+            return MenuShot.Orbit;
+        }
+
+        public MenuShot Next(bool planes, bool missiles)
+        {
+            var from = new List<MenuShot>();
+            bool airTurn = last is MenuShot l && OfShip(l) && (planes || missiles) && random.Next(3) > 0;
+            if (!airTurn) from.AddRange(new[] { MenuShot.Orbit, MenuShot.Bow, MenuShot.FlyPast });
+            else
+            {
+                if (planes) { from.Add(MenuShot.Chase); from.Add(MenuShot.Buzz); }
+                if (missiles) from.Add(MenuShot.Missile);
+            }
+            if (last is MenuShot x) from.Remove(x);
+            MenuShot pick = from[random.Next(from.Count)];
+            last = pick;
+            return pick;
+        }
+
+        /// <summary>How long a shot runs (s), if nothing ends it sooner.</summary>
+        public float Length(MenuShot s)
+        {
+            switch (s)
+            {
+                case MenuShot.Orbit: return 16f + 4f * (float)random.NextDouble();
+                case MenuShot.Bow: return 13f + 3f * (float)random.NextDouble();
+                case MenuShot.FlyPast: return 14f;
+                case MenuShot.Chase: return 12f + 3f * (float)random.NextDouble();
+                case MenuShot.Buzz: return 7f;
+                default: return 20f;
+            }
+        }
+    }
+}
