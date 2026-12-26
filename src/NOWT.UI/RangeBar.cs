@@ -35,6 +35,7 @@ namespace NOWT.UI
         public RangeBar(Transform parent)
         {
             root = HudB.ScreenBox(parent, "RangeBar", X0, Y0, W, H);
+            HudPieces.Add(root);
             chip = new HudB.Tag(root, "State", 14);
             HudB.At(chip.Rect, 25, 0, 100, 22);
             HudB.Fill(root, "Spine", SpineX, TrackTop, 1.5f, TrackH, HudB.InkDim);

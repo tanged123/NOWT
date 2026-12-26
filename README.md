@@ -70,7 +70,8 @@ lineup (runway outline and glideslope), the airbase / taxi marker, mission objec
 bomb sights, turret gun sights and the name of a friendly aircraft you look at. The cockpit keeps the 3D HUD's own.
 
 Objective and airbase labels make room for the HUD's own pieces, such as the weapon line and the minimap, and for each
-other. Only the text moves: the arrow or dot stays on its point.
+other. Only the text moves: the arrow or dot stays on its point. On the minimap an objective's name shows
+where there is room for it; of those off the map only the nearest is named, the others are diamonds at the edge.
 
 A green flight path marker (circle with wings) shows where the aircraft is actually going, in the chase view too, so
 you can notch a missile while you look around. NOWT hides the game's own velocity vector, so this puts it back. Turn it

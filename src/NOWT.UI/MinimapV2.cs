@@ -69,6 +69,7 @@ namespace NOWT.UI
             public RectTransform Rt;
             public RectTransform Card;
             public TextMeshProUGUI Label;
+            public bool Pinned; // off the map, drawn at its edge
         }
 
         public MinimapV2(Transform parent)
@@ -473,15 +474,10 @@ namespace NOWT.UI
             }
         }
 
-        private const float LabelStep = 18f;
-        private readonly List<Rect> placed = new List<Rect>();
+        /// <summary>What an objective's name can't be drawn over, in pixels from the map's top left corner (y down).</summary>
+        private readonly List<ScreenRect> taken = new List<ScreenRect>();
 
-        private bool LabelHits(float x, float w, float y)
-        {
-            var r = new Rect(x, y - LabelStep / 2f + 1f, w, LabelStep - 2f);
-            foreach (Rect o in placed) if (o.Overlaps(r)) return true;
-            return false;
-        }
+        private static ScreenRect Around(Vector2 p, float half) => new ScreenRect(p.x - half, p.x + half, -p.y - half, -p.y + half);
 
         /// <summary>
         /// Mission objectives for the map, read from the mission itself a few times a second. Not from the
@@ -508,41 +504,52 @@ namespace NOWT.UI
         private void Objectives(Aircraft ac, Vector3 me, float mpp, float hdg)
         {
             ReadObjectives(ac);
-            int used = 0;
-            foreach (MissionPosition.PositionResult r in objectiveCache)
+            taken.Clear();
+            taken.Add(Around(Own, 11f));
+            taken.Add(Around(north.anchoredPosition, 9f));
+            float scaleLeft = scaleBar.rectTransform.anchoredPosition.x;
+            taken.Add(new ScreenRect(scaleLeft, scaleLeft + scaleBar.rectTransform.sizeDelta.x + 50f, MapH - 32f, MapH - 16f));
+
+            // The diamonds first, so that no name covers one.
+            int used = Mathf.Min(objectiveCache.Count, objectives.Count);
+            for (int i = 0; i < used; i++)
             {
-                if (used >= objectives.Count) break;
-                Vector3 global = r.Position.AsVector3();
-                string name = r.Objective != null ? r.Objective.SavedObjective.DisplayName : "Waypoint";
-                ObjectiveType? type = r.Objective != null ? r.Objective.SavedObjective.ObjectiveTypeEnum : (ObjectiveType?)null;
-                ObjectiveMarkers.Split(name, type, out string verb, out string target, out _);
-                string dist = UnitConverter.DistanceReading(Vector3.Distance(global, me));
-                Vector2 p = ToMap(global, me, mpp, hdg);
-                if (!Inside(p, 0f))
-                {
-                    // Off the map: pin to the edge, toward it.
-                    p = MapMid + (p - MapMid).normalized * (Radius - 12f);
-                }
-                ObjView o = objectives[used++];
+                Vector2 p = ToMap(objectiveCache[i].Position.AsVector3(), me, mpp, hdg);
+                objectives[i].Pinned = !Inside(p, 0f);
+                if (objectives[i].Pinned) p = MapMid + (p - MapMid).normalized * (Radius - 12f); // off the map: at the edge, toward it
+                ObjView o = objectives[i];
                 if (!o.Rt.gameObject.activeSelf) o.Rt.gameObject.SetActive(true);
                 o.Rt.anchoredPosition = p;
-                string text = MarkerText.ForMap(target.Length > 0 ? target : verb) + " · " + dist;
-                Ui.SetText(o.Label, text.ToUpperInvariant());
-                float w = Mathf.Min(o.Label.preferredWidth + 4f, 150f);
-                bool left = p.x > MapW - w - 20f; // label on the left when near the right edge
-                o.Card.pivot = new Vector2(left ? 1f : 0f, 0.5f);
-                // Labels pinned to the same stretch of edge pile up: step this one up or down until it clears the others.
-                float x0 = left ? p.x - 12f - w : p.x + 12f, dy = 0f;
-                for (int k = 0; k < 7; k++)
-                {
-                    dy = (k + 1) / 2 * LabelStep * (k % 2 == 1 ? 1f : -1f);
-                    if (!LabelHits(x0, w, p.y + dy)) break;
-                }
-                placed.Add(new Rect(x0, p.y + dy - LabelStep / 2f, w, LabelStep));
-                o.Card.anchoredPosition = new Vector2(left ? -12f : 12f, dy);
-                o.Card.sizeDelta = new Vector2(w, 18f);
+                taken.Add(Around(p, 9f));
             }
-            placed.Clear();
+
+            // Then the names, nearest first. Off the map only the nearest has one: they'd pile up along the edge.
+            bool pinnedNamed = false;
+            for (int i = 0; i < used; i++)
+            {
+                MissionPosition.PositionResult r = objectiveCache[i];
+                ObjView o = objectives[i];
+                bool named = !o.Pinned || !pinnedNamed;
+                pinnedNamed |= o.Pinned;
+                if (named)
+                {
+                    string name = r.Objective != null ? r.Objective.SavedObjective.DisplayName : "Waypoint";
+                    ObjectiveType? type = r.Objective != null ? r.Objective.SavedObjective.ObjectiveTypeEnum : (ObjectiveType?)null;
+                    ObjectiveMarkers.Split(name, type, out string verb, out string target, out _);
+                    string dist = UnitConverter.DistanceReading(Vector3.Distance(r.Position.AsVector3(), me));
+                    Ui.SetText(o.Label, (MarkerText.ForMap(target.Length > 0 ? target : verb) + " · " + dist).ToUpperInvariant());
+                    Vector2 p = o.Rt.anchoredPosition;
+                    float w = o.Label.GetPreferredValues(o.Label.text).x + 4f;
+                    named = ScopeLabels.Place(p.x, -p.y, w, MapW, taken, out ScreenRect at);
+                    if (named)
+                    {
+                        taken.Add(at);
+                        o.Card.anchoredPosition = new Vector2(at.Left - p.x, -(at.Top + at.Bottom) / 2f - p.y);
+                        o.Card.sizeDelta = new Vector2(w, 18f);
+                    }
+                }
+                if (o.Card.gameObject.activeSelf != named) o.Card.gameObject.SetActive(named);
+            }
             for (int i = used; i < objectives.Count; i++)
                 if (objectives[i].Rt.gameObject.activeSelf) objectives[i].Rt.gameObject.SetActive(false);
         }
