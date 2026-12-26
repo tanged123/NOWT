@@ -113,7 +113,7 @@ namespace NOWT.UI
                         foreach (object m in queue)
                         {
                             if (lineField == null) lineField = AccessTools.Field(m.GetType(), "Line");
-                            if (lineField?.GetValue(m) is string line) KillLog.Add(line, false, false);
+                            if (lineField?.GetValue(m) is string line) KillLog.Add(line);
                         }
                     feed.Clear();
                 }

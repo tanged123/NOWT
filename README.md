@@ -179,6 +179,16 @@ Vehicles, ships, buildings and missiles are listed in groups (tanks, air defence
 name or price. The search also finds a type, a mod or an author. Beside the unit are its figures and its weapons with
 their reach and targets, and with Modpack Balance 1.15 or later its mod and what a launcher needs next to it.
 
+## Kill feed
+
+The kill feed in the top left corner keeps what matters in sight during a big battle:
+
+- **On top, for 15 seconds, with a bar beside them**: aircraft shot down, ships sunk, NO Aces High's aces (marked ACE), your own kills ("YOU SHOT DOWN ...") and your death. The bar has the enemy's colour when your side lost something.
+- **Below, for 8 seconds**: vehicles, buildings, repairs, pilots picked up, and missiles that you shot down or that were yours ("... INTERCEPTED YOUR AGM-48").
+- **At the bottom, faint**: every other missile and bomb shot down, as one running count per side ("3 ENEMY UNITS INTERCEPTED AGM-48 ×4, EYEBALL MK.II ×2") that starts over every 30 seconds.
+
+Alike kills by the same unit share a line with a count. Enemy units show in the colour the game's HUD marks them with; turn off **Kill Feed Side Colours** in `nowt.ui.cfg` for all green. The game's kill feed filters (Settings, Gameplay) still decide what is listed at all, and **Kill Feed** off brings back the game's own.
+
 ## Main menu battle
 
 With **3D World Background** on (`nowt.ui.cfg`, the default), a sea battle runs behind the main menu: two lines of ships some 12 km apart
