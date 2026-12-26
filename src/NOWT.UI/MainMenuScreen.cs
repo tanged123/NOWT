@@ -246,8 +246,8 @@ namespace NOWT.UI
             x += 2 + 32;
             var ver = S.Label(band, "Versions", F.Wide, 16, S.Dim, x, 0, 700, TopH, 0.16f);
             ver.richText = true;
-            string pack = ModpackVersion();
-            ver.text = (pack != null ? $"<color=#FFFFFF>MODPACK {pack}</color> · " : "")
+            string pack = ModpackLabel();
+            ver.text = (pack != null ? $"<color=#FFFFFF>{pack}</color> · " : "")
                        + $"<color=#F2C14E>NOWT {NowtCore.Version}</color> · GAME {GameVersion()}";
             float verRight = x + S.Width(ver);
 
@@ -294,13 +294,13 @@ namespace NOWT.UI
             }
         }
 
-        /// <summary>The modpack's version from the file its installer writes; null when NOWT is installed without the pack.</summary>
-        private static string ModpackVersion()
+        /// <summary>The modpack's name and version from the file its installer writes; null when NOWT is installed without the pack.</summary>
+        private static string ModpackLabel()
         {
             try
             {
                 string path = Path.Combine(Paths.BepInExRootPath, PackVersion.FileName);
-                return File.Exists(path) ? PackVersion.Parse(File.ReadAllText(path)) : null;
+                return File.Exists(path) ? PackVersion.Label(File.ReadAllText(path)) : null;
             }
             catch (Exception e)
             {
