@@ -16,6 +16,13 @@ namespace NOWT.Tests
             Assert.Equal("EU", t.NationCode);
         }
 
+        [Theory]
+        [InlineData("Boscali", "BOS")]
+        [InlineData("Primeva", "PRI")]
+        [InlineData("Estovakia", "EST")]
+        [InlineData("Russia", "RU")]
+        public void Read_FictionalNationsLikeRealOnes(string nation, string code) => Assert.Equal(code, T("Elite", nation).NationCode);
+
         [Fact]
         public void Read_UnknownIsNone()
         {
@@ -46,6 +53,7 @@ namespace NOWT.Tests
         {
             Assert.Equal(AircraftTags.Tiers.Length, AircraftTags.TierLabels.Length);
             Assert.Equal(AircraftTags.Nations.Length, AircraftTags.NationCodes.Length);
+            Assert.Equal(AircraftTags.NationCodes.Length, new System.Collections.Generic.HashSet<string>(AircraftTags.NationCodes).Count);
             for (int i = 0; i < AircraftTags.Tiers.Length; i++) Assert.InRange(AircraftTags.LitFor(i), 1, AircraftTags.Bars);
         }
 

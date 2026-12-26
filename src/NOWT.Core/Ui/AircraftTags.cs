@@ -16,8 +16,12 @@ namespace NOWT
         /// <summary>Modpack Balance keeps large bombers apart for their weapons. In strength they are with the elite.</summary>
         private const string BomberTier = "Bomber", BombersRankAs = "Elite";
 
-        public static readonly string[] Nations = { "US", "Europe", "Russia", "China", "Japan", "Israel" };
-        public static readonly string[] NationCodes = { "US", "EU", "RU", "CN", "JP", "IL" };
+        /// <summary>The game's own nations, then real ones, then Ace Combat's, by Modpack Balance's names.</summary>
+        public static readonly string[] Nations =
+        {
+            "Boscali", "Primeva", "US", "Europe", "Russia", "China", "Japan", "Belka", "Erusea", "Estovakia", "Leasath", "Osea", "Usea"
+        };
+        public static readonly string[] NationCodes = { "BOS", "PRI", "US", "EU", "RU", "CN", "JP", "BEL", "ERU", "EST", "LEA", "OSE", "USE" };
 
         private int tier, nation; // one more than the place in the lists above, so that nothing set is "none"
 
