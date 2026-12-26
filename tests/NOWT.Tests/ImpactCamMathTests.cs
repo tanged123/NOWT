@@ -99,6 +99,15 @@ namespace NOWT.Tests
             }
         }
 
+        [Theory]
+        [InlineData(40f, -38f, true)]    // a torpedo under its parachute
+        [InlineData(100f, -60f, true)]
+        [InlineData(60f, -10f, false)]   // a slow drone in level flight
+        [InlineData(240f, -200f, false)] // a bomb falling free
+        [InlineData(0f, 0f, false)]
+        public void OnlySlowSteepFallsAreDropping(float speed, float verticalSpeed, bool expected) =>
+            Assert.Equal(expected, Dropping(speed, verticalSpeed));
+
         /// <summary>Where the given places of a layout are, as the panels' current positions.</summary>
         private static (float[] x, float[] y) At(int count, params int[] places)
         {

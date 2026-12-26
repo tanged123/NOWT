@@ -39,6 +39,8 @@ namespace NOWT.UI
         private const int PictureHeight = 360;
         private const float Fov = 50f, FarClip = 20000f;
         private static readonly Vector3 BehindOffset = new Vector3(0f, 1.5f, -12f); // in the missile's level frame
+        private const float SideDistance = 9f, SideDrop = 2.5f; // a weapon under a parachute: from the side, a little below
+        private const float SideSeconds = 0.8f;      // ... swinging round to there
         private const float FadeSeconds = 0.15f;     // opening and closing
         private const float GunLinger = 2.5f;        // kill cam: open this long after your last gun hit
         private const float GunShort = 40f;          // ... camera this far short of the target, on your line to it
@@ -58,6 +60,8 @@ namespace NOWT.UI
         // Weapon in flight.
         private Missile shown;          // the weapon being followed
         private bool following;         // true while following (Unity nulls a destroyed missile, so keep our own flag)
+        private float sideView;         // 0: behind the weapon, 1: beside it (see WeaponView)
+        private Vector3 sideDir;        // level, from the weapon to the camera beside it
         private bool guided;            // it had a target when the camera took it
         private Unit target;            // its target (last known: kept after the game clears it on detonation)
         private string weaponName = "", targetName = "";
@@ -205,6 +209,8 @@ namespace NOWT.UI
             closest = t != null ? Vector3.Distance(m.transform.position, t.transform.position) : float.MaxValue;
             lostAt = -1f;
             lastPos = m.transform.position;
+            sideView = 0f;
+            sideDir = Vector3.zero;
             HideBadge();
         }
 
@@ -352,13 +358,38 @@ namespace NOWT.UI
             }
 
             if (!Show()) return;
-            Transform tr = shown.transform;
+            WeaponView(shown);
+            if (guided) Caption(targetName, time, weaponName, range);
+            else Caption(weaponName, time);
+        }
+
+        /// <summary>
+        /// The camera behind the weapon, looking where it goes. Under a parachute it swings to the side instead,
+        /// a little below: from behind, the canopy would hide the weapon. It stays there once it has gone.
+        /// </summary>
+        private void WeaponView(Missile m)
+        {
+            Transform tr = m.transform;
             Vector3 fwd = tr.forward;
             Vector3 up = Mathf.Abs(Vector3.Dot(fwd, Vector3.up)) < 0.98f ? Vector3.up : tr.up; // keep the horizon level
             Quaternion rot = Quaternion.LookRotation(fwd, up);
-            cam.transform.SetPositionAndRotation(tr.position + rot * BehindOffset, rot);
-            if (guided) Caption(targetName, time, weaponName, range);
-            else Caption(weaponName, time);
+            Vector3 pos = tr.position + rot * BehindOffset;
+
+            Vector3 v = m.rb != null ? m.rb.linearVelocity : Vector3.zero;
+            if (sideDir == Vector3.zero && Dropping(v.magnitude, v.y))
+            {
+                sideDir = Vector3.ProjectOnPlane(tr.right, Vector3.up).normalized;
+                if (sideDir == Vector3.zero) sideDir = Vector3.right;
+            }
+            if (sideDir != Vector3.zero)
+            {
+                sideView = Mathf.MoveTowards(sideView, 1f, Time.deltaTime / SideSeconds);
+                float k = Mathf.SmoothStep(0f, 1f, sideView);
+                Vector3 beside = tr.position + sideDir * SideDistance + Vector3.down * SideDrop;
+                pos = Vector3.Lerp(pos, beside, k);
+                rot = Quaternion.Slerp(rot, Quaternion.LookRotation(tr.position - beside, Vector3.up), k);
+            }
+            cam.transform.SetPositionAndRotation(pos, rot);
         }
 
         /// <summary>The weapon went off (or vanished): HIT, MISS or IMPACT, and look for kills it made.</summary>
