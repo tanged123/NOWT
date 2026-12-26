@@ -153,6 +153,17 @@ namespace NOWT.Tests
             Assert.Equal(92.0, Math.Tan(tilt) / Math.Tan(20.0 * Math.PI / 180.0) * 540.0, 1);
         }
 
+        [Theory]
+        [InlineData(true, 18f, 1f, false)] // just past the bow, as low as the deck
+        [InlineData(true, 1f, 4f, true)] // in the water
+        [InlineData(false, 9f, 4f, true)] // broke up on the way down
+        [InlineData(false, 400f, 12f, false)] // shot down once it had climbed
+        [InlineData(false, 9f, 60f, false)] // long after the launch: low flying, not the launch
+        public void FellIn_OnlyCountsJetsThatNeverClimbed(bool up, float overSea, float since, bool fell)
+        {
+            Assert.Equal(fell, MenuBattlePlan.FellIn(up, overSea, since));
+        }
+
         [Fact]
         public void Shots_NeverRepeat_AndOnlyShowWhatIsThere()
         {
