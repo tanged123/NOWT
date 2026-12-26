@@ -7,7 +7,8 @@ using static NOWT.ImpactCamMath;
 namespace NOWT.UI
 {
     /// <summary>
-    /// One impact camera panel: a camera of our own rendering into a texture, in a framed box at the top centre.
+    /// One impact camera panel: a camera of our own rendering into a texture, at the top centre, in the
+    /// HUD's style B (<see cref="HudB"/>): a thin green outline, a caption line and a result tag, no frame or panel.
     /// <see cref="ImpactCams"/> decides what each panel shows and where it sits; a panel shows one of:
     /// <list type="bullet">
     /// <item>a weapon in flight (missile, guided bomb, unguided bomb or rocket): the camera rides just behind it,
@@ -23,7 +24,8 @@ namespace NOWT.UI
     /// </summary>
     internal class ImpactCamPanel
     {
-        private const float Border = 6;
+        private const float Line = 1.5f;             // outline
+        private const float CaptionH = 38, Pad = 8;  // caption strip over the top of the picture
         private const float HoldSeconds = 2.5f;      // after a miss: picture keeps running where the camera stopped
         private const float ImpactSeconds = 3f;      // after an unguided weapon lands
         private const float WreckSeconds = 5f;       // after a hit / kill: the camera follows the unit this long
@@ -37,7 +39,7 @@ namespace NOWT.UI
         private const int PictureHeight = 360;
         private const float Fov = 50f, FarClip = 20000f;
         private static readonly Vector3 BehindOffset = new Vector3(0f, 1.5f, -12f); // in the missile's level frame
-        private const float Ease = 14f;              // per second: how fast a panel moves to its place
+        private const float FadeSeconds = 0.15f;     // opening and closing
         private const float GunLinger = 2.5f;        // kill cam: open this long after your last gun hit
         private const float GunShort = 40f;          // ... camera this far short of the target, on your line to it
         private const float GunRise = 3f;            // ... and this far above that line
@@ -45,10 +47,13 @@ namespace NOWT.UI
         private static readonly AccessTools.FieldRef<Missile, Unit> MissileTarget = AccessTools.FieldRefAccess<Missile, Unit>("target");
         private static readonly AccessTools.FieldRef<TargetCam, Camera> TargetCamRef = AccessTools.FieldRefAccess<TargetCam, Camera>("cam");
 
+        private static Color Backing => HudB.WithAlpha(HudB.Tint, 0.6f); // the picture is often bright sky: darker than elsewhere
+
         private readonly RectTransform panel;
         private readonly RawImage view;
-        private readonly TextMeshProUGUI info, badgeText;
-        private readonly RectTransform badge;
+        private readonly CanvasGroup group;
+        private readonly TextMeshProUGUI title, titleValue, sub, subValue; // caption: two lines, a value at the right of each
+        private readonly HudB.Tag badge;
 
         // Weapon in flight.
         private Missile shown;          // the weapon being followed
@@ -79,16 +84,20 @@ namespace NOWT.UI
         private Vector3 gunDir;         // smoothed direction from you to the target
 
         // On screen.
-        private Vector2 place;          // where the layout wants it (anchored position)
-        private float placeScale = SoloScale;
         private bool firstRender;       // the camera has rendered since it was made (telemetry)
         private Camera cam;
         private RenderTexture texture;
         private bool buildFailed;
         private Aircraft owner;
 
-        /// <summary>The panel wants to be on screen (it slides there, or slides away when false).</summary>
+        /// <summary>The panel wants to be on screen (it fades in, or out when false).</summary>
         public bool Wanted { get; private set; }
+
+        /// <summary>Open, or still fading out: its place is taken.</summary>
+        public bool OnScreen => panel.gameObject.activeSelf;
+
+        /// <summary>Where it sits (anchored to the top centre).</summary>
+        public Vector2 Place => panel.anchoredPosition;
 
         /// <summary>The weapon this panel follows (null when none).</summary>
         public Missile Weapon => following ? shown : null;
@@ -110,36 +119,73 @@ namespace NOWT.UI
         public ImpactCamPanel(Transform parent, int index)
         {
             panel = Ui.Place(Ui.Rect("ImpactCam" + index, parent), new Vector2(0.5f, 1), new Vector2(0.5f, 1), Vector2.zero, new Vector2(PanelW, PanelH));
-            panel.localScale = Vector3.one * SoloScale;
+            group = panel.gameObject.AddComponent<CanvasGroup>();
+            group.alpha = 0f;
+            group.interactable = group.blocksRaycasts = false;
 
-            Image box = Ui.Image(panel, "Box", Ui.CCard);
-            Ui.Fill(box.rectTransform);
-            Image inner = Ui.Image(box.rectTransform, "Inner", new Color32(0x1B, 0x21, 0x26, 255));
-            RectTransform area = Ui.Fill(inner.rectTransform, Border, Border, Border, Border);
-            view = Ui.Rect("View", area).gameObject.AddComponent<RawImage>();
+            view = Ui.Rect("View", panel).gameObject.AddComponent<RawImage>();
             view.raycastTarget = false;
             Ui.Fill(view.rectTransform);
 
-            // Amber corner brackets, as on the target camera.
-            foreach (var c in new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) })
-            {
-                Vector2 p = new Vector2(c.x == 0 ? 10 : -10, c.y == 0 ? 10 : -10);
-                Ui.Place(Ui.Image(area, "BrH", Ui.Amber).rectTransform, c, c, p, new Vector2(22, 3));
-                Ui.Place(Ui.Image(area, "BrV", Ui.Amber).rectTransform, c, c, p, new Vector2(3, 22));
-            }
+            // Caption over the top of the picture: target and seconds to impact, then weapon and range.
+            RectTransform caption = Ui.Image(panel, "Caption", Backing).rectTransform;
+            caption.anchorMin = new Vector2(0, 1);
+            caption.anchorMax = Vector2.one;
+            caption.offsetMin = new Vector2(0, -CaptionH);
+            caption.offsetMax = Vector2.zero;
+            title = CaptionLabel(caption, "Title", 13, 3, 17, left: true, 1f);
+            titleValue = CaptionLabel(caption, "TitleValue", 13, 3, 17, left: false, 1f);
+            sub = CaptionLabel(caption, "Sub", 11, 20, 15, left: true, 0.85f);
+            subValue = CaptionLabel(caption, "SubValue", 11, 20, 15, left: false, 0.85f);
 
-            // Weapon, target and range / time, top left.
-            info = Ui.Label(area, "Info", 14, Ui.CText, TextAlignmentOptions.TopLeft, bold: true);
-            Ui.Fill(info.rectTransform, 18, 16, 18, 16);
+            Ui.Border(panel, HudB.Ink, Line);
 
-            // HIT / KILL / MISS / IMPACT badge, bottom centre.
-            SlantCard b = Ui.Slant(area, "Badge", Ui.Orange, Color.clear, 0f);
-            badge = Ui.Place(b.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 22), new Vector2(130, 32));
-            badgeText = Ui.Label(badge, "Text", 18, Ui.CInk, TextAlignmentOptions.Center, bold: true);
-            Ui.Fill(badgeText.rectTransform);
-            badge.gameObject.SetActive(false);
+            // HIT / KILL / MISS / IMPACT, bottom centre: a hit or kill in inverse, the rest plain on the tint.
+            badge = new HudB.Tag(panel, "Badge", 16);
+            Ui.Place(badge.Rect, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 12), new Vector2(60, 24));
+            badge.Rect.gameObject.SetActive(false);
 
             panel.gameObject.SetActive(false);
+        }
+
+        private static TextMeshProUGUI CaptionLabel(RectTransform caption, string name, float size, float top, float h, bool left, float alpha)
+        {
+            var t = HudB.Label(caption, name, size, left ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.MidlineRight, alpha);
+            t.overflowMode = TextOverflowModes.Ellipsis;
+            RectTransform rt = t.rectTransform;
+            rt.anchorMin = new Vector2(0, 1);
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(Pad, -top - h);
+            rt.offsetMax = new Vector2(-Pad, -top);
+            return t;
+        }
+
+        /// <summary>The caption's two lines, each with a value at its right end; long names are cut short of the value.</summary>
+        private void Caption(string line1, string value1 = "", string line2 = "", string value2 = "")
+        {
+            Row(title, titleValue, line1, value1);
+            Row(sub, subValue, line2, value2);
+        }
+
+        private static void Row(TextMeshProUGUI text, TextMeshProUGUI value, string s, string v)
+        {
+            Ui.SetText(text, s);
+            if (value.text == v) return;
+            value.text = v;
+            float room = v.Length > 0 ? value.GetPreferredValues(v).x + Pad : 0f;
+            text.rectTransform.offsetMax = new Vector2(-Pad - room, text.rectTransform.offsetMax.y);
+        }
+
+        private void Badge(string text, bool good)
+        {
+            badge.Rect.gameObject.SetActive(true); // before Set, so the text measures right
+            badge.Set(text, inverse: good, padX: 10f);
+            if (!good) badge.Back.color = Backing;
+        }
+
+        private void HideBadge()
+        {
+            if (badge.Rect.gameObject.activeSelf) badge.Rect.gameObject.SetActive(false);
         }
 
         // ---- what to show (ImpactCams calls these) ----
@@ -158,7 +204,7 @@ namespace NOWT.UI
             closest = t != null ? Vector3.Distance(m.transform.position, t.transform.position) : float.MaxValue;
             lostAt = -1f;
             lastPos = m.transform.position;
-            badge.gameObject.SetActive(false);
+            HideBadge();
         }
 
         /// <summary>Your guns hit this unit: open the kill cam on it, or keep it open.</summary>
@@ -169,6 +215,7 @@ namespace NOWT.UI
                 UiPerf.ImpactOpened($"kill cam on {Label(t)}");
                 Forget();
                 gunTarget = t;
+                weaponName = "GUNS";
                 gunDir = Vector3.zero;
             }
             gunLastHit = Time.unscaledTime;
@@ -210,7 +257,7 @@ namespace NOWT.UI
                 focus = null;
             }
 
-            Wanted = false; // nothing left: slide away (the picture keeps running until it's gone)
+            Wanted = false; // nothing left: fade out (the picture keeps running until it's gone)
         }
 
         /// <summary>Close at once and stop rendering (HUD hidden, panel turned off, new aircraft).</summary>
@@ -219,34 +266,26 @@ namespace NOWT.UI
             Forget();
             Wanted = false;
             if (cam != null && cam.enabled) cam.enabled = false;
+            group.alpha = 0f;
             if (panel.gameObject.activeSelf) panel.gameObject.SetActive(false);
         }
 
-        /// <summary>Where the layout wants this panel (anchored to the top centre) and at what scale.</summary>
+        /// <summary>Put the panel here (anchored to the top centre), at this scale of its full size.</summary>
         public void SetPlace(Vector2 pos, float scale)
         {
-            place = pos;
-            placeScale = scale;
+            panel.anchoredPosition = pos;
+            panel.sizeDelta = new Vector2(PanelW, PanelH) * scale;
         }
 
-        /// <summary>Ease to its place; when not wanted, slide up off the screen and switch off.</summary>
-        public void Animate()
+        /// <summary>Fade in, or out when no longer wanted; switched off once gone.</summary>
+        public void Fade()
         {
             if (!panel.gameObject.activeSelf) return;
-            float k = 1f - Mathf.Exp(-Ease * Time.unscaledDeltaTime);
-            float s = Mathf.Lerp(panel.localScale.x, placeScale, k);
-            panel.localScale = Vector3.one * s;
-            Vector2 to = Wanted ? place : new Vector2(panel.anchoredPosition.x, Above(s));
-            Vector2 at = Vector2.Lerp(panel.anchoredPosition, to, k);
-            panel.anchoredPosition = at;
-            if (!Wanted && at.y >= Above(s) - 2f)
-            {
-                if (cam != null && cam.enabled) cam.enabled = false;
-                panel.gameObject.SetActive(false);
-            }
+            group.alpha = Mathf.MoveTowards(group.alpha, Wanted ? 1f : 0f, Time.unscaledDeltaTime / FadeSeconds);
+            if (Wanted || group.alpha > 0f) return;
+            if (cam != null && cam.enabled) cam.enabled = false;
+            panel.gameObject.SetActive(false);
         }
-
-        private static float Above(float scale) => PanelH * scale + 12f; // fully off the top edge
 
         private void Forget()
         {
@@ -267,7 +306,7 @@ namespace NOWT.UI
         private void FollowWeapon(float now)
         {
             lastPos = shown.transform.position;
-            string line2;
+            string time = "", range = "";
             if (guided)
             {
                 Unit t = TargetOf(shown);
@@ -280,19 +319,20 @@ namespace NOWT.UI
                     if (d < closest) closest = d;
                     if (closest < MissNear && d > closest + MissMargin) { StartMiss(); return; } // flew past
                     float tti = TimeToTarget(d, ClosingSpeed(shown, t));
-                    line2 = float.IsInfinity(tti) || tti > 99f ? $"{Mathf.RoundToInt(d)} m" : $"{Mathf.RoundToInt(d)} m   {tti:0.0} s";
+                    range = UnitConverter.DistanceReading(d);
+                    if (tti <= 99f) time = $"{tti:0.0} s";
                 }
                 else
                 {
                     if (lostAt < 0f) lostAt = now;
                     if (now - lostAt > LostTargetSeconds) { StartMiss(); return; }
-                    line2 = "LOST";
+                    time = "LOST";
                 }
             }
             else
             {
                 float tti = ImpactCams.TimeToImpact(shown, 99f);
-                line2 = tti < 99f ? $"IMPACT  {tti:0.0} s" : "";
+                if (tti < 99f) time = $"{tti:0.0} s";
             }
 
             if (!Show()) return;
@@ -301,7 +341,8 @@ namespace NOWT.UI
             Vector3 up = Mathf.Abs(Vector3.Dot(fwd, Vector3.up)) < 0.98f ? Vector3.up : tr.up; // keep the horizon level
             Quaternion rot = Quaternion.LookRotation(fwd, up);
             cam.transform.SetPositionAndRotation(tr.position + rot * BehindOffset, rot);
-            Ui.SetText(info, guided ? $"{weaponName}  >  {targetName}\n{line2}" : $"{weaponName}\n{line2}");
+            if (guided) Caption(targetName, time, weaponName, range);
+            else Caption(weaponName, time);
         }
 
         /// <summary>The weapon went off (or vanished): HIT, MISS or IMPACT, and look for kills it made.</summary>
@@ -355,9 +396,9 @@ namespace NOWT.UI
             holdIsHit = hit;
             focus = null;
             focusPoint = false;
-            Ui.SetText(badgeText, text);
-            badge.gameObject.SetActive(true);
-            Ui.SetText(info, targetName.Length > 0 ? targetName : weaponName);
+            Badge(text, hit);
+            if (targetName.Length > 0) Caption(targetName, "", weaponName);
+            else Caption(weaponName);
         }
 
         private void Watch(Unit unit, Vector3 at, float pullTo)
@@ -417,8 +458,7 @@ namespace NOWT.UI
             if (n <= kills) return;
             bool firstKill = kills == 0;
             kills = n;
-            Ui.SetText(badgeText, n > 1 ? $"KILL  x{n}" : "KILL");
-            badge.gameObject.SetActive(true);
+            Badge(n > 1 ? $"KILL x{n}" : "KILL", good: true);
             if (!firstKill) return;
             holdIsHit = true;
             holdUntil = Mathf.Max(holdUntil, holdStart + WreckSeconds);
@@ -427,7 +467,7 @@ namespace NOWT.UI
                 focusPoint = false;
                 Watch(first, first.transform.position, Mathf.Max(WreckDistance, first.maxRadius * 2.5f));
                 targetName = Label(first);
-                Ui.SetText(info, targetName);
+                Caption(targetName, "", weaponName);
             }
         }
 
@@ -449,10 +489,9 @@ namespace NOWT.UI
             cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(look, up));
 
             targetName = Label(t);
-            Ui.SetText(info, $"GUNS  >  {targetName}\n{Mathf.RoundToInt(range)} m");
-            bool recent = now - gunLastHit < 1.5f;
-            if (badge.gameObject.activeSelf != recent) badge.gameObject.SetActive(recent);
-            if (recent) Ui.SetText(badgeText, HitNotes.HitCount > 1 && ReferenceEquals(HitNotes.LastHitUnit, t) ? $"HIT  x{HitNotes.HitCount}" : "HIT");
+            Caption(targetName, "", weaponName, UnitConverter.DistanceReading(range));
+            if (now - gunLastHit >= 1.5f) HideBadge();
+            else Badge(HitNotes.HitCount > 1 && ReferenceEquals(HitNotes.LastHitUnit, t) ? $"HIT x{HitNotes.HitCount}" : "HIT", good: true);
         }
 
         // ---- helpers ----
@@ -495,8 +534,7 @@ namespace NOWT.UI
             Wanted = true;
             if (!panel.gameObject.activeSelf)
             {
-                panel.localScale = Vector3.one * placeScale;
-                panel.anchoredPosition = new Vector2(place.x, Above(placeScale));
+                group.alpha = 0f;
                 long ta = UiPerf.Mark();
                 panel.gameObject.SetActive(true);
                 UiPerf.Add("impactPanelOn", ta);
@@ -516,7 +554,7 @@ namespace NOWT.UI
                 if (cam != null) Object.Destroy(cam.gameObject);
                 if (texture != null) { texture.Release(); Object.Destroy(texture); }
 
-                float aspect = (PanelW - 2 * Border) / (PanelH - 2 * Border);
+                const float aspect = PanelW / PanelH;
                 texture = new RenderTexture(Mathf.RoundToInt(PictureHeight * aspect), PictureHeight, 24) { name = "NOWT.ImpactCam" };
                 texture.Create();
                 firstRender = false;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace NOWT
 {
@@ -8,7 +9,7 @@ namespace NOWT
     /// </summary>
     internal static class ImpactCamMath
     {
-        /// <summary>Panel size before scaling (canvas units, 1920x1080 reference).</summary>
+        /// <summary>Panel size at scale 1 (canvas units, 1920x1080 reference). Only the picture scales; text and lines keep their size.</summary>
         public const float PanelW = 420f, PanelH = 238f;
 
         /// <summary>Scale of a panel when it is the only one open, and when two or more share the top centre.</summary>
@@ -54,10 +55,43 @@ namespace NOWT
             y = -row * (h + Gap);
         }
 
+        /// <summary>
+        /// Which layout place each open panel takes, so that the ones already on screen move as little as possible
+        /// and new ones get what is left. <paramref name="x"/> and <paramref name="y"/> are where each panel is now
+        /// (NaN: not placed yet); the result is a place index for <see cref="Layout"/> per panel.
+        /// </summary>
+        public static int[] AssignPlaces(IReadOnlyList<float> x, IReadOnlyList<float> y)
+        {
+            int n = x.Count;
+            var best = new int[n];
+            var trial = new int[n];
+            float bestCost = float.PositiveInfinity;
+            Try(0, 0, 0f);
+            return best;
+
+            void Try(int panel, int taken, float cost)
+            {
+                if (cost >= bestCost) return;
+                if (panel == n) { bestCost = cost; Array.Copy(trial, best, n); return; }
+                for (int place = 0; place < n; place++)
+                {
+                    if ((taken & (1 << place)) != 0) continue;
+                    trial[panel] = place;
+                    float move = 0f;
+                    if (!float.IsNaN(x[panel]))
+                    {
+                        Layout(n, place, out float px, out float py, out _);
+                        move = (px - x[panel]) * (px - x[panel]) + (py - y[panel]) * (py - y[panel]);
+                    }
+                    Try(panel + 1, taken | (1 << place), cost + move);
+                }
+            }
+        }
+
         /// <summary>What a panel is doing, for <see cref="PickSlot"/>.</summary>
         public enum SlotUse
         {
-            /// <summary>Closed or sliding away: free to take.</summary>
+            /// <summary>Closed or fading out: free to take.</summary>
             Idle,
             /// <summary>Showing the end of a miss, or the impact of an unguided weapon that killed nothing.</summary>
             MissHold,

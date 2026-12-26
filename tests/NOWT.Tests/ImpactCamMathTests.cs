@@ -83,6 +83,59 @@ namespace NOWT.Tests
             Assert.True(y < 0f);
         }
 
+        [Theory]
+        [InlineData(2)]
+        [InlineData(3)]
+        [InlineData(4)]
+        public void PanelsNeverCoverEachOther(int count)
+        {
+            for (int a = 0; a < count; a++)
+            for (int b = a + 1; b < count; b++)
+            {
+                Layout(count, a, out float ax, out float ay, out float s);
+                Layout(count, b, out float bx, out float by, out _);
+                bool apart = System.Math.Abs(ax - bx) >= PanelW * s || System.Math.Abs(ay - by) >= PanelH * s;
+                Assert.True(apart, $"{a} and {b} of {count}");
+            }
+        }
+
+        /// <summary>Where the given places of a layout are, as the panels' current positions.</summary>
+        private static (float[] x, float[] y) At(int count, params int[] places)
+        {
+            var x = new float[places.Length];
+            var y = new float[places.Length];
+            for (int i = 0; i < places.Length; i++)
+                if (places[i] < 0) x[i] = y[i] = float.NaN;
+                else Layout(count, places[i], out x[i], out y[i], out _);
+            return (x, y);
+        }
+
+        [Fact]
+        public void NewPanelsTakePlacesInOrder()
+        {
+            var (x, y) = At(4, -1, -1, -1, -1);
+            Assert.Equal(new[] { 0, 1, 2, 3 }, AssignPlaces(x, y));
+        }
+
+        [Fact]
+        public void PanelsOnScreenKeepTheirPlacesWhenOneOpens()
+        {
+            // The new panel comes first in the list but the two on screen stay where they are.
+            var (x, y) = At(2, -1, 0, 1);
+            Assert.Equal(new[] { 2, 0, 1 }, AssignPlaces(x, y));
+        }
+
+        [Fact]
+        public void OnlyTheNearestPanelFillsAGap()
+        {
+            // Four open, the top left one closes: top right stays, bottom left moves up, bottom right to the middle.
+            var (x, y) = At(4, 1, 2, 3);
+            Assert.Equal(new[] { 1, 0, 2 }, AssignPlaces(x, y));
+        }
+
+        [Fact]
+        public void NoPanelsNeedNoPlaces() => Assert.Empty(AssignPlaces(new float[0], new float[0]));
+
         [Fact]
         public void PickPrefersFreeThenMissThenGunThenOldHit()
         {
