@@ -47,6 +47,7 @@
     <Compile Include="../../src/NOWT.Core/Ui/PylonRows.cs" Link="Linked/PylonRows.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/RosterLayout.cs" Link="Linked/RosterLayout.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/NoticeText.cs" Link="Linked/NoticeText.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/PackVersion.cs" Link="Linked/PackVersion.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/MarkerText.cs" Link="Linked/MarkerText.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/LabelRoom.cs" Link="Linked/LabelRoom.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/ScopeLabels.cs" Link="Linked/ScopeLabels.cs" />

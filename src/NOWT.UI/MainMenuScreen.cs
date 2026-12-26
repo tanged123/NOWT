@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using BepInEx;
 using BepInEx.Configuration;
 using HarmonyLib;
+using NOWT.Core.Ui;
 using Rewired;
 using TMPro;
 using UnityEngine;
@@ -243,7 +246,9 @@ namespace NOWT.UI
             x += 2 + 32;
             var ver = S.Label(band, "Versions", F.Wide, 16, S.Dim, x, 0, 700, TopH, 0.16f);
             ver.richText = true;
-            ver.text = $"<color=#F2C14E>NOWT {NowtCore.Version}</color> · GAME {GameVersion()}";
+            string pack = ModpackVersion();
+            ver.text = (pack != null ? $"<color=#FFFFFF>MODPACK {pack}</color> · " : "")
+                       + $"<color=#F2C14E>NOWT {NowtCore.Version}</color> · GAME {GameVersion()}";
             float verRight = x + S.Width(ver);
 
             // links from the right edge in, smaller until they clear the versions (Michroma is wide)
@@ -286,6 +291,21 @@ namespace NOWT.UI
                 }
                 float left = S.RefW - (right - gap);
                 if (left >= verRight + 40f || fs <= 11f) break;
+            }
+        }
+
+        /// <summary>The modpack's version from the file its installer writes; null when NOWT is installed without the pack.</summary>
+        private static string ModpackVersion()
+        {
+            try
+            {
+                string path = Path.Combine(Paths.BepInExRootPath, PackVersion.FileName);
+                return File.Exists(path) ? PackVersion.Parse(File.ReadAllText(path)) : null;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning($"Modpack version not read: {e.Message}");
+                return null;
             }
         }
 
