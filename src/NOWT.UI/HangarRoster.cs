@@ -351,10 +351,23 @@ namespace NOWT.UI
             filtersFor = bits;
 
             SpreadFilters(Shown(groupBtns, i => i == 0 || roleSize[i - 1] > 0), Pad, S1LeftW, null);
-            const float share = 0.73f, between = 24f; // the ranks' part of the row
-            SpreadFilters(Shown(rankBtns, i => rankSize[i] > 0), Pad, Tagged ? S1LeftW * share - between : S1LeftW, null);
-            if (!Tagged) return;
-            SpreadFilters(Shown(nationBtns, i => nationSize[i] > 0), Pad + S1LeftW * share, S1LeftW * (1f - share), null);
+            List<SBtn> ranks = Shown(rankBtns, i => rankSize[i] > 0);
+            List<SBtn> nations = Tagged ? Shown(nationBtns, i => nationSize[i] > 0) : new List<SBtn>();
+            if (nations.Count == 0) { SpreadFilters(ranks, Pad, S1LeftW, null); return; }
+            // both share the row so that every button has the same margin round its text
+            const float between = 24f;
+            float room = S1LeftW - between, ranksText = TextAndGaps(ranks), text = ranksText + TextAndGaps(nations);
+            float ranksW = ranksText + (room - text) * ranks.Count / (ranks.Count + nations.Count);
+            SpreadFilters(ranks, Pad, ranksW, null);
+            SpreadFilters(nations, Pad + ranksW + between, room - ranksW, null);
+        }
+
+        /// <summary>The width a row of filters needs without any margin inside its buttons.</summary>
+        private static float TextAndGaps(List<SBtn> row)
+        {
+            float sum = FilterGap * (row.Count - 1);
+            foreach (SBtn b in row) { b.label.fontSize = 14f; sum += S.Width(b.label); }
+            return sum;
         }
 
         private static List<SBtn> Shown(SBtn[] buttons, Func<int, bool> any)
@@ -456,7 +469,7 @@ namespace NOWT.UI
                     icon.preserveAspect = true;
                     familyChip = Chip(rt, "Variants", S.Line, S.White, out variants);
                     familyChip.rectTransform.anchoredPosition = new Vector2(8f, -8f);
-                    if (Tagged) nation = S.Label(rt, "Nation", Fc.Text, 18, S.Dim, TileW - 48, TileH - 41, 34, 24, 0f, TextAlignmentOptions.MidlineRight);
+                    if (Tagged) nation = S.Label(rt, "Nation", Fc.Text, 18, S.Dim, TileW - 56, TileH - 41, 42, 24, 0f, TextAlignmentOptions.MidlineRight);
                 }
                 else note = Cut(rt, "Note", Fc.Text, 20, S.Dim, 16, 44, 10, 26);
                 if (Tagged) bars = MakeBars(rt);
@@ -497,9 +510,9 @@ namespace NOWT.UI
                 {
                     icon.rectTransform.sizeDelta = new Vector2(w - 80f, h - 50f);
                     code.rectTransform.anchoredPosition = new Vector2(16f, -(h - (Tagged ? 53f : 45f)));
-                    if (nation != null) nation.rectTransform.anchoredPosition = new Vector2(w - 48f, -(h - 41f));
+                    if (nation != null) nation.rectTransform.anchoredPosition = new Vector2(w - 56f, -(h - 41f));
                 }
-                code.rectTransform.sizeDelta = new Vector2(note != null ? w - 80f : nation != null ? w - 50f : w - 24f, 46f);
+                code.rectTransform.sizeDelta = new Vector2(note != null ? w - 80f : nation != null ? w - 58f : w - 24f, 46f);
                 if (note != null) note.rectTransform.sizeDelta = new Vector2(w - 28f, 26f);
                 if (lockIcon != null) ((RectTransform)lockIcon.transform).anchoredPosition = new Vector2(w - 30f, -10f);
                 if (bars == null) return;

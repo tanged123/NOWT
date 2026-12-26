@@ -193,6 +193,7 @@ namespace NOWT.UI
             Row(groups.GetRange(first, groups.Count - first));
             Row(Used(tierBtns, i => all.Any(c => c.tags.Tier == i)), tierBars);
             List<H.SBtn> last = Used(nationBtns, i => all.Any(c => c.tags.Nation == i));
+            if (last.Count > 6) { Row(last); last = new List<H.SBtn>(); }
             last.AddRange(Used(new[] { rebalancedBtn }, _ => all.Any(c => c.facts.Rebalanced)));
             last.AddRange(Used(new[] { moddedBtn }, _ => all.Any(c => c.facts.Modded)));
             Row(last);
@@ -317,9 +318,9 @@ namespace NOWT.UI
                 neon = Neon.Add(rt, behind: true);
                 icon = MenuKit.Box(rt, "Icon", 40, 4, TileW - 80, 34, S.Body);
                 icon.preserveAspect = true;
-                code = H.Cut(rt, "Code", Fc.TextMedium, 23, S.White, 10, 34, TileW - 44, 34);
+                code = H.Cut(rt, "Code", Fc.TextMedium, 23, S.White, 10, 34, TileW - 48, 34);
                 H.ShrinkToFit(code, 15f);
-                nation = S.Label(rt, "Nation", Fc.Text, 15, S.Dim, TileW - 40, 40, 32, 24, 0f, TextAlignmentOptions.MidlineRight);
+                nation = S.Label(rt, "Nation", Fc.Text, 15, S.Dim, TileW - 44, 40, 36, 24, 0f, TextAlignmentOptions.MidlineRight);
                 chip = MenuKit.Box(rt, "Variants", 5, 5, 34, 22, S.Line);
                 count = S.Label(chip.transform, "N", Fc.TextBold, 15, S.White, 0, 0, 34, 22, 0f, TextAlignmentOptions.Center);
                 bars = H.MakeBars(rt);
@@ -334,7 +335,7 @@ namespace NOWT.UI
                 rt.sizeDelta = new Vector2(TileW, h);
                 icon.rectTransform.sizeDelta = new Vector2(TileW - 80f, h - 42f);
                 code.rectTransform.anchoredPosition = new Vector2(10f, 42f - h);
-                nation.rectTransform.anchoredPosition = new Vector2(TileW - 40f, 36f - h);
+                nation.rectTransform.anchoredPosition = new Vector2(TileW - 44f, 36f - h);
                 float each = (TileW - 20f - (bars.Length - 1) * 3f) / bars.Length;
                 for (int i = 0; i < bars.Length; i++) MenuKit.Move(bars[i].rectTransform, 10f + i * (each + 3f), h - 9f, each, 4f);
             }
