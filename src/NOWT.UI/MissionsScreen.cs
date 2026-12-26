@@ -241,6 +241,7 @@ namespace NOWT.UI
         private static ScrollRect listScroll;
         private static TextMeshProUGUI status, listTitle, listCount, emptyTitle, emptyText, selName, selTags, selDesc, imgNote, folderPath;
         private static RectTransform descContent;
+        private static ScrollRect descScroll;
         private static Image preview;
         private static AspectRatioFitter previewFit;
         private static TMP_InputField search;
@@ -421,18 +422,9 @@ namespace NOWT.UI
                 facts.Add(f);
             }
 
-            Image dvp = MenuKit.Box(detail, "DescViewport", 22, 0, DetW - 44, 200, Color.clear);
-            dvp.raycastTarget = true;
-            dvp.gameObject.AddComponent<RectMask2D>();
-            descContent = MenuKit.TL(dvp.transform, "Content", 0, 0, DetW - 60, 10);
+            descScroll = HangarScreen.Scroller(detail, "DescViewport", 22, 0, DetW - 44, 200, out descContent);
             selDesc = SS.P(descContent, "Desc", 19, S.Body, 0, 0, DetW - 60, 10);
             selDesc.richText = true;
-            var ds = dvp.gameObject.AddComponent<ScrollRect>();
-            ds.content = descContent;
-            ds.viewport = dvp.rectTransform;
-            ds.horizontal = false;
-            ds.movementType = ScrollRect.MovementType.Clamped;
-            ds.scrollSensitivity = 30f;
         }
 
         private static Chip MakeChip()
@@ -706,8 +698,7 @@ namespace NOWT.UI
             }
             y += 2 * 76 + 16;
 
-            RectTransform dvp = (RectTransform)descContent.parent;
-            MenuKit.Move(dvp, 22, y, w, Mathf.Max(60, ListH - 40 - y));
+            HangarScreen.MoveScroller(descScroll, 22, y, w, Mathf.Max(60, ListH - 40 - y));
             ShowDescription();
         }
 

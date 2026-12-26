@@ -178,6 +178,7 @@ namespace NOWT.UI
         private static TextMeshProUGUI status1, gridTitle, gridNote, statusText, selTitle, selBy, selOwner, selTags, selDesc, progressLbl, progressPct, notice, imgNote;
         private static RectTransform gridContent, gridViewport, descContent, progressRow, progressFill, detail, hints, noticeRt;
         private static Image selImg, descLine;
+        private static ScrollRect descScroll;
         private static AspectRatioFitter selFit;
         private static float noticeUntil, hintW;
 
@@ -385,17 +386,8 @@ namespace NOWT.UI
             selTags.overflowMode = TextOverflowModes.Ellipsis;
             descLine = MenuKit.Box(detail, "Line", 22, 0, DetW - 44, 1, SS.RowLine);
 
-            Image dvp = MenuKit.Box(detail, "DescViewport", 22, 0, DetW - 44, 200, Color.clear);
-            dvp.raycastTarget = true;
-            dvp.gameObject.AddComponent<RectMask2D>();
-            descContent = MenuKit.TL(dvp.transform, "Content", 0, 0, DetW - 78, 10);
+            descScroll = HangarScreen.Scroller(detail, "DescViewport", 22, 0, DetW - 44, 200, out descContent);
             selDesc = SS.P(descContent, "Desc", 19, S.Body, 0, 0, DetW - 78, 10);
-            var ds = dvp.gameObject.AddComponent<ScrollRect>();
-            ds.content = descContent;
-            ds.viewport = dvp.rectTransform;
-            ds.horizontal = false;
-            ds.movementType = ScrollRect.MovementType.Clamped;
-            ds.scrollSensitivity = 30f;
 
             // download progress: gold caps, the percent on the right, a thin bar
             progressRow = MenuKit.TL(detail, "Progress", 22, BtnY - 20 - 34, DetW - 44, 34);
@@ -729,7 +721,7 @@ namespace NOWT.UI
                     lastDl = dl;
                     placedForDl = descForDl;
                     float bottom = dl ? BtnY - 20 - 34 - 14 : BtnY - 18;
-                    MenuKit.Move((RectTransform)descContent.parent, 22, descTop, DetW - 44, Mathf.Max(40f, bottom - descTop));
+                    HangarScreen.MoveScroller(descScroll, 22, descTop, DetW - 44, Mathf.Max(40f, bottom - descTop));
                 }
 
                 bool local = sub && !string.IsNullOrEmpty(selected.ContentPath);
