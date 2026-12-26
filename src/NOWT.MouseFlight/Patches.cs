@@ -42,13 +42,12 @@ namespace NOWT.MouseFlight
     /// </summary>
     /// <summary>
     /// When you take a new aircraft the game puts the camera in the cockpit (Aircraft.SetupLocalPlayerAndUI).
-    /// With "Start In Chase View" on, switch to the chase view a few frames later, so you don't have to press the
-    /// view key every flight.
+    /// With "Start In Chase View" on, switch to the chase view, so you don't have to press the view key every flight.
     ///
-    /// The switch must not happen inside SetupLocalPlayerAndUI: leaving the cockpit view runs the cockpit's
-    /// AoA feedback, which isn't set up yet on an air start, and the exception aborted the rest of the
-    /// aircraft's client setup (half a HUD, stuck in the cockpit). So the postfix only notes the aircraft, and
-    /// <see cref="Tick"/> switches once setup has finished, inside a try/catch so it can never break a spawn.
+    /// The switch must not happen inside SetupLocalPlayerAndUI: an exception there aborts the rest of the aircraft's
+    /// client setup (half a HUD, stuck in the cockpit). So the postfix only notes the aircraft, and
+    /// <see cref="BeforeCamera"/> switches once setup has finished, before the camera is placed for that frame: the
+    /// first picture is the chase view already, without a glimpse of the cockpit.
     /// </summary>
     [HarmonyPatch(typeof(Aircraft), "SetupLocalPlayerAndUI")]
     internal static class SpawnViewPatch
@@ -59,36 +58,51 @@ namespace NOWT.MouseFlight
 
         private static void Postfix(Aircraft __instance)
         {
-            if (!Plugin.Cfg.StartInChase.Value) return;
+            if (!Plugin.On || !Plugin.Cfg.StartInChase.Value) return;
             pending = __instance;
             wait.Start();
         }
 
         /// <summary>Per-frame: switch a freshly set-up aircraft's camera from the cockpit to the chase view.</summary>
-        public static void Tick()
+        public static void BeforeCamera(CameraStateManager cam)
         {
             if (pending == null) return;
-            SpawnViewWait.Step step = wait.Next(UnityEngine.Time.unscaledDeltaTime);
-            if (step == SpawnViewWait.Step.Wait) return;
-            Aircraft ac = pending;
-            if (step == SpawnViewWait.Step.GiveUp)
+            if (wait.RanOut(UnityEngine.Time.unscaledDeltaTime))
             {
                 pending = null;
-                Plugin.Log.LogInfo("Start In Chase View: the cockpit view didn't come up in time; leaving the view as it is.");
+                Plugin.Log.LogInfo("Start In Chase View: the switch didn't work out in time; leaving the view as it is.");
                 return;
             }
-            var cam = SceneSingleton<CameraStateManager>.i;
-            if (cam == null || ac.disabled || cam.followingUnit != ac) { pending = null; return; }
+            if (pending.disabled || cam.followingUnit != pending) { pending = null; return; }
             if (cam.currentState != cam.cockpitState) return; // still on the hangar or elevator camera: wait
-            pending = null;
-            try { cam.SwitchState(cam.chaseState); }
-            catch (System.Exception e)
+            try
+            {
+                cam.SwitchState(cam.chaseState);
+                pending = null;
+            }
+            catch (System.Exception e) // something isn't ready yet: try again next frame
             {
                 if (warned) return;
                 warned = true;
-                Plugin.Log.LogWarning($"Start In Chase View: couldn't switch to the chase view ({e.Message}); staying in the cockpit.");
+                Plugin.Log.LogWarning($"Start In Chase View: couldn't switch to the chase view yet: {e}");
             }
         }
+    }
+
+    [HarmonyPatch(typeof(CameraStateManager), "LateUpdate")]
+    internal static class SpawnViewSwitchPatch
+    {
+        private static void Prefix(CameraStateManager __instance) => SpawnViewPatch.BeforeCamera(__instance);
+    }
+
+    /// <summary>
+    /// Leaving the cockpit view stops the game's stall sound (RunAoAFeedback with no aircraft). In the first 0.1 s of
+    /// a level, an air start for example, that sound was never made, and the game throws. Nothing to stop then.
+    /// </summary>
+    [HarmonyPatch(typeof(AoAFeedback), nameof(AoAFeedback.RunAoAFeedback))]
+    internal static class StallSoundNotMadePatch
+    {
+        private static bool Prefix(Aircraft aircraft, UnityEngine.Object ____source) => aircraft != null || ____source != null;
     }
 
     [HarmonyPatch(typeof(CameraOrbitState), nameof(CameraOrbitState.UpdateState))]

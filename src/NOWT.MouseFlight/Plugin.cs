@@ -61,7 +61,6 @@ namespace NOWT.MouseFlight
             Hooks.OnUpdate(Name, 0, HotkeysTick);
             Hooks.OnUpdate("Wheel throttle", 1, WheelThrottle.ReadWheel);
             Hooks.OnUpdate("Aircraft survey", 2, () => { if (On) AircraftSurvey.Tick(); });
-            Hooks.OnUpdate("Start in chase view", 3, () => { if (On) SpawnViewPatch.Tick(); });
             Hooks.OnLateUpdate("Crosshair", 150, CrosshairLayer.LateUpdate); // after NOWT-UI's HUD (heli W, can't-fire state)
             Hooks.OnGUI("Flight debug overlay", 0, () => { if (On) Telemetry.DrawOverlay(); });
             Hooks.OnGUI("Throttle readout", 10, () => { if (!Bridge.HudVisible() && !HudCanvas.Hidden) WheelThrottle.Draw(); }); // the HUD has a throttle bar
