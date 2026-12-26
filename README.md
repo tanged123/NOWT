@@ -137,7 +137,8 @@ resolution.
 
 A message of the game's that comes up under one of these menus (the requisition queue, no free hangar, a friend's
 invitation) shows as a NOWT notice; in the hangar, Enter or Esc closes it. Any other game or mod button you can see
-beside the boxes can be clicked.
+beside the boxes can be clicked. In a mission, what other mods draw on the screen just to be read (Overwatch's captions,
+NO Aces High's gauges, a weapon mod's readout) goes away while a menu is up or the UI is hidden, and comes back after.
 
 The HUD is laid out on a 1920x1080 board and scaled so the whole board fits any screen: wider screens get extra
 width, taller screens extra height, and every panel keeps its distance from the edge or centre it belongs to.
