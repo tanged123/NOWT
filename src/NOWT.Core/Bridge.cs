@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using NuclearOption.SavedMission;
 using UnityEngine;
 
 namespace NOWT
@@ -65,5 +66,19 @@ namespace NOWT
 
         /// <summary>True while the spawn screen's airbase list has the mouse (the big map mustn't drag then).</summary>
         public static Func<bool> SpawnScreenBlocksMapDrag = () => false;
+
+        // --- Mission customization (NOWT-UI's page, NOWT-Tweaks' Battle Size) ---
+
+        /// <summary>
+        /// From NOWT-UI: the customized copy of a mission was written by NOWT's Customize Mission page, which shows
+        /// the number of AI aircraft in the air. Battle Size then takes that copy's limits as they are.
+        /// </summary>
+        public static bool AiLimitsPicked;
+
+        /// <summary>From NOWT-Tweaks: how many AI aircraft a side gets in this mission when its own limit is this number.</summary>
+        public static Func<Mission, int, int> AiAircraftLimit = (_, limit) => limit;
+
+        /// <summary>From NOWT-Tweaks: how many of a picked number still launch while the frame rate is too low.</summary>
+        public static Func<int, int> AiAircraftWhileSlow = picked => picked;
     }
 }

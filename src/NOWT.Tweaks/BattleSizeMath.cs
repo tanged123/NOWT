@@ -19,6 +19,21 @@ namespace NOWT.Tweaks
             return Math.Max(missionLimit, Math.Min(raised, mostPerSide));
         }
 
+        /// <summary>The most the game's own Customize Mission slider allows.</summary>
+        public const int GameMost = 16;
+
+        /// <summary>
+        /// A number the player picked in NOWT's Customize Mission is flown as it is, but while the game runs too slowly
+        /// only this many launch: the number without the multiplier in it, and no more than the game itself allows.
+        /// At least 1, unless the player wants none.
+        /// </summary>
+        public static int WhileSlow(int picked, float multiplier)
+        {
+            if (picked <= 0) return picked;
+            int own = (int)Math.Round(picked / (double)Math.Max(1f, multiplier), MidpointRounding.AwayFromZero);
+            return Math.Max(1, Math.Min(own, GameMost));
+        }
+
         /// <summary>Is <paramref name="mission"/> one of the comma-separated <paramref name="names"/>? Ignores case.</summary>
         public static bool Listed(string names, string mission)
         {
