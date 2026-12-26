@@ -72,7 +72,7 @@ namespace NOWT.UI
         private static Dest loadingDest; // the menu last picked, named on the curtain until the world starts again
 
         internal static string CurtainCaption =>
-            $"<cspace=0.14em>LOADING {(MainMenu.State != MainMenu.LoadingState.Loaded ? "GAME DATA" : DestName(loadingDest))}</cspace>";
+            $"<cspace=0.14em>LOADING {(MainMenu.State != MainMenu.LoadingState.Loaded ? "GAME DATA" : Restarting ? "MISSION" : DestName(loadingDest))}</cspace>";
 
         private static string DestName(Dest d)
         {
@@ -168,9 +168,17 @@ namespace NOWT.UI
         private static bool MenuReady()
         {
             if (MainMenu.State != MainMenu.LoadingState.Loaded || GameManager.gameState != GameState.Menu) return false;
-            if (NetworkActive()) return false;
+            if (NetworkActive() || Restarting) return false;
             return menuSince >= 0f && Time.unscaledTime - menuSince > 1f;
         }
+
+        private static readonly System.Reflection.FieldInfo restartRunning = AccessTools.Field(typeof(MissionManager), "restartRunning");
+
+        /// <summary>
+        /// The game is restarting a mission. It goes through the main menu scene for that and stays a second or more after a
+        /// big mission; a world started there takes the host the mission needs, and the game waits on its loading screen for ever.
+        /// </summary>
+        private static bool Restarting => restartRunning != null && (bool)restartRunning.GetValue(null);
 
         private static bool NetworkActive()
         {
