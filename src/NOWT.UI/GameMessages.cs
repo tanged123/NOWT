@@ -34,7 +34,8 @@ namespace NOWT.UI
         }
 
         private const int Max = 3;
-        private const float Y = 235f, W = 900f, Size = 15f, LineH = 24f, Gap = 2f, Fade = 0.5f;
+        internal const float Y = 235f;
+        private const float W = 900f, Size = 15f, LineH = 24f, Gap = 2f, Fade = 0.5f;
         private static readonly float[] StackFade = { 1f, 0.75f, 0.55f };
         private static readonly Regex AnyTag = new Regex("<[^>]*>");
         private static readonly Regex Captured = new Regex(@"^(.+?) has been captured by (.+)$");
@@ -73,6 +74,15 @@ namespace NOWT.UI
                 entries.Add(new Entry { text = text, warn = warn, start = start, life = life });
             }
             while (entries.Count > 8) entries.RemoveAt(0);
+        }
+
+        /// <summary>A short note about what you just did, such as a weapon released: one line, for as long as asked.</summary>
+        internal static void AddNote(string text, float seconds)
+        {
+            text = Format(text, out _);
+            if (text == null) return;
+            entries.RemoveAll(e => e.text == text);
+            entries.Add(new Entry { text = text, start = Time.time, life = seconds });
         }
 
         /// <summary>One line to plain capitals; null if empty.</summary>

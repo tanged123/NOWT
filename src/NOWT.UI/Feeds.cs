@@ -72,7 +72,11 @@ namespace NOWT.UI
                 if (!fits) return; // panels open on both sides of the map
                 MapHud.Place((RectTransform)root.transform);
                 if (onMap) messages.Hide();
-                else messages.Update();
+                else
+                {
+                    UndertowNotices.Collect();
+                    messages.Update();
+                }
                 // The top left corner, from the top: Overwatch's radio panel (on the HUD's layer), the captions, the kill feed.
                 radio.Update(LeftColumn.CaptionsTop(OverwatchPanel.Bottom));
                 float want = LeftColumn.KillsTop(OverwatchPanel.Bottom, radio.Height);

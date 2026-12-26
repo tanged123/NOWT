@@ -10,6 +10,7 @@ namespace NOWT
     internal static class ImpactCamMath
     {
         /// <summary>Panel size at scale 1 (canvas units, 1920x1080 reference). Only the picture scales; text and lines keep their size.</summary>
+        private const float DropSpeed = 110f, DropSteepness = 0.5f; // m/s; sine of the angle below the horizon
         public const float PanelW = 420f, PanelH = 238f;
 
         /// <summary>Scale of a panel when it is the only one open, and when two or more share the top centre.</summary>
@@ -38,6 +39,13 @@ namespace NOWT
             float disc = verticalSpeed * verticalSpeed + 2f * gravity * height;
             return (verticalSpeed + (float)Math.Sqrt(disc)) / gravity;
         }
+
+        /// <summary>
+        /// Whether a weapon is dropping rather than flying: slow, and steeply down. That is a torpedo, sonobuoy or
+        /// bomb under a parachute, which hides the weapon from a camera behind it.
+        /// </summary>
+        public static bool Dropping(float speed, float verticalSpeed) =>
+            speed > 1f && speed < DropSpeed && -verticalSpeed > speed * DropSteepness;
 
         /// <summary>
         /// Where panel <paramref name="index"/> of <paramref name="count"/> open panels sits, relative to the top
