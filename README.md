@@ -256,6 +256,11 @@ The kill feed in the top left corner keeps what matters in sight during a big ba
 
 Alike kills by the same unit share a line with a count. Enemy units show in the colour the game's HUD marks them with; turn off **Kill Feed Side Colours** in `nowt.ui.cfg` for all green. The game's kill feed filters (Settings, Gameplay) still decide what is listed at all, and **Kill Feed** off brings back the game's own.
 
+## Modpack version
+
+If `BepInEx/modpack-version.txt` exists, the main menu's top bar shows the version on its first line in front of NOWT's
+("MODPACK 1.0.0 · NOWT ..."). The modpack's installer writes that file; without it the bar shows only NOWT and the game.
+
 ## Main menu battle
 
 With **3D World Background** on (`nowt.ui.cfg`, the default), a sea battle runs behind the main menu: two lines of ships some 12 km apart
