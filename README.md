@@ -259,7 +259,8 @@ Alike kills by the same unit share a line with a count. Enemy units show in the 
 ## Modpack version
 
 If `BepInEx/modpack-version.txt` exists, the main menu's top bar shows the version on its first line in front of NOWT's
-("MODPACK 1.0.0 · NOWT ..."). The modpack's installer writes that file; without it the bar shows only NOWT and the game.
+("MODPACK 1.0.0 · NOWT ..."). The modpack's installer writes that file; without it the bar shows only NOWT and the game. A second line
+with the pack's name (up to 24 letters, digits, spaces and simple punctuation) replaces the word MODPACK.
 
 ## Main menu battle
 
