@@ -63,13 +63,14 @@ namespace NOWT.UI
         }
 
         /// <summary>
-        /// The loadouts that come with the aircraft, which the game only gives to the AI. Those with cargo are left out: they
-        /// are lists of vehicles, not a weapon per hardpoint.
+        /// Modpack Balance's ready-made loadouts, or where it has none those that come with the aircraft, which the game only
+        /// gives to the AI. Those with cargo are left out: they are lists of vehicles, not a weapon per hardpoint.
         /// </summary>
         public static List<SavedLoadout> ReadyMade(AircraftDefinition def)
         {
             var ready = new List<SavedLoadout>();
-            StandardLoadout[] standard = def != null && def.aircraftParameters != null ? def.aircraftParameters.StandardLoadouts : null;
+            StandardLoadout[] standard = ModCompat.ModpackBalance.ReadyLoadoutsOf(def);
+            if (standard.Length == 0) standard = def != null && def.aircraftParameters != null ? def.aircraftParameters.StandardLoadouts : null;
             Aircraft prefab = def != null && def.unitPrefab != null ? def.unitPrefab.GetComponent<Aircraft>() : null;
             HardpointSet[] sets = prefab != null && prefab.weaponManager != null ? prefab.weaponManager.hardpointSets : null;
             if (standard == null || sets == null) return ready;

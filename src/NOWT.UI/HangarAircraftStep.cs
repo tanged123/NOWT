@@ -44,12 +44,12 @@ namespace NOWT.UI
 
         private static TMP_InputField search;
         private static string query = "";
-        private static TextMeshProUGUI acName, about, playerLine;
+        private static TextMeshProUGUI acName, about, playerLine, flyNowReason;
         private static RectTransform aboutContent;
         private static ScrollRect aboutScroll;
         private static readonly TextMeshProUGUI[] statVals = new TextMeshProUGUI[5];
         private static TextMeshProUGUI pwLabel;
-        private static SBtn requestBtn, buyBtn, sellBtn, backBtn, toLoadoutBtn;
+        private static SBtn requestBtn, buyBtn, sellBtn, backBtn, toLoadoutBtn, flyNowBtn;
 
         private static void BuildAircraftStep(RectTransform p)
         {
@@ -116,6 +116,11 @@ namespace NOWT.UI
             playerLine = S.Label(p, "Player", Fc.Wide, 20, S.Dim, Pad + backBtn.rt.sizeDelta.x + Gap, FootY, 760, BtnH, 0.14f);
             toLoadoutBtn = MakeBtn(p, "ToLoadout", 0, FootY, BtnH, "NEXT: LOADOUT", true, () => GoTo(1), shape: Shape.Next);
             toLoadoutBtn.rt.anchoredPosition = new Vector2(W - Pad - toLoadoutBtn.rt.sizeDelta.x, -FootY);
+            // the aircraft already carries its default or a loadout picked from the list, so it can go from here
+            flyNowBtn = MakeBtn(p, "FlyNow", 0, FootY, BtnH, "FLY NOW", false, () => Press(F<Button>(menu, "flyButton")));
+            flyNowBtn.rt.anchoredPosition = new Vector2(toLoadoutBtn.rt.anchoredPosition.x - Gap - flyNowBtn.rt.sizeDelta.x, -FootY);
+            float reasonX = playerLine.rectTransform.anchoredPosition.x + playerLine.rectTransform.sizeDelta.x;
+            flyNowReason = Cut(p, "FlyNowReason", Fc.Text, 26, S.Red, reasonX, FootY, flyNowBtn.rt.anchoredPosition.x - Gap - reasonX, BtnH, TextAlignmentOptions.MidlineRight);
         }
 
         private static void DrawAircraft(AircraftInventoryMenu inv, Player player, AircraftDefinition selected)
@@ -183,6 +188,7 @@ namespace NOWT.UI
             Ui.SetText(playerLine, $"{who.ToUpperInvariant()} · RANK {player.PlayerRank}");
             Paint(backBtn, true);
             Paint(toLoadoutBtn, selected != null);
+            DrawFly(flyNowBtn, flyNowReason, player, selected, "");
         }
     }
 }
