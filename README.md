@@ -46,8 +46,12 @@ off, take the full pull as before. If a jet ever does flip, the log gets one lin
 | Control | Action |
 |---|---|
 | H | Show / hide objective markers |
+| I | Hide / show everything drawn over the view: NOWT's HUD, the game's and other mods' ("Hide HUD Key") |
 | N | Cycle minimap zoom (2 / 4 / 8 / 16 km) |
 | F9 | Write a HUD debug dump to the log |
+
+With the HUD hidden, aiming, locks and radio voices go on as usual. It shows again while a menu, the big map or the chat
+is open, and comes back for good with your next aircraft or mission.
 
 With guns selected and a target locked, the chase view shows a gun lead pip like the game's cockpit one: a ring where
 to point the gun so the rounds meet the target. Put the nose marker on it and fire; its dot fills in when the shot is

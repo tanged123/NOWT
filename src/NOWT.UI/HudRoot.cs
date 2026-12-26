@@ -240,7 +240,7 @@ namespace NOWT.UI
             ac = null;
             if (!Plugin.Cfg.NewHud.Value || ModCompat.UiPlus.OwnsHud || !Plugin.AllowedHere()) return false;
             if (ModCompat.GroundControl.CommanderActive || ModCompat.AcesHigh.IntroCinematic) return false;
-            if (DynamicMap.mapMaximized || GameplayUI.GameIsPaused || PlayerSettings.cinematicMode) return false;
+            if (DynamicMap.mapMaximized || GameplayUI.GameIsPaused || PlayerSettings.cinematicMode || HudToggle.Hiding) return false;
             var csm = SceneSingleton<CameraStateManager>.i;
             if (csm == null || csm.currentState == null) return false;
             if (csm.currentState == csm.TVState || csm.currentState == csm.encyclopediaState || csm.currentState == csm.selectionState) return false;

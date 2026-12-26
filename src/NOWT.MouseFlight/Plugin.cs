@@ -64,7 +64,7 @@ namespace NOWT.MouseFlight
             Hooks.OnUpdate("Start in chase view", 3, () => { if (On) SpawnViewPatch.Tick(); });
             Hooks.OnLateUpdate("Crosshair", 150, CrosshairLayer.LateUpdate); // after NOWT-UI's HUD (heli W, can't-fire state)
             Hooks.OnGUI("Flight debug overlay", 0, () => { if (On) Telemetry.DrawOverlay(); });
-            Hooks.OnGUI("Throttle readout", 10, () => { if (!Bridge.HudVisible()) WheelThrottle.Draw(); }); // the HUD has a throttle bar
+            Hooks.OnGUI("Throttle readout", 10, () => { if (!Bridge.HudVisible() && !HudCanvas.Hidden) WheelThrottle.Draw(); }); // the HUD has a throttle bar
             Hooks.OnQuit(Name, 0, () => { Telemetry.Stop("stopped (game closing)"); Learner.Save(); });
 
             Log.LogInfo($"{Name} {NowtCore.Version} loaded. Mouse aim toggle: {Cfg.ToggleKey.Value}.");

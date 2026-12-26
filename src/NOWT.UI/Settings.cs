@@ -14,7 +14,7 @@ namespace NOWT.UI
         public ConfigEntry<int> ImpactCamPanels;
         public ConfigEntry<JamFlicker> JammingMarkerFlicker;
         public ConfigEntry<bool> ImpactCamUnguided;
-        public ConfigEntry<KeyCode> MinimapZoomKey, ObjectiveMarkersKey, HudDumpKey, SpectateNextKey, SpectatePreviousKey;
+        public ConfigEntry<KeyCode> MinimapZoomKey, HideHudKey, ObjectiveMarkersKey, HudDumpKey, SpectateNextKey, SpectatePreviousKey;
         public ConfigEntry<string> AircraftGroups, AircraftFamilies;
         public ConfigEntry<bool> MainMenuWorld, MenuBattle, ControlsScreen;
 
@@ -52,6 +52,9 @@ namespace NOWT.UI
             RestyleObjectiveMarkers = cfg.Bind(h, "Restyle Objective Markers", false,
                 "On: draw objective, waypoint and airbase/taxi markers in the HUD's style (a diamond with \"CAPTURE AIRBASE\" over the distance). Off: the game's own markers, as in vanilla.");
             ObjectiveMarkersKey = cfg.Bind(h, "Objective Markers Key", KeyCode.H, "Turns the in-world objective markers on and off. None = no key.");
+            HideHudKey = cfg.Bind(h, "Hide HUD Key", KeyCode.I,
+                "Hides everything drawn over the view while you fly (NOWT's HUD, the game's and other mods'); the same key brings it back. " +
+                "It comes back by itself in your next aircraft or mission, and shows while a menu, the big map or the chat is open. None = no key.");
             HudMinimapV2 = cfg.Bind(h, "New Minimap", true,
                 "Style C minimap drawn by the mod: heading-up, map picture darkened, HUD-coloured icons (blue friendly, orange enemy; chevron aircraft, square ground, triangle radar/SAM), airbases, objectives, lock brackets, camera wedge. Off: the game's minimap moved into a frame.");
             MinimapMissiles = cfg.Bind(h, "Minimap Missile Tracks", false,

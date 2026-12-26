@@ -25,6 +25,23 @@ namespace NOWT
         private static int lastW, lastH;
         private static float lastScale = float.NaN, lastAspect = float.NaN;
 
+        private static CanvasGroup group;
+        private static bool hidden;
+
+        /// <summary>
+        /// Every layer is invisible (NOWT-UI's Hide HUD key). Only the drawing stops: the modules keep running, so what
+        /// they do besides drawing (aiming, locks) goes on.
+        /// </summary>
+        public static bool Hidden
+        {
+            get => hidden;
+            set
+            {
+                hidden = value;
+                if (group != null) group.alpha = value ? 0f : 1f;
+            }
+        }
+
         /// <summary>A full-area layer on the HUD canvas, built on first use. Starts hidden.</summary>
         public static RectTransform Layer(string name, int order)
         {
@@ -56,6 +73,8 @@ namespace NOWT
             scaler = root.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize; // the factor is ours, set in Refresh
             Rect = (RectTransform)root.transform;
+            group = root.AddComponent<CanvasGroup>();
+            Hidden = hidden;
 
             var area = new GameObject("Area", typeof(RectTransform));
             area.layer = 5;

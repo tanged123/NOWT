@@ -216,6 +216,7 @@ namespace NOWT.UI
             AddNowt(NowtCfg.Tweaks, "6. Countermeasures", "Flares And ECM Key", "Flares and ECM together", true);
             AddNowt(NowtCfg.Tweaks, "6. Countermeasures", "Flares And ECM Toggle Key", "Countermeasures key fires both", false);
             AddNowt(Plugin.Guid, "1. HUD", "Objective Markers Key", "Objective markers", false);
+            AddNowt(Plugin.Guid, "1. HUD", "Hide HUD Key", "Hide / show the whole HUD", false);
             AddNowt(Plugin.Guid, "1. HUD", "Minimap Zoom Key", "Minimap zoom", false);
             foreach (var (key, label) in new[] { ("Watch Next Aircraft Key", "Watch the next aircraft"), ("Watch Previous Aircraft Key", "Watch the previous aircraft") })
             {
