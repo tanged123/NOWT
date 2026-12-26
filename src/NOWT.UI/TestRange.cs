@@ -18,7 +18,7 @@ namespace NOWT.UI
     internal static class TestRange
     {
         private const string EnemyFaction = "Primeva";
-        private const float TickEvery = 0.25f, AmmoEvery = 5f;
+        private const float TickEvery = 0.25f, AmmoEvery = 0.5f; // s; ammunition often, or a returning gun gets a shot off
 
         /// <summary>No more opponents than this at once: each new type also loads its textures and weapons.</summary>
         private const int MostBandits = 8;
