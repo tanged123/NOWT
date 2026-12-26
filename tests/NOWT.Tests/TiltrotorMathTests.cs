@@ -100,6 +100,13 @@ namespace NOWT.Tests
             Assert.Equal(-35f, TiltrotorMath.NoseTarget(-70f, 35f, 0f, 0f), 3);
         }
 
+        [Theory]
+        [InlineData(90f, true)]   // QS-46 Vandal: degrees, rotors forward
+        [InlineData(100f, false)] // SB-150 Praetor: percent, wings slid out
+        [InlineData(68f, false)]  // a swept wing
+        public void OnlyRotorsThatSwingForwardCountAsATilt(float upperLimit, bool tilt)
+            => Assert.Equal(tilt, TiltrotorMath.IsTilt(upperLimit));
+
         [Fact]
         public void PitchErrorIsTheAngleDifferenceWithWingsLevel()
         {

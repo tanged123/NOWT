@@ -30,6 +30,12 @@ namespace NOWT.MouseFlight
         /// <summary>Most of a heading error the pitch axis helps with in a banked turn.</summary>
         public const float MaxTurnLead = 30f;
 
+        /// <summary>
+        /// Whether a mod's wing gauge is a tilt, by its upper limit: rotors swing forward to about 90 degrees. The SB-150
+        /// Praetor's wings slide out, and its gauge counts to 100 percent; read as a tilt, it hovered with its wings in.
+        /// </summary>
+        public static bool IsTilt(float upperLimit) => upperLimit >= 80f && upperLimit <= 97f;
+
         /// <summary>How much the aircraft holds its place instead of following the mouse with its nose, 0..1.</summary>
         public static float HoldShare(float aimElevation, float speed, float thrustDown)
             => (1f - HeliKeysMath.InverseLerp(HoldZone, FreeZone, Math.Abs(aimElevation)))
