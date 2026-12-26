@@ -20,7 +20,7 @@ namespace NOWT.UI
     /// </summary>
     internal static class GameNotices
     {
-        private const int Order = 220; // above every NOWT menu (settings: 210), under the boot curtain
+        internal const int Order = 220; // above every NOWT menu (settings: 210), under the boot curtain
         private const float BoxW = 920f, Pad = 48f, BtnH = 80f, BtnGap = 32f, BodyY = 108f, MinBody = 90f;
         private const int MaxButtons = 3;
 
@@ -37,9 +37,17 @@ namespace NOWT.UI
             new Source { title = "NO HANGAR AVAILABLE", panel = () => HangarScreen.GamePanel("noHangarsPanel") },
             new Source { panel = () => HangarScreen.GamePanel("contributePanel") },
             new Source { title = "JOIN A FRIEND", panel = () => InviteJoinModal.Instance == null ? null : Holder(InviteJoinModal.Instance, "modalRoot") },
+            new Source { panel = () => JoinOverlay?.GetValue(null) is JoinLobbyOverlay j && j != null ? Holder(j, "overlay") : null },
+            new Source { panel = () => PasswordPrompt?.GetValue(null) is LobbyPasswordPromptSingleton p && p != null ? Holder(p, "panel") : null },
             new Source { panel = () => steamPopup == null ? null : Holder(steamPopup, "holder") },
             new Source { panel = () => Dialogue() },
         };
+
+        private static readonly System.Reflection.FieldInfo JoinOverlay = AccessTools.Field(typeof(JoinLobbyOverlay), "Instance");
+        private static readonly System.Reflection.FieldInfo PasswordPrompt = AccessTools.Field(typeof(LobbyPasswordPromptSingleton), "instance");
+
+        /// <summary>One of the game's popups is up over a NOWT menu: the keys are for it.</summary>
+        internal static bool Showing => !(shown is null) || !(lifted is null);
 
         internal static SteamErrorPopup steamPopup; // the last one the game showed
 
@@ -147,10 +155,10 @@ namespace NOWT.UI
             return t == null || NoticeText.HasPictures(t.text) ? "" : NoticeText.Plain(t.text);
         }
 
-        /// <summary>In the hangar, which uses neither key itself: Enter or Esc closes a message that has one button.</summary>
+        /// <summary>In the hangar, which uses neither key itself, and over the server browser: Enter or Esc closes a message that has one button.</summary>
         private static void Keys()
         {
-            if (buttons.Count != 1 || !HangarScreen.Visible || SettingsScreen.IsOpen) return;
+            if (buttons.Count != 1 || !(HangarScreen.Visible || ServersScreen.Active) || SettingsScreen.IsOpen) return;
             GameObject sel = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
             if (sel != null && sel.TryGetComponent(out TMP_InputField f) && f.isFocused) return;
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
@@ -291,6 +299,16 @@ namespace NOWT.UI
                 else { group.alpha = oldAlpha; group.blocksRaycasts = oldRaycasts; group.ignoreParentGroups = oldIgnore; }
             }
             group = null;
+        }
+    }
+
+    /// <summary>The game's short error messages close by themselves; they only have to be over NOWT's menus to be read.</summary>
+    [HarmonyPatch(typeof(FlashErrorMessageSingleton), "Awake")]
+    internal static class FlashErrorPatch
+    {
+        private static void Postfix(Canvas ____canvas)
+        {
+            if (____canvas != null && ____canvas.isRootCanvas) ____canvas.sortingOrder = Mathf.Max(____canvas.sortingOrder, GameNotices.Order);
         }
     }
 

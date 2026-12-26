@@ -37,6 +37,29 @@ namespace NOWT.UI
 
         public static bool IsOpen => open && !failed;
 
+        private static Action<Mission> host; // picking a mission to host, over the server browser; null in the single player menu
+
+        internal static bool Hosting => host != null;
+
+        /// <summary>There is a menu to draw over: the menu world, or the server browser when hosting.</summary>
+        internal static bool CanShow => Hosting ? ServersScreen.Active && !ServersScreen.GameLoading : MainMenuWorld.WorldShown;
+
+        internal static string StartText => Hosting ? "NEXT ›" : "START MISSION ›";
+
+        /// <summary>Pick a multiplayer mission from the server browser; it is handed over loaded, with any changes made to it.</summary>
+        internal static void OpenToHost(Action<Mission> onPick)
+        {
+            if (failed) return;
+            host = onPick;
+            Open();
+        }
+
+        /// <summary>The server browser is gone.</summary>
+        internal static void StopHosting()
+        {
+            if (Hosting) Close();
+        }
+
         /// <summary>The menu entry: open over the world, or the game's own Missions screen if this one is broken.</summary>
         public static void Open()
         {
@@ -49,6 +72,7 @@ namespace NOWT.UI
         public static void Close()
         {
             open = false;
+            host = null;
             if (root != null) root.SetActive(false);
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
         }
@@ -63,6 +87,7 @@ namespace NOWT.UI
             {
                 failed = true;
                 open = false;
+                host = null;
                 Plugin.Log.LogError($"Missions screen error, using the game's Missions screen from now on: {e}");
                 if (root != null) root.SetActive(false);
             }
@@ -70,7 +95,7 @@ namespace NOWT.UI
 
         private static void Tick()
         {
-            bool show = open && MainMenuWorld.WorldShown && !CustomizeScreen.IsOpen;
+            bool show = open && CanShow && !CustomizeScreen.IsOpen;
             if (!show)
             {
                 if (root != null && root.activeSelf) root.SetActive(false);
@@ -79,7 +104,10 @@ namespace NOWT.UI
             if (root == null) Build();
             if (!root.activeSelf) root.SetActive(true);
             if (needScan) Scan();
-            if (Time.frameCount != openedFrame) Keys();
+            if (labelledFor != Hosting) Relabel();
+            if (HostDialog.IsOpen) openedFrame = Time.frameCount; // it has the keys
+            if (Time.frameCount != openedFrame && !GameNotices.Showing) Keys();
+            if (!open) return;
             if (dirty) Layout();
             Paint();
             CheckLoad();
@@ -123,8 +151,10 @@ namespace NOWT.UI
             var cache = new Dictionary<string, Entry>();
             groupData.Clear();
             int skipped = 0;
+            MissionTag needed = Hosting ? MissionTag.Multiplayer : MissionTag.SinglePlayer; // as the game's own two pickers
             foreach (MissionGroup g in MissionGroup.MissionSelectGroups)
             {
+                if (Hosting && g == MissionGroup.Tutorial) continue;
                 var gd = new GroupData { group = g };
                 IEnumerable<MissionKey> keys;
                 try { keys = g.GetMissions().ToList(); }
@@ -138,26 +168,29 @@ namespace NOWT.UI
                         if (en == null) { skipped++; continue; }
                         cache[id] = en;
                     }
-                    if (en.tags.Any(t => t.Equals(MissionTag.SinglePlayer))) gd.items.Add(en); // SinglePlayerMenu's required tag
+                    if (en.tags.Any(t => t.Equals(needed)) && !(Hosting && k.Group == MissionGroup.Tutorial)) gd.items.Add(en);
                 }
                 groupData.Add(gd);
             }
             if (skipped > 0) Plugin.Log.LogInfo($"Missions: {skipped} mission file(s) could not be read and are not listed (as in the game's picker).");
 
             filterTags.Clear();
-            filterTags.AddRange(MissionTag.MissionSelectTags.Where(t => !t.Equals(MissionTag.SinglePlayer)));
+            filterTags.AddRange(MissionTag.MissionSelectTags.Where(t => !t.Equals(needed)));
             onTags.RemoveWhere(s => !filterTags.Any(t => t.Tag == s));
 
-            if (groupIndex < 0 || groupIndex >= groupData.Count)
+            if (groupIndex < 0 || groupIndex >= groupData.Count || scannedFor != needed)
             {
                 // the game opens on Recent when it has anything, else All
                 groupIndex = groupData.FindIndex(d => d.group is RecentGroup && d.items.Count > 0);
                 if (groupIndex < 0) groupIndex = Math.Max(0, groupData.FindIndex(d => d.group is MissionGroup.AllGroup));
             }
+            scannedFor = needed;
             EnsureGroupButtons();
             dirty = true;
             Plugin.Log.LogInfo("Missions: " + string.Join(", ", groupData.Select(d => $"{d.group.Name} {d.items.Count}")));
         }
+
+        private static MissionTag scannedFor;
 
         private static Entry Read(MissionKey k, MapLoader ml)
         {
@@ -228,13 +261,16 @@ namespace NOWT.UI
         {
             root = MenuKit.Canvas("NOWT.MissionsScreen", 121);
             Transform t = root.transform;
+            backdrop = ServersScreen.Backdrop(t);
+            backdrop.SetActive(false);
             MenuKit.Clicks(t); // the world stays clear behind the boxes
             MenuKit.Strips(t, 86, 966);
 
             // header: MENU / MISSIONS, the counts on the right, the lit rule
-            var crumb = SS.W(t, "Crumb", 13, S.Dim, X0, 22, 400, 50);
+            crumb = SS.W(t, "Crumb", 13, S.Dim, X0, 22, 400, 50);
             crumb.text = "MENU /";
-            SS.W(t, "Title", 13, S.Gold, X0 + S.Width(crumb) + 16, 22, 600, 50).text = "MISSIONS";
+            title = SS.W(t, "Title", 13, S.Gold, X0 + S.Width(crumb) + 16, 22, 600, 50);
+            title.text = "MISSIONS";
             status = SS.W(t, "Status", 12, S.Dim, MenuKit.Right - 800, 22, 800, 50, TextAlignmentOptions.MidlineRight, 0.18f);
             NeonRule.Add(t, X0, 84, MenuKit.Right - X0);
 
@@ -272,6 +308,24 @@ namespace NOWT.UI
             MenuKit.Move(hints, (left + right - hx) / 2f, 980, hx, 56);
 
             Plugin.Log.LogInfo("Missions screen built.");
+        }
+
+        private static GameObject backdrop;
+        private static TextMeshProUGUI crumb, title;
+        private static bool labelledFor; // the page is built for single player
+
+        /// <summary>The same page picks the mission for a single player game and for hosting one.</summary>
+        private static void Relabel()
+        {
+            labelledFor = Hosting;
+            backdrop.SetActive(Hosting);
+            crumb.text = Hosting ? "MULTIPLAYER /" : "MENU /";
+            title.text = Hosting ? "HOST A GAME" : "MISSIONS";
+            title.rectTransform.anchoredPosition = new Vector2(X0 + S.Width(crumb) + 16, -22);
+            HangarScreen.Relabel(backB, Hosting ? "‹ SERVERS" : "‹ MAIN MENU");
+            float sw = HangarScreen.Relabel(startB, StartText), cw = custB.rt.sizeDelta.x;
+            MenuKit.Move(startB.rt, MenuKit.Right - sw, 980, sw, 56);
+            MenuKit.Move(custB.rt, MenuKit.Right - sw - 16 - cw, 980, cw, 56);
         }
 
         /// <summary>A small outline button that fits its text with tight padding (the user folder's).</summary>
@@ -754,7 +808,7 @@ namespace NOWT.UI
             if (selected == null) return;
             if (!loadChecked) CheckLoad();
             if (!Startable) return;
-            if (CustomizeScreen.Failed) { HandOver(false); return; }
+            if (CustomizeScreen.Failed) { if (!Hosting) HandOver(false); return; }
             if (custom == null || customId != selectedId)
             {
                 if (!selected.key.TryLoad(out Mission mission, out string error)) { Plugin.Log.LogWarning($"Missions: could not load {selected.key} to customize it: {error}"); return; }
@@ -782,6 +836,7 @@ namespace NOWT.UI
             if (selected == null) return;
             if (!loadChecked) CheckLoad();
             if (!Startable) return;
+            if (Hosting) { if (start) PickToHost(); return; }
             handKey = selected.key;
             handStart = start;
             handCustom = start && SelectedIsCustom ? custom : null;
@@ -792,6 +847,16 @@ namespace NOWT.UI
             Plugin.Log.LogInfo($"Missions: {(start ? "starting" : "customizing")} {selected.key}{(handCustom != null ? $", {handCustom.ChangedCount} settings changed" : "")}");
             Close();
             MainMenuWorld.Go(start ? MainMenuWorld.Dest.MissionStart : MainMenuWorld.Dest.MissionCustomize);
+        }
+
+        private static void PickToHost()
+        {
+            Mission mission;
+            if (SelectedIsCustom) mission = CustomizeScreen.SaveCopy(custom);
+            else if (!selected.key.TryLoad(out mission, out string error)) Plugin.Log.LogWarning($"Missions: could not load {selected.key} to host it: {error}");
+            if (mission == null) return;
+            RecentGroup.AddRecent(selected.key); // as the game's own picker
+            host(mission);
         }
 
         private static void Handoff()
@@ -853,12 +918,16 @@ namespace NOWT.UI
 
         // ---------- input ----------
 
+        private static bool typed;
+
         private static void Keys()
         {
-            bool typing = search != null && search.isFocused;
+            bool typing = search != null && search.isFocused, wasTyping = typed;
+            typed = typing;
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                if (typing) { EventSystem.current?.SetSelectedGameObject(null); return; }
+                if (typing || wasTyping) { // Esc has already taken the field's focus by now
+                    EventSystem.current?.SetSelectedGameObject(null); return; }
                 Close();
                 return;
             }
