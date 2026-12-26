@@ -8,8 +8,8 @@ namespace NOWT.UI
 {
     /// <summary>
     /// The names of the objectives on the full-screen map (M). The game writes each one over its marker, so those of
-    /// markers close together are printed over each other. Here each takes the shortest way clear of the markers and of
-    /// the names before it.
+    /// markers close together are printed over each other, and over the airbases. Here each takes the shortest way clear of
+    /// the markers, the airbases by them and the names before it.
     /// </summary>
     [HarmonyPatch(typeof(ObjectiveMarkerManager), "UpdateObjectiveMarkers")]
     internal static class MapObjectiveLabels
@@ -43,6 +43,13 @@ namespace NOWT.UI
                 Vector3 middle = (corners[0] + corners[2]) / 2f, half = (corners[2] - corners[0]) / 2f * IconPart;
                 taken.Add(Box(middle - half, middle + half, scale));
             }
+            int pins = taken.Count;
+            DynamicMap map = SceneSingleton<DynamicMap>.i;
+            if (map != null && pins > 0)
+            {
+                foreach (AirbaseMapIcon icon in SpawnScreen.AirbaseIconsRef(map).Values) AddBase(icon, pins, scale);
+                AddBase(SpawnScreen.AirIcon, pins, scale);
+            }
             foreach (ObjectiveMarker m in markers)
             {
                 if (m == null || !m.shown || m.markerImg == null) continue;
@@ -56,6 +63,17 @@ namespace NOWT.UI
                 taken.Add(box.Moved(dx, dy));
                 if (dx != 0f || dy != 0f) rt.position += new Vector3(dx * scale, -dy * scale, 0f);
             }
+        }
+
+        /// <summary>An airbase's disc, if it is near enough to a marker to matter to its name.</summary>
+        private static void AddBase(MapIcon icon, int pins, float scale)
+        {
+            const float Near = 150f; // board pixels
+            if (icon == null || !icon.isActiveAndEnabled || icon.iconImage == null || !icon.iconImage.enabled) return;
+            icon.iconImage.rectTransform.GetWorldCorners(corners);
+            ScreenRect disc = Box(corners[0], corners[2], scale);
+            for (int i = 0; i < pins; i++)
+                if (disc.Touches(taken[i], Near)) { taken.Add(disc); return; }
         }
 
         /// <summary>From screen pixels (y up) to board pixels (y down).</summary>
