@@ -391,6 +391,12 @@ namespace NOWT.UI
                 if (bayRects[i].gameObject.activeSelf) bayRects[i].gameObject.SetActive(false);
         }
 
+        /// <summary>
+        /// Most cargo comes from the base's stock. The Rapid Dragon plugin's missile pallets are bought with the
+        /// aircraft instead, so their price takes the place of the stock.
+        /// </summary>
+        private static bool HasPrice(UnitDefinition d) => d.jsonKey != null && d.jsonKey.StartsWith("MissilePallet_", System.StringComparison.Ordinal);
+
         private static string Short(UnitDefinition d) => string.IsNullOrEmpty(d.code) ? d.unitName : d.code;
 
         private static void DrawLoaded(int total)
@@ -452,6 +458,7 @@ namespace NOWT.UI
                     int taken = requested != null && requested.TryGetValue(v, out int t) ? t : 0;
                     supply = $"{hq.GetVehicleSupplyRemaining(v) - taken} LEFT";
                 }
+                else if (HasPrice(d)) supply = UnitConverter.ValueReading(d.value);
                 Ui.SetText(row.extra, supply);
                 bool drop = d.IsAirdroppable;
                 if (row.chip.gameObject.activeSelf != drop) row.chip.gameObject.SetActive(drop);
