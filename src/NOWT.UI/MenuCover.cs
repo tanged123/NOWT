@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using BepInEx.Bootstrap;
@@ -32,6 +33,8 @@ namespace NOWT.UI
         private static bool failed;
         private static float next;
         private static readonly List<Canvas> off = new List<Canvas>();
+        private static readonly HashSet<Canvas> found = new HashSet<Canvas>();
+        private static readonly FieldInfo DrawnGraphics = AccessTools.Field(typeof(GraphicRegistry), "m_Graphics");
         private static readonly HashSet<string> logged = new HashSet<string>();
 
         public static void LateUpdate()
@@ -50,7 +53,8 @@ namespace NOWT.UI
                 foreach (Canvas c in off) if (c != null && c.enabled) c.enabled = false; // its mod switched it on again
                 if (Time.unscaledTime < next) return;
                 next = Time.unscaledTime + CheckEvery;
-                foreach (Canvas c in UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+                FindCanvases();
+                foreach (Canvas c in found)
                     if (c.enabled && Hides(c))
                     {
                         c.enabled = false;
@@ -63,6 +67,21 @@ namespace NOWT.UI
                 failed = true;
                 Plugin.Log.LogError($"Menu cover error, other mods' HUD pieces show over the menus again: {e}");
                 try { Restore(); } catch { /* ignore */ }
+            }
+        }
+
+        /// <summary>
+        /// Every canvas that shows something, from Unity UI's own list of what it draws. Asking Unity to search the scene
+        /// (FindObjectsByType) goes through every loaded object, about 11 ms each time with many mods.
+        /// </summary>
+        private static void FindCanvases()
+        {
+            found.Clear();
+            foreach (object key in ((IDictionary)DrawnGraphics.GetValue(GraphicRegistry.instance)).Keys)
+            {
+                if (!(key is Canvas c) || c == null || !c.gameObject.activeInHierarchy) continue;
+                found.Add(c);
+                if (c.rootCanvas != null) found.Add(c.rootCanvas); // it may hold nothing but other canvases
             }
         }
 
