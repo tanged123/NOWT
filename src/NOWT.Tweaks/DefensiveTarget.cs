@@ -11,6 +11,8 @@ namespace NOWT.Tweaks
     /// Controllers: with "Double Tap Lock For Defensive Target" on, a double tap of the lock button ("Select")
     /// does the same while a missile is coming at you; otherwise the taps lock as normal.
     /// Only missiles the game's own missile warning knows about can be picked (seen, or tracked by your side).
+    /// With "Switch To Counter Weapon" on, it also selects the best weapon on board for shooting the missile down
+    /// (a short range heat seeker first); the pilot still fires.
     /// </summary>
     internal static class DefensiveTarget
     {
@@ -60,6 +62,8 @@ namespace NOWT.Tweaks
                 return false;
             }
 
+            if (Plugin.Cfg.CounterWeapon.Value) SwitchToCounterWeapon(ac);
+
             // Lock rules: a ground-attack weapon can't hold an air target, so leave the current targets alone.
             if (Plugin.Cfg.LockRules.Value
                 && LockRules.Classify(ac.weaponManager.currentWeaponStation?.WeaponInfo) == WeaponKind.Surface)
@@ -77,6 +81,58 @@ namespace NOWT.Tweaks
             if (!ac.weaponManager.GetTargetList().Contains(pick)) return false; // something refused the missile
             Plugin.Log.LogInfo($"Defensive target: {pick.unitName} at {Vector3.Distance(pick.transform.position, ac.transform.position):0} m.");
             return true;
+        }
+
+        private static readonly AccessTools.FieldRef<WeaponManager, System.Action> StationChanged =
+            AccessTools.FieldRefAccess<WeaponManager, System.Action>("OnStationChanged");
+        private static readonly List<DefensiveTargetMath.CounterOption> options = new List<DefensiveTargetMath.CounterOption>();
+        private static readonly Dictionary<WeaponInfo, bool> infrared = new Dictionary<WeaponInfo, bool>();
+
+        /// <summary>
+        /// Select the weapon station best suited to shooting down a missile (DefensiveTargetMath.PickCounterWeapon):
+        /// short range heat seekers first. Keeps the current weapon if nothing on board suits. Only selects; firing
+        /// stays with the pilot.
+        /// </summary>
+        private static void SwitchToCounterWeapon(Aircraft ac)
+        {
+            WeaponManager wm = ac.weaponManager;
+            var stations = ac.weaponStations;
+            if (stations == null || stations.Count < 2) return;
+            options.Clear();
+            foreach (WeaponStation s in stations)
+            {
+                WeaponInfo w = s?.WeaponInfo;
+                options.Add(w == null || s.Cargo ? default : new DefensiveTargetMath.CounterOption
+                {
+                    AirMissile = w.missile && !w.bomb && LockRules.Classify(w) != WeaponKind.Surface,
+                    Infrared = IsInfrared(w),
+                    AntiMissile = w.effectiveness.antiMissile,
+                    AntiAir = w.effectiveness.antiAir,
+                    MaxRange = w.targetRequirements.maxRange,
+                    Ammo = s.Ammo,
+                });
+            }
+            int current = wm.currentWeaponStation != null ? stations.IndexOf(wm.currentWeaponStation) : -1;
+            int pick = DefensiveTargetMath.PickCounterWeapon(options, current);
+            if (pick < 0 || pick == current) return;
+
+            // As the game's own next/previous weapon does, plus its station-changed event for the 3D HUD.
+            WeaponStation station = stations[pick];
+            wm.currentWeaponStation = station;
+            ac.SetActiveStation((byte)pick);
+            SceneSingleton<CombatHUD>.i?.ShowWeaponStation(station);
+            StationChanged(wm)?.Invoke();
+            Plugin.Log.LogInfo($"Defensive target: switched to {station.WeaponInfo.weaponName} to counter the missile.");
+        }
+
+        /// <summary>True if the weapon's missile has a heat seeker (the game's IRSeeker or a mod's seeker built on it).</summary>
+        private static bool IsInfrared(WeaponInfo w)
+        {
+            if (w == null || !w.missile) return false;
+            if (infrared.TryGetValue(w, out bool ir)) return ir;
+            ir = w.weaponPrefab != null && w.weaponPrefab.GetComponentInChildren<MissileSeeker>(true) is IRSeeker;
+            infrared[w] = ir;
+            return ir;
         }
 
         private static readonly List<Missile> alive = new List<Missile>();
