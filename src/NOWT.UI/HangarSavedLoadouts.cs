@@ -12,7 +12,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// Saved loadouts (hangar canvas, HangarFlow boards 1 and 3): saved on step 3 under a name, listed for the
-    /// selected aircraft under the tiles on step 1 to load or delete. Loading sets the game's own hardpoint
+    /// selected aircraft under the tiles on step 1 to load or delete, before the ones that come with the aircraft. Loading sets the game's own hardpoint
     /// dropdowns the way the game applies its remembered loadout (SetValue, then UpdateWeapons and SaveDefaults),
     /// plus livery, fuel and CNO-EVIL's countermeasures. A weapon the base can't supply stays as it was.
     /// </summary>
@@ -123,10 +123,18 @@ namespace NOWT.UI
 
         private static float SavedHeight(int rows) => rows == 0 ? SavedEmptyH : SavedHead + Mathf.Min(rows, SavedMostRows) * SavedRowH + SavedFoot;
 
+        /// <summary>The player's own loadouts first, then the ones that come with the aircraft.</summary>
+        private static void ReadSaved(AircraftDefinition def)
+        {
+            saved = SavedLoadouts.Read(def);
+            try { saved.AddRange(SavedLoadouts.ReadyMade(def)); }
+            catch (Exception e) { Plugin.Log.LogWarning($"Ready-made loadouts of {(def != null ? def.name : "no aircraft")}: {e.Message}"); }
+        }
+
         /// <summary>Draws the list and returns where its top edge is: it takes only the height its rows need.</summary>
         private static float DrawSavedList(AircraftDefinition def)
         {
-            if (def != savedFor || savedVersion != SavedLoadouts.Version) { savedFor = def; savedVersion = SavedLoadouts.Version; saved = SavedLoadouts.Read(def); }
+            if (def != savedFor || savedVersion != SavedLoadouts.Version) { savedFor = def; savedVersion = SavedLoadouts.Version; ReadSaved(def); }
             if (pendingDelete != null && Time.unscaledTime > pendingDeleteUntil) pendingDelete = null;
 
             string code = def != null ? def.code : "";
@@ -164,14 +172,15 @@ namespace NOWT.UI
                 Ui.SetText(r.value, r.data.value);
 
                 // ✕, then DELETE in red to confirm; the row's texts end before the buttons
-                bool confirm = pendingDelete == r.data.path;
+                bool ready = r.data.ReadyMade, confirm = !ready && pendingDelete == r.data.path;
+                if (r.delete.rt.gameObject.activeSelf == ready) r.delete.rt.gameObject.SetActive(!ready);
                 float dw = Relabel(r.delete, confirm ? "DELETE" : "");
                 if (!confirm && dw != 52f) { r.delete.rt.sizeDelta = new Vector2(52f, 52f); r.delete.label.rectTransform.sizeDelta = r.delete.rt.sizeDelta; dw = 52f; }
                 r.delete.tubeOverride = confirm ? S.Red : (Color?)null;
                 if (r.cross.activeSelf == confirm) r.cross.SetActive(!confirm);
                 float dx = right - dw;
                 r.delete.rt.anchoredPosition = new Vector2(dx, -14f);
-                float lx = dx - 16f - r.load.rt.sizeDelta.x;
+                float lx = (ready ? right : dx - 16f) - r.load.rt.sizeDelta.x;
                 r.load.rt.anchoredPosition = new Vector2(lx, -14f);
                 MenuKit.Move(r.value.rectTransform, lx - 16f - 150f, 0, 150f, SavedRowH);
                 float tw = lx - 16f - 150f - 24f - 12f;
@@ -196,7 +205,7 @@ namespace NOWT.UI
             r.load = MakeBtn(r.rt, "Load", 0, 14, 52, "LOAD", true, () => { if (r.data != null) Apply(r.data); }, 0f, 18f);
             r.delete = MakeBtn(r.rt, "Delete", 0, 18, 52, "", false, () =>
             {
-                if (r.data == null) return;
+                if (r.data == null || r.data.ReadyMade) return;
                 if (pendingDelete == r.data.path) { Delete(r.data); pendingDelete = null; }
                 else { pendingDelete = r.data.path; pendingDeleteUntil = Time.unscaledTime + 4f; }
             }, 52f, 18f);

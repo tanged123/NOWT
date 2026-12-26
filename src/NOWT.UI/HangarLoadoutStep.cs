@@ -119,6 +119,7 @@ namespace NOWT.UI
             listTitle.overflowMode = TextOverflowModes.Ellipsis;
             listSide = S.Label(listBox, "Side", Fc.Wide, 16, S.Dim, 20, 16, WListW - 40, 24, 0.18f, TextAlignmentOptions.MidlineRight);
             listSide.overflowMode = TextOverflowModes.Ellipsis;
+            ShrinkToFit(listSide, 11f); // some mods give a station a long name
             weaponSearch = SearchField(listBox, "Search", 20, 52, WListW - 40, 56, "Search weapons", 26, clear: true);
             weaponSearch.onValueChanged.AddListener(s => { weaponQuery = (s ?? "").Trim(); listScroll = 0; });
             // column headings, each centred over its column: WEAPON · QTY · VALUE
@@ -209,8 +210,18 @@ namespace NOWT.UI
             var active = new List<WeaponSelector>();
             if (sels != null)
                 foreach (WeaponSelector s in sels)
-                    if (s != null && s.gameObject.activeSelf) active.Add(s);
+                    if (s != null && s.gameObject.activeSelf && HasWeapons(s)) active.Add(s);
             return active;
+        }
+
+        /// <summary>
+        /// Some mods leave stations without a single weapon on an aircraft, such as those of its transport version: no card
+        /// for them. One whose weapons aren't available at this base still has its card.
+        /// </summary>
+        private static bool HasWeapons(WeaponSelector s)
+        {
+            HardpointSet set = F<HardpointSet>(s, "hardpointSet");
+            return set?.weaponOptions == null || set.weaponOptions.Exists(m => m != null) || s.GetValue() != null;
         }
 
         private static void DrawLoadout(LoadoutSelector loadout, AircraftDefinition selected)
@@ -482,8 +493,6 @@ namespace NOWT.UI
                 headValue.rectTransform.anchoredPosition = new Vector2(valueX, -4f);
             }
             float top = heads ? headY + HeadRowH + 4f : 56f;
-            listTitle.rectTransform.sizeDelta = new Vector2(w - 40f, 24f);
-            listSide.rectTransform.sizeDelta = new Vector2(w - 40f, 24f);
 
             TMP_Dropdown dd = SlotDropdown(selSlot);
             bool none = dd == null || selSlot >= slots.Count;
@@ -516,6 +525,10 @@ namespace NOWT.UI
             }
             Ui.SetText(listTitle, livery ? "LIVERY" : all ? "ALL WEAPONS" : selType);
             Ui.SetText(listSide, all ? $"{shown} OF {weaponTotal}" : livery ? "" : slots[selSlot].label.text);
+            // the title takes what it needs, up to half the line, and the station's name the rest
+            float titleW = Mathf.Min(listTitle.preferredWidth + 2f, (w - 40f) / 2f);
+            listTitle.rectTransform.sizeDelta = new Vector2(titleW, 24f);
+            MenuKit.Move(listSide.rectTransform, 20f + titleW + 16f, 16f, w - 56f - titleW, 24f);
 
             // a new pylon or type opens with its fitted weapon in view
             string key = selSlot + "/" + selType;
