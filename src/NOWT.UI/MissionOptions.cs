@@ -20,6 +20,7 @@ namespace NOWT.UI
         public bool Toggle, PerSide, Square; // Square: a money slider, finer for small sums
         public float Min, Max = 1f, Step = 1f;
         public Func<float, string> Text;
+        public Func<float, string> Note; // a line under the slider saying what the value means, or null
         public Func<int, float> Get;
         public Action<int, float> Set;
         public float[] Original; // per side, when the mission was opened
@@ -91,7 +92,8 @@ namespace NOWT.UI
             if (Bridge.PilotSkillPick != null && Bridge.PickPilotSkill != null)
                 Add(Rank, new MissionOption
                 {
-                    Label = "Your pilot", Max = (float)PilotSkill.ByRank, Text = v => PilotSkills.Text((PilotSkill)(int)v),
+                    Label = "Your pilot", Max = (float)PilotSkill.ByRank, Text = v => PilotSkills.Name((PilotSkill)(int)v),
+                    Note = v => PilotSkills.Note((PilotSkill)(int)v),
                     Get = _ => (float)Bridge.PilotSkillPick(), Set = (_, v) => Bridge.PickPilotSkill((PilotSkill)(int)v),
                     OwnSetting = true, Original = new[] { (float)PilotSkills.Default },
                 });
