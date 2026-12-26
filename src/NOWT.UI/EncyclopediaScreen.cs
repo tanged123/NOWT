@@ -11,8 +11,8 @@ namespace NOWT.UI
     /// Style C encyclopedia (design canvas "NOWT Main Menu", artboard Encyclopedia) over the game's own encyclopedia
     /// scene. The game's EncyclopediaBrowser still spawns and frames the unit and fills its own texts; this screen hides
     /// the game's panels, mirrors their texts and drives the browser through its own methods (Select*, NextUnit, BackToMenu).
-    /// Aircraft have a page of their own (EncyclopediaAircraft); this file's page shows the other categories, and aircraft
-    /// too if that one fails.
+    /// Aircraft (EncyclopediaAircraft) and the other categories (EncyclopediaUnits) have pages of their own; this file's
+    /// plain page takes over if one of them fails.
     /// </summary>
     internal static class EncyclopediaScreen
     {
@@ -30,7 +30,7 @@ namespace NOWT.UI
                 failed = true;
                 Plugin.Log.LogError($"Encyclopedia screen error, using the game's encyclopedia from now on: {e}");
                 if (root != null) root.SetActive(false);
-                EncyclopediaAircraft.Hide();
+                HidePages();
                 if (hiddenGame != null) { hiddenGame.alpha = 1f; hiddenGame.interactable = hiddenGame.blocksRaycasts = true; }
             }
         }
@@ -63,24 +63,41 @@ namespace NOWT.UI
             if (!on)
             {
                 if (root != null && root.activeSelf) root.SetActive(false);
-                EncyclopediaAircraft.Hide();
+                HidePages();
                 bound = null;
                 return;
             }
             if (bound != b) Bind(b);
             if (browseList == null || browseList.Count == 0) { if (root != null && root.activeSelf) root.SetActive(false); return; } // the game hasn't spawned its first unit yet
             HideGame();
-            if (b.mode == EncyclopediaBrowser.EncyclopediaMode.Aircraft && EncyclopediaAircraft.Show())
+            if (ShowPage(CatIndex(b)))
             {
                 if (root != null && root.activeSelf) root.SetActive(false);
                 return;
             }
-            EncyclopediaAircraft.Hide();
             if (root == null) Build();
             if (!root.activeSelf) root.SetActive(true);
             Keys(b);
             Sync(b);
             Paint();
+        }
+
+        /// <summary>Shows the category's own page and hides the other one. False when that page has failed.</summary>
+        private static bool ShowPage(int category)
+        {
+            if (category == 0)
+            {
+                EncyclopediaUnits.Hide();
+                return EncyclopediaAircraft.Show();
+            }
+            EncyclopediaAircraft.Hide();
+            return EncyclopediaUnits.Show(category);
+        }
+
+        private static void HidePages()
+        {
+            EncyclopediaAircraft.Hide();
+            EncyclopediaUnits.Hide();
         }
 
         private static void Bind(EncyclopediaBrowser b)
@@ -279,6 +296,8 @@ namespace NOWT.UI
         /// <summary>The game's list of the open category. Its Browsable entries can be jumped to by their place in it.</summary>
         internal static IReadOnlyList<UnitDefinition> BrowseList => browseList;
         internal static bool Browsable(UnitDefinition d) => d != null && !d.NotAllowed(includeEventContent: false);
+        /// <summary>The place in BrowseList of the unit that is shown.</summary>
+        internal static int Index => tr.Field("index").GetValue<int>();
         internal static Unit ShownUnit => bound != null ? bound.GetSpawnedUnit() : null;
 
         /// <summary>One of the texts the game's own page fills for the unit that is shown ("emptyWeight").</summary>

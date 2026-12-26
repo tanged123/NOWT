@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using Fc = NOWT.UI.SortieKit.Face;
 using H = NOWT.UI.HangarScreen;
+using static NOWT.UI.EncyclopediaKit;
 using S = NOWT.UI.SortieKit;
 
 namespace NOWT.UI
@@ -545,7 +546,7 @@ namespace NOWT.UI
             if (p.z <= 0f) return false;
             Vector2 size = ((RectTransform)root.transform).rect.size;
             at = new Vector2(p.x * size.x, (1f - p.y) * size.y);
-            return at.x > MidX && at.x < MidX + MidW && at.y > HeadH && at.y < cardTop;
+            return at.x > MidX && at.x < MidX + MidW && at.y > HeadH && at.y < card.top;
         }
     }
 }

@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using Fc = NOWT.UI.SortieKit.Face;
 using H = NOWT.UI.HangarScreen;
+using static NOWT.UI.EncyclopediaKit;
 using S = NOWT.UI.SortieKit;
 
 namespace NOWT.UI
@@ -32,12 +33,10 @@ namespace NOWT.UI
             public readonly List<Craft> all = new List<Craft>(), listed = new List<Craft>();
         }
 
-        private const float TileW = 147f, TileH = 76f, TileGap = 8f, HeadingH = 34f, FilterH = 38f, SearchH = 56f;
+        private const float TileH = 76f, HeadingH = 34f;
         // as in the hangar, a list that nearly fits is tightened until it does, at most to the second
         private static readonly RosterSizes NormalSizes = new RosterSizes(HeadingH, TileH, TileGap), TightSizes = new RosterSizes(28f, 66f, 6f);
         private static RosterSizes sizes = NormalSizes;
-        private static int Cols => WideLayout.Columns(W * 0.27f, TileW, TileGap, 4);
-        private static float ListW => Cols * (TileW + TileGap) - TileGap;
 
         private static readonly Dictionary<AircraftDefinition, Craft> crafts = new Dictionary<AircraftDefinition, Craft>();
         private static readonly List<Family> families = new List<Family>();

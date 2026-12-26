@@ -872,30 +872,43 @@ namespace NOWT
                 }
             }
 
-            private static bool factsLooked;
-            private static Func<string, string[]> factsOf;
-
-            /// <summary>
-            /// What the pack guide says about an aircraft (ModpackBalance.HangarInfo.FactsOf, added in 1.11.0), for the
-            /// encyclopedia. Nothing for an aircraft it doesn't know, or without it.
-            /// </summary>
-            public static AircraftFacts FactsOf(string aircraftKey)
+            /// <summary>One question of ModpackBalance.HangarInfo's to the pack guide, looked up once. Null for what it doesn't know.</summary>
+            private sealed class Guide
             {
-                if (!factsLooked)
+                private readonly string method, since;
+                private bool looked;
+                private Func<string, string[]> ask;
+
+                public Guide(string method, string since) { this.method = method; this.since = since; }
+
+                public string[] Of(string key)
                 {
-                    factsLooked = true;
-                    if (plugin.Installed) factsOf = Ask<Func<string, string[]>>("ModpackBalance.HangarInfo", "FactsOf");
-                    if (factsOf == null) NowtCore.Log.LogInfo("No Modpack Balance 1.11.0 or later: the encyclopedia shows the game's own figures only.");
-                }
-                if (factsOf == null || string.IsNullOrEmpty(aircraftKey)) return default;
-                try { return AircraftFacts.Read(factsOf(aircraftKey)); }
-                catch (Exception e)
-                {
-                    factsOf = null;
-                    NowtCore.Log.LogWarning($"Modpack Balance's guide facts are off for this session: {e.Message}");
-                    return default;
+                    if (!looked)
+                    {
+                        looked = true;
+                        if (plugin.Installed) ask = Ask<Func<string, string[]>>("ModpackBalance.HangarInfo", method);
+                        if (ask == null) NowtCore.Log.LogInfo($"No Modpack Balance {since} or later ({method}): the encyclopedia shows the game's own figures only.");
+                    }
+                    if (ask == null || string.IsNullOrEmpty(key)) return null;
+                    try { return ask(key); }
+                    catch (Exception e)
+                    {
+                        ask = null;
+                        NowtCore.Log.LogWarning($"Modpack Balance's guide facts ({method}) are off for this session: {e.Message}");
+                        return null;
+                    }
                 }
             }
+
+            private static readonly Guide aircraftGuide = new Guide("FactsOf", "1.11.0"), unitGuide = new Guide("UnitFactsOf", "1.15.0"),
+                weaponGuide = new Guide("WeaponFactsOf", "1.15.0");
+
+            /// <summary>What the pack guide says about an aircraft, for the encyclopedia.</summary>
+            public static AircraftFacts FactsOf(string aircraftKey) => AircraftFacts.Read(aircraftGuide.Of(aircraftKey));
+            /// <summary>The same for a ship or vehicle.</summary>
+            public static UnitFacts UnitFactsOf(string unitKey) => UnitFacts.ReadUnit(unitGuide.Of(unitKey));
+            /// <summary>The same for a weapon, by the name the game shows.</summary>
+            public static UnitFacts WeaponFactsOf(string weaponName) => UnitFacts.ReadWeapon(weaponGuide.Of(weaponName));
         }
 
         // =====================================================================================================
