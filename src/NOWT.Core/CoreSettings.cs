@@ -35,8 +35,8 @@ namespace NOWT
 
             const string m = "3. Mod Compatibility";
             GroundControlIntegration = cfg.Bind(m, "Ground Control Integration", true,
-                "With Ground Control (RTS) installed: NOWT stands down in its Commander view (no mouse aim, HUD, Esc, map or camera handling), " +
-                "leaves its Toggle Commander key to it when a NOWT key is the same (F8 by default for both), and moves its CMD button off NOWT's hangar and spawn lists.");
+                "With Theater Command or Ground Control (RTS) installed: NOWT stands down in its command view (no menus, mouse aim, HUD, Esc, map or camera handling), " +
+                "leaves its Toggle Commander key to it when a NOWT key is the same (F5 in Theater Command, F8 in Ground Control), and has a COMMAND button on the airbase screen in place of its CMD button.");
             AceCombatReloadsIntegration = cfg.Bind(m, "Ace Combat Reloads Integration", true,
                 "With Ace Combat Reloads installed: NOWT's weapons and countermeasure line shows each reserve (\"12+24\") and RLD while one reloads, " +
                 "which the mod otherwise draws only on the game's own HUD that NOWT replaces.");

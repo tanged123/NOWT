@@ -196,12 +196,19 @@ namespace NOWT
         {
             public const string Guid = "com.groundcontrol.rts";
 
-            private static readonly Plugin plugin = new Plugin(Guid, "Ground Control (RTS)", "GroundControlRts", "Ground Control", () =>
-                "NOWT stands down in its Commander view and leaves its Toggle Commander key to it.");
+            /// <summary>Theater Command, this modpack's fork: another name, the same classes.</summary>
+            public const string TheaterCommandGuid = "com.theatercommand.rts";
+
+            private static readonly Func<string> found = () => "NOWT stands down in its Commander view and leaves its Toggle Commander key to it.";
+            private static readonly Plugin original = new Plugin(Guid, "Ground Control (RTS)", "GroundControlRts", "Ground Control", found);
+            private static readonly Plugin fork = new Plugin(TheaterCommandGuid, "Theater Command", "TheaterCommand", "Theater Command", found);
+
+            private static Plugin plugin => fork.Installed ? fork : original;
 
             private static bool looked, broken;
             private static Type controllerType;
-            private static PropertyInfo isActiveProp, toggleKeyProp;
+            private static PropertyInfo isActiveProp, toggleKeyProp, missionProp;
+            private static MethodInfo toggleMethod;
             private static UnityEngine.Object controller;
             private static float nextFind;
             private static int activeFrame = -1;
@@ -231,6 +238,33 @@ namespace NOWT
                     active = ReadActive();
                     return active;
                 }
+            }
+
+            /// <summary>The Commander view was just opened or closed: read it again this frame.</summary>
+            public static void Refresh() => activeFrame = -1;
+
+            /// <summary>This is the RTS mod's own code.</summary>
+            public static bool Owns(Assembly a) => Enabled && a == controllerType.Assembly;
+
+            /// <summary>This mission is made for the RTS mod: it has bases to build and an enemy commander.</summary>
+            public static bool CommandMission
+            {
+                get
+                {
+                    if (!Enabled || missionProp == null || toggleMethod == null) return false;
+                    try { return missionProp.GetValue(null) is bool b && b; }
+                    catch (Exception e) { Fail("reading whether this is one of its missions", e); return false; }
+                }
+            }
+
+            /// <summary>Opens or closes the Commander view, as its key does.</summary>
+            public static void ToggleCommander()
+            {
+                if (!Enabled || toggleMethod == null) return;
+                ReadActive(); // finds the controller
+                if (controller == null) return;
+                try { toggleMethod.Invoke(controller, null); }
+                catch (Exception e) { Fail("opening its Commander view", e); }
             }
 
             /// <summary>Ground Control's Toggle Commander shortcut, or Empty if it can't be read.</summary>
@@ -274,6 +308,9 @@ namespace NOWT
                 looked = true;
                 controllerType = LoadedTypes.Find("GroundControlRts.CommanderModeController");
                 isActiveProp = controllerType != null ? AccessTools.Property(controllerType, "IsActive") : null;
+                toggleMethod = controllerType != null ? AccessTools.Method(controllerType, "Toggle") : null;
+                Type gate = LoadedTypes.Find("GroundControlRts.CommanderFeatureGate");
+                missionProp = gate != null ? AccessTools.Property(gate, "AdvancedFeaturesEnabled") : null;
                 Type settings = LoadedTypes.Find("GroundControlRts.CommanderSettings");
                 toggleKeyProp = settings != null ? AccessTools.Property(settings, "ToggleCommander") : null;
                 if (controllerType == null || isActiveProp == null)
