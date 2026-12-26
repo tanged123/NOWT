@@ -98,7 +98,7 @@ namespace NOWT.UI
             float half = (ColW - 2 * Pad - 16) / 2f, y1 = Bot - Top - FootH + 14, y2 = y1 + 64;
             countB = HangarScreen.MakeBtn(a, "Count", Pad, y1, 48, "", false, () => count = count % 4 + 1, w: half, size: 11f);
             skillB = HangarScreen.MakeBtn(a, "Skill", Pad + half + 16, y1, 48, "", false, () => skill = (skill + 1) % Skills.Length, w: half, size: 11f);
-            fightB = HangarScreen.MakeBtn(a, "Fight", Pad, y2, 48, "START DOGFIGHT", true,
+            fightB = HangarScreen.MakeBtn(a, "Fight", Pad, y2, 48, "START FIGHT", true,
                 () => Launch(fighters.Picked.start()), w: ColW - 2 * Pad, size: 13f);
 
             Transform b = Column(t, 1, "ACES");
@@ -113,7 +113,7 @@ namespace NOWT.UI
             respawnB = Option(c, 0, w, $"Destroyed targets come back after {RangePlan.RespawnSeconds:0} seconds.", () => TestRange.Respawning = !TestRange.Respawning);
             liveB = Option(c, 1, w, "On: ships and defences everywhere shoot back. Off: only the live-fire site does.", () => TestRange.SetLiveDefences(!TestRange.LiveDefences));
             resetB = Option(c, 2, w, "Puts back every enemy target near you, damaged or destroyed.", () => { TestRange.ResetTargets(); Say("TARGETS RESET"); });
-            endB = Option(c, 3, w, "Takes every opponent and ace out of the sky.", () => { TestRange.EndFights(); Say("FIGHTS ENDED"); });
+            endB = Option(c, 3, w, "Takes every opponent, ace and called warship away.", () => { TestRange.EndFights(); Say("FIGHTS ENDED"); });
             resetB.label.text = "RESET TARGETS";
             endB.label.text = "END FIGHTS";
 
@@ -130,7 +130,14 @@ namespace NOWT.UI
             (RangeFight.Boss, "Superplane boss", "WITH ESCORTS"),
             (RangeFight.Intercept, "Bomber or support plane", "WITH ESCORTS"),
             (RangeFight.Anything, "Anything that flies", "ONE TYPE"),
-            (RangeFight.Submarine, "Submarine", "IN THE SEA AHEAD"),
+            (RangeFight.Submarine, "Submarine", "IN THE SEA NEARBY"),
+        };
+
+        // each sails with its own number of ships, whatever number of opponents is set
+        private static readonly (NavalGroup group, string name)[] NavalFights =
+        {
+            (NavalGroup.Boats, "Patrol boats"), (NavalGroup.Pair, "Destroyer and frigate"),
+            (NavalGroup.Strike, "Cruiser group"), (NavalGroup.Fleet, "Battleship fleet"),
         };
 
         private static List<Row> FightRows()
@@ -138,6 +145,10 @@ namespace NOWT.UI
             var rows = new List<Row> { new Row { name = "RANDOM" } };
             foreach (var (fight, name, tag) in RandomFights.Where(f => f.fight != RangeFight.Submarine || opponents.Any(o => o.aiFlies && o.plane.group == AircraftGroup.Subs)))
                 rows.Add(new Row { name = name, tag = tag, start = () => TestRange.Dogfight(fight, opponents, count, Skills[skill].skill) });
+            var naval = NavalFights.Where(f => RangeShips.Can(f.group)).ToList();
+            if (naval.Count > 0) rows.Add(new Row { name = "NAVAL GROUPS" });
+            foreach (var (group, name) in naval)
+                rows.Add(new Row { name = name, tag = NavalGroups.Size(group) + " SHIPS", start = () => TestRange.NavalFight(group, Skills[skill].skill) });
             foreach (var group in opponents.GroupBy(o => o.plane.group))
             {
                 rows.Add(new Row { name = group.Key.ToString().ToUpperInvariant() });

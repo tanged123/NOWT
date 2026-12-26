@@ -103,7 +103,7 @@ namespace NOWT.UI
             FactionHQ hq = FactionRegistry.HqFromName(TestRange.EnemyFaction);
             Vector3 near = middle.ToLocalPosition() + Vector3.right * RangePlan.SideOffset(berth, Count, Apart);
             AircraftDefinition d = types[launched % types.Count]; // another type each time
-            Aircraft boat = hq != null && SubHunt.FindWater(near, out Vector3 at, out float yaw)
+            Aircraft boat = hq != null && SubHunt.FindWater(near, Boats.Select(b => b.transform.position).ToList(), out Vector3 at, out float yaw)
                 ? SubHunt.Launch(d, hq, at, yaw, $"Range patrol {++launched}", 1f) : null;
             if (boat != null) Plugin.Log.LogInfo($"Test range: {d.unitName} on patrol.");
             else Plugin.Log.LogWarning($"Test range: no submarine patrol, {d.unitName} couldn't be launched.");

@@ -69,7 +69,7 @@ namespace NOWT.UI
         public static bool LiveDefences { get; private set; }
 
         public static bool Flying => GameManager.GetLocalAircraft(out Aircraft ac) && !ac.disabled;
-        public static bool Fighting => bandits.Any(Up) || AcesBridge.AcesFlying;
+        public static bool Fighting => bandits.Any(Up) || RangeShips.Fighting || AcesBridge.AcesFlying;
 
         private static bool Up(Aircraft a) => a != null && !a.disabled;
 
@@ -102,6 +102,7 @@ namespace NOWT.UI
             areas.Clear();
             bandits.Clear();
             RangeSubmarines.Forget();
+            RangeShips.Forget();
         }
 
         private static void Begin()
@@ -151,6 +152,7 @@ namespace NOWT.UI
                 }
             }
             RangeSubmarines.Step(me, now);
+            if (!spawned) RangeShips.Step();
             if (now >= nextAmmo)
             {
                 nextAmmo = now + AmmoEvery;
@@ -329,6 +331,15 @@ namespace NOWT.UI
             return SendIn(flight.Select(p => all.First(o => o.plane == p)).ToList(), skill);
         }
 
+        /// <summary>A group of enemy warships. Returns why not, or null once it is on its way.</summary>
+        public static string NavalFight(NavalGroup kind, float skill)
+        {
+            string why = WhyNotNow();
+            if (why != null) return why;
+            GameManager.GetLocalAircraft(out Aircraft me);
+            return RangeShips.Call(kind, picker, me, skill);
+        }
+
         private static string WhyNotNow()
         {
             if (!Flying) return "Take off first.";
@@ -376,11 +387,11 @@ namespace NOWT.UI
         }
 
         /// <summary>
-        /// Submarines, in deep water ahead of you. They dive at once, so your side is told where they went down.
+        /// Submarines, in the deep water nearest to a place ahead of you. They dive at once, so your side is told where they went down.
         /// </summary>
         private static string Hunt(List<Opponent> boats, float skill)
         {
-            const float Ahead = 8000f, Spacing = 2500f, TooClose = 900f;
+            const float Ahead = 8000f, Spacing = 2500f;
             if (bandits.Count(Up) + boats.Count > MostBandits) return "Too many opponents already. End the fights first.";
             GameManager.GetLocalAircraft(out Aircraft me);
             FactionHQ hq = FactionRegistry.HqFromName(EnemyFaction);
@@ -390,14 +401,14 @@ namespace NOWT.UI
             for (int i = 0; i < boats.Count; i++)
             {
                 Vector3 near = me.transform.position + ahead * Ahead + side * RangePlan.SideOffset(i, boats.Count, Spacing);
-                if (!SubHunt.FindWater(near, out Vector3 at, out float yaw) || taken.Any(t => Vector3.Distance(t, at) < TooClose)) continue;
+                if (!SubHunt.FindWater(near, taken, out Vector3 at, out float yaw)) continue;
                 Aircraft b = SubHunt.Launch(boats[i].def, hq, at, yaw, $"Range submarine {++banditCount}", skill);
                 if (b == null) continue;
                 taken.Add(at);
                 bandits.Add(b);
                 if (me.NetworkHQ != null) me.NetworkHQ.RpcUpdateTrackingInfo(b.persistentID);
             }
-            if (taken.Count == 0) return "No deep water ahead. Head out to sea.";
+            if (taken.Count == 0) return "No deep water within 30 km.";
             Plugin.Log.LogInfo($"Test range: hunting {taken.Count} x {boats[0].def.unitName}, skill {skill}.");
             return null;
         }
@@ -439,11 +450,12 @@ namespace NOWT.UI
             return def == null ? "No named squadron can fly here." : CallAces(def);
         }
 
-        /// <summary>Takes every opponent and ace out of the sky.</summary>
+        /// <summary>Takes every opponent, warship and ace away.</summary>
         public static void EndFights()
         {
             foreach (Aircraft b in bandits) if (Up(b)) Remove(b);
             bandits.Clear();
+            RangeShips.End();
             AcesBridge.EndCalls();
         }
     }
