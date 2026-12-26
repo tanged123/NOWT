@@ -46,7 +46,7 @@ namespace NOWT.UI
             Bridge.SpawnScreenBlocksMapDrag = () => SpawnScreen.BlocksMapDrag;
 
             BindFixer.Register(Name, Config, Keys, null,
-                Cfg.ObjectiveMarkersKey, Cfg.MinimapZoomKey, Cfg.NewHud, Cfg.HudMinimapV2);
+                Cfg.ObjectiveMarkersKey, Cfg.HideHudKey, Cfg.MinimapZoomKey, Cfg.NewHud, Cfg.HudMinimapV2);
 
             Hooks.OnUpdate(Name, 0, HotkeysTick);
             Hooks.OnUpdate("Test range", 10, TestRange.Tick);
@@ -54,6 +54,7 @@ namespace NOWT.UI
             Hooks.OnLateUpdate("HUD after-camera flush", 0, AfterCamera.Flush); // game HUD passes held back until the camera has moved
             Hooks.OnLateUpdate("HUD around the big map", 94, MapHud.LateUpdate); // before the feeds: they follow its column
             Hooks.OnLateUpdate("Map faction panels", 94, FactionPanel.LateUpdate);
+            Hooks.OnLateUpdate("Hide HUD key", 90, HudToggle.LateUpdate); // before anything draws its HUD
             Hooks.OnLateUpdate("Kill feed + game messages", 95, Feeds.LateUpdate); // before the HUD: it lifts the damage diagram above the messages
             Hooks.OnLateUpdate("WSO under the aces", 96, WsoVoice.LateUpdate);
             Hooks.OnLateUpdate("HUD", 100, HudRoot.LateUpdate);
@@ -88,6 +89,7 @@ namespace NOWT.UI
         private static IEnumerable<KeyCode> Keys()
         {
             yield return Cfg.ObjectiveMarkersKey.Value;
+            yield return Cfg.HideHudKey.Value;
             if (Cfg.NewHud.Value && Cfg.HudMinimapV2.Value) yield return Cfg.MinimapZoomKey.Value;
         }
 
@@ -95,6 +97,7 @@ namespace NOWT.UI
         private static void HotkeysTick()
         {
             var cfg = Cfg;
+            HudToggle.Hotkey();
             if (cfg.HudDumpKey.Value != KeyCode.None && Input.GetKeyDown(cfg.HudDumpKey.Value) && !SettingsScreen.IsOpen) CornerDump.Run();
             if (cfg.ObjectiveMarkersKey.Value != KeyCode.None && Input.GetKeyDown(cfg.ObjectiveMarkersKey.Value)
                 && !Cursor.visible && !ModCompat.GroundControl.CommanderActive && (GameManager.gameState == GameState.SinglePlayer || GameManager.gameState == GameState.Multiplayer))

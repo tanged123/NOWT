@@ -25,13 +25,14 @@ namespace NOWT.UI
     {
         private const float CheckEvery = 0.25f;
 
-        /// <summary>One of NOWT's menus is up in a mission, or the pause menu's "Hide UI" is on.</summary>
-        internal static bool Active => InMission && !MainMenuWorld.InWorld && (MenuClicks.MenuOpen || GameplayUI.UIHidden);
+        /// <summary>One of NOWT's menus is up in a mission, the pause menu's "Hide UI" is on, or the Hide HUD key was pressed.</summary>
+        internal static bool Active => InMission && !MainMenuWorld.InWorld && (MenuClicks.MenuOpen || GameplayUI.UIHidden || HudToggle.Hiding);
 
         private static bool InMission => GameManager.gameState == GameState.SinglePlayer || GameManager.gameState == GameState.Multiplayer;
 
         private static bool failed;
         private static float next;
+        private static bool forKey; // what is put away was for the Hide HUD key, which takes more than a menu does
         private static readonly List<Canvas> off = new List<Canvas>();
         private static readonly HashSet<Canvas> found = new HashSet<Canvas>();
         private static readonly FieldInfo DrawnGraphics = AccessTools.Field(typeof(GraphicRegistry), "m_Graphics");
@@ -43,6 +44,12 @@ namespace NOWT.UI
             try
             {
                 if (InMission) ModGui.Patch(); // once, with every plugin loaded
+                if (forKey != HudToggle.Hiding)
+                {
+                    forKey = HudToggle.Hiding;
+                    Restore();
+                    next = 0f;
+                }
                 if (!Active)
                 {
                     if (off.Count > 0 || GameReadouts.Hidden) Restore();
@@ -98,7 +105,9 @@ namespace NOWT.UI
             bool flat = c.rootCanvas.renderMode == RenderMode.ScreenSpaceOverlay;
             if (!OverlayRules.HidesCanvas(flat, false, false, false, c.sortingOrder)) return false; // the cheap part first
             bool ours = c.name.StartsWith("NOWT.") || c.rootCanvas.name.StartsWith("NOWT.");
-            return OverlayRules.HidesCanvas(flat, ours, HasGameScript(c), c.GetComponentInChildren<GraphicRaycaster>(true) != null, c.sortingOrder);
+            // with the key there is no cursor to click with, and many mods' plain readouts have a raycaster too
+            bool clickable = !HudToggle.Hiding && c.GetComponentInChildren<GraphicRaycaster>(true) != null;
+            return OverlayRules.HidesCanvas(flat, ours, HasGameScript(c), clickable, c.sortingOrder);
         }
 
         private static bool HasGameScript(Canvas c)
