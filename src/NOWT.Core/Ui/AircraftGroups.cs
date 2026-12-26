@@ -32,18 +32,18 @@ namespace NOWT
         private const float FighterSpeed = 250f;
 
         private static readonly Dictionary<string, AircraftGroup> Known = Table(
-            (AircraftGroup.Fighters, "FS-3 FS-12 FS-20 FS-41 KR-33 KR-44 KR-67 F-16 F-22 F-99 FR-80"),
+            (AircraftGroup.Fighters, "FS-3 FS-12 FS-20 FS-41 KR-33 KR-44 KR-67 F-16 F-22 F-99 FR-80 MIG-21 MIG-29"),
             // the Ace Combat aircraft (Macmillan-Albastru-Electrice)
             (AircraftGroup.Superplanes, "ADA-01 ADF-01 ADF-11 ADFX-02 ASF-X CFA-44 EA-36 X-02 XFA-27 XFA-33"),
             // light attack and trainers too
-            (AircraftGroup.Attack, "CI-22 T/A-30 VT-7 A-19 A-55 OA-27 SB-3 A-10"),
-            (AircraftGroup.Bombers, "SFB-81 AB-4 PB-22"),
-            (AircraftGroup.Drones, "Q-4 FQ-102 FQ-106 QS-46"),
+            (AircraftGroup.Attack, "CI-22 T/A-30 VT-7 A-19 A-55 OA-27 SB-3 A-10 SU-25 SU-34"),
+            (AircraftGroup.Bombers, "SFB-81 AB-4 PB-22 B-52"),
+            (AircraftGroup.Drones, "Q-4 FQ-102 FQ-106 QS-46 MS-17"),
             // the giants, whether they carry bombs or cargo: Centurion, Praetor, C-31F, Courier, Bastion
             (AircraftGroup.Superheavies, "MRB-100 SB-150 C-31 JFD-28 BG-280"),
-            (AircraftGroup.Helicopters, "UH-90 SAH-24 SAH-46 RAH-72 AH-16 AH-31 BT-01 KA50"),
+            (AircraftGroup.Helicopters, "UH-90 SAH-24 SAH-46 RAH-72 AH-16 AH-31 BT-01 KA50 VL-85"),
             // transports, gunships, radar, jamming and patrol aircraft, the laser 747
-            (AircraftGroup.Support, "VL-49 EW-1 EW-25 C-75 MC-260 E-9 P-5 YAL-1"),
+            (AircraftGroup.Support, "VL-49 EW-1 EW-25 C-75 MC-260 E-9 P-5 YAL-1 P220"),
             // the Submarine Pack's boats, which are flown like aircraft: Borei, Ohio, Akula, Columbia, Belgorod
             (AircraftGroup.Subs, "B955 OHIO A941 C826 K329"));
 
