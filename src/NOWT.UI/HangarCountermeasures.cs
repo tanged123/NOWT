@@ -79,7 +79,6 @@ namespace NOWT.UI
             liveryHit = MenuKit.Hit(lv, () => SelectSlot(0));
             Caption(liveryPart, "LIVERY", CardIn, 8);
             liveryName = Cut(liveryPart, "Name", Fc.Text, C.Reading, S.White, CardIn, 30, CardW - 2f * CardIn - 30f, 44);
-            ShrinkToFit(liveryName, 22f);
             ShrinkToFit(liveryName, 21f);
             LineMark.Chevron(liveryPart, CardW - CardIn - 8f, LiveryH / 2f, S.Dim, false, 1.3f);
         }

@@ -403,7 +403,6 @@ namespace NOWT.UI
             r.line = MenuKit.Box(r.bg.transform, "Line", 0, RowH - 2f, ListW, 2f, S.Line);
             r.name = H.Cut(r.bg.transform, "Name", Fc.Text, Reading, S.White, 18f, 0, 400, RowH);
             H.ShrinkToFit(r.name, 22f);
-            H.ShrinkToFit(r.name, 22f);
             r.tags = S.Label(r.bg.transform, "Tags", Fc.Text, 26f, S.Dim, 0, 0, 300, RowH, 0f, TextAlignmentOptions.MidlineRight);
             Row rr = r;
             r.hit = MenuKit.Hit(r.bg, () => ClickRow(rr));
