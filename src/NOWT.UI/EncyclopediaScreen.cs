@@ -182,7 +182,7 @@ namespace NOWT.UI
             MenuKit.Strips(t, 108, 962); // the scene stays clear between them, and the game's camera still reads the mouse
 
             headBack = MenuKit.Box(t, "HeadBack", 80, 44, 44, 44, SortieKit.BoxBg);
-            MissionsScreen.Chevron(headBack.transform, 22, 22, SortieKit.White, true);
+            LineMark.Chevron(headBack.transform, 22, 22, SortieKit.White, true);
             headBackHit = MenuKit.Hit(headBack, Back);
             var crumb = SettingsScreen.W(t, "Crumb", 10, SortieKit.Body, 138, 44, 200, 44);
             crumb.text = "MENU  /";
@@ -218,10 +218,10 @@ namespace NOWT.UI
             Image card = MenuKit.Box(t, "Unit", CardX, 790, CardW, 160, BoxFill);
             unitCard = card.rectTransform;
             prevBtn = MenuKit.Box(card.transform, "Prev", 0, 0, 64, 62, MenuKit.A(SortieKit.White, 0.06f));
-            MissionsScreen.Chevron(prevBtn.transform, 32, 31, SortieKit.Gold, true, 1.25f);
+            LineMark.Chevron(prevBtn.transform, 32, 31, SortieKit.Gold, true, 1.25f);
             prevHit = MenuKit.Hit(prevBtn, () => Step(true));
             nextBtn = MenuKit.Box(card.transform, "Next", CardW - 64, 0, 64, 62, MenuKit.A(SortieKit.White, 0.06f));
-            MissionsScreen.Chevron(nextBtn.transform, 32, 31, SortieKit.Gold, false, 1.25f);
+            LineMark.Chevron(nextBtn.transform, 32, 31, SortieKit.Gold, false, 1.25f);
             nextHit = MenuKit.Hit(nextBtn, () => Step(false));
             MenuKit.Box(card.transform, "Rule", 0, 62, CardW, 2, SortieKit.Gold);
             nameText = MenuKit.Label(card.transform, "Name", 34, SortieKit.White, 64, 0, CardW - 128, 62, TextAlignmentOptions.Center);

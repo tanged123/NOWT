@@ -122,7 +122,7 @@ namespace NOWT.UI
                 H.SBtn Arrow(string id, float at, bool left)
                 {
                     H.SBtn b = H.MakeBtn(line, id, at, (LineH - ButtonH) / 2f, ButtonH, "", false, () => step(left ? -1 : 1), ButtonH);
-                    MissionsScreen.Chevron(b.rt, ButtonH / 2f, ButtonH / 2f, S.Gold, left, 1.5f);
+                    LineMark.Chevron(b.rt, ButtonH / 2f, ButtonH / 2f, S.Gold, left, 1.5f);
                     return b;
                 }
                 prev = Arrow("Prev", Side, true);

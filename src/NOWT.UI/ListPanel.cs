@@ -51,15 +51,16 @@ namespace NOWT.UI
         private readonly RectTransform rt, content, rule;
         private readonly ScrollRect scroll;
         private readonly TextMeshProUGUI count, noMatch;
-        private readonly Chip sort;
+        private readonly ListChip sort;
         private readonly bool byRank;
         private readonly Action<ListEntry, ListLine, ListLook> look;
         private readonly Action<ListEntry> pick;
         private readonly ListLook data = new ListLook();
 
-        private readonly List<GroupRow> groupRows = new List<GroupRow>();
+        private readonly List<RailRow> groupRows = new List<RailRow>();
         private readonly List<TextMeshProUGUI> captions = new List<TextMeshProUGUI>();
-        private readonly List<Chip> chips = new List<Chip>(), active = new List<Chip>();
+        private readonly List<FilterChip> chips = new List<FilterChip>();
+        private readonly List<ListChip> active = new List<ListChip>();
         private readonly List<Row> rows = new List<Row>();
         private readonly List<Heading> headings = new List<Heading>();
 
@@ -89,7 +90,7 @@ namespace NOWT.UI
             search.onValueChanged.AddListener(s => { Filter.Search(s); Changed(); });
             rule = MenuKit.Box(rt, "Rule", RailW, TopY, 2f, 10f, S.Line).rectTransform;
             count = S.Label(rt, "Count", Fc.Text, 28, S.Body, ListX, TopY, 280f, HeadH);
-            sort = new Chip(rt, "Sort", NextOrder);
+            sort = new ListChip(rt, "Sort", NextOrder);
             scroll = Scroller(rt, "Rows", ListX, TopY + HeadH + Gap, ListW, 100f, out content);
             noMatch = S.Label(rt, "NoMatch", Fc.Text, Reading, S.Dim, ListX, 0, ListW, RowH);
         }
@@ -151,28 +152,8 @@ namespace NOWT.UI
 
         // ---------- the column of filters ----------
 
-        private sealed class GroupRow
-        {
-            public RectTransform rt;
-            public Image bg, bar;
-            public TextMeshProUGUI name, count;
-            public Hit hit;
-            public int number;
-        }
-
-        private GroupRow MakeGroupRow(int group)
-        {
-            var r = new GroupRow { bg = MenuKit.Box(rt, "Group" + group, 2f, 0, RailW - 2f, RailRowH, Color.clear) };
-            r.rt = r.bg.rectTransform;
-            r.bar = MenuKit.Box(r.rt, "Bar", 0, 0, 6f, RailRowH, S.Gold);
-            r.count = S.Label(r.rt, "Count", Fc.Text, 28, S.Dim, RailW - 2f - Pad - 60f, 0, 60f, RailRowH, 0f, TextAlignmentOptions.MidlineRight);
-            r.name = H.Cut(r.rt, "Name", Fc.Text, Reading, S.White, Pad, 0, RailW - 2f * Pad - 64f, RailRowH);
-            H.ShrinkToFit(r.name, 22f);
-            r.hit = MenuKit.Hit(r.bg, () => { Filter.ShowGroup(Filter.Group == group ? -1 : group); Changed(); });
-            return r;
-        }
-
-        private const float RailRowH = 50f;
+        private RailRow MakeGroupRow(int group) =>
+            new RailRow(rt, "Group" + group, RailW, () => { Filter.ShowGroup(Filter.Group == group ? -1 : group); Changed(); });
 
         /// <summary>The groups that have units, then the tiers or ranks, nations and origins that do.</summary>
         private void LayOutRail()
@@ -182,13 +163,13 @@ namespace NOWT.UI
             for (int i = 0; i <= Mathf.Max(groups.Length, groupRows.Count - 1); i++)
             {
                 if (i >= groupRows.Count) groupRows.Add(MakeGroupRow(i - 1)); // the first is all of them
-                GroupRow r = groupRows[i];
+                RailRow r = groupRows[i];
                 bool use = i == 0 || (i <= groups.Length && counts[i - 1] > 0);
                 r.rt.gameObject.SetActive(use);
                 if (!use) continue;
                 r.name.text = i == 0 ? "All" : ListPlan.Plain(shortNames[i - 1]);
-                r.rt.anchoredPosition = new Vector2(2f, -y);
-                y += RailRowH;
+                r.rt.anchoredPosition = new Vector2(r.rt.anchoredPosition.x, -y);
+                y += RailRow.Height;
             }
 
             int block = 0, chip = 0;
@@ -206,13 +187,13 @@ namespace NOWT.UI
                     y += 34f;
                 }
                 float w = (RailIn - (columns - 1) * TileGap) / columns;
-                while (chips.Count < chip + used.Count) chips.Add(new Chip(rt, "Filter", null));
+                while (chips.Count < chip + used.Count) chips.Add(new FilterChip(rt));
                 // one size for all of them, the longest word's
-                float size = Chip.Size;
+                float size = ListChip.Size;
                 for (int i = 0; i < used.Count; i++) size = Mathf.Min(size, chips[chip + i].SizeFor(NameOf(kind, used[i]), w));
                 for (int i = 0; i < used.Count; i++)
                 {
-                    Chip c = chips[chip++];
+                    FilterChip c = chips[chip++];
                     int value = used[i];
                     c.kind = kind;
                     c.value = value;
@@ -247,15 +228,11 @@ namespace NOWT.UI
         {
             for (int i = 0; i <= groups.Length && i < groupRows.Count; i++)
             {
-                GroupRow r = groupRows[i];
-                bool on = Filter.Group == i - 1;
-                r.bg.color = on ? MenuKit.A(S.Gold, 0.16f) : r.hit.hover ? S.Hover : Color.clear;
-                r.bar.enabled = on;
-                r.name.color = on ? S.Gold : r.number == 0 ? S.Faint : S.White;
-                r.count.color = on ? S.Gold : r.number == 0 ? S.Faint : S.Dim;
+                RailRow r = groupRows[i];
+                r.Paint(Filter.Group == i - 1);
             }
-            foreach (Chip c in chips) c.Paint(c.Shown && Filter.Has(c.kind, c.value));
-            foreach (Chip c in active) c.Paint(true);
+            foreach (FilterChip c in chips) c.Paint(c.Shown && Filter.Has(c.kind, c.value));
+            foreach (ListChip c in active) c.Paint(true);
             sort.Paint(false);
         }
 
@@ -296,10 +273,9 @@ namespace NOWT.UI
             foreach (int n in counts) found += n;
             for (int i = 0; i <= groups.Length; i++)
             {
-                groupRows[i].number = i == 0 ? found : counts[i - 1];
-                groupRows[i].count.text = groupRows[i].number.ToString();
+                groupRows[i].Number = i == 0 ? found : counts[i - 1];
             }
-            foreach (Chip c in chips)
+            foreach (FilterChip c in chips)
                 if (c.Shown) c.none = !all.Any(e => ListFilter.Value(e, c.kind) == c.value && Filter.Passes(e, c.kind));
 
             count.text = $"{(Filter.Group < 0 ? found : counts[Filter.Group])} {noun}";
@@ -354,7 +330,7 @@ namespace NOWT.UI
             if (Filter.Searching) on.Add(("“" + Filter.Query + "”", () => search.text = ""));
             if (on.Count > 1) on.Add(("Clear all", () => { Filter.Clear(); search.text = ""; }));
 
-            while (active.Count < on.Count) active.Add(new Chip(rt, "Active", null, cross: true));
+            while (active.Count < on.Count) active.Add(new ListChip(rt, "Active", null, cross: true));
             var widths = new List<float>();
             for (int i = 0; i < on.Count; i++) widths.Add(Mathf.Min(ListW, active[i].WidthFor(MissionsScreen.Esc(on[i].text))));
             int at = 0;
@@ -388,79 +364,12 @@ namespace NOWT.UI
 
         // ---------- its parts ----------
 
-        /// <summary>A small button whose text always fits: the filters, what is filtered (with a ✕) and the order.</summary>
-        private sealed class Chip
+        /// <summary>A filter's button.</summary>
+        private sealed class FilterChip : ListChip
         {
-            private const float Side = 14f, CrossW = 26f, Tight = 9f;
-            public const float Size = 27f;
             public Kind kind;
             public int value;
-            /// <summary>Choosing it would leave nothing: faint.</summary>
-            public bool none;
-            public Action click;
-            public bool Shown => rt.gameObject.activeSelf;
-            private readonly RectTransform rt, x;
-            private readonly Neon neon;
-            private readonly Hit hit;
-            private readonly TextMeshProUGUI label;
-
-            public Chip(Transform parent, string name, Action click, bool cross = false)
-            {
-                this.click = click;
-                Image bg = MenuKit.Box(parent, name, 0, 0, 10, ChipH, Color.clear);
-                rt = bg.rectTransform;
-                neon = Neon.Add(rt, behind: true);
-                hit = MenuKit.Hit(bg, () => this.click?.Invoke());
-                label = H.Cut(rt, "Label", Fc.Text, Size, S.White, 0, 0, 10, ChipH, cross ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.Center);
-                H.ShrinkToFit(label, 18f);
-                if (!cross) return;
-                x = MenuKit.TL(rt, "Cross", 0, (ChipH - 16f) / 2f, 16, 16);
-                for (int k = 0; k < 2; k++)
-                {
-                    Image bar = Ui.Image(x, "Bar", S.White);
-                    bar.raycastTarget = false;
-                    Ui.Place(bar.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(18f, 2.4f));
-                    bar.rectTransform.localEulerAngles = new Vector3(0, 0, k == 0 ? 45f : -45f);
-                }
-            }
-
-            private float CrossRoom => x != null ? CrossW : 0f;
-
-            public float WidthFor(string text)
-            {
-                label.fontSize = label.fontSizeMax = Size; // it is measured at the latter
-                label.text = text;
-                return Mathf.Ceil(S.Width(label)) + 4f + 2f * Side + CrossRoom;
-            }
-
-            /// <summary>The size at which a centred text fits a chip that wide.</summary>
-            public float SizeFor(string text, float w)
-            {
-                label.fontSize = label.fontSizeMax = Size; // it is measured at the latter
-                label.text = text;
-                return Mathf.Floor(Size * Mathf.Min(1f, (w - 2f * Tight) / (S.Width(label) + 1f)));
-            }
-
-            public void Set(string text, float left, float top, float w, float size = Size)
-            {
-                rt.gameObject.SetActive(true);
-                MenuKit.Move(rt, left, top, w, ChipH);
-                label.text = text;
-                label.fontSizeMax = size;
-                float side = x != null ? Side : Tight; // centred text needs less room at its sides
-                MenuKit.Move(label.rectTransform, side, 0, w - 2f * side - CrossRoom, ChipH);
-                if (x != null) x.anchoredPosition = new Vector2(w - Side - 16f, x.anchoredPosition.y);
-            }
-
-            public void Hide() => rt.gameObject.SetActive(false);
-
-            public void Paint(bool on)
-            {
-                if (!Shown) return;
-                neon.SetGold(on);
-                neon.SetFill(hit.hover ? S.Hover : S.BoxBg);
-                label.color = on ? S.Gold : none ? S.Faint : S.White;
-            }
+            public FilterChip(Transform parent) : base(parent, "Filter", null) { }
         }
 
         /// <summary>A group's line: click it to open the group, or to fold it again.</summary>
@@ -480,7 +389,7 @@ namespace NOWT.UI
                 bg = MenuKit.Box(list.content, "Heading", 0, 0, ListW, HeadingRowH, Color.clear);
                 rt = bg.rectTransform;
                 group = rt.gameObject.AddComponent<CanvasGroup>();
-                arrow = MissionsScreen.Chevron(rt, 14f, HeadingRowH / 2f, S.Gold, false, 1.2f);
+                arrow = LineMark.Chevron(rt, 14f, HeadingRowH / 2f, S.Gold, false, 1.2f).rectTransform;
                 arrow.pivot = new Vector2(0.5f, 0.5f); // it turns when the group opens
                 arrow.anchoredPosition = new Vector2(14f, -HeadingRowH / 2f);
                 name = S.Label(rt, "Name", Fc.Wide, 21, S.White, 34, 0, ListW - 34f - 80f, HeadingRowH, 0.05f);

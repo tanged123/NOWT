@@ -286,7 +286,8 @@ namespace NOWT.UI
 
             search = MenuKit.Field(p, Pad, 74, 220, 36, "Search");
             search.pointSize = 19;
-            Ui.Fill((RectTransform)search.textViewport, 14, 4, 14, 4);
+            Ui.Fill((RectTransform)search.textViewport, 40, 4, 14, 4);
+            LineMark.Lens(search.transform, 21f, 18f, 18f, S.Dim);
             SS.NeonField(search);
             search.onValueChanged.AddListener(s => { filter.Search = s ?? ""; dirty = true; });
 

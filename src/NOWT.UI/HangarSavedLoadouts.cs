@@ -143,16 +143,7 @@ namespace NOWT.UI
                 if (pendingDelete == t.data.path) { Delete(t.data); pendingDelete = null; }
                 else { pendingDelete = t.data.path; pendingDeleteUntil = Time.unscaledTime + 4f; }
             }, 42f, 18f, 0.02f);
-            // ✕ from two bars
-            RectTransform x = MenuKit.TL(t.delete.rt, "Cross", 11, 11, 20, 20);
-            for (int k = 0; k < 2; k++)
-            {
-                Image bar = Ui.Image(x, "Bar", S.Dim);
-                bar.raycastTarget = false;
-                Ui.Place(bar.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(22f, 2.5f));
-                bar.rectTransform.localEulerAngles = new Vector3(0, 0, k == 0 ? 45f : -45f);
-            }
-            t.cross = x.gameObject;
+            t.cross = LineMark.Cross(t.delete.rt, 21f, 21f, 19f, S.Dim).gameObject;
             return t;
         }
 

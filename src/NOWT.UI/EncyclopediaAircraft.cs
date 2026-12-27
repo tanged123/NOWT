@@ -209,10 +209,10 @@ namespace NOWT.UI
             card = new NameCard(t, Step, LoadoutW, frame.keys);
             const float paintW = 248f;
             paintNext = card.Button("PaintNext", "", ChipH, () => Repaint(1));
-            MissionsScreen.Chevron(paintNext.rt, ChipH / 2f, ChipH / 2f, S.Body, false, 1.3f);
+            LineMark.Chevron(paintNext.rt, ChipH / 2f, ChipH / 2f, S.Body, false, 1.3f);
             paintText = H.Cut(card.line, "Paint", Fc.Text, 28, S.Body, card.Take(paintW), 0, paintW, NameCard.LineH, TextAlignmentOptions.Center);
             paintPrev = card.Button("PaintPrev", "", ChipH, () => Repaint(-1));
-            MissionsScreen.Chevron(paintPrev.rt, ChipH / 2f, ChipH / 2f, S.Body, true, 1.3f);
+            LineMark.Chevron(paintPrev.rt, ChipH / 2f, ChipH / 2f, S.Body, true, 1.3f);
             canopyBtn = card.Button("Canopy", "CANOPY", 152f, ToggleCanopy);
         }
 
