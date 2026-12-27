@@ -15,12 +15,16 @@ namespace NOWT.UI
         private static bool looked;
         private static Func<float> until;
 
-        public static bool Talking
+        /// <summary>A recorded line plays, or a squadron's intro has the camera.</summary>
+        public static bool Talking => LinePlaying || (ModCompat.AcesHigh.Installed && ModCompat.AcesHigh.IntroCinematic);
+
+        /// <summary>A recorded line plays right now.</summary>
+        public static bool LinePlaying
         {
             get
             {
                 if (!looked) Look();
-                return ModCompat.AcesHigh.Installed && ((until != null && Time.unscaledTime < until()) || ModCompat.AcesHigh.IntroCinematic);
+                return ModCompat.AcesHigh.Installed && until != null && Time.unscaledTime < until();
             }
         }
 
