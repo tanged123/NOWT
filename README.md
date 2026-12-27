@@ -141,7 +141,7 @@ Camera inertia (**4. Camera Inertia** in `nowt.tweaks.cfg`, idea from JUSTJ7780'
 
 Bigger air battles (**5. Battle Size** in `nowt.tweaks.cfg`): each side may have 3 times the AI aircraft the mission allows in the air, up to 16. The extra aircraft are ordinary launches from the faction's own stock. While the game runs below 50 frames per second no extra ones launch, and a mission can be left alone by name. In multiplayer only the host's setting counts. Set the multiplier to 1 for the mission's own number.
 
-Customize Mission (Missions > Customize, or C) is a NOWT page with every setting of the game's own screen; a changed
+Customize Mission (Missions > Customize, or C) is a NOWT page with every setting of the game's own screen, in four parts, each with the number of changes in it; a changed
 setting turns gold, right-click puts it back and the arrow keys fine-tune the one under the pointer. Starting rank and the
 minimum ranks go as high as the installed mods' ranks do. **AI aircraft per side** goes up to 64 and shows the number really
 in the air, with Battle Size already counted, so Escalation opens at 12, not 4. What you leave there is flown as it is: the

@@ -7,6 +7,9 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using static NOWT.UI.Compact;
+using Fc = NOWT.UI.SortieKit.Face;
+using H = NOWT.UI.HangarScreen;
 using M = NOWT.MissionOptionMath;
 using S = NOWT.UI.SortieKit;
 using SS = NOWT.UI.SettingsScreen;
@@ -14,7 +17,7 @@ using SS = NOWT.UI.SettingsScreen;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Customize Mission: every setting of the game's own screen on one page, in four boxes. It opens over the Missions
+    /// Customize Mission: every setting of the game's own screen, in four parts of one panel (<see cref="RailPanel"/>). It opens over the Missions
     /// screen, and in place of the game's window wherever the game opens that (hosting a multiplayer game). The settings
     /// themselves are <see cref="MissionOptions"/>. A changed value is gold; right-click puts the mission's own back.
     /// </summary>
@@ -80,10 +83,8 @@ namespace NOWT.UI
 
         // ---------- build ----------
 
-        private const float X0 = 80, Top = 112, Bot = 952, Gap = 20, Pad = 22;
-        private const float HeadH = 56, GroupH = 36, SliderH = 54, SwitchH = 44, NoteH = 24;
-        private static float ColW => (MenuKit.Right - X0 - 3 * Gap) / 4f;
-        private static float InW => ColW - 2 * Pad;
+        private const float PanelW = 1120f, GroupH = 48f, SliderH = 72f, SwitchH = 56f, NoteH = 34f, TrackY = 56f, ThumbW = 20f, SegW = 84f, AirW = 180f;
+        private static readonly string[] Names = { "Mission", "Environment", "Faction", "Reserves and AI" };
 
         private class Row
         {
@@ -95,130 +96,99 @@ namespace NOWT.UI
             public Neon on, off;
         }
 
-        private class SideChip { public Image bg; public Neon neon; public TextMeshProUGUI label; public Hit hit; public int side; }
-        private class AirRow { public TextMeshProUGUI name, with, against; }
+        private class AirRow { public TextMeshProUGUI with, against; }
 
-        private static readonly Transform[] columns = new Transform[4];
-        private static readonly List<Row> rows = new List<Row>();
-        private static readonly List<SideChip> chips = new List<SideChip>();
+        private static readonly List<Row> rows = new List<Row>();      // of the part shown
+        private static readonly List<ListChip> chips = new List<ListChip>(); // both sides, then each
         private static readonly List<AirRow> air = new List<AirRow>();
-        private static TextMeshProUGUI name_, status, sideNote, airNote;
-        private static HangarScreen.SBtn backB, resetB, startB;
-        private static RectTransform hints;
-        private static float hintW;
+        private static (string title, List<MissionOption> options)[][] parts;
+        private static int part;
+        private static RailPanel panel;
+        private static TextMeshProUGUI name_, status, airNote;
+        private static H.SBtn resetB, startB;
+        private static KeyStrip keys;
+        private static float W => panel.width;
 
         private static void Build()
         {
-            root = MenuKit.Canvas("NOWT.CustomizeMission", 125);
+            root = MenuKit.Canvas("NOWT.CustomizeMission", 125, Scale);
             Transform t = root.transform;
             Image dark = Ui.Image(t, "Backdrop", MenuKit.A(S.Black, 0.94f)); // only over the game's own menu, never over the world
             Ui.Fill(dark.rectTransform);
             dark.raycastTarget = true;
             backdrop = dark.gameObject;
             MenuKit.Clicks(t);
-            MenuKit.Strips(t, 86, 966);
+            status = Head(t, "CUSTOMIZE MISSION /", "", out name_);
+            H.ShrinkToFit(name_, 13f);
 
-            var crumb = SS.W(t, "Crumb", 13, S.Dim, X0, 22, 500, 50);
-            crumb.text = "CUSTOMIZE MISSION /";
-            float nx = X0 + S.Width(crumb) + 16;
-            name_ = SS.W(t, "Name", 13, S.Gold, nx, 22, MenuKit.Right - 520 - nx, 50);
-            name_.overflowMode = TextOverflowModes.Ellipsis;
-            status = SS.W(t, "Status", 12, S.Dim, MenuKit.Right - 500, 22, 500, 50, TextAlignmentOptions.MidlineRight, 0.18f);
-            NeonRule.Add(t, X0, 84, MenuKit.Right - X0);
-
-            string[] titles = { "MISSION", "ENVIRONMENT", "FACTION", "RESERVES AND AI" };
-            for (int i = 0; i < 4; i++)
-            {
-                columns[i] = SS.NBox(t, titles[i], X0 + i * (ColW + Gap), Top, ColW, Bot - Top, out _).transform;
-                SS.W(columns[i], "Title", 15, S.White, Pad, 8, InW, HeadH - 8).text = titles[i];
-            }
-            sideNote = SS.W(columns[3], "Side", 11, S.Gold, Pad, 8, InW, HeadH - 8, TextAlignmentOptions.MidlineRight);
-
-            backB = HangarScreen.MakeBtn(t, "Back", X0, 980, 56, "‹ MISSIONS", false, Back, size: 15f, shape: HangarScreen.Shape.Back);
-            startB = HangarScreen.MakeBtn(t, "Start", 0, 980, 56, "START MISSION ›", true, Forward, size: 15f, shape: HangarScreen.Shape.Next);
-            resetB = HangarScreen.MakeBtn(t, "Reset", 0, 980, 56, "RESET ALL", false, () => options.Reset(), size: 15f);
-            hints = MenuKit.TL(t, "Hints", 0, 980, 10, 56);
-            string lr = S.Has(S.Face.Wide, "←→") ? "← →" : "LEFT RIGHT";
-            foreach (var (key, what) in new[] { (lr, "FINE TUNE"), ("RIGHT CLICK", "RESET ONE"), ("ESC", "BACK") })
-                hintW = MissionsScreen.KeyHint(hints, hintW, key, what) + 26;
-            hintW -= 26;
-
+            panel = new RailPanel(t, PanelW, "SETTINGS", Names, i => { if (part != i) { part = i; FillPart(); } });
+            string lr = S.Has(Fc.Wide, "←→") ? "← →" : "LEFT RIGHT";
+            keys = new KeyStrip(t, "‹ BACK", Back, (lr, "FINE TUNE"), ("RIGHT CLICK", "RESET ONE"), ("ESC", "BACK"));
+            startB = GoButton(t, "Start", "START MISSION ›", true, Forward);
+            resetB = GoButton(t, "Reset", "RESET ALL", false, () => options.Reset());
             Plugin.Log.LogInfo("Customize Mission page built.");
         }
 
-        /// <summary>The rows and buttons for the mission just opened.</summary>
+        /// <summary>The page for the mission just opened.</summary>
         private static void Fill()
         {
-            foreach (Transform c in columns)
-                for (int i = c.childCount - 1; i >= 0; i--)
-                    if (c.GetChild(i).name.StartsWith("Row", StringComparison.Ordinal)) UnityEngine.Object.Destroy(c.GetChild(i).gameObject);
+            backdrop.SetActive(!(overMenu is null) || MissionsScreen.Hosting);
+            Ui.SetText(name_, MissionsScreen.Esc((options.Mission.Name ?? "").ToUpperInvariant()));
+            H.Relabel(startB, start == null ? "DONE ›" : MissionsScreen.StartText);
+            PlaceGo(startB, resetB);
+            parts = new[]
+            {
+                new[] { ("PLAYERS", options.Rank), ("NUCLEAR ESCALATION", options.Nuclear), ("WRECKS", options.Wrecks) },
+                new[] { ("TIME", options.Time), ("CLOUDS", options.Clouds), ("WIND", options.Wind), ("MOON", options.Moon) },
+                new[] { ("PLAYERS", options.Access), ("FUNDS", options.Funds), ("WARHEADS", options.Warheads) },
+                new[] { ("RESERVES", options.Reserves), ("SKILL", options.Skill), ("AI AIRCRAFT", options.Ai) },
+            };
+            part = 0;
+            FillPart();
+        }
+
+        /// <summary>The rows of the part picked.</summary>
+        private static void FillPart()
+        {
+            for (int i = panel.content.childCount - 1; i >= 0; i--) UnityEngine.Object.Destroy(panel.content.GetChild(i).gameObject);
             rows.Clear();
             chips.Clear();
             air.Clear();
+            airNote = null;
+            panel.title.text = Names[part].ToUpperInvariant();
 
-            backdrop.SetActive(!(overMenu is null) || MissionsScreen.Hosting);
-            Ui.SetText(name_, MissionsScreen.Esc((options.Mission.Name ?? "").ToUpperInvariant()));
-            HangarScreen.Relabel(backB, start != null ? "‹ MISSIONS" : "‹ BACK");
-            HangarScreen.Relabel(startB, start == null ? "DONE ›" : MissionsScreen.StartText);
-            float sw = startB.rt.sizeDelta.x, rw = resetB.rt.sizeDelta.x;
-            MenuKit.Move(startB.rt, MenuKit.Right - sw, 980, sw, 56);
-            MenuKit.Move(resetB.rt, MenuKit.Right - sw - 16 - rw, 980, rw, 56);
-            float left = X0 + backB.rt.sizeDelta.x, right = MenuKit.Right - sw - 16 - rw;
-            MenuKit.Move(hints, (left + right - hintW) / 2f, 980, hintW, 56);
-
-            float y = Group(0, HeadH, "PLAYERS", options.Rank);
-            y = Group(0, y, "NUCLEAR ESCALATION", options.Nuclear);
-            Group(0, y, "WRECKS", options.Wrecks);
-
-            y = Group(1, HeadH, "TIME", options.Time);
-            y = Group(1, y, "CLOUDS", options.Clouds);
-            y = Group(1, y, "WIND", options.Wind);
-            Group(1, y, "MOON", options.Moon);
-
-            y = SideChips(HeadH + 4);
-            y = Group(2, y, "PLAYERS", options.Access);
-            y = Group(2, y, "FUNDS", options.Funds);
-            Group(2, y, "WARHEADS", options.Warheads);
-
-            y = Group(3, HeadH, "RESERVES", options.Reserves);
-            y = Group(3, y, "SKILL", options.Skill);
-            y = Group(3, y, "AI AIRCRAFT", options.Ai);
-            InTheAir(y + 6);
-        }
-
-        private static float Group(int column, float y, string title, List<MissionOption> group)
-        {
-            var g = MenuKit.TL(columns[column], "RowGroup", Pad, y, InW, GroupH);
-            var l = SS.W(g, "Title", 10, S.Dim, 0, 8, InW, GroupH - 10, TextAlignmentOptions.MidlineLeft, 0.18f);
-            l.text = title;
-            float lw = S.Width(l) + 14;
-            MenuKit.Box(g, "Line", lw, 21, InW - lw, 1, SS.RowLine);
-            y += GroupH;
-            foreach (MissionOption o in group)
+            float y = parts[part].Any(g => g.options.Any(o => o.PerSide)) ? SideChips() : 0f;
+            foreach ((string title, List<MissionOption> group) in parts[part])
             {
-                rows.Add(o.Toggle ? Switch(column, y, o) : Slider(column, y, o));
-                y += o.Toggle ? SwitchH : o.Note != null ? SliderH + NoteH : SliderH;
+                Caps(panel.content, title, 0, y, W);
+                y += GroupH;
+                foreach (MissionOption o in group)
+                {
+                    rows.Add(o.Toggle ? Switch(y, o) : Slider(y, o));
+                    y += o.Toggle ? SwitchH : o.Note != null ? SliderH + NoteH : SliderH;
+                }
+                y += Gap;
             }
-            return y;
+            if (part == parts.Length - 1) y = InTheAir(y) + Gap;
+            panel.Fit(y - Gap);
         }
 
-        private static Row Slider(int column, float y, MissionOption o)
+        private static Row Slider(float y, MissionOption o)
         {
-            var r = new Row { option = o, rt = MenuKit.TL(columns[column], "RowSlider", Pad, y, InW, SliderH) };
-            Image hit = MenuKit.Box(r.rt, "Hit", 0, 0, InW, SliderH, Color.clear); // the whole row drags; only its x counts
+            var r = new Row { option = o, rt = MenuKit.TL(panel.content, "Slider", 0, y, W, SliderH) };
+            Image hit = MenuKit.Box(r.rt, "Hit", 0, 0, W, SliderH, Color.clear); // the whole row drags; only its x counts
             r.track = hit.rectTransform;
-            r.label = SS.L(r.rt, "Label", 19, S.Body, 0, 0, InW - 130, 32);
-            r.value = SS.L(r.rt, "Value", 19, S.White, InW - 190, 0, 190, 32, TextAlignmentOptions.MidlineRight);
+            r.label = S.Label(r.rt, "Label", Fc.Text, Reading, S.Body, 0, 0, W * 0.6f, FactH);
             r.label.text = o.Label;
-            MenuKit.Box(r.rt, "Track", 0, 38, InW, 3, S.Edge);
-            r.fill = MenuKit.Box(r.rt, "Fill", 0, 37, 0, 5, S.Gold);
-            r.thumb = MenuKit.Box(r.rt, "Thumb", 0, 32, 14, 14, S.Gold);
+            r.value = H.Cut(r.rt, "Value", Fc.Text, Reading, S.White, W * 0.6f, 0, W * 0.4f, FactH, TextAlignmentOptions.MidlineRight);
+            H.ShrinkToFit(r.value, 20f);
+            MenuKit.Box(r.rt, "Track", 0, TrackY - 2f, W, 4f, S.Edge);
+            r.fill = MenuKit.Box(r.rt, "Fill", 0, TrackY - 3f, 0, 6f, S.Gold);
+            r.thumb = MenuKit.Box(r.rt, "Thumb", 0, TrackY - ThumbW / 2f, ThumbW, ThumbW, S.Gold);
             if (o.Note != null)
             {
-                r.note = SS.L(r.rt, "Note", 16, S.Dim, 0, SliderH - 6, InW, NoteH);
-                r.note.enableAutoSizing = true;
-                r.note.fontSizeMin = 12f;
-                r.note.fontSizeMax = 16f;
+                r.note = H.Cut(r.rt, "Note", Fc.Text, 26f, S.Dim, 0, SliderH - 4f, W, NoteH);
+                H.ShrinkToFit(r.note, 18f);
             }
             r.hit = MenuKit.Hit(hit, null);
             r.hit.drag = e => Drag(r, e);
@@ -226,64 +196,71 @@ namespace NOWT.UI
             return r;
         }
 
-        private static Row Switch(int column, float y, MissionOption o)
+        private static Row Switch(float y, MissionOption o)
         {
-            var r = new Row { option = o, rt = MenuKit.TL(columns[column], "RowSwitch", Pad, y, InW, SwitchH) };
-            Image hit = MenuKit.Box(r.rt, "Hit", 0, 0, InW, SwitchH, Color.clear);
+            var r = new Row { option = o, rt = MenuKit.TL(panel.content, "Switch", 0, y, W, SwitchH) };
+            Image hit = MenuKit.Box(r.rt, "Hit", 0, 0, W, SwitchH, Color.clear);
             r.hit = MenuKit.Hit(hit, () => Set(o, Shown(o).All(i => o.Get(i) > 0.5f) ? 0f : 1f));
             r.hit.rightClick = _ => o.Reset();
-            r.label = SS.L(r.rt, "Label", 19, S.Body, 0, 4, InW - 136, 36);
+            r.label = S.Label(r.rt, "Label", Fc.Text, Reading, S.Body, 0, 0, W - 2f * SegW - Gap, SwitchH);
             r.label.text = o.Label;
-            Image off = SS.NBtn(r.rt, "Off", InW - 126, 7, 60, 30, out r.off), on = SS.NBtn(r.rt, "On", InW - 60, 7, 60, 30, out r.on, true);
-            (r.offText = SS.W(off.transform, "T", 10, S.Dim, 0, 0, 60, 30, TextAlignmentOptions.Center)).text = "OFF";
-            (r.onText = SS.W(on.transform, "T", 10, S.Dim, 0, 0, 60, 30, TextAlignmentOptions.Center)).text = "ON";
-            r.offHit = MenuKit.Hit(off, () => Set(o, 0f));
-            r.onHit = MenuKit.Hit(on, () => Set(o, 1f));
+            Hit Segment(string text, float x, float v, out Neon neon, out TextMeshProUGUI label)
+            {
+                Image bg = SS.NBtn(r.rt, text, x, (SwitchH - FactH) / 2f, SegW, FactH, out neon);
+                label = S.Label(bg.transform, "T", Fc.Wide, Compact.Caption, S.Dim, 0, 0, SegW, FactH, 0f, TextAlignmentOptions.Center);
+                label.text = text;
+                Hit h = MenuKit.Hit(bg, () => Set(o, v));
+                h.rightClick = _ => o.Reset();
+                return h;
+            }
+            r.offHit = Segment("OFF", W - 2f * SegW, 0f, out r.off, out r.offText);
+            r.onHit = Segment("ON", W - SegW, 1f, out r.on, out r.onText);
             return r;
         }
 
-        /// <summary>Which side the faction settings are for: both, or one of the mission's.</summary>
-        private static float SideChips(float y)
+        /// <summary>Which side the part's settings are for: both, or one of the mission's. Returns their bottom.</summary>
+        private static float SideChips()
         {
             int n = options.Sides.Count + 1;
-            float w = (InW - (n - 1) * 8f) / n;
+            float w = (W - (n - 1) * TileGap) / n;
             for (int i = 0; i < n; i++)
             {
-                var c = new SideChip { side = i - 1 };
-                c.bg = SS.NBtn(columns[2], "RowSide", Pad + i * (w + 8f), y, w, 36, out c.neon);
-                c.label = SS.L(c.bg.transform, "T", 18, S.Body, 4, 0, w - 8, 36, TextAlignmentOptions.Center);
-                c.label.overflowMode = TextOverflowModes.Ellipsis;
-                c.label.text = i == 0 ? (options.Sides.Count == 2 ? "Both" : "All") : MissionsScreen.Esc(options.Sides[i - 1].factionName);
-                SideChip chip = c;
-                c.hit = MenuKit.Hit(c.bg, () => side = chip.side);
+                int picked = i - 1;
+                var c = new ListChip(panel.content, "Side", () => side = picked);
+                c.Set(i == 0 ? (options.Sides.Count == 2 ? "Both sides" : "All sides") : MissionsScreen.Esc(options.Sides[i - 1].factionName), i * (w + TileGap), 0, w);
                 chips.Add(c);
             }
-            return y + 40;
+            return ChipH + Gap;
         }
 
-        /// <summary>What the AI aircraft settings come to for one player: with them and against them, per side.</summary>
-        private static void InTheAir(float y)
+        /// <summary>What the AI aircraft settings come to for one player: with them and against them, per side. Returns its bottom.</summary>
+        private static float InTheAir(float y)
         {
-            float h = Bot - Top - y - Pad;
-            Transform b = SS.NBox(columns[3], "RowAir", Pad, y, InW, h, out _, fill: S.Inset).transform;
-            const float p = 14f, col = 96f;
-            float w = InW - 2 * p;
-            SS.W(b, "T", 10, S.White, p, 6, w - 2 * col, 26, TextAlignmentOptions.MidlineLeft, 0.1f).text = "IN THE AIR";
-            SS.W(b, "With", 9, S.Dim, p + w - 2 * col, 6, col, 26, TextAlignmentOptions.MidlineRight, 0.06f).text = "WITH YOU";
-            SS.W(b, "Against", 9, S.Dim, p + w - col, 6, col, 26, TextAlignmentOptions.MidlineRight, 0.06f).text = "AGAINST";
-            float ry = 34;
+            TextMeshProUGUI Number(string text, float x, float top, float size, Color c)
+            {
+                TextMeshProUGUI l = S.Label(panel.content, "Number", Fc.Text, size, c, x, top, AirW, FactH, 0f, TextAlignmentOptions.MidlineRight);
+                l.text = text;
+                return l;
+            }
+            float with = W - 2f * AirW, against = W - AirW;
+            Caps(panel.content, "IN THE AIR", 0, y, with);
+            Number("With you", with, y, 26f, S.Dim);
+            Number("Against you", against, y, 26f, S.Dim);
+            y += GroupH;
             foreach (MissionFaction f in options.Sides)
             {
-                var r = new AirRow();
-                r.name = SS.L(b, "Name", 19, S.Body, p, ry, w - 2 * col, 28);
-                r.name.text = MissionsScreen.Esc(f.factionName);
-                r.with = SS.L(b, "With", 21, S.White, p + w - 2 * col, ry, col, 28, TextAlignmentOptions.MidlineRight);
-                r.against = SS.L(b, "Against", 21, S.White, p + w - col, ry, col, 28, TextAlignmentOptions.MidlineRight);
-                air.Add(r);
-                ry += 28;
+                TextMeshProUGUI name = H.Cut(panel.content, "Name", Fc.Text, Reading, S.Body, 0, y, with, FactH);
+                H.ShrinkToFit(name, 20f);
+                name.text = MissionsScreen.Esc(f.factionName);
+                air.Add(new AirRow { with = Number("", with, y, Reading, S.White), against = Number("", against, y, Reading, S.White) });
+                y += FactH;
             }
-            airNote = SS.P(b, "Note", 16, S.Dim, p, ry + 4, w, h - ry - 8);
+            airNote = S.Label(panel.content, "Note", Fc.Text, 26f, S.Dim, 0, y + TileGap, W, AirNoteH, 0f, TextAlignmentOptions.TopLeft);
+            airNote.enableWordWrapping = true;
+            return y + TileGap + AirNoteH;
         }
+
+        private const float AirNoteH = 120f; // three lines
 
         // ---------- setting values ----------
 
@@ -348,30 +325,23 @@ namespace NOWT.UI
                 if (o.Toggle)
                 {
                     bool on = sides.All(i => o.Get(i) > 0.5f), off = sides.All(i => o.Get(i) <= 0.5f); // neither when the sides differ
-                    r.on.enabled = on;
-                    r.off.enabled = off;
-                    r.on.SetGold(true);
+                    SS.PaintNeon(r.on, on, r.onHit.hover);
+                    SS.PaintNeon(r.off, off, r.offHit.hover);
                     r.onText.color = on ? S.Gold : r.onHit.hover ? S.White : S.Dim;
-                    r.offText.color = off ? (changed ? S.Gold : S.White) : r.offHit.hover ? S.White : S.Dim;
+                    r.offText.color = off ? S.Gold : r.offHit.hover ? S.White : S.Dim;
+                    if (changed) r.label.color = S.Gold;
                     continue;
                 }
                 float at = M.Position(o.Get(sides[0]), o.Min, o.Max, o.Square);
-                r.fill.rectTransform.sizeDelta = new Vector2(InW * at, 5);
-                r.thumb.rectTransform.anchoredPosition = new Vector2((InW - 14f) * at, -32f);
+                r.fill.rectTransform.sizeDelta = new Vector2(W * at, 6f);
+                r.thumb.rectTransform.anchoredPosition = new Vector2((W - ThumbW) * at, -(TrackY - ThumbW / 2f));
                 r.thumb.color = r == hovered ? Neon.GoldCore : S.Gold;
                 Ui.SetText(r.value, M.Sides(sides.Select(i => o.Text(o.Get(i))).ToArray()));
                 r.value.color = changed ? S.Gold : S.White;
                 if (r.note != null) Ui.SetText(r.note, o.Note(o.Get(sides[0])));
             }
 
-            foreach (SideChip c in chips)
-            {
-                bool on = c.side == side;
-                c.neon.SetGold(on);
-                c.neon.SetFill(c.hit.hover ? MenuKit.A(on ? S.Gold : S.White, on ? 0.14f : 0.07f) : Color.clear);
-                c.label.color = on ? S.Gold : c.hit.hover ? S.White : S.Body;
-            }
-            Ui.SetText(sideNote, side < 0 ? (options.Sides.Count == 2 ? "BOTH SIDES" : "ALL SIDES") : MissionsScreen.Esc(options.Sides[side].factionName.ToUpperInvariant()));
+            for (int i = 0; i < chips.Count; i++) chips[i].Paint(i - 1 == side);
 
             for (int i = 0; i < air.Count; i++)
             {
@@ -380,13 +350,19 @@ namespace NOWT.UI
                 Ui.SetText(air[i].with, M.InTheAir(limit, f.addAIPerEnemyPlayer, f.reduceAIPerFriendlyPlayer, 0, 1).ToString());
                 Ui.SetText(air[i].against, M.InTheAir(limit, f.addAIPerEnemyPlayer, f.reduceAIPerFriendlyPlayer, 1, 0).ToString());
             }
-            Ui.SetText(airNote, AirNote());
+            if (airNote != null) Ui.SetText(airNote, AirNote());
 
             int n = options.ChangedCount;
-            Ui.SetText(status, n == 0 ? "NOTHING CHANGED" : $"{n} SETTING{(n == 1 ? "" : "S")} CHANGED");
-            HangarScreen.Paint(backB, true);
-            HangarScreen.Paint(resetB, n > 0);
-            HangarScreen.Paint(startB, true);
+            Ui.SetText(status, n == 0 ? "Nothing changed" : $"{n} setting{(n == 1 ? "" : "s")} changed");
+            for (int i = 0; i < parts.Length; i++)
+            {
+                int changed = parts[i].Sum(g => g.options.Count(o => o.Changed));
+                panel.rows[i].name.text = changed > 0 ? $"{Names[i]} ({changed})" : Names[i];
+            }
+            panel.Paint(part);
+            H.Paint(resetB, n > 0);
+            H.Paint(startB, true);
+            keys.Paint();
         }
 
         private static string AirNote()

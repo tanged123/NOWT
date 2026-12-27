@@ -42,12 +42,16 @@ namespace NOWT.UI
         }
 
         /// <summary>The strip at the top: where the page is, and a few words at the right, which are returned.</summary>
-        public static TextMeshProUGUI Head(Transform t, string where, string page)
+        public static TextMeshProUGUI Head(Transform t, string where, string page) => Head(t, where, page, out _);
+
+        public static TextMeshProUGUI Head(Transform t, string where, string page, out TextMeshProUGUI title)
         {
             MenuKit.HeadStrip(t, Strip);
             TextMeshProUGUI crumb = S.Label(t, "Crumb", Fc.Wide, Label, S.Dim, Edge, 0, 900, Strip, 0.04f);
             crumb.text = where;
-            S.Label(t, "Title", Fc.Wide, Label, S.Gold, Edge + S.Width(crumb) + 16f, 0, 900, Strip, 0.04f).text = page;
+            float x = Edge + S.Width(crumb) + 16f;
+            title = S.Label(t, "Title", Fc.Wide, Label, S.Gold, x, 0, ScreenW / 2f - x, Strip, 0.04f);
+            title.text = page;
             return S.Label(t, "Status", Fc.Text, 26f, S.Dim, ScreenW - Edge - 2400f, 0, 2400f, Strip, 0f, TextAlignmentOptions.MidlineRight);
         }
 

@@ -5,21 +5,24 @@ using NuclearOption.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using static NOWT.UI.Compact;
+using Fc = NOWT.UI.SortieKit.Face;
+using H = NOWT.UI.HangarScreen;
 using S = NOWT.UI.SortieKit;
-using SS = NOWT.UI.SettingsScreen;
 
 namespace NOWT.UI
 {
     /// <summary>
     /// The test range's menu, over the pause menu of the Modpack Test Range mission: who to dogfight, which ace squadron
-    /// to call, and how the targets behave. Starting a fight closes it and resumes the game. <see cref="TestRange"/> does the work.
+    /// to call, and how the targets behave, in one panel (<see cref="RailPanel"/>). Starting a fight closes it and resumes the game. <see cref="TestRange"/> does the work.
     /// </summary>
     internal static class TestRangeScreen
     {
         private static readonly (string text, float skill)[] Skills = { ("ROOKIE", 0.4f), ("REGULAR", 1f), ("VETERAN", 2f) };
 
-        private const float X0 = 80, Top = 112, Bot = 952, Gap = 24, Pad = 30, HeadH = 74, RowH = 48, FootH = 150;
-        private static float ColW => (MenuKit.Right - X0 - 2 * Gap) / 3f;
+        private const float PanelW = 1120f;
+        private enum Part { Dogfight, Aces, Targets }
+        private static readonly string[] Names = { "Dogfight", "Aces", "Targets" };
 
         /// <summary>One line of a list: a choice, or with nothing to start a heading.</summary>
         private class Row
@@ -29,23 +32,26 @@ namespace NOWT.UI
             public Func<string> start; // returns why it can't, null once it is under way
         }
 
-        /// <summary>A scrolling list with one row picked.</summary>
+        /// <summary>A list with one row picked.</summary>
         private class Picker
         {
-            public RectTransform content;
-            public float w;
+            public List<Row> list;
             public int picked;
-            public readonly List<(Image bg, TextMeshProUGUI label, Hit hit, Row row)> rows = new List<(Image, TextMeshProUGUI, Hit, Row)>();
-            public Row Picked => rows.Count > 0 ? rows[picked].row : null;
+            public readonly List<(Image bg, Image bar, TextMeshProUGUI label, Hit hit, Row row)> rows = new List<(Image, Image, TextMeshProUGUI, Hit, Row)>();
+            /// <summary>The picked row: a choice, never a heading.</summary>
+            public Row Picked => list.Where(r => r.start != null).ElementAtOrDefault(picked);
         }
 
         private static GameObject root;
         private static bool open, failed;
         private static int count = 1, skill = 1;
         private static Picker fighters, squadrons;
+        private static Part part;
+        private static RailPanel panel;
+        private static KeyStrip keys;
         private static List<TestRange.Opponent> opponents;
-        private static HangarScreen.SBtn countB, skillB, fightB, acesB, respawnB, liveB, resetB, endB, backB;
-        private static TextMeshProUGUI notice, acesNote;
+        private static H.SBtn countB, skillB, fightB, acesB, respawnB, liveB, resetB, endB;
+        private static TextMeshProUGUI status, foot;
         private static float noticeUntil;
 
         public static bool IsOpen => open && !failed && TestRange.Active && LeaderboardMenu.IsOpen();
@@ -79,58 +85,82 @@ namespace NOWT.UI
             Paint();
         }
 
-        // ---------- build (1920x1080 canvas, as wide as the screen) ----------
+        // ---------- build ----------
 
         private static void Build()
         {
-            root = MenuKit.Canvas("NOWT.TestRangeScreen", 121);
+            root = MenuKit.Canvas("NOWT.TestRangeScreen", 121, Scale);
             Transform t = root.transform;
             MenuKit.Clicks(t);
-            MenuKit.Strips(t, 86, 966);
-            var crumb = SS.W(t, "Crumb", 13, S.Dim, X0, 22, 400, 50);
-            crumb.text = "PAUSED /";
-            SS.W(t, "Title", 13, S.Gold, X0 + S.Width(crumb) + 16, 22, 600, 50).text = "TEST RANGE";
-            NeonRule.Add(t, X0, 84, MenuKit.Right - X0);
+            status = Head(t, "PAUSED /", "TEST RANGE");
+            panel = new RailPanel(t, PanelW, "TEST RANGE", Names, i => { if ((int)part != i) { part = (Part)i; Fill(); } });
 
             opponents = TestRange.Opponents();
-            Transform a = Column(t, 0, "DOGFIGHT");
-            fighters = MakePicker(a, FightRows());
-            float half = (ColW - 2 * Pad - 16) / 2f, y1 = Bot - Top - FootH + 14, y2 = y1 + 64;
-            countB = HangarScreen.MakeBtn(a, "Count", Pad, y1, 48, "", false, () => count = count % 4 + 1, w: half, size: 11f);
-            skillB = HangarScreen.MakeBtn(a, "Skill", Pad + half + 16, y1, 48, "", false, () => skill = (skill + 1) % Skills.Length, w: half, size: 11f);
-            fightB = HangarScreen.MakeBtn(a, "Fight", Pad, y2, 48, "START FIGHT", true,
-                () => Launch(fighters.Picked.start()), w: ColW - 2 * Pad, size: 13f);
+            fighters = new Picker { list = FightRows() };
+            squadrons = new Picker { list = AcesBridge.CanCall ? SquadronRows() : new List<Row>() };
 
-            Transform b = Column(t, 1, "ACES");
-            squadrons = MakePicker(b, AcesBridge.CanCall ? SquadronRows() : new List<Row>());
-            acesNote = SS.P(b, "Note", 18, S.Dim, Pad, y1, ColW - 2 * Pad, 48);
-            acesNote.text = AcesBridge.CanCall ? "Aces only come when you call them here." : "NO Aces High isn't installed, or this version can't be asked for a squadron.";
-            acesB = HangarScreen.MakeBtn(b, "Aces", Pad, y2, 48, "CALL ACES", true,
-                () => Launch(squadrons.Picked.start()), w: ColW - 2 * Pad, size: 13f);
+            float half = (panel.width - Gap) / 2f;
+            countB = FixedButton(panel.box, "Count", RailPanel.ColumnX, half, "", () => count = count % 4 + 1);
+            skillB = FixedButton(panel.box, "Skill", RailPanel.ColumnX + half + Gap, half, "", () => skill = (skill + 1) % Skills.Length);
+            foot = S.Label(panel.box, "Foot", Fc.Text, 26f, S.Dim, RailPanel.ColumnX, 0, panel.width, FootNoteH, 0f, TextAlignmentOptions.TopLeft);
+            foot.enableWordWrapping = true;
 
-            Transform c = Column(t, 2, "TARGETS");
-            float w = ColW - 2 * Pad;
-            respawnB = Option(c, 0, w, $"Destroyed targets come back after {RangePlan.RespawnSeconds:0} seconds.", () => TestRange.Respawning = !TestRange.Respawning);
-            liveB = Option(c, 1, w, "On: ships and defences everywhere shoot back. Off: only the live-fire site does.", () => TestRange.SetLiveDefences(!TestRange.LiveDefences));
-            resetB = Option(c, 2, w, "Puts back every enemy target near you, damaged or destroyed.", () => { TestRange.ResetTargets(); Say("TARGETS RESET"); });
-            endB = Option(c, 3, w, "Takes every opponent, ace and called warship away.", () => { TestRange.EndFights(); Say("FIGHTS ENDED"); });
-            resetB.label.text = "RESET TARGETS";
-            endB.label.text = "END FIGHTS";
+            keys = new KeyStrip(t, "‹ BACK", Close);
+            fightB = GoButton(t, "Fight", "START FIGHT ›", true, () => Launch(fighters.Picked.start()));
+            acesB = GoButton(t, "Aces", "CALL ACES ›", true, () => Launch(squadrons.Picked.start()));
+            PlaceGo(fightB);
+            PlaceGo(acesB); // the same corner: one of them shows
+            Fill();
+            Plugin.Log.LogInfo($"Test range menu built: {opponents.Count} opponents ({opponents.Count(o => !o.aiFlies)} the AI can't fly, {opponents.Count(o => !o.plane.airToAir)} without air-to-air weapons), {squadrons.list.Count(r => r.start != null)} choices of aces.");
+        }
 
-            backB = HangarScreen.MakeBtn(t, "Back", X0, 980, 56, "‹ BACK", false, Close, size: 15f, shape: HangarScreen.Shape.Back);
-            notice = SS.W(t, "Notice", 12, S.Gold, MenuKit.Right - 1000, 980, 1000, 56, TextAlignmentOptions.MidlineRight);
-            Plugin.Log.LogInfo($"Test range menu built: {opponents.Count} opponents ({opponents.Count(o => !o.aiFlies)} the AI can't fly, {opponents.Count(o => !o.plane.airToAir)} without air-to-air weapons), {squadrons.rows.Count} choices of aces.");
+        private const float FootNoteH = 80f; // two lines
+
+        /// <summary>The part picked.</summary>
+        private static void Fill()
+        {
+            for (int i = panel.content.childCount - 1; i >= 0; i--) UnityEngine.Object.Destroy(panel.content.GetChild(i).gameObject);
+            fighters.rows.Clear();
+            squadrons.rows.Clear();
+            respawnB = liveB = resetB = endB = null;
+            panel.title.text = Names[(int)part].ToUpperInvariant();
+
+            bool fight = part == Part.Dogfight, aces = part == Part.Aces;
+            foreach (H.SBtn b in new[] { countB, skillB, fightB }) b.rt.gameObject.SetActive(fight);
+            acesB.rt.gameObject.SetActive(aces);
+            foot.gameObject.SetActive(aces);
+            if (fight)
+            {
+                float y = panel.Fit(FillPicker(fighters), foot: ButtonH);
+                countB.rt.anchoredPosition = new Vector2(countB.rt.anchoredPosition.x, -y);
+                skillB.rt.anchoredPosition = new Vector2(skillB.rt.anchoredPosition.x, -y);
+            }
+            else if (aces)
+            {
+                float y = panel.Fit(FillPicker(squadrons), foot: FootNoteH);
+                foot.text = AcesBridge.CanCall ? "Aces only come when you call them here." : "NO Aces High isn't installed, or this version can't be asked for a squadron.";
+                foot.rectTransform.anchoredPosition = new Vector2(RailPanel.ColumnX, -y);
+            }
+            else
+            {
+                float y = 0f;
+                respawnB = Option(ref y, "", $"Destroyed targets come back after {RangePlan.RespawnSeconds:0} seconds.", () => TestRange.Respawning = !TestRange.Respawning);
+                liveB = Option(ref y, "", "On: ships and defences everywhere shoot back. Off: only the live-fire site does.", () => TestRange.SetLiveDefences(!TestRange.LiveDefences));
+                resetB = Option(ref y, "RESET TARGETS", "Puts back every enemy target near you, damaged or destroyed.", () => { TestRange.ResetTargets(); Say("Targets reset."); });
+                endB = Option(ref y, "END FIGHTS", "Takes every opponent, ace and called warship away.", () => { TestRange.EndFights(); Say("Fights ended."); });
+                panel.Fit(y - Pad);
+            }
         }
 
         private static readonly (RangeFight fight, string name, string tag)[] RandomFights =
         {
-            (RangeFight.ModdedJet, "Modded jet", "ONE TYPE"),
-            (RangeFight.Superplane, "Superplane", "ONE TYPE"),
-            (RangeFight.Mixed, "Mixed group", "ALL DIFFERENT"),
-            (RangeFight.Boss, "Superplane boss", "WITH ESCORTS"),
-            (RangeFight.Intercept, "Bomber or support plane", "WITH ESCORTS"),
-            (RangeFight.Anything, "Anything that flies", "ONE TYPE"),
-            (RangeFight.Submarine, "Submarine", "IN THE SEA NEARBY"),
+            (RangeFight.ModdedJet, "Modded jet", "one type"),
+            (RangeFight.Superplane, "Superplane", "one type"),
+            (RangeFight.Mixed, "Mixed group", "all different"),
+            (RangeFight.Boss, "Superplane boss", "with escorts"),
+            (RangeFight.Intercept, "Bomber or support plane", "with escorts"),
+            (RangeFight.Anything, "Anything that flies", "one type"),
+            (RangeFight.Submarine, "Submarine", "in the sea nearby"),
         };
 
         // each sails with its own number of ships, whatever number of opponents is set
@@ -148,7 +178,7 @@ namespace NOWT.UI
             var naval = NavalFights.Where(f => RangeShips.Can(f.group)).ToList();
             if (naval.Count > 0) rows.Add(new Row { name = "NAVAL GROUPS" });
             foreach (var (group, name) in naval)
-                rows.Add(new Row { name = name, tag = NavalGroups.Size(group) + " SHIPS", start = () => TestRange.NavalFight(group, Skills[skill].skill) });
+                rows.Add(new Row { name = name, tag = NavalGroups.Size(group) + " ships", start = () => TestRange.NavalFight(group, Skills[skill].skill) });
             foreach (var group in opponents.GroupBy(o => o.plane.group))
             {
                 rows.Add(new Row { name = group.Key.ToString().ToUpperInvariant() });
@@ -156,7 +186,7 @@ namespace NOWT.UI
                     rows.Add(new Row
                     {
                         name = o.def.unitName,
-                        tag = !o.aiFlies ? "AI CAN'T FLY IT" : o.plane.group == AircraftGroup.Subs ? "IN THE SEA" : !o.armed ? "UNARMED" : !o.plane.airToAir ? "NO AIR-TO-AIR" : "",
+                        tag = !o.aiFlies ? "AI can't fly it" : o.plane.group == AircraftGroup.Subs ? "in the sea" : !o.armed ? "unarmed" : !o.plane.airToAir ? "no air-to-air" : "",
                         usable = o.aiFlies,
                         start = () => TestRange.Dogfight(o, count, Skills[skill].skill),
                     });
@@ -172,9 +202,9 @@ namespace NOWT.UI
             {
                 new Row { name = "RANDOM" },
                 new Row { name = "Any squadron", start = () => TestRange.CallAces(null) },
-                Tier(1, "EASIEST"), Tier(2, ""), Tier(3, "HARDEST"),
+                Tier(1, "easiest"), Tier(2, ""), Tier(3, "hardest"),
                 new Row { name = "Modded jets", start = () => TestRange.CallRandomAces(false, opponents) },
-                new Row { name = "Superplanes", tag = "TIER 3", start = () => TestRange.CallRandomAces(true, opponents) },
+                new Row { name = "Superplanes", tag = "tier 3", start = () => TestRange.CallRandomAces(true, opponents) },
             };
             // the ones switched off in the Aces menu can still be picked by hand, but never come up at random
             List<object> on = named.Where(AcesBridge.InRotation).ToList(), off = named.Except(on).ToList();
@@ -189,7 +219,7 @@ namespace NOWT.UI
                 rows.AddRange(squadrons.Select(d => new Row
                 {
                     name = NameOf(d),
-                    tag = AcesBridge.Airframe(d).ToUpperInvariant() + (AcesBridge.Mixed(d) ? " AND OTHERS" : ""),
+                    tag = AcesBridge.Airframe(d) + (AcesBridge.Mixed(d) ? " and others" : ""),
                     start = () => TestRange.CallAces(d),
                 }));
             }
@@ -199,62 +229,54 @@ namespace NOWT.UI
             return rows;
         }
 
-        private static Transform Column(Transform t, int i, string title)
+        private static H.SBtn Option(ref float y, string text, string what, Action click)
         {
-            Transform box = SS.NBox(t, title, X0 + i * (ColW + Gap), Top, ColW, Bot - Top, out _, SS.Cut).transform;
-            SS.W(box, "Title", 17, S.White, Pad, 16, ColW - 2 * Pad, 44).text = title;
-            return box;
-        }
-
-        private static HangarScreen.SBtn Option(Transform box, int i, float w, string what, Action click)
-        {
-            float y = HeadH + 10 + i * 140;
-            var b = HangarScreen.MakeBtn(box, "Option" + i, Pad, y, 52, "", false, click, w: w, size: 12f);
-            SS.P(box, "What" + i, 18, S.Dim, Pad, y + 62, w, 60).text = what;
+            H.SBtn b = FixedButton(panel.content, "Option", 0, panel.width, text, click);
+            b.rt.anchoredPosition = new Vector2(0, -y);
+            TextMeshProUGUI l = S.Label(panel.content, "What", Fc.Text, 26f, S.Dim, 0, 0, panel.width, 10f, 0f, TextAlignmentOptions.TopLeft);
+            y = Lines(l, what, 0, y + ButtonH + TileGap, panel.width) + Pad;
             return b;
         }
 
-        private static Picker MakePicker(Transform box, List<Row> list)
+        /// <summary>Lists a picker's rows; returns their bottom.</summary>
+        private static float FillPicker(Picker p)
         {
-            var p = new Picker { w = ColW - 2 * Pad };
-            float h = Bot - Top - HeadH - FootH;
-            Image vp = MenuKit.Box(box, "Viewport", Pad, HeadH, p.w, h, Color.clear);
-            vp.raycastTarget = true;
-            vp.gameObject.AddComponent<RectMask2D>();
-            p.content = MenuKit.TL(vp.transform, "Content", 0, 0, p.w, 0);
-            float y = 0f;
-            foreach (Row row in list)
+            const float side = 18f, UnderH = 32f;
+            float w = panel.width, y = 0f;
+            foreach (Row row in p.list)
             {
                 if (row.start == null)
                 {
-                    SS.W(p.content, "Heading", 11, S.Dim, 16, y, p.w - 32, RowH).text = row.name;
-                    y += RowH;
+                    if (y > 0f) y += Gap;
+                    Caps(panel.content, row.name, 0, y, w);
+                    y += HeadingH;
                     continue;
                 }
                 int i = p.rows.Count;
-                Image bg = MenuKit.Box(p.content, "Row", 0, y, p.w, RowH, Color.clear);
-                float tagW = 0f;
+                Image bg = MenuKit.Box(panel.content, "Row", 0, y, w, RowH, Color.clear);
+                TextMeshProUGUI label = H.Cut(bg.transform, "Name", Fc.Text, Reading, S.White, side, 0, w - 2f * side, RowH);
+                label.text = MissionsScreen.Esc(row.name);
+                float h = RowH, room = w - 2f * side - S.Width(label) - Gap;
+                H.ShrinkToFit(label, 20f);
                 if (row.tag.Length > 0)
                 {
-                    var tag = SS.W(bg.transform, "Tag", 9, S.Dim, p.w / 2f, 0, p.w / 2f - 16, RowH, TextAlignmentOptions.MidlineRight);
-                    tag.text = row.tag;
-                    tagW = Mathf.Min(S.Width(tag), p.w / 2f - 16) + 16;
+                    TextMeshProUGUI tag = S.Label(bg.transform, "Tag", Fc.Text, 26f, S.Dim, side, 0, w - 2f * side, RowH, 0f, TextAlignmentOptions.MidlineRight);
+                    tag.text = MissionsScreen.Esc(row.tag);
+                    if (S.Width(tag) > room) // no room beside the name: under it
+                    {
+                        tag.alignment = TextAlignmentOptions.MidlineLeft;
+                        MenuKit.Move(tag.rectTransform, side, FactH, w - 2f * side, UnderH);
+                        H.ShrinkToFit(tag, 20f);
+                        h = FactH + UnderH + TileGap;
+                        bg.rectTransform.sizeDelta = new Vector2(w, h);
+                    }
                 }
-                var label = S.Label(bg.transform, "Name", S.Face.TextMedium, 24, S.White, 16, 0, p.w - 32 - tagW, RowH);
-                label.overflowMode = TextOverflowModes.Ellipsis;
-                label.text = row.name;
-                MenuKit.Box(bg.transform, "Line", 0, RowH - 1, p.w, 1, S.Line);
-                p.rows.Add((bg, label, MenuKit.Hit(bg, () => p.picked = i), row));
-                y += RowH;
+                Image bar = MenuKit.Box(bg.transform, "Bar", 0, 0, 6f, h, S.Gold);
+                MenuKit.Box(bg.transform, "Line", 0, h - 2f, w, 2f, S.Line);
+                p.rows.Add((bg, bar, label, MenuKit.Hit(bg, () => p.picked = i), row));
+                y += h;
             }
-            p.content.sizeDelta = new Vector2(p.w, y);
-            var sr = vp.gameObject.AddComponent<ScrollRect>();
-            sr.content = p.content;
-            sr.viewport = vp.rectTransform;
-            sr.horizontal = false;
-            sr.movementType = ScrollRect.MovementType.Clamped;
-            sr.scrollSensitivity = 60f;
-            return p;
+            return y;
         }
 
         // ---------- every frame ----------
@@ -266,26 +288,32 @@ namespace NOWT.UI
             PaintRows(squadrons);
             Ui.SetText(countB.label, count == 1 ? "1 OPPONENT" : count + " OPPONENTS");
             Ui.SetText(skillB.label, Skills[skill].text);
-            Ui.SetText(respawnB.label, TestRange.Respawning ? "RESPAWN: ON" : "RESPAWN: OFF");
-            Ui.SetText(liveB.label, TestRange.LiveDefences ? "TARGETS SHOOT BACK: ON" : "TARGETS SHOOT BACK: OFF");
-            HangarScreen.Paint(countB, true);
-            HangarScreen.Paint(skillB, true);
-            HangarScreen.Paint(fightB, flying && fighters.Picked != null && fighters.Picked.usable);
-            HangarScreen.Paint(acesB, flying && squadrons.Picked != null);
-            HangarScreen.Paint(respawnB, true);
-            HangarScreen.Paint(liveB, true);
-            HangarScreen.Paint(resetB, true);
-            HangarScreen.Paint(endB, TestRange.Fighting);
-            HangarScreen.Paint(backB, true);
-            Ui.SetText(notice, Time.unscaledTime < noticeUntil ? noticeText : flying ? "" : "TAKE OFF TO START A FIGHT");
+            H.Paint(countB, true);
+            H.Paint(skillB, true);
+            H.Paint(fightB, flying && fighters.Picked != null && fighters.Picked.usable);
+            H.Paint(acesB, flying && squadrons.Picked != null);
+            if (part == Part.Targets)
+            {
+                Ui.SetText(respawnB.label, TestRange.Respawning ? "RESPAWN: ON" : "RESPAWN: OFF");
+                Ui.SetText(liveB.label, TestRange.LiveDefences ? "TARGETS SHOOT BACK: ON" : "TARGETS SHOOT BACK: OFF");
+                H.Paint(respawnB, true);
+                H.Paint(liveB, true);
+                H.Paint(resetB, true);
+                H.Paint(endB, TestRange.Fighting);
+            }
+            panel.Paint((int)part);
+            keys.Paint();
+            Ui.SetText(status, Time.unscaledTime < noticeUntil ? noticeText : flying ? "" : "Take off to start a fight.");
+            status.color = S.Gold;
         }
 
         private static void PaintRows(Picker p)
         {
             for (int i = 0; i < p.rows.Count; i++)
             {
-                var (bg, label, hit, row) = p.rows[i];
-                bg.color = i == p.picked ? MenuKit.A(S.Gold, 0.14f) : hit.hover ? MenuKit.A(S.White, 0.06f) : Color.clear;
+                var (bg, bar, label, hit, row) = p.rows[i];
+                bar.enabled = i == p.picked;
+                bg.color = i == p.picked ? S.Picked : hit.hover ? S.Hover : Color.clear;
                 label.color = !row.usable ? S.Dim : i == p.picked ? S.Gold : S.White;
             }
         }
@@ -301,7 +329,7 @@ namespace NOWT.UI
         /// <summary>Back into the air once a fight has started; otherwise says why it didn't.</summary>
         private static void Launch(string problem)
         {
-            if (problem != null) { Say(problem.ToUpperInvariant()); return; }
+            if (problem != null) { Say(problem); return; }
             Close();
             LeaderboardMenu menu = SceneSingleton<LeaderboardMenu>.i;
             if (menu != null) menu.Close();
