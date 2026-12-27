@@ -108,6 +108,7 @@ namespace NOWT.UI
                 aircraft = ac;
                 background = BackgroundRef(sd);
                 if (background == null) { forSd = null; return; }
+                background.sprite = EvenGlyph.Now(background.sprite);
                 try { Build(sd); }
                 catch (Exception e)
                 {

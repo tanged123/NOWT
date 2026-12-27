@@ -37,6 +37,7 @@ namespace NOWT.UI
 
         private GameObject root;
         private Image outline;
+        private bool even; // the outline has the lines that all aircraft share
         private readonly List<Piece> pieces = new List<Piece>();
 
         /// <summary>The picture for this kind of unit, fitted into a square of this size around the holder's middle; null if it has none.</summary>
@@ -159,6 +160,11 @@ namespace NOWT.UI
 
         public void Paint(bool gone, bool known = true)
         {
+            if (!even && EvenGlyph.WhenReady(outline.sprite) is Sprite redrawn)
+            {
+                outline.sprite = redrawn;
+                even = true;
+            }
             Set(outline, gone ? Ui.HudAlert : Ui.HudInk);
             foreach (Piece p in pieces)
             {
