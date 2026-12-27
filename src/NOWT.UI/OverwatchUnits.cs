@@ -256,7 +256,10 @@ namespace NOWT.UI
             }
         }
 
-        /// <summary>The samples of a call as it starts: at the pitch of the unit that makes it.</summary>
+        /// <summary>
+        /// The samples of a call as it starts: at the pitch of the unit that makes it. Radio Director's pilots are
+        /// different people already and sound as recorded.
+        /// </summary>
         [HarmonyPatch]
         internal static class OwnPitch
         {
@@ -278,7 +281,9 @@ namespace NOWT.UI
             private static void Postfix(object[] __args, ref float[] __result)
             {
                 uint unit = Unit(__args[0]);
-                if (unit != 0u) __result = UnitVoice.AtPitch(__result, UnitVoice.Pitch(Name(unit)));
+                if (unit == 0u) return;
+                string name = Name(unit);
+                if (!StoryVoice.HasOwnVoice(name)) __result = UnitVoice.AtPitch(__result, UnitVoice.Pitch(name));
             }
         }
     }
