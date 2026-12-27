@@ -57,7 +57,7 @@ namespace NOWT.UI
         /// </summary>
         /// <param name="side">May be null, like from: then only what fits the aircraft counts.</param>
         /// <param name="start">The loadout to begin with; null for an empty aircraft. Cargo in it is kept.</param>
-        /// <param name="fuel">0 to 1.</param>
+        /// <param name="fuel">0 to 1, what the flight leaves with. The figures are for this much; the fuel of a picked loadout isn't taken over.</param>
         /// <param name="room">Screen pixels, y from the top.</param>
         /// <param name="refuse">Hardpoint set and weapon: "" when it may be carried, a few words why not, null to leave it out.</param>
         /// <param name="price">Of a loadout, in millions; null for the game's value.</param>
@@ -336,7 +336,6 @@ namespace NOWT.UI
             if (i >= cards.Count) return;
             int asked = wanted[i].Count(m => m.WeaponMount != null);
             fit.Fit(wanted[i], allowed: (set, m) => Refusal(set, m) == "");
-            if (loadouts[i].fuel >= 0f) fit.fuel = Mathf.Clamp01(loadouts[i].fuel);
             split.Clear();
             int off = asked - fit.mounts.Count(m => m.WeaponMount != null);
             string name = loadouts[i].name;
