@@ -7,13 +7,14 @@ using UnityEngine.UI;
 using Fc = NOWT.UI.SortieKit.Face;
 using H = NOWT.UI.HangarScreen;
 using S = NOWT.UI.SortieKit;
+using static NOWT.UI.Compact;
 using static NOWT.UI.EncyclopediaKit;
 
 namespace NOWT.UI
 {
     /// <summary>
     /// The unit page's list: the category's units under the headings of UnitGroups, each a row with its name and price,
-    /// two or more to a line. The search also finds a class, a mod or its author; a button sorts by name or by price.
+    /// two to a line. The search also finds a class, a mod or its author; the filters beside the list also sort it by name or by price.
     /// </summary>
     internal static partial class EncyclopediaUnits
     {
@@ -28,10 +29,9 @@ namespace NOWT.UI
             public float y;    // where its row is in the list, or -1 when the list leaves it out
         }
 
-        private const float RowH = 44f, RowGap = 4f, HeadingH = 40f, LineGap = 8f;
+        private const int Columns = 2;
+        private const float RowGap = 4f, RowW = (ListW - (Columns - 1) * Gap) / Columns;
         private static readonly RosterSizes Sizes = new RosterSizes(HeadingH, RowH, RowGap);
-        private static int Columns => WideLayout.Columns(ListW, 290f, LineGap, 2);
-        private static float RowW => (ListW - (Columns - 1) * LineGap) / Columns;
 
         private static readonly List<Entry> entries = new List<Entry>();
         private static readonly List<Entry> listed = new List<Entry>(); // in the list's order, for previous / next
@@ -41,29 +41,25 @@ namespace NOWT.UI
         private static bool onlyModded, byPrice, dirty;
         private static string query = "";
 
-        private static TMP_InputField search;
-        private static ScrollRect scroll;
-        private static RectTransform content;
-        private static TextMeshProUGUI noMatch;
+        private static ListPanel list;
         private static H.SBtn allBtn, moddedBtn, sortBtn;
         private static readonly List<H.SBtn> groupBtns = new List<H.SBtn>();
         private static readonly List<Row> rows = new List<Row>();
-        private class Heading { public RectTransform rt, rule; public CanvasGroup group; public TextMeshProUGUI name, count; public float y; }
         private static readonly List<Heading> headings = new List<Heading>();
 
         private static string NameOf(UnitDefinition d) => string.IsNullOrEmpty(d.unitName) ? d.name : d.unitName.Replace("  ", " ");
 
         private static void ReadEntries(int cat)
         {
-            if (cat != category) { onlyGroup = -1; onlyModded = false; search.text = ""; }
+            if (cat != category) { onlyGroup = -1; onlyModded = false; list.search.text = ""; }
             category = cat;
             current = null;
             entries.Clear();
-            IReadOnlyList<UnitDefinition> list = EncyclopediaScreen.BrowseList;
-            listFor = list.Count;
+            IReadOnlyList<UnitDefinition> all = EncyclopediaScreen.BrowseList;
+            listFor = all.Count;
             groups = cat == 1 ? UnitGroups.Vehicles : cat == 2 ? UnitGroups.Ships : cat == 3 ? UnitGroups.Buildings : UnitGroups.Missiles;
-            for (int i = 0; i < list.Count; i++)
-                if (EncyclopediaScreen.Browsable(list[i])) entries.Add(Read(list[i], i));
+            for (int i = 0; i < all.Count; i++)
+                if (EncyclopediaScreen.Browsable(all[i])) entries.Add(Read(all[i], i));
             LayOutFilters();
             ToTop();
         }
@@ -98,84 +94,46 @@ namespace NOWT.UI
 
         private static void BuildList(Transform t)
         {
-            MenuKit.Box(t, "ListBack", Pad - 16f, BodyY - 12f, ListW + 32f, BodyB - BodyY + 14f, S.BoxBg).raycastTarget = true;
-            search = H.SearchField(t, "Search", Pad, BodyY, ListW, SearchH, "Search name, type, mod or author", 23f);
-            search.onValueChanged.AddListener(s => { query = (s ?? "").Trim(); ToTop(); });
+            list = new ListPanel(t, "Search name, type or mod", "Nothing matches");
+            list.search.onValueChanged.AddListener(s => { query = (s ?? "").Trim(); ToTop(); });
 
-            allBtn = FilterButton(t, "ALL", () => { onlyGroup = -1; onlyModded = false; search.text = ""; });
+            H.SBtn Make(string text, Action click) => list.filters.Button(text, () => { click(); ToTop(); });
+            allBtn = Make("ALL", () => { onlyGroup = -1; onlyModded = false; list.search.text = ""; });
             int most = new[] { UnitGroups.Vehicles, UnitGroups.Ships, UnitGroups.Buildings, UnitGroups.Missiles }.Max(g => g.Length);
             for (int i = 0; i < most; i++)
             {
                 int group = i;
-                groupBtns.Add(FilterButton(t, "GROUP " + i, () => { onlyGroup = onlyGroup == group ? -1 : group; search.text = ""; }));
+                groupBtns.Add(Make("GROUP " + i, () => { onlyGroup = onlyGroup == group ? -1 : group; list.search.text = ""; }));
+                headings.Add(new Heading(list.content, i, ListW));
             }
-            moddedBtn = FilterButton(t, "MODDED ONLY", () => { onlyModded = !onlyModded; search.text = ""; });
-            sortBtn = FilterButton(t, "SORTED BY PRICE", () => byPrice = !byPrice); // the longer text, for its width
-
-            scroll = H.Scroller(t, "Units", Pad, BodyY, ListW + 14f, 100f, out content);
-            for (int g = 0; g < most; g++)
-            {
-                RectTransform rt = MenuKit.TL(content, "Head" + g, 0, 0, ListW, HeadingH);
-                headings.Add(new Heading
-                {
-                    rt = rt,
-                    group = rt.gameObject.AddComponent<CanvasGroup>(),
-                    name = S.Label(rt, "T", Fc.Wide, 14, S.Gold, 2, 8, 500, 26, 0.1f),
-                    count = S.Label(rt, "N", Fc.TextBold, 18, S.Body, 0, 8, 50, 26),
-                    rule = MenuKit.Box(rt, "Rule", 0, 21f, 10f, 2f, S.Line).rectTransform
-                });
-            }
-            noMatch = S.Label(t, "NoMatch", Fc.Text, 24, S.Dim, Pad, 480, ListW, 60, 0f, TextAlignmentOptions.Center);
-            noMatch.text = "Nothing matches";
+            moddedBtn = Make("MODDED ONLY", () => { onlyModded = !onlyModded; list.search.text = ""; });
+            sortBtn = Make(SortText(true), () => byPrice = !byPrice);
         }
 
-        private static H.SBtn FilterButton(Transform t, string text, Action click) =>
-            H.MakeBtn(t, "Filter " + text, Pad, 0, FilterH, text, false, () => { click(); ToTop(); }, 10f, 12.5f, 0.06f);
+        private static string SortText(bool price) => price ? "SORTED BY PRICE" : "SORTED BY NAME";
 
         private static void ToTop()
         {
             dirty = true;
-            scroll.StopMovement();
-            content.anchoredPosition = Vector2.zero;
+            list.ToTop();
         }
 
-        /// <summary>The groups that have units, then modded only and the order, in as many rows as they need.</summary>
+        /// <summary>The groups that have units, then modded only and the order.</summary>
         private static void LayOutFilters()
         {
-            float y = BodyY + SearchH + 8f;
-            var row = new List<H.SBtn>();
-            float used = 0f;
-            void Flush()
-            {
-                if (row.Count == 0) return;
-                foreach (H.SBtn b in row) b.rt.anchoredPosition = new Vector2(Pad, -y);
-                H.SpreadFilters(row, Pad, ListW, null);
-                y += FilterH + 8f;
-                row.Clear();
-                used = 0f;
-            }
-            void Add(H.SBtn b, bool use, string text = null)
-            {
-                b.rt.gameObject.SetActive(use);
-                if (!use) return;
-                if (text != null) b.label.text = text;
-                b.label.fontSize = 14f; // what SpreadFilters starts from
-                float w = S.Width(b.label) + 32f;
-                if (used + w > ListW) Flush();
-                row.Add(b);
-                used += w;
-            }
-            Add(allBtn, true);
+            var inUse = new List<H.SBtn> { allBtn };
             for (int i = 0; i < groupBtns.Count; i++)
-                Add(groupBtns[i], i < groups.Length && entries.Exists(e => e.kind.group == i), i < groups.Length ? groups[i].filter : null);
-            Flush();
-            Add(moddedBtn, entries.Exists(e => e.facts.Modded));
-            Add(sortBtn, true, "SORTED BY PRICE");
-            Flush();
-            y += 4f;
-            float h = BodyB - y;
-            MenuKit.Move(scroll.viewport, Pad, y, ListW + 14f, h);
-            MenuKit.Move((RectTransform)scroll.verticalScrollbar.transform, Pad + ListW + 6f, y, 6f, h);
+            {
+                bool use = i < groups.Length && entries.Exists(e => e.kind.group == i);
+                groupBtns[i].rt.gameObject.SetActive(use);
+                if (!use) continue;
+                groupBtns[i].label.text = groups[i].filter;
+                inUse.Add(groupBtns[i]);
+            }
+            bool modded = entries.Exists(e => e.facts.Modded);
+            moddedBtn.rt.gameObject.SetActive(modded);
+            sortBtn.label.text = SortText(true); // the longer text, for its width
+            list.filters.LayOut(inUse, modded ? new List<H.SBtn> { moddedBtn, sortBtn } : new List<H.SBtn> { sortBtn });
         }
 
         // ---------- draw ----------
@@ -196,8 +154,7 @@ namespace NOWT.UI
             var tiles = new int[groups.Length];
             foreach (Entry e in listed) tiles[e.kind.group]++;
             var tops = new float[groups.Length];
-            int columns = Columns;
-            float height = RosterLayout.Place(tiles, columns, Sizes, tops), step = RowW + LineGap;
+            list.Fit(RosterLayout.Place(tiles, Columns, Sizes, tops));
 
             for (int g = 0; g < headings.Count; g++)
             {
@@ -207,13 +164,7 @@ namespace NOWT.UI
                 if (!any) continue;
                 h.y = tops[g];
                 h.rt.anchoredPosition = new Vector2(0f, -h.y);
-                h.name.text = groups[g].heading;
-                h.count.text = tiles[g].ToString();
-                float x = 2f + S.Width(h.name) + 12f;
-                h.count.rectTransform.anchoredPosition = new Vector2(x, h.count.rectTransform.anchoredPosition.y);
-                x += S.Width(h.count) + 14f;
-                h.rule.anchoredPosition = new Vector2(x, h.rule.anchoredPosition.y);
-                h.rule.sizeDelta = new Vector2(Mathf.Max(0f, ListW - x), 2f);
+                h.Set(groups[g].heading, tiles[g]);
             }
 
             var at = new int[groups.Length];
@@ -221,37 +172,30 @@ namespace NOWT.UI
             {
                 Entry e = listed[i];
                 int n = at[e.kind.group]++;
-                e.y = tops[e.kind.group] + HeadingH + n / columns * (RowH + RowGap);
+                e.y = tops[e.kind.group] + HeadingH + n / Columns * (RowH + RowGap);
                 if (i >= rows.Count) rows.Add(new Row(i));
-                rows[i].rt.anchoredPosition = new Vector2(n % columns * step, -e.y);
+                rows[i].rt.anchoredPosition = new Vector2(n % Columns * (RowW + Gap), -e.y);
                 rows[i].Set(e);
             }
             for (int i = 0; i < rows.Count; i++) rows[i].rt.gameObject.SetActive(i < listed.Count);
-            content.sizeDelta = new Vector2(ListW + 14f, height);
-            noMatch.gameObject.SetActive(listed.Count == 0);
         }
 
         private static void DrawList()
         {
             if (dirty) LayOutList();
-            float from = content.anchoredPosition.y, shownH = scroll.viewport.sizeDelta.y;
             foreach (Heading h in headings)
-                if (h.rt.gameObject.activeSelf) H.Fade(h.group, RosterLayout.Whole(h.y, h.y + HeadingH + RowH, from, shownH)); // not without its first row
+                if (h.rt.gameObject.activeSelf) H.Fade(h.group, list.Whole(h.y, h.y + HeadingH + RowH)); // not without its first row
             for (int i = 0; i < listed.Count; i++)
-                rows[i].Paint(listed[i] == current, RosterLayout.Whole(listed[i].y, listed[i].y + RowH, from, shownH));
+                rows[i].Paint(listed[i] == current, list.Whole(listed[i].y, listed[i].y + RowH));
 
             bool awake = query.Length == 0;
-            void Draw(H.SBtn b, bool on)
-            {
-                H.Paint(b, true);
-                b.neon.SetGold(on);
-                b.label.color = on ? S.Gold : b.hit.hover ? S.White : S.Body;
-            }
-            Draw(allBtn, awake && onlyGroup < 0 && !onlyModded);
-            for (int i = 0; i < groups.Length; i++) Draw(groupBtns[i], awake && onlyGroup == i);
-            Draw(moddedBtn, awake && onlyModded);
-            Draw(sortBtn, false);
-            Ui.SetText(sortBtn.label, byPrice ? "SORTED BY PRICE" : "SORTED BY NAME");
+            list.filters.Paint(awake && (onlyGroup >= 0 || onlyModded));
+            if (!list.filters.Open) return;
+            Filters.Paint(allBtn, awake && onlyGroup < 0 && !onlyModded);
+            for (int i = 0; i < groups.Length; i++) Filters.Paint(groupBtns[i], awake && onlyGroup == i);
+            Filters.Paint(moddedBtn, awake && onlyModded);
+            Filters.Paint(sortBtn, false);
+            Ui.SetText(sortBtn.label, SortText(byPrice));
         }
 
         /// <summary>Scrolls just far enough to show the unit's row, with the heading over it.</summary>
@@ -259,11 +203,7 @@ namespace NOWT.UI
         {
             if (dirty) LayOutList();
             if (e.y < 0f) return;
-            float shownH = scroll.viewport.sizeDelta.y, most = Mathf.Max(0f, content.sizeDelta.y - shownH), from = content.anchoredPosition.y;
-            float to = Mathf.Clamp(Mathf.Clamp(from, e.y + RowH - shownH, Mathf.Max(0f, e.y - HeadingH)), 0f, most);
-            if (to == from) return;
-            scroll.StopMovement();
-            content.anchoredPosition = new Vector2(0f, to);
+            list.Show(e.y - HeadingH, e.y + RowH);
         }
 
         private class Row
@@ -274,18 +214,19 @@ namespace NOWT.UI
             private readonly TextMeshProUGUI name, price;
             private readonly Hit hit;
             private Entry entry;
+            private const float Smallest = 23f;
 
             public Row(int n)
             {
-                bg = MenuKit.Box(content, "Row" + n, 0, 0, RowW, RowH, Color.clear);
+                bg = MenuKit.Box(list.content, "Row" + n, 0, 0, RowW, RowH, Color.clear);
                 rt = bg.rectTransform;
                 group = rt.gameObject.AddComponent<CanvasGroup>();
                 hit = MenuKit.Hit(bg, () => Pick(entry));
-                bar = MenuKit.Box(rt, "Bar", 0, 0, 4, RowH, Color.clear);
-                MenuKit.Box(rt, "Line", 0, RowH - 1f, RowW, 1f, S.Line);
-                price = S.Label(rt, "Price", Fc.Text, 18, S.Dim, RowW - 110f, 0, 100f, RowH, 0f, TextAlignmentOptions.MidlineRight);
-                name = H.Cut(rt, "Name", Fc.TextMedium, 21, S.Body, 14, 0, 10f, RowH);
-                H.ShrinkToFit(name, 16f);
+                bar = MenuKit.Box(rt, "Bar", 0, 0, 6, RowH, Color.clear);
+                MenuKit.Box(rt, "Line", 0, RowH - 2f, RowW, 2f, S.Line);
+                price = S.Label(rt, "Price", Fc.Text, 25, S.Dim, RowW - 130f, 0, 124f, RowH, 0f, TextAlignmentOptions.MidlineRight);
+                name = H.Cut(rt, "Name", Fc.TextMedium, Reading, S.Body, 14, 0, 10f, RowH);
+                H.ShrinkToFit(name, Smallest);
             }
 
             public void Set(Entry e)
@@ -293,8 +234,11 @@ namespace NOWT.UI
                 if (entry == e) return;
                 entry = e;
                 price.text = UnitConverter.ValueReading(e.price);
-                name.rectTransform.sizeDelta = new Vector2(RowW - 14f - 10f - 12f - S.Width(price), RowH);
                 name.text = MissionsScreen.Esc(NameOf(e.def));
+                float room = RowW - 14f - 6f, beside = room - 12f - S.Width(price);
+                bool both = S.Width(name) * Smallest / Reading <= beside; // a long name matters more here; the facts have the price too
+                price.enabled = both;
+                name.rectTransform.sizeDelta = new Vector2(both ? beside : room, RowH);
             }
 
             public void Paint(bool on, bool whole)
