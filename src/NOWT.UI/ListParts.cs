@@ -9,7 +9,7 @@ using S = NOWT.UI.SortieKit;
 
 namespace NOWT.UI
 {
-    // What the lists of the compact menus are made of (ListPanel, MissionsScreen).
+    // What the lists of the compact menus are made of (ListPanel, MissionsScreen, SettingsScreen).
 
     /// <summary>A small button whose text always fits: the filters, what is filtered (with a ✕) and the order of a list.</summary>
     internal class ListChip
@@ -87,6 +87,8 @@ namespace NOWT.UI
         private readonly TextMeshProUGUI count;
         private readonly Hit hit;
         private int number;
+        /// <summary>Something in the group needs a look: its number is red.</summary>
+        public bool alarm;
 
         public RailRow(Transform parent, string id, float railW, Action click)
         {
@@ -113,7 +115,7 @@ namespace NOWT.UI
             bg.color = on ? MenuKit.A(S.Gold, 0.16f) : hit.hover ? S.Hover : Color.clear;
             bar.enabled = on;
             name.color = on ? S.Gold : number == 0 ? S.Faint : S.White;
-            count.color = on ? S.Gold : number == 0 ? S.Faint : S.Dim;
+            count.color = alarm ? S.Red : on ? S.Gold : number == 0 ? S.Faint : S.Dim;
         }
     }
 }

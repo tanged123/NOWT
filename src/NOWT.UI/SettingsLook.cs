@@ -7,14 +7,11 @@ using S = NOWT.UI.SortieKit;
 namespace NOWT.UI
 {
     /// <summary>
-    /// The settings screen's neon look (NOWT Screens canvas, the eight Settings boards): Saira for text, Michroma
-    /// for caps, dark boxes in lit green tubes (gold when picked), the world clear behind them. This canvas is 1920x1080, so board pixels are about 1.4 units here.
+    /// The look of the settings' boxes and buttons, which the other menus share: Saira for text, Michroma for caps, dark
+    /// boxes in lit green tubes (gold when picked), the world clear behind them.
     /// </summary>
     internal static partial class SettingsScreen
     {
-        private static float PW => MenuKit.Right - 424f; // option panel width (from 424 to the right edge)
-        private static float CX => PW - 322f; // the control column: 300 wide, 22 from the panel's right side
-        private static float BindW => MenuKit.Right - 452f - 24f - 404f; // the key list: up to the detail box at the right edge
         internal const float Cut = 56f;      // the panels' 45° bottom-right cut (40 px on the board)
 
         /// <summary>60% black as it looks: the game blends in linear space, where 0.6 darkens far less.</summary>
@@ -70,7 +67,7 @@ namespace NOWT.UI
         }
 
         /// <summary>Green, gold or dark tube, with a faint fill on hover.</summary>
-        internal static void PaintNeon(Image bg, Neon n, bool gold, bool hover, bool enabled = true, Color? tube = null)
+        internal static void PaintNeon(Neon n, bool gold, bool hover, bool enabled = true, Color? tube = null)
         {
             if (!enabled) { n.SetTube(Neon.Dark, Neon.Dark, 0f); n.SetFill(Color.clear); return; }
             if (tube is Color t) n.SetTube(t, Color.Lerp(t, Color.white, 0.7f));

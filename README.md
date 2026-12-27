@@ -204,6 +204,10 @@ score of both sides with their players. In multiplayer, right-click a player for
 The Missions page keeps the sea battle in view too: the list with its search, groups and tags on the left, sorted as the
 game lists it or by name, and the picked mission's picture, facts and description on the right.
 
+The settings are one panel at the top left: the open tab's groups, and the picked group's options with one line each.
+Point at an option to read what it does beside the panel. The key bindings have the same layout, with a search over
+all actions and keys, and the picked action with its conflicts at the right.
+
 On the airbase map the game's map is as tall as the screen allows. Your side's bases are listed on the left; the mission,
 both sides' figures and the map's options are tabs on the right. The picked base's hangars are counted beside it on the map.
 
