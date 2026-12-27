@@ -6,8 +6,9 @@ namespace NOWT.UI
     /// <summary>
     /// The parts of NOWT's HUD that stay up in Theater Command's command view, in the free part between its windows
     /// (<see cref="CommandRoom"/>): the radio captions with the last few below them (drawn by <see cref="Feeds"/>), NO
-    /// Aces High's squadron block while one hunts your side, and its "squadron destroyed" card. The mod's windows are
-    /// drawn over all of it, and no click lands on it.
+    /// Aces High's squadron block while one hunts your side, and its "squadron destroyed" card. The block is left out
+    /// with a Theater Command that shows the aces in its own top bar. The mod's windows are drawn over all of it, and no
+    /// click lands on it.
     /// </summary>
     internal static class CommandHud
     {
@@ -17,9 +18,11 @@ namespace NOWT.UI
         /// <summary>Where things go this frame.</summary>
         public static CommandRoom Room { get; private set; }
 
+        private const string OwnAces = "GroundControlRts.CommanderAceUi"; // Theater Command's mark and list of the aces, from 0.35.0
+
         private static GameObject root;
         private static RectTransform block;
-        private static AcesHud aces;
+        private static AcesHud aces; // null: Theater Command shows the aces itself
         private static AcesDownCard down;
         private static bool failed;
         private static readonly Vector3[] corners = new Vector3[4];
@@ -39,11 +42,14 @@ namespace NOWT.UI
                 bool show = Visible && Room.FitsAces;
                 if (root != null && root.activeSelf != show) root.SetActive(show);
                 if (!Visible) return;
-                AcesWatch.Update();
+                if (aces != null) AcesWatch.Update();
                 if (!show) { AcesDownCard.Hold(); return; } // the card waits until the large map closes
-                aces.Update();
-                Rect area = HudCanvas.Area.rect;
-                block.anchoredPosition = new Vector2(Room.AcesX - (area.width - AcesHud.W) / 2f, area.height - aces.Top - Room.Y);
+                if (aces != null)
+                {
+                    aces.Update();
+                    Rect area = HudCanvas.Area.rect;
+                    block.anchoredPosition = new Vector2(Room.AcesX - (area.width - AcesHud.W) / 2f, area.height - aces.Top - Room.Y);
+                }
                 down.Update();
             }
             catch (Exception e)
@@ -75,8 +81,11 @@ namespace NOWT.UI
         {
             RectTransform layer = HudCanvas.Layer("NOWT.Command", 0);
             root = layer.gameObject;
-            block = Ui.Fill(Ui.Rect("Aces", layer));
-            aces = new AcesHud(block, onMap: true);
+            if (LoadedTypes.Find(OwnAces) == null)
+            {
+                block = Ui.Fill(Ui.Rect("Aces", layer));
+                aces = new AcesHud(block, onMap: true);
+            }
             down = new AcesDownCard(layer);
         }
 
