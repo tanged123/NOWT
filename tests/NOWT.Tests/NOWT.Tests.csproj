@@ -11,6 +11,7 @@
   <ItemGroup>
     <Compile Include="../../src/NOWT.Core/Ui/HudLayoutMath.cs" Link="Linked/HudLayoutMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/CommandRoom.cs" Link="Linked/CommandRoom.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/WatchMath.cs" Link="Linked/WatchMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/AmmoText.cs" Link="Linked/AmmoText.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/GadgetText.cs" Link="Linked/GadgetText.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/GlyphMath.cs" Link="Linked/GlyphMath.cs" />

@@ -78,6 +78,14 @@ namespace NOWT.UI
             }
         }
 
+        /// <summary>Dragging here with either mouse button turns the model.</summary>
+        public static void TurnOn(UnityEngine.UI.Graphic picture)
+        {
+            Hit hit = MenuKit.Hit(picture, null);
+            hit.eitherButton = true;
+            hit.drag = e => Turn(e.delta.x);
+        }
+
         /// <summary>Turns the model by hand, by this many pixels of dragging.</summary>
         public static void Turn(float pixels)
         {

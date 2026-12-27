@@ -38,6 +38,8 @@ namespace NOWT.Tweaks
             Bridge.BothCountermeasures = Countermeasures.BothActive;
             Hooks.OnUpdate("Countermeasures", 0, Countermeasures.Tick);
             Bridge.RadarLocksOnMe = LockWarning.Get;
+            Bridge.LetGoKey = () => WatchCamera.LetGoKey;
+            Hooks.OnUpdate("Watched unit", 0, WatchCamera.Tick);
             BattleSize.Init();
             Hooks.OnUpdate("Battle size", 0, BattleSize.Tick);
             Hooks.OnLateUpdate("Esc closes menus", 200, EscBack.LateUpdate); // after the game's own Update-time Esc handlers
@@ -45,6 +47,10 @@ namespace NOWT.Tweaks
             Log.LogInfo($"{Name} {NowtCore.Version} loaded.");
         }
 
+        /// <summary>
+        /// The keys taken from the game's own actions while flying. Not the Let Go Key: it only works without an aircraft,
+        /// and Space may well fire something.
+        /// </summary>
         private static IEnumerable<KeyCode> Keys()
         {
             if (Cfg.LockRules.Value && Cfg.OneLock.Value) yield return Cfg.MultiLockKey.Value;

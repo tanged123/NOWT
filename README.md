@@ -115,6 +115,8 @@ off with "8. Crosshair > Show Flight Path Marker" in `nowt.mouseflight.cfg`.
 | V (the game's Next Countermeasure key) | Switch countermeasure, now with a sound: two soft pops for flares, a rising electronic sweep for ECM |
 | Hold Y | Release flares and jam with ECM at the same time, whichever is selected |
 | U | Make the game's Countermeasures key (X) do both; press again for the selected one only |
+| W, A, S, D while watching another unit | Take the camera around it: circle, closer, farther off (Left Shift is faster). The game's free camera binds, up and down too. Only without an aircraft of your own (**Keep Watched Unit**) |
+| Space while watching another unit | Let go of it and stay in the free camera (**Let Go Key**) |
 | Esc | Go back one step in menus |
 | Mouse Wheel / Left-drag on the big map | Zoom / pan the map (when the game's binds are missing) |
 
