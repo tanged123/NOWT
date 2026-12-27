@@ -33,7 +33,7 @@ namespace NOWT.UI
                 t.helicopter = prefab.GetComponentInChildren<AutopilotHelo>(true) != null;
                 t.cargo = prefab.GetComponentInChildren<AutopilotTiltwing>(true) != null || prefab.GetComponentInChildren<CargoRamp>(true) != null;
             }
-            return groupOf[def] = AircraftGroups.Of(def.code, def.unitName, t, ownGroups);
+            return groupOf[def] = AircraftGroups.Of(def.code, def.unitName, t, ownGroups, ModCompat.ModpackBalance.GroupOf(def.jsonKey));
         }
 
         /// <summary>The aircraft's family ("F-16"), or null when it has none.</summary>

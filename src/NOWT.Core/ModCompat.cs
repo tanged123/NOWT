@@ -922,6 +922,28 @@ namespace NOWT
                 }
             }
 
+            private static bool lookedForGroups;
+            private static Func<string, string> groupOf;
+
+            /// <summary>The heading an aircraft stands under in the hangar by the pack's records. Null if they don't say.</summary>
+            public static string GroupOf(string aircraftKey)
+            {
+                if (!lookedForGroups)
+                {
+                    lookedForGroups = true;
+                    if (plugin.Installed) groupOf = Ask<Func<string, string>>("ModpackBalance.HangarInfo", "GroupOf");
+                    if (groupOf == null) NowtCore.Log.LogInfo("No Modpack Balance 1.55.0 or later (GroupOf): the hangar sorts aircraft by its own list.");
+                }
+                if (groupOf == null || string.IsNullOrEmpty(aircraftKey)) return null;
+                try { return groupOf(aircraftKey); }
+                catch (Exception e)
+                {
+                    groupOf = null;
+                    NowtCore.Log.LogWarning($"Modpack Balance's hangar groups are off for this session: {e.Message}");
+                    return null;
+                }
+            }
+
             /// <summary>One question of ModpackBalance.HangarInfo's to the pack guide, looked up once. Null for what it doesn't know.</summary>
             private sealed class Guide
             {
