@@ -12,15 +12,17 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
-using F = NOWT.UI.SortieKit.Face;
+using static NOWT.UI.Compact;
+using Fc = NOWT.UI.SortieKit.Face;
+using H = NOWT.UI.HangarScreen;
 using S = NOWT.UI.SortieKit;
-using SS = NOWT.UI.SettingsScreen;
 
 namespace NOWT.UI
 {
     /// <summary>
-    /// Single-player mission select over the menu world, in the neon Sortie look (design canvas "NOWT Screens",
-    /// artboard Missions). Nothing is a fixed list: it reads what the game's own picker reads (MissionGroup.MissionSelectGroups:
+    /// Single-player mission select over the menu world: the list at the left with its search, groups and tags in view,
+    /// the picked mission at the right, the world between them (sizes: Compact).
+    /// Nothing is a fixed list: it reads what the game's own picker reads (MissionGroup.MissionSelectGroups:
     /// built-in, the user folder, subscribed Workshop missions, Recent), with the game's quick load and auto tags,
     /// and keeps the single-player rule (Single Player tag required).
     ///
@@ -131,6 +133,7 @@ namespace NOWT.UI
         private static readonly HashSet<string> onTags = new HashSet<string>();
         private static int groupIndex = -1;
         private static string query = "";
+        private static bool byName; // else in the game's order
         private static bool needScan, dirty;
         private static readonly List<Entry> shown = new List<Entry>();
         private static Entry selected;
@@ -185,7 +188,7 @@ namespace NOWT.UI
                 if (groupIndex < 0) groupIndex = Math.Max(0, groupData.FindIndex(d => d.group is MissionGroup.AllGroup));
             }
             scannedFor = needed;
-            EnsureGroupButtons();
+            EnsureGroupRows();
             dirty = true;
             Plugin.Log.LogInfo("Missions: " + string.Join(", ", groupData.Select(d => $"{d.group.Name} {d.items.Count}")));
         }
@@ -202,7 +205,7 @@ namespace NOWT.UI
             {
                 key = k, quick = q, tags = tags,
                 listTags = MissionTag.FilterMissionSelectTags(tags).Where(t => !t.Equals(MissionTag.SinglePlayer)).ToList(),
-                name = k.Name ?? "", source = k.Group is MissionGroup.WorkshopGroup ? "WORKSHOP" : k.Group is MissionGroup.UserGroup ? "USER" : null,
+                name = k.Name ?? "", source = k.Group is MissionGroup.WorkshopGroup ? "Workshop" : k.Group is MissionGroup.UserGroup ? "User" : null,
             };
             en.nameLower = en.name.ToLowerInvariant();
             return en;
@@ -210,11 +213,13 @@ namespace NOWT.UI
 
         private static List<Entry> Pool => groupIndex >= 0 && groupIndex < groupData.Count ? groupData[groupIndex].items : new List<Entry>();
 
+        private static MissionGroup CurrentGroup => groupIndex >= 0 && groupIndex < groupData.Count ? groupData[groupIndex].group : null;
+
         private static void Refilter()
         {
             shown.Clear();
             string q = query.Trim().ToLowerInvariant();
-            foreach (Entry en in Pool)
+            foreach (Entry en in byName ? Pool.OrderBy(e => e.nameLower, StringComparer.Ordinal) : (IEnumerable<Entry>)Pool)
             {
                 if (q.Length > 0 && !en.nameLower.Contains(q)) continue;
                 bool ok = true;
@@ -225,166 +230,127 @@ namespace NOWT.UI
             Select(keep ?? shown.FirstOrDefault(), false);
         }
 
-        // ---------- build (NOWT Screens canvas, artboard Missions; board px x 1.4 on this 1920x1080 canvas) ----------
+        // ---------- build ----------
 
-        private class GroupBtn { public Image bg; public Neon neon; public TextMeshProUGUI label, count; public Hit hit; }
-        private class Chip { public Image bg; public Neon neon; public TextMeshProUGUI label, count; public Hit hit; public string tag; }
-        private class Row { public Image bg, line; public Neon neon; public TextMeshProUGUI name, tags, src; public Hit hit; public Entry entry; }
-        private class Fact { public TextMeshProUGUI k, v; public Image line; }
+        private class Row { public Image bg, bar, line; public TextMeshProUGUI name, tags; public Hit hit; public Entry entry; }
+        private class Fact { public TextMeshProUGUI k, v; }
 
-        private static readonly List<GroupBtn> groupBtns = new List<GroupBtn>();
-        private static readonly List<Chip> filterChips = new List<Chip>();
+        private const float PanelW = 1040f, RailW = 292f, RailIn = RailW - 2f * Pad, ListX = RailW + Pad, ListW = PanelW - ListX - Pad;
+        private const float TopY = Pad + ButtonH + Gap, HeadH = 48f, RowsY = TopY + HeadH + Gap;
+        private const float EmptyH = 260f, TagsMost = 340f;
+        private const float DetailW = 800f, DetailIn = DetailW - 2f * Pad, ImgH = 404f;
+
+        private static readonly List<RailRow> groupRows = new List<RailRow>();
+        private static readonly List<ListChip> tagChips = new List<ListChip>();
         private static readonly List<Row> rows = new List<Row>();
         private static readonly List<Fact> facts = new List<Fact>();
-        private static Transform groupRoot, filterRoot, detail;
-        private static RectTransform groupFrame, listContent, listViewport;
-        private static ScrollRect listScroll;
-        private static TextMeshProUGUI status, listTitle, listCount, emptyTitle, emptyText, selName, selTags, selDesc, imgNote, folderPath;
-        private static RectTransform descContent;
-        private static ScrollRect descScroll;
+        private static RectTransform listBox, rule, listContent, detail, descContent;
+        private static ScrollRect listScroll, descScroll;
+        private static TextMeshProUGUI crumb, title, status, listCount, emptyTitle, emptyText, groupsLbl, tagsLbl, selName, selTags, selDesc, imgNote;
+        private static ListChip sort;
         private static Image preview;
         private static AspectRatioFitter previewFit;
         private static TMP_InputField search;
-        private static HangarScreen.SBtn folderB, rescanB, backB, custB, startB;
+        private static HangarScreen.SBtn folderB, rescanB, custB, startB;
+        private static KeyStrip menuKeys, hostKeys; // the way back to the main menu, or to the server browser
+        private static RectTransform menuFoot, hostFoot;
+        private static GameObject backdrop;
+        private static bool labelledFor; // the page is built for single player
         private static float rescanFlash = -10f;
-
-        private const float X0 = 80, Top = 112, Bot = 952, ListH = Bot - Top, GW = 300;
-        private const float ListX = 414, VpX = 16, RowH = 56, Pad = 30;
-        // a wider screen gives a quarter of its extra width to the details, the rest to the list
-        private static float DetW => 560 + Mathf.Min(240f, MenuKit.Extra * 0.25f);
-        private static float DetX => MenuKit.Right - DetW;
-        private static float ImgH => Mathf.Round((DetW - 44) * 274f / 516f);
-        private static float ListW => DetX - 34 - ListX;
-        private static float VpW => ListW - 32;
-        private static float RowW => VpW - 12;
 
         private static void Build()
         {
-            root = MenuKit.Canvas("NOWT.MissionsScreen", 121);
+            root = MenuKit.Canvas("NOWT.MissionsScreen", 121, Scale);
             Transform t = root.transform;
             backdrop = ServersScreen.Backdrop(t);
             backdrop.SetActive(false);
             MenuKit.Clicks(t); // the world stays clear behind the boxes
-            MenuKit.Strips(t, 86, 966);
 
-            // header: MENU / MISSIONS, the counts on the right, the lit rule
-            crumb = SS.W(t, "Crumb", 13, S.Dim, X0, 22, 400, 50);
-            crumb.text = "MENU /";
-            title = SS.W(t, "Title", 13, S.Gold, X0 + S.Width(crumb) + 16, 22, 600, 50);
-            title.text = "MISSIONS";
-            status = SS.W(t, "Status", 12, S.Dim, MenuKit.Right - 800, 22, 800, 50, TextAlignmentOptions.MidlineRight, 0.18f);
-            NeonRule.Add(t, X0, 84, MenuKit.Right - X0);
-
-            // groups
-            groupFrame = SS.NBox(t, "Groups", X0, Top, GW, 200, out _, SS.Cut).rectTransform;
-            groupRoot = groupFrame;
-            SS.W(groupFrame, "Lbl", 11, S.Dim, 32, 12, 240, 32, TextAlignmentOptions.MidlineLeft, 0.18f).text = "GROUPS";
-
-            // user folder
-            Transform fb = SS.NBox(t, "Folder", X0, Bot - 162, GW, 162, out _).transform;
-            SS.W(fb, "Lbl", 11, S.Dim, 20, 12, 260, 28, TextAlignmentOptions.MidlineLeft, 0.18f).text = "USER FOLDER";
-            folderPath = SS.P(fb, "Path", 16, S.Body, 20, 42, 260, 54);
-            folderPath.lineSpacing = -20f;
-            folderB = SmallBtn(fb, "Open", 20, "OPEN FOLDER", () => { try { MissionGroup.UserGroup.OpenFolder(); } catch (Exception e) { Plugin.Log.LogWarning($"Missions: open folder: {e.Message}"); } });
-            rescanB = SmallBtn(fb, "Rescan", 20 + folderB.rt.sizeDelta.x + 8, "RESCAN", () => { needScan = true; rescanFlash = Time.unscaledTime; });
+            MenuKit.HeadStrip(t, Strip);
+            crumb = S.Label(t, "Crumb", Fc.Wide, Label, S.Dim, Edge, 0, 600, Strip, 0.04f);
+            title = S.Label(t, "Title", Fc.Wide, Label, S.Gold, Edge, 0, 600, Strip, 0.04f);
+            status = S.Label(t, "Status", Fc.Text, 26f, S.Dim, ScreenW - Edge - 900, 0, 900, Strip, 0f, TextAlignmentOptions.MidlineRight);
 
             BuildList(t);
             BuildDetail(t);
 
-            // footer: ‹ MAIN MENU, the key hints between, CUSTOMIZE and START MISSION ›
-            backB = HangarScreen.MakeBtn(t, "Back", X0, 980, 56, "‹ MAIN MENU", false, Close, size: 15f, shape: HangarScreen.Shape.Back);
-            startB = HangarScreen.MakeBtn(t, "Start", 0, 980, 56, "START MISSION ›", true, () => HandOver(true), size: 15f, shape: HangarScreen.Shape.Next);
-            float sw = startB.rt.sizeDelta.x;
-            MenuKit.Move(startB.rt, MenuKit.Right - sw, 980, sw, 56);
-            custB = HangarScreen.MakeBtn(t, "Customize", 0, 980, 56, "CUSTOMIZE", false, Customize, size: 15f);
-            float cw = custB.rt.sizeDelta.x;
-            MenuKit.Move(custB.rt, MenuKit.Right - sw - 16 - cw, 980, cw, 56);
-            RectTransform hints = MenuKit.TL(t, "Hints", 0, 980, 10, 56);
-            float hx = 0;
-            string updown = S.Has(F.Wide, "↑↓") ? "↑ ↓" : "UP DOWN";
-            foreach (var (key, what) in new[] { (updown, "SELECT"), ("ENTER", "START"), ("C", "CUSTOMIZE"), ("ESC", "BACK") })
-                hx = KeyHint(hints, hx, key, what) + 30;
-            hx -= 30;
-            float left = X0 + backB.rt.sizeDelta.x, right = MenuKit.Right - sw - 16 - cw;
-            MenuKit.Move(hints, (left + right - hx) / 2f, 980, hx, 56);
-
+            menuFoot = Foot(t, "‹ MAIN MENU", out menuKeys);
+            hostFoot = Foot(t, "‹ SERVERS", out hostKeys);
+            startB = H.MakeBtn(t, "Start", 0, GoY, GoH, StartText, true, () => HandOver(true), size: 22f, spacing: 0.04f, shape: H.Shape.Next);
+            custB = H.MakeBtn(t, "Customize", 0, GoY, GoH, "CUSTOMIZE", false, Customize, size: 22f, spacing: 0.04f);
+            Relabel();
             Plugin.Log.LogInfo("Missions screen built.");
         }
 
-        private static GameObject backdrop;
-        private static TextMeshProUGUI crumb, title;
-        private static bool labelledFor; // the page is built for single player
+        private static RectTransform Foot(Transform t, string back, out KeyStrip keys)
+        {
+            RectTransform foot = Ui.Rect("Foot", t);
+            Ui.Fill(foot);
+            keys = new KeyStrip(foot, back, Close, (Has("↑↓") ? "↑ ↓" : "UP DOWN", "SELECT"), ("ENTER", "START"), ("C", "CUSTOMIZE"));
+            return foot;
+        }
 
         /// <summary>The same page picks the mission for a single player game and for hosting one.</summary>
         private static void Relabel()
         {
             labelledFor = Hosting;
             backdrop.SetActive(Hosting);
+            menuFoot.gameObject.SetActive(!Hosting);
+            hostFoot.gameObject.SetActive(Hosting);
             crumb.text = Hosting ? "MULTIPLAYER /" : "MENU /";
             title.text = Hosting ? "HOST A GAME" : "MISSIONS";
-            title.rectTransform.anchoredPosition = new Vector2(X0 + S.Width(crumb) + 16, -22);
-            HangarScreen.Relabel(backB, Hosting ? "‹ SERVERS" : "‹ MAIN MENU");
-            float sw = HangarScreen.Relabel(startB, StartText), cw = custB.rt.sizeDelta.x;
-            MenuKit.Move(startB.rt, MenuKit.Right - sw, 980, sw, 56);
-            MenuKit.Move(custB.rt, MenuKit.Right - sw - 16 - cw, 980, cw, 56);
-        }
-
-        /// <summary>A small outline button that fits its text with tight padding (the user folder's).</summary>
-        internal static HangarScreen.SBtn SmallBtn(Transform p, string name, float x, string text, Action click)
-        {
-            HangarScreen.SBtn b = HangarScreen.MakeBtn(p, name, x, 100, 40, text, false, click, size: 11f);
-            b.padL = b.padR = 14f;
-            HangarScreen.Relabel(b, text + " ");
-            HangarScreen.Relabel(b, text);
-            return b;
+            title.rectTransform.anchoredPosition = new Vector2(Edge + S.Width(crumb) + 16f, 0);
+            float sw = H.Relabel(startB, StartText), cw = custB.rt.sizeDelta.x;
+            MenuKit.Move(startB.rt, ScreenW - Edge - sw, GoY, sw, GoH);
+            MenuKit.Move(custB.rt, ScreenW - Edge - sw - Gap - cw, GoY, cw, GoH);
         }
 
         /// <summary>A key and its action, centred in a 56 high footer; returns the right edge.</summary>
         internal static float KeyHint(Transform p, float x, string key, string what) => S.KeyHint(p, x, 11, key, what, out _, 34f);
 
+        private static TextMeshProUGUI Caption(Transform p, string text)
+        {
+            TextMeshProUGUI l = S.Label(p, "Lbl", Fc.Wide, Compact.Caption, S.Dim, Pad, 0, RailIn, HeadingH, 0.04f);
+            l.text = text;
+            return l;
+        }
+
         private static void BuildList(Transform t)
         {
-            Transform p = SS.NBox(t, "List", ListX, Top, ListW, ListH, out _, SS.Cut).transform;
-            listTitle = SS.W(p, "Title", 17, S.White, Pad, 16, 500, 44);
-            listCount = SS.W(p, "Count", 11, S.Dim, ListW - Pad - 300, 16, 300, 44, TextAlignmentOptions.MidlineRight, 0.18f);
-
-            search = MenuKit.Field(p, Pad, 74, 280, 38, "Search");
-            search.pointSize = 19;
-            Ui.Fill((RectTransform)search.textViewport, 40, 4, 14, 4);
-            LineMark.Lens(search.transform, 21f, 19f, 18f, S.Dim);
-            SS.NeonField(search);
+            listBox = Panel(t, "List", Edge, PanelY, PanelW, 200f);
+            search = H.SearchField(listBox, "Search", Pad, Pad, PanelW - 2f * Pad, ButtonH, "Search missions", 28f, clear: true);
             search.onValueChanged.AddListener(s => { query = s ?? ""; dirty = true; });
+            rule = MenuKit.Box(listBox, "Rule", RailW, TopY, 2f, 10f, S.Line).rectTransform;
 
-            filterRoot = MenuKit.TL(p, "Filters", 0, 0, ListW, 10);
+            groupsLbl = Caption(listBox, "GROUPS");
+            tagsLbl = Caption(listBox, "TAGS");
+            folderB = H.MakeBtn(listBox, "Folder", Pad, 0, ChipH, "OPEN FOLDER", false, OpenFolder, w: RailIn, size: Compact.Caption, spacing: 0.04f);
+            rescanB = H.MakeBtn(listBox, "Rescan", Pad, 0, ChipH, "RESCAN", false, () => { needScan = true; rescanFlash = Time.unscaledTime; },
+                w: RailIn, size: Compact.Caption, spacing: 0.04f);
 
-            Image vp = MenuKit.Box(p, "Viewport", VpX, 140, VpW, ListH - 140 - 48, Color.clear);
-            vp.raycastTarget = true;
-            vp.gameObject.AddComponent<RectMask2D>();
-            listViewport = vp.rectTransform;
-            listContent = MenuKit.TL(vp.transform, "Rows", 0, 0, VpW, 0);
-            listScroll = vp.gameObject.AddComponent<ScrollRect>();
-            listScroll.content = listContent;
-            listScroll.viewport = listViewport;
-            listScroll.horizontal = false;
-            listScroll.movementType = ScrollRect.MovementType.Clamped;
-            listScroll.scrollSensitivity = RowH;
+            listCount = S.Label(listBox, "Count", Fc.Text, 28f, S.Body, ListX, TopY, 340f, HeadH);
+            sort = new ListChip(listBox, "Sort", () => { byName = !byName; dirty = true; });
+            listScroll = Scroller(listBox, "Rows", ListX, RowsY, ListW, 100f, out listContent);
+            emptyTitle = S.Label(listBox, "EmptyTitle", Fc.Text, Reading, S.Body, ListX, RowsY + 8f, ListW, RowH);
+            emptyText = S.Label(listBox, "EmptyText", Fc.Text, 26f, S.Dim, ListX, RowsY + 8f + RowH, ListW, EmptyH - RowH - 8f, 0f, TextAlignmentOptions.TopLeft);
+            emptyText.enableWordWrapping = true;
+        }
 
-            emptyTitle = SS.W(vp.transform, "EmptyTitle", 14, S.Body, 40, 60, VpW - 80, 40, TextAlignmentOptions.Center);
-            emptyText = SS.P(vp.transform, "EmptyText", 18, S.Dim, 120, 108, VpW - 240, 140);
-            emptyText.alignment = TextAlignmentOptions.Top;
+        private static void OpenFolder()
+        {
+            try { MissionGroup.UserGroup.OpenFolder(); }
+            catch (Exception e) { Plugin.Log.LogWarning($"Missions: open folder: {e.Message}"); }
         }
 
         private static void BuildDetail(Transform t)
         {
-            detail = SS.NBox(t, "Detail", DetX, Top, DetW, ListH, out _, SS.Cut).transform;
+            detail = Panel(t, "Detail", ScreenW - Edge - DetailW, PanelY, DetailW, 200f);
 
-            // the mission picture on a display: green tube, scanlines and the sweep over it
-            Image img = SS.NBox(detail, "Picture", 22, 22, DetW - 44, ImgH, out _, fill: S.Inset);
-            RectTransform pic = MenuKit.TL(img.transform, "Clip", 0, 0, DetW - 44, ImgH);
-            pic.gameObject.AddComponent<RectMask2D>();
-            imgNote = SS.W(pic, "Map", 30, MenuKit.A(S.White, 0.08f), 0, 0, DetW - 44, ImgH, TextAlignmentOptions.Center);
+            Image img = MenuKit.Box(detail, "Picture", Pad, Pad, DetailIn, ImgH, S.Inset);
+            img.gameObject.AddComponent<RectMask2D>();
+            imgNote = S.Label(img.transform, "Map", Fc.Wide, 40f, MenuKit.A(S.White, 0.08f), 0, 0, DetailIn, ImgH, 0.04f, TextAlignmentOptions.Center);
             imgNote.enableWordWrapping = true;
-            preview = Ui.Image(pic, "Preview", Color.white);
+            preview = Ui.Image(img.transform, "Preview", Color.white);
             preview.raycastTarget = false;
             RectTransform prt = preview.rectTransform;
             prt.anchorMin = prt.anchorMax = prt.pivot = new Vector2(0.5f, 0.5f);
@@ -393,74 +359,51 @@ namespace NOWT.UI
             previewFit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
             previewFit.aspectRatio = 16f / 9f;
 
-            selName = SS.W(detail, "Name", 18, S.Gold, 22, 0, DetW - 44, 30);
+            selName = S.Label(detail, "Name", Fc.Wide, 26f, S.Gold, Pad, 0, DetailIn, 40f, 0.04f, TextAlignmentOptions.TopLeft);
             selName.enableWordWrapping = true;
-            selName.lineSpacing = 10f;
-            selTags = SS.W(detail, "Tags", 11, S.Dim, 22, 0, DetW - 44, 20, TextAlignmentOptions.TopLeft, 0.12f);
+            selTags = S.Label(detail, "Tags", Fc.Text, 26f, S.Dim, Pad, 0, DetailIn, 40f, 0f, TextAlignmentOptions.TopLeft);
             selTags.enableWordWrapping = true;
-            selTags.lineSpacing = 20f;
-
             for (int i = 0; i < 4; i++)
             {
-                var f = new Fact();
-                f.k = SS.W(detail, "FactK", 11, S.Dim, 0, 0, 230, 20, TextAlignmentOptions.MidlineLeft, 0.18f);
-                f.v = SS.L(detail, "FactV", 22, S.White, 0, 0, 230, 34);
-                f.v.overflowMode = TextOverflowModes.Ellipsis;
-                f.v.enableWordWrapping = false;
-                f.line = MenuKit.Box(detail, "FactLine", 0, 0, 230, 1, SS.RowLine);
+                var f = new Fact
+                {
+                    k = S.Label(detail, "FactK", Fc.Text, 24f, S.Dim, 0, 0, 100, 32f),
+                    v = H.Cut(detail, "FactV", Fc.Text, Reading, S.White, 0, 0, 100, FactH),
+                };
+                H.ShrinkToFit(f.v, 22f);
                 facts.Add(f);
             }
-
-            descScroll = HangarScreen.Scroller(detail, "DescViewport", 22, 0, DetW - 44, 200, out descContent);
-            selDesc = SS.P(descContent, "Desc", 19, S.Body, 0, 0, DetW - 60, 10);
-            selDesc.richText = true;
+            descScroll = Scroller(detail, "Description", Pad, 0, DetailIn, 200f, out descContent);
+            selDesc = S.Label(descContent, "Desc", Fc.Text, 28f, S.Body, 0, 0, DetailIn, 10f, 0f, TextAlignmentOptions.TopLeft);
+            selDesc.enableWordWrapping = true;
         }
 
-        private static Chip MakeChip()
+        private static void EnsureGroupRows()
         {
-            var c = new Chip();
-            c.bg = SS.NBtn(filterRoot, "Chip", 0, 0, 40, 32, out c.neon);
-            c.label = SS.L(c.bg.transform, "T", 17, S.Body, 12, 0, 40, 32);
-            c.label.enableWordWrapping = false;
-            c.count = SS.L(c.bg.transform, "N", 14, S.Dim, 0, 0, 30, 32);
-            c.count.enableWordWrapping = false;
-            Chip cc = c;
-            c.hit = MenuKit.Hit(c.bg, () => ToggleTag(cc));
-            return c;
-        }
-
-        private static void EnsureGroupButtons()
-        {
-            while (groupBtns.Count < groupData.Count)
+            while (groupRows.Count < groupData.Count)
             {
-                var g = new GroupBtn();
-                g.bg = MenuKit.Box(groupRoot, "Group", 16, 0, GW - 32, 44, Color.clear);
-                g.neon = Neon.Add(g.bg.transform, true, behind: true); // gold tube round the picked group
-                g.neon.enabled = false;
-                g.label = SS.L(g.bg.transform, "Label", 21, S.Body, 16, 0, 190, 44);
-                g.label.overflowMode = TextOverflowModes.Ellipsis;
-                g.label.enableWordWrapping = false;
-                g.count = SS.L(g.bg.transform, "Count", 16, S.Dim, GW - 32 - 16 - 60, 0, 60, 44, TextAlignmentOptions.MidlineRight);
-                int idx = groupBtns.Count;
-                g.hit = MenuKit.Hit(g.bg, () => { if (groupIndex != idx) { groupIndex = idx; needScan = true; listScroll.verticalNormalizedPosition = 1f; } });
-                groupBtns.Add(g);
+                int idx = groupRows.Count;
+                groupRows.Add(new RailRow(listBox, "Group", RailW, () => PickGroup(idx)));
             }
+        }
+
+        private static void PickGroup(int i)
+        {
+            if (groupIndex == i) return;
+            groupIndex = i;
+            needScan = true;
+            listContent.anchoredPosition = Vector2.zero;
         }
 
         private static Row MakeRow()
         {
             var r = new Row();
-            r.bg = MenuKit.Box(listContent, "Row", 6, 0, RowW, RowH, Color.clear);
-            r.neon = Neon.Add(r.bg.transform, true, behind: true); // gold tube round the picked mission
-            r.neon.enabled = false;
-            r.line = MenuKit.Box(r.bg.transform, "Line", 0, RowH - 1, RowW, 1, SS.RowLine);
-            r.name = SS.L(r.bg.transform, "Name", 22, S.Body, 18, 0, 400, RowH);
-            r.name.overflowMode = TextOverflowModes.Ellipsis;
-            r.name.enableWordWrapping = false;
-            r.tags = SS.W(r.bg.transform, "Tags", 11, S.Dim, 0, 0, 300, RowH, TextAlignmentOptions.MidlineRight, 0.12f);
-            r.tags.enableWordWrapping = false;
-            r.src = SS.W(r.bg.transform, "Src", 11, S.Body, 0, 0, 120, RowH, TextAlignmentOptions.MidlineLeft, 0.12f);
-            r.src.enableWordWrapping = false;
+            r.bg = MenuKit.Box(listContent, "Row", 0, 0, ListW, RowH, Color.clear);
+            r.bar = MenuKit.Box(r.bg.transform, "Bar", 0, 0, 6f, RowH, S.Gold); // beside the picked mission
+            r.line = MenuKit.Box(r.bg.transform, "Line", 0, RowH - 2f, ListW, 2f, S.Line);
+            r.name = H.Cut(r.bg.transform, "Name", Fc.Text, Reading, S.White, 18f, 0, 400, RowH);
+            H.ShrinkToFit(r.name, 22f);
+            r.tags = S.Label(r.bg.transform, "Tags", Fc.Text, 26f, S.Dim, 0, 0, 300, RowH, 0f, TextAlignmentOptions.MidlineRight);
             Row rr = r;
             r.hit = MenuKit.Hit(r.bg, () => ClickRow(rr));
             rows.Add(r);
@@ -480,7 +423,7 @@ namespace NOWT.UI
             if (dbl) HandOver(true);
         }
 
-        private static string TagLine(IEnumerable<MissionTag> tags) => Esc(string.Join("  ·  ", tags.Select(x => (x.Tag ?? "").ToUpperInvariant())));
+        private static string TagLine(IEnumerable<string> tags) => Esc(string.Join(" · ", tags));
 
         // ---------- layout (when the list or filters change) ----------
 
@@ -488,115 +431,142 @@ namespace NOWT.UI
         {
             dirty = false;
             Refilter();
-            GroupData gd = groupIndex >= 0 && groupIndex < groupData.Count ? groupData[groupIndex] : null;
-            string gname = gd?.group.Name ?? "";
-
             int all = groupData.FirstOrDefault(d => d.group is MissionGroup.AllGroup)?.items.Count ?? 0;
             int ws = groupData.FirstOrDefault(d => d.group is MissionGroup.WorkshopGroup)?.items.Count ?? 0;
-            Ui.SetText(status, $"{all} MISSION{(all == 1 ? "" : "S")}" + (ws > 0 ? $"  ·  {ws} FROM THE WORKSHOP" : ""));
+            Ui.SetText(status, Missions(all) + (ws > 0 ? $" · {ws} from the Workshop" : ""));
 
-            // groups, with a gap before the built-in groups and before the player's own
-            float y = 50;
-            for (int i = 0; i < groupBtns.Count; i++)
-            {
-                GroupBtn b = groupBtns[i];
-                bool use = i < groupData.Count;
-                if (b.bg.gameObject.activeSelf != use) b.bg.gameObject.SetActive(use);
-                if (!use) continue;
-                MissionGroup g = groupData[i].group;
-                MissionGroup prev = i > 0 ? groupData[i - 1].group : null;
-                bool gap = prev != null && ((g is MissionGroup.ResourceGroup && !(prev is MissionGroup.ResourceGroup))
-                                            || (g is MissionGroup.UserGroup && !(prev is MissionGroup.UserGroup)));
-                if (gap) y += 14;
-                MenuKit.Move(b.bg.rectTransform, 16, y, GW - 32, 44);
-                Ui.SetText(b.label, Esc(g.Name));
-                Ui.SetText(b.count, groupData[i].items.Count.ToString());
-                y += 50;
-            }
-            MenuKit.Move(groupFrame, X0, Top, GW, Mathf.Min(y + 8 + SS.Cut, ListH - 162 - 20));
-
-            Ui.SetText(listTitle, Esc(gname.ToUpperInvariant()));
             int total = Pool.Count;
-            Ui.SetText(listCount, shown.Count == total ? $"{total} MISSION{(total == 1 ? "" : "S")}" : $"{shown.Count} OF {total}");
+            Ui.SetText(listCount, shown.Count == total ? Missions(total) : $"{shown.Count} of {Missions(total)}");
+            string order = byName ? "Sort: name" : "Sort: as listed";
+            float sw = sort.WidthFor(order);
+            sort.Set(order, PanelW - Pad - sw, TopY, sw);
 
-            // filter chips after the search field, wrapping under it
-            float cx = Pad + 280 + 10, cy = 77, cr = ListW - Pad;
-            for (int i = 0; i < filterTags.Count; i++)
+            // as tall as the longer of the two, down to the strip at most: then the list scrolls
+            bool empty = shown.Count == 0;
+            float content = LayOutRows(), rail = LayOutRail();
+            float view = PanelFit.Height(content, Mathf.Min(PanelMost, FootY - Edge - PanelY) - RowsY - Pad);
+            MoveScroller(listScroll, ListX, RowsY, ListW, view);
+            float bottom = Mathf.Max(rail, RowsY + (empty ? EmptyH : view));
+            listBox.sizeDelta = new Vector2(PanelW, bottom + Pad);
+            rule.sizeDelta = new Vector2(2f, bottom - TopY);
+            emptyTitle.gameObject.SetActive(empty);
+            emptyText.gameObject.SetActive(empty);
+            if (empty) SayWhyEmpty(total);
+        }
+
+        private static string Missions(int n) => n == 1 ? "1 mission" : n + " missions";
+
+        /// <summary>The column beside the list: groups, tags, and the buttons for the player's own missions. Returns its bottom.</summary>
+        private static float LayOutRail()
+        {
+            float y = TopY;
+            groupsLbl.rectTransform.anchoredPosition = new Vector2(Pad, -y);
+            y += HeadingH;
+            for (int i = 0; i < groupRows.Count; i++)
             {
-                if (filterChips.Count <= i) filterChips.Add(MakeChip());
-                Chip c = filterChips[i];
-                c.tag = filterTags[i].Tag;
-                if (!c.bg.gameObject.activeSelf) c.bg.gameObject.SetActive(true);
-                int n = shown.Count(e => e.tags.Any(x => x.Tag == c.tag));
-                Ui.SetText(c.label, Esc(c.tag));
-                Ui.SetText(c.count, n > 0 || onTags.Contains(c.tag) ? n.ToString() : "");
-                float lw = S.Width(c.label), nw = c.count.text.Length > 0 ? S.Width(c.count) + 7 : 0f;
-                float w = 12 + lw + nw + 12;
-                if (cx + w > cr && cx > Pad) { cx = Pad; cy += 42; }
-                MenuKit.Move(c.bg.rectTransform, cx, cy, w, 32);
-                MenuKit.Move(c.label.rectTransform, 12, 0, lw + 4, 32);
-                MenuKit.Move(c.count.rectTransform, 12 + lw + 7, 0, nw + 4, 32);
-                cx += w + 8;
+                RailRow row = groupRows[i];
+                bool use = i < groupData.Count;
+                row.rt.gameObject.SetActive(use);
+                if (!use) continue;
+                row.rt.anchoredPosition = new Vector2(row.rt.anchoredPosition.x, -y);
+                Ui.SetText(row.name, Esc(groupData[i].group.Name));
+                row.Number = groupData[i].items.Count;
+                y += RailRow.Height;
             }
-            for (int i = filterTags.Count; i < filterChips.Count; i++) filterChips[i].bg.gameObject.SetActive(false);
-            float vy = Mathf.Max(cy, 77) + 32 + 18;
-            MenuKit.Move(listViewport, VpX, vy, VpW, ListH - vy - 48);
 
-            // rows: tags from the right, then the source, then the name takes what's left
+            y += Gap;
+            tagsLbl.rectTransform.anchoredPosition = new Vector2(Pad, -y);
+            y += HeadingH;
+            while (tagChips.Count < filterTags.Count) tagChips.Add(new ListChip(listBox, "Tag", null));
+            // two in a line; a longer one (a map's name) gets a line of its own
+            const float half = (RailIn - TileGap) / 2f;
+            bool second = false;
+            for (int i = 0; i < tagChips.Count; i++)
+            {
+                ListChip c = tagChips[i];
+                if (i >= filterTags.Count) { c.Hide(); continue; }
+                string tag = filterTags[i].Tag, text = Esc(tag);
+                c.click = () => ToggleTag(tag);
+                c.none = !onTags.Contains(tag) && !AnyShown(tag);
+                bool whole = c.SizeFor(text, half) < TagLeast;
+                if (whole && second) { y += ChipH + TileGap; second = false; }
+                float w = whole ? RailIn : half;
+                c.Set(text, second ? Pad + half + TileGap : Pad, y, w, Mathf.Min(ListChip.Size, c.SizeFor(text, w)));
+                second = !whole && !second;
+                if (!second) y += ChipH + TileGap;
+            }
+            if (second) y += ChipH + TileGap;
+
+            y += Gap;
+            folderB.rt.anchoredPosition = new Vector2(Pad, -y);
+            y += ChipH + TileGap;
+            rescanB.rt.anchoredPosition = new Vector2(Pad, -y);
+            return y + ChipH;
+        }
+
+        private const float TagLeast = 22f; // smaller than this, a tag gets the whole width
+
+        /// <summary>One line for each mission. Returns how tall they are together.</summary>
+        private static float LayOutRows()
+        {
             while (rows.Count < shown.Count) MakeRow();
             for (int i = 0; i < rows.Count; i++)
             {
                 Row r = rows[i];
                 bool use = i < shown.Count;
                 if (r.bg.gameObject.activeSelf != use) r.bg.gameObject.SetActive(use);
-                if (!use) { r.entry = null; continue; }
-                Entry en = shown[i];
-                r.entry = en;
-                MenuKit.Move(r.bg.rectTransform, 6, i * RowH, RowW, RowH);
-                Ui.SetText(r.tags, TagLine(en.listTags));
-                float tw = S.Width(r.tags);
-                float x = RowW - 18 - tw;
-                MenuKit.Move(r.tags.rectTransform, x, 0, tw + 4, RowH);
-                bool src = en.source != null;
-                if (r.src.gameObject.activeSelf != src) r.src.gameObject.SetActive(src);
-                if (src)
-                {
-                    Ui.SetText(r.src, en.source);
-                    float w = S.Width(r.src);
-                    x -= 16 + w;
-                    MenuKit.Move(r.src.rectTransform, x, 0, w + 4, RowH);
-                }
-                MenuKit.Move(r.name.rectTransform, 18, 0, Mathf.Max(60, x - 16 - 18), RowH);
-                Ui.SetText(r.name, Esc(en.name));
+                r.entry = use ? shown[i] : null;
+                if (!use) continue;
+                r.bg.rectTransform.anchoredPosition = new Vector2(0, -i * RowH);
+                Ui.SetText(r.name, Esc(r.entry.name));
+                r.name.fontSize = r.name.fontSizeMax = Reading; // it is measured at the latter
+                float name = Mathf.Ceil(S.Width(r.name)) + 4f;
+                float tags = FitTags(r, Mathf.Min(TagsMost, ListW - 18f - name - 24f - 12f));
+                MenuKit.Move(r.tags.rectTransform, ListW - 12f - tags, 0, tags, RowH);
+                MenuKit.Move(r.name.rectTransform, 18f, 0, ListW - 18f - 12f - (tags > 0f ? tags + 24f : 0f), RowH);
             }
-            listContent.sizeDelta = new Vector2(VpW, shown.Count * RowH);
-
-            bool empty = shown.Count == 0;
-            emptyTitle.gameObject.SetActive(empty);
-            emptyText.gameObject.SetActive(empty);
-            if (empty)
-            {
-                bool userEmpty = gd?.group is MissionGroup.UserGroup && total == 0;
-                bool workshopEmpty = gd?.group is MissionGroup.WorkshopGroup && total == 0;
-                Ui.SetText(emptyTitle, userEmpty ? "NO USER MISSIONS YET" : workshopEmpty ? "NO WORKSHOP MISSIONS"
-                    : total == 0 ? "NO MISSIONS HERE" : "NO MATCHING MISSIONS");
-                emptyText.text = userEmpty
-                    ? "Missions saved from the Mission Editor, or mission folders you copy into the user folder (Missions/<name>/<name>.json), appear here. Press RESCAN after adding one."
-                    : workshopEmpty ? "Subscribe to missions on the Steam Workshop and they appear here. Press RESCAN once Steam has downloaded them."
-                    : total == 0 ? "" : "Clear the search or turn a filter off.";
-            }
-
-            string dir = MissionGroup.UserGroup.UserMissionDirectory ?? "";
-            int ll = dir.IndexOf("LocalLow", StringComparison.OrdinalIgnoreCase);
-            Ui.SetText(folderPath, Esc((ll >= 0 ? dir.Substring(ll) : dir).Replace('\\', '/').Replace("/", "/​")));
+            float h = shown.Count * RowH;
+            listContent.sizeDelta = new Vector2(ListW, h);
+            return h;
         }
 
-        private static void ToggleTag(Chip c)
+        /// <summary>
+        /// The mission's tags, as many whole ones as the room beside the name holds; the panel at the right shows them all.
+        /// Returns their width.
+        /// </summary>
+        private static float FitTags(Row r, float room)
         {
-            if (c.tag == null) return;
-            bool on = onTags.Contains(c.tag);
-            if (!on && !shown.Any(e => e.tags.Any(x => x.Tag == c.tag))) return; // nothing to show with it
-            if (on) onTags.Remove(c.tag); else onTags.Add(c.tag);
+            var tags = new List<string>();
+            if (r.entry.source != null && !(CurrentGroup is MissionGroup.UserGroup || CurrentGroup is MissionGroup.WorkshopGroup)) tags.Add(r.entry.source);
+            tags.AddRange(r.entry.listTags.Select(t => t.Tag));
+            for (; tags.Count > 0; tags.RemoveAt(tags.Count - 1))
+            {
+                r.tags.text = TagLine(tags);
+                float w = Mathf.Ceil(S.Width(r.tags)) + 4f;
+                if (w <= room) return w;
+            }
+            r.tags.text = "";
+            return 0f;
+        }
+
+        private static void SayWhyEmpty(int total)
+        {
+            MissionGroup g = CurrentGroup;
+            bool user = g is MissionGroup.UserGroup && total == 0, workshop = g is MissionGroup.WorkshopGroup && total == 0;
+            Ui.SetText(emptyTitle, user ? "No missions of your own yet" : workshop ? "No Workshop missions" : total == 0 ? "No missions here" : "No missions match");
+            Ui.SetText(emptyText, user
+                ? "Missions saved from the Mission Editor, or mission folders you copy into the user folder (Missions/name/name.json), appear here. Press RESCAN after adding one."
+                : workshop ? "Subscribe to missions on the Steam Workshop and they appear here. Press RESCAN once Steam has downloaded them."
+                : total == 0 ? "" : "Clear the search or turn a tag off.");
+        }
+
+        private static bool AnyShown(string tag) => shown.Any(e => e.tags.Any(x => x.Tag == tag));
+
+        private static void ToggleTag(string tag)
+        {
+            if (onTags.Remove(tag)) { dirty = true; return; }
+            if (!AnyShown(tag)) return; // nothing to show with it
+            onTags.Add(tag);
             dirty = true;
         }
 
@@ -622,7 +592,7 @@ namespace NOWT.UI
         private static void ScrollTo(int i)
         {
             if (i < 0) return;
-            float vh = listViewport.rect.height, top = listContent.anchoredPosition.y;
+            float vh = listScroll.viewport.sizeDelta.y, top = listContent.anchoredPosition.y;
             float y0 = i * RowH, y1 = y0 + RowH;
             if (y0 < top) top = y0;
             else if (y1 > top + vh) top = y1 - vh;
@@ -635,76 +605,78 @@ namespace NOWT.UI
             int ticket = ++previewTicket;
             previewCancel?.Cancel();
             preview.gameObject.SetActive(false);
-            float w = DetW - 44;
-            float y = 22 + ImgH + 20;
+            foreach (Fact f in facts) { f.k.gameObject.SetActive(en != null); f.v.gameObject.SetActive(en != null); }
+            descScroll.gameObject.SetActive(en != null);
+            string name = en != null ? Esc(en.name.ToUpperInvariant()) : "NO MISSION PICKED", map = en != null ? MapName(en) : null;
+            string tags = en != null ? TagLine(en.tags.OrderBy(x => x.SortOrder).Select(x => x.Tag)) : "";
+            Ui.SetText(imgNote, Esc((map ?? "").ToUpperInvariant()));
+
+            float y = Pad + ImgH + Gap;
+            y = Wrapped(selName, name, y) + 4f;
+            y = Wrapped(selTags, tags, y);
             if (en == null)
             {
-                Ui.SetText(selName, "NO MISSION PICKED");
-                MenuKit.Move(selName.rectTransform, 22, y, w, 30);
-                Ui.SetText(selTags, "");
-                Ui.SetText(imgNote, "");
-                foreach (Fact f in facts) { f.k.gameObject.SetActive(false); f.v.gameObject.SetActive(false); f.line.gameObject.SetActive(false); }
-                selDesc.text = "";
+                FitDetail(y, 0f);
                 return;
             }
-            string name = Esc(en.name.ToUpperInvariant());
-            Ui.SetText(selName, name);
-            float nh = Mathf.Max(30f, MenuKit.Height(selName, name, w));
-            MenuKit.Move(selName.rectTransform, 22, y, w, nh);
-            y += nh + 6;
-            string map = MapName(en);
-            Ui.SetText(imgNote, Esc((map ?? "").ToUpperInvariant()));
             previewCancel = new CancellationTokenSource();
             LoadPreview(en.key, ticket, previewCancel.Token).Forget();
 
-            // all tags, as the game's preview shows them, in one wrapping line
-            string tags = TagLine(en.tags.OrderBy(x => x.SortOrder));
-            Ui.SetText(selTags, tags);
-            float th = tags.Length > 0 ? MenuKit.Height(selTags, tags, w) : 0f;
-            MenuKit.Move(selTags.rectTransform, 22, y, w, th + 4);
-            y += th + 14;
-
-            // facts: 2 x 2, a label over the value and a faint line under each
             float tod = en.quick.environment != null ? en.quick.environment.timeOfDay : 12f;
             string[,] kv =
             {
-                { "MAP", map ?? "—" },
-                { "START TIME", $"{Clock(tod)}  ·  {TimeName(tod)}" },
-                { "MODE", Mode(en) },
-                { "SOURCE", en.key.Group is MissionGroup.WorkshopGroup ? "Steam Workshop" : en.key.Group is MissionGroup.UserGroup ? "User folder" : "Built in · " + en.key.Group?.Name },
+                { "Map", map ?? "—" },
+                { "Start time", $"{Clock(tod)} · {TimeName(tod)}" },
+                { "Mode", Mode(en) },
+                { "Source", en.key.Group is MissionGroup.WorkshopGroup ? "Steam Workshop" : en.key.Group is MissionGroup.UserGroup ? "User folder" : "Built in · " + en.key.Group?.Name },
             };
-            float colW = (w - 28) / 2f;
-            for (int i = 0; i < 4; i++)
+            y += Gap;
+            const float colW = (DetailIn - Pad) / 2f, factPitch = 32f + FactH;
+            for (int i = 0; i < facts.Count; i++)
             {
-                float fx = 22 + (i % 2) * (colW + 28), fy = y + (i / 2) * 76;
-                Fact f = facts[i];
-                f.k.gameObject.SetActive(true); f.v.gameObject.SetActive(true); f.line.gameObject.SetActive(true);
-                MenuKit.Move(f.k.rectTransform, fx, fy + 8, colW, 20);
-                MenuKit.Move(f.v.rectTransform, fx, fy + 30, colW, 34);
-                MenuKit.Move(f.line.rectTransform, fx, fy + 74, colW, 1);
-                Ui.SetText(f.k, kv[i, 0]);
-                Ui.SetText(f.v, Esc(kv[i, 1]));
+                float x = Pad + (i % 2) * (colW + Pad), fy = y + (i / 2) * factPitch;
+                MenuKit.Move(facts[i].k.rectTransform, x, fy, colW, 32f);
+                MenuKit.Move(facts[i].v.rectTransform, x, fy + 32f, colW, FactH);
+                Ui.SetText(facts[i].k, kv[i, 0]);
+                Ui.SetText(facts[i].v, Esc(kv[i, 1]));
             }
-            y += 2 * 76 + 16;
-
-            HangarScreen.MoveScroller(descScroll, 22, y, w, Mathf.Max(60, ListH - 40 - y));
+            descY = y + 2f * factPitch + Gap;
             ShowDescription();
         }
+
+        /// <summary>Text over as many lines as it takes; returns its bottom.</summary>
+        private static float Wrapped(TextMeshProUGUI t, string text, float y)
+        {
+            Ui.SetText(t, text);
+            float h = text.Length > 0 ? Mathf.Ceil(MenuKit.Height(t, text, DetailIn)) : 0f;
+            MenuKit.Move(t.rectTransform, Pad, y, DetailIn, h);
+            return y + h;
+        }
+
+        private static float descY; // where the description starts
 
         private static void ShowDescription()
         {
             Entry en = selected;
             if (en == null) return;
             string err = selectedId != null && loadErrors.TryGetValue(selectedId, out string e) ? e : null;
-            string desc = (en.quick.missionSettings?.description ?? "").Replace("\r", "").Replace('\v', '\n'); // the editor's line breaks
+            string desc = (en.quick.missionSettings?.description ?? "").Replace("\r", "").Replace('\v', '\n').Trim(); // the editor's line breaks
             string text = err != null ? Esc(err) : desc.Length > 0 ? desc : "This mission has no description.";
             selDesc.color = err != null ? S.Red : desc.Length > 0 ? S.Body : S.Dim;
             selDesc.text = text;
-            float w = DetW - 60;
-            float h = MenuKit.Height(selDesc, text, w) + 8;
-            MenuKit.Move(selDesc.rectTransform, 0, 0, w, h);
-            descContent.sizeDelta = new Vector2(w, h);
+            float h = Mathf.Ceil(MenuKit.Height(selDesc, text, DetailIn)) + 4f;
+            MenuKit.Move(selDesc.rectTransform, 0, 0, DetailIn, h);
+            descContent.sizeDelta = new Vector2(DetailIn, h);
             descContent.anchoredPosition = Vector2.zero;
+            FitDetail(descY, h);
+        }
+
+        /// <summary>The panel is as tall as what it says, up to a limit; then the description scrolls.</summary>
+        private static void FitDetail(float y, float description)
+        {
+            float view = PanelFit.Height(description, Mathf.Min(PanelMost, GoY - Edge - PanelY) - y - Pad);
+            MoveScroller(descScroll, Pad, y, DetailIn, view);
+            detail.sizeDelta = new Vector2(DetailW, y + view + Pad);
         }
 
         /// <summary>A full load of the selected mission a moment after it settles, as the game's picker does on select: load errors show in place of the description.</summary>
@@ -735,7 +707,7 @@ namespace NOWT.UI
             Rect r = s.rect;
             previewFit.aspectRatio = r.height > 0 ? r.width / r.height : 16f / 9f;
             preview.gameObject.SetActive(true);
-            preview.transform.SetSiblingIndex(1); // over the map name, under the fade and title
+            preview.transform.SetSiblingIndex(1); // over the map name
         }
 
         /// <summary>The map's name as the game's mission list tags it; null if the map isn't known (yet).</summary>
@@ -940,45 +912,27 @@ namespace NOWT.UI
 
         private static void Paint()
         {
-            for (int i = 0; i < groupBtns.Count && i < groupData.Count; i++)
-            {
-                GroupBtn b = groupBtns[i];
-                bool on = i == groupIndex;
-                if (b.neon.enabled != on) b.neon.enabled = on;
-                b.bg.color = !on && b.hit.hover ? MenuKit.A(S.White, 0.05f) : Color.clear;
-                b.label.color = on ? S.Gold : b.hit.hover ? S.White : S.Body;
-            }
-
-            for (int i = 0; i < filterChips.Count && i < filterTags.Count; i++)
-            {
-                Chip c = filterChips[i];
-                bool on = onTags.Contains(c.tag);
-                bool any = on || shown.Any(e => e.tags.Any(x => x.Tag == c.tag));
-                bool hot = any && c.hit.hover;
-                if (on) c.neon.SetGold(true);
-                else c.neon.SetTube(S.Edge, S.Edge, 0f);
-                c.neon.SetFill(hot ? MenuKit.A(on ? S.Gold : S.White, on ? 0.14f : 0.07f) : Color.clear);
-                c.label.color = on ? S.Gold : !any ? S.Faint : hot ? S.White : S.Body;
-            }
-
+            for (int i = 0; i < groupRows.Count && i < groupData.Count; i++) groupRows[i].Paint(i == groupIndex);
+            for (int i = 0; i < tagChips.Count && i < filterTags.Count; i++) tagChips[i].Paint(onTags.Contains(filterTags[i].Tag));
+            sort.Paint(false);
             foreach (Row r in rows)
             {
                 if (r.entry == null) continue;
                 bool on = r.entry == selected;
-                if (r.neon.enabled != on) r.neon.enabled = on;
-                r.bg.color = !on && r.hit.hover ? MenuKit.A(S.White, 0.04f) : Color.clear;
-                r.line.color = on ? Color.clear : SS.RowLine;
-                r.name.color = on ? S.Gold : r.hit.hover ? S.White : S.Body;
+                r.bg.color = on ? S.Picked : r.hit.hover ? S.Hover : Color.clear;
+                r.bar.enabled = on;
+                r.name.color = on ? S.Gold : S.White;
             }
 
-            HangarScreen.Relabel(rescanB, Time.unscaledTime - rescanFlash < 1.2f ? "DONE" : "RESCAN");
-            HangarScreen.Paint(folderB, true);
-            HangarScreen.Paint(rescanB, true);
-            HangarScreen.Paint(backB, true);
+            H.Relabel(rescanB, Time.unscaledTime - rescanFlash < 1.2f ? "DONE" : "RESCAN");
+            rescanB.rt.sizeDelta = new Vector2(RailIn, ChipH);
+            H.Paint(folderB, true);
+            H.Paint(rescanB, true);
+            (Hosting ? hostKeys : menuKeys).Paint();
             bool can = selected != null && (!loadChecked || Startable);
             custB.gold = SelectedIsCustom; // gold: starts with the changes made there
-            HangarScreen.Paint(custB, can);
-            HangarScreen.Paint(startB, can);
+            H.Paint(custB, can);
+            H.Paint(startB, can);
         }
 
         // ---------- helpers ----------

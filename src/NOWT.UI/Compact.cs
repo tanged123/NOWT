@@ -28,6 +28,8 @@ namespace NOWT.UI
         /// <summary>Heights: a tab, a row to click, a row to read, a heading, a button or field, a small button.</summary>
         public const float TabH = 56f, RowH = 56f, FactH = 44f, HeadingH = 40f, ButtonH = 52f, ChipH = 48f;
         public const float PanelMost = 1280f;
+        /// <summary>The button that goes on, and those beside it, in the bottom right corner.</summary>
+        public const float GoH = 64f, GoY = ScreenH - Edge - GoH;
         /// <summary>Text: what is read, titles and buttons (Michroma), captions (Michroma).</summary>
         public const float Reading = 30f, Label = 20f, Caption = 18f;
 

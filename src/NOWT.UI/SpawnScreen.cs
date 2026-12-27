@@ -50,7 +50,7 @@ namespace NOWT.UI
         // ---------- layout (Compact's canvas, 2160 high) ----------
 
         private const float MapS = C.FootY - C.Edge - C.PanelY, ColW = 800f, InW = ColW - 2f * C.Pad;
-        private const float RowH = 60f, LineH = 44f, GoH = 64f, GoY = C.ScreenH - C.Edge - GoH;
+        private const float RowH = 60f, LineH = 44f;
         private const float HeadW = 1100f, ClockW = 300f, ListTop = C.TabH + C.Gap, BodyY = C.TabH + C.Pad;
         private const float CardW = 400f;
         private static float W => C.ScreenW;
@@ -517,15 +517,15 @@ namespace NOWT.UI
         private static void BuildFooter(Transform t)
         {
             keys = new C.KeyStrip(t, "‹ MENU", OpenMenu, ("DRAG", "PAN"), ("WHEEL", "ZOOM"), ("ENTER", "HANGAR"));
-            goBtn = HangarScreen.MakeBtn(t, "Go", 0, GoY, GoH, "TO HANGAR ›", true, GoHangar, size: 22f, spacing: 0.04f, shape: HangarScreen.Shape.Next);
+            goBtn = HangarScreen.MakeBtn(t, "Go", 0, C.GoY, C.GoH, "TO HANGAR ›", true, GoHangar, size: 22f, spacing: 0.04f, shape: HangarScreen.Shape.Next);
             float gw = goBtn.rt.sizeDelta.x;
-            MenuKit.Move(goBtn.rt, W - C.Edge - gw, GoY, gw, GoH);
+            MenuKit.Move(goBtn.rt, W - C.Edge - gw, C.GoY, gw, C.GoH);
             // the way into an RTS mod's command view, in the missions made for it
             string shortcut = ModCompat.GroundControl.ToggleCommanderKey.ToString();
-            commandBtn = HangarScreen.MakeBtn(t, "Command", 0, GoY, GoH, shortcut.Length > 0 ? $"COMMAND  [{shortcut}]" : "COMMAND", false,
+            commandBtn = HangarScreen.MakeBtn(t, "Command", 0, C.GoY, C.GoH, shortcut.Length > 0 ? $"COMMAND  [{shortcut}]" : "COMMAND", false,
                 ModCompat.GroundControl.ToggleCommander, size: 22f, spacing: 0.04f);
             float cw = commandBtn.rt.sizeDelta.x;
-            MenuKit.Move(commandBtn.rt, W - C.Edge - gw - C.Gap - cw, GoY, cw, GoH);
+            MenuKit.Move(commandBtn.rt, W - C.Edge - gw - C.Gap - cw, C.GoY, cw, C.GoH);
         }
 
         // ---------- the map panels (tabs) ----------
@@ -589,7 +589,7 @@ namespace NOWT.UI
         private static void FitPanel()
         {
             float head = Shown == 1 ? facHeadH : 0f, h = heights[Shown];
-            float view = PanelFit.Height(h, GoY - C.Edge - C.PanelY - BodyY - head - C.Pad);
+            float view = PanelFit.Height(h, C.GoY - C.Edge - C.PanelY - BodyY - head - C.Pad);
             body.sizeDelta = new Vector2(InW, h);
             C.MoveScroller(bodyScroll, C.Pad, BodyY + head, InW, view);
             tabBox.sizeDelta = new Vector2(ColW, BodyY + head + view + C.Pad);
