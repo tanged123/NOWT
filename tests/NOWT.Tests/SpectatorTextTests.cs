@@ -28,9 +28,9 @@ namespace NOWT.Tests
 
         [Theory]
         [InlineData(0, "1.0km", "")]
-        [InlineData(1, "3.2km", "1 MISSILE INCOMING, 3.2km")]
-        [InlineData(1, null, "1 MISSILE INCOMING")]
-        [InlineData(3, "800m", "3 MISSILES INCOMING, NEAREST 800m")]
+        [InlineData(1, "3.2km", "1 missile, 3.2km")]
+        [InlineData(1, null, "1 missile")]
+        [InlineData(3, "800m", "3 missiles, 800m")]
         public void Missile_warning(int missiles, string distance, string expected) => Assert.Equal(expected, SpectatorText.Incoming(missiles, distance));
 
         [Theory]
@@ -42,24 +42,6 @@ namespace NOWT.Tests
         [InlineData(3, -1, -1, 2)]
         [InlineData(1, 0, 1, 0)]
         public void Stepping_goes_round(int count, int current, int dir, int expected) => Assert.Equal(expected, SpectatorText.Step(count, current, dir));
-
-        [Fact]
-        public void Missile_warning_names_the_side_last() =>
-            Assert.Equal("2 MISSILES INCOMING, NEAREST 800m, FROM BEHIND", SpectatorText.Incoming(2, "800m", "FROM BEHIND"));
-
-        [Theory]
-        [InlineData(0f, "FROM AHEAD")]
-        [InlineData(22f, "FROM AHEAD")]
-        [InlineData(-22f, "FROM AHEAD")]
-        [InlineData(45f, "FROM AHEAD RIGHT")]
-        [InlineData(90f, "FROM THE RIGHT")]
-        [InlineData(-90f, "FROM THE LEFT")]
-        [InlineData(-45f, "FROM AHEAD LEFT")]
-        [InlineData(180f, "FROM BEHIND")]
-        [InlineData(-180f, "FROM BEHIND")]
-        [InlineData(-135f, "FROM BEHIND LEFT")]
-        [InlineData(359f, "FROM AHEAD")]
-        public void Bearings_read_as_sides(float bearing, string expected) => Assert.Equal(expected, SpectatorText.From(bearing));
 
         [Theory]
         [InlineData(1000f, 200f, "5.0 s")]

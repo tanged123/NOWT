@@ -70,23 +70,12 @@ namespace NOWT
         public static string Condition(float left, bool gone) =>
             gone ? "Destroyed" : $"{(int)Math.Floor(Math.Max(0f, Math.Min(1f, left)) * 100f + 0.001f)}%";
 
-        /// <summary>
-        /// The missile warning; empty when there is none. distance: how far off the nearest one is, or null.
-        /// from: where that one comes from, as <see cref="From"/> says it, or null.
-        /// </summary>
-        public static string Incoming(int missiles, string distance, string from = null)
+        /// <summary>The missiles on their way and how far off the nearest is ("2 missiles, 606m"); empty when there are none.</summary>
+        public static string Incoming(int missiles, string distance)
         {
             if (missiles <= 0) return "";
-            string s = missiles == 1 ? "1 MISSILE INCOMING" : $"{missiles} MISSILES INCOMING";
-            if (!string.IsNullOrEmpty(distance)) s += missiles == 1 ? $", {distance}" : $", NEAREST {distance}";
-            return string.IsNullOrEmpty(from) ? s : $"{s}, {from}";
-        }
-
-        /// <summary>Where something is, seen from a unit's own nose: bearing in degrees, clockwise, 0 dead ahead.</summary>
-        public static string From(float bearing)
-        {
-            string[] sides = { "FROM AHEAD", "FROM AHEAD RIGHT", "FROM THE RIGHT", "FROM BEHIND RIGHT", "FROM BEHIND", "FROM BEHIND LEFT", "FROM THE LEFT", "FROM AHEAD LEFT" };
-            return sides[(((int)Math.Round(bearing / 45f)) % 8 + 8) % 8];
+            string s = missiles == 1 ? "1 missile" : $"{missiles} missiles";
+            return string.IsNullOrEmpty(distance) ? s : $"{s}, {distance}";
         }
 
         /// <summary>
