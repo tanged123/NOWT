@@ -17,7 +17,7 @@ namespace NOWT.UI
     /// </summary>
     internal sealed class SpectatorDiagram
     {
-        private const float Room = 0.7f; // of the ring's width: what the unit may fill, corner to corner in a square
+        private const float Room = 0.6f; // of the ring's width: what the unit may fill, so that the radars' names stand clear of it
         private const int Names = 8;     // radars named at once, the most dangerous first
 
         internal struct Threat
@@ -35,6 +35,7 @@ namespace NOWT.UI
         private readonly SpectatorRing ring;
         private readonly Texture2D texture;
         private readonly TextMeshProUGUI[] names = new TextMeshProUGUI[Names];
+        private readonly Image[] plates = new Image[Names]; // behind each name, so that no line of a wide unit runs through it
         private readonly List<RingMarks.Name> groups = new List<RingMarks.Name>();
 
         private Unit unit;
@@ -66,7 +67,10 @@ namespace NOWT.UI
 
             for (int i = 0; i < Names; i++)
             {
-                names[i] = SortieKit.Label(root, "Radar", SortieKit.Face.TextMedium, 12, Ui.HudInk, 0, 0, 60, 40, 0f, TextAlignmentOptions.Center);
+                plates[i] = MenuKit.Box(root, "RadarPlate", 0, 0, 10, 10, SortieKit.BoxBg);
+                plates[i].rectTransform.anchorMin = plates[i].rectTransform.anchorMax = plates[i].rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                plates[i].gameObject.SetActive(false);
+                names[i] = SortieKit.Label(root, "Radar", SortieKit.Face.TextMedium, 12, Ui.HudInk, 0, 0, 120, 40, 0f, TextAlignmentOptions.Center);
                 names[i].lineSpacing = -30f;
                 names[i].rectTransform.anchorMin = names[i].rectTransform.anchorMax = names[i].rectTransform.pivot = new Vector2(0.5f, 0.5f);
                 names[i].gameObject.SetActive(false);
@@ -79,7 +83,7 @@ namespace NOWT.UI
             scale = size / full;
             root.anchoredPosition = new Vector2(x, -y);
             root.localScale = new Vector3(scale, scale, 1f);
-            foreach (TextMeshProUGUI n in names) n.rectTransform.localScale = new Vector3(1f / scale, 1f / scale, 1f);
+            for (int i = 0; i < Names; i++) names[i].rectTransform.localScale = plates[i].rectTransform.localScale = new Vector3(1f / scale, 1f / scale, 1f);
         }
 
         public void Watch(Unit u)
@@ -121,21 +125,22 @@ namespace NOWT.UI
             painting = Task.Run(() => view.Paint(now, ink.r, ink.g, ink.b));
         }
 
-        /// <summary>What the radars are, just inside the ring at their bearing; those that point the same way share a name.</summary>
+        /// <summary>What the radars are, just inside the ring at their bearing; those that point the same way, or would lie over each other, share a name.</summary>
         private void Name(List<SpectatorRadars.Mark> radars)
         {
             groups.Clear();
             foreach (SpectatorRadars.Mark m in radars) RingMarks.Add(groups, m.Label, m.Bearing);
+            RingMarks.Place(groups, ring.Radius * scale);
             for (int i = 0; i < Names; i++)
             {
                 bool used = i < groups.Count;
-                if (names[i].gameObject.activeSelf != used) names[i].gameObject.SetActive(used);
+                if (names[i].gameObject.activeSelf != used) { names[i].gameObject.SetActive(used); plates[i].gameObject.SetActive(used); }
                 if (!used) continue;
                 RingMarks.Name g = groups[i];
                 Ui.SetText(names[i], g.Text);
                 names[i].color = SpectatorRing.ColorOf(radars[g.First]);
-                Vector2 d = SpectatorRing.Dir(g.Bearing);
-                names[i].rectTransform.anchoredPosition = d * (ring.Radius - RingMarks.Inset(g.Text, d.x, d.y) / scale);
+                names[i].rectTransform.anchoredPosition = plates[i].rectTransform.anchoredPosition = new Vector2(g.X, g.Y) / scale;
+                plates[i].rectTransform.sizeDelta = new Vector2(2f * g.HalfW, 2f * g.HalfH);
             }
         }
 
@@ -245,8 +250,12 @@ namespace NOWT.UI
                 Vector2 d = Dir(i * 30f), side = new Vector2(d.y, -d.x) * 0.75f;
                 Quad(vh, mid + d * (radius - 5f) - side, mid + d * (radius - 5f) + side, mid + d * radius + side, mid + d * radius - side, line);
             }
-            foreach (SpectatorRadars.Mark m in radars)
+            for (int i = 0; i < radars.Count; i++)
             {
+                SpectatorRadars.Mark m = radars[i];
+                bool covered = false; // by the bar of a more dangerous radar in nearly the same place
+                for (int j = 0; j < i && !covered; j++) covered = Mathf.Abs(Mathf.DeltaAngle(m.Bearing, radars[j].Bearing)) < RingMarks.BarsApart;
+                if (covered) continue;
                 Vector2 d = Dir(m.Bearing), side = new Vector2(d.y, -d.x) * (m.Tier == RwrMath.Tier.Aware ? 1.5f : 2.5f);
                 Quad(vh, mid + d * (radius - 7f) - side, mid + d * (radius - 7f) + side, mid + d * (radius + 5f) + side, mid + d * (radius + 5f) - side, ColorOf(m));
             }

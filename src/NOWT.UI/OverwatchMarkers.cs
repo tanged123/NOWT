@@ -67,7 +67,7 @@ namespace NOWT.UI
         {
             if (label == null || ally == null || ally.definition == null || callsign == null || !Restyling) return;
             if (ally.Player != null) return; // the game shows the player's name there
-            string name = callsign(ally);
+            string name = AceUnits.NameOf(ally) ?? callsign(ally);
             if (string.IsNullOrWhiteSpace(name)) return;
             string text = name.Replace('<', '[').Replace('>', ']') + "\n" + ally.definition.code + "\n\n\n "; // the game's own layout
             if (label.text != text) label.text = text;

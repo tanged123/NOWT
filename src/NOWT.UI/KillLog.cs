@@ -230,14 +230,14 @@ namespace NOWT.UI
             return new KillReport
             {
                 Sort = SortOf(type),
-                Killer = hasKiller ? killer.unitName ?? "" : null,
+                Killer = hasKiller ? AceUnits.NameOf(killer.unit) ?? killer.unitName ?? "" : null,
                 KillerId = killerID.GetHashCode(),
                 KillerTeam = Team(killerHq),
                 KillerSide = Side(killerHq),
                 YouKiller = hasKiller && GameManager.IsLocalPlayer(killer.player),
                 KillerAce = hasKiller && AceUnits.IsAce(killer.unit),
                 Verb = type.GetVerb(hasKiller, cause),
-                Victim = killed.unitName,
+                Victim = AceUnits.NameOf(killed.unit) ?? killed.unitName,
                 VictimTeam = Team(killedHq),
                 VictimSide = Side(killedHq),
                 YouVictim = GameManager.IsLocalPlayer(killed.player),
@@ -271,6 +271,16 @@ namespace NOWT.UI
     {
         private static System.Func<Unit, bool> isAce;
         private static bool looked;
+
+        /// <summary>
+        /// The name an ace flies under in its squadron ("Ochre II"), or null for any other unit. NO Aces High gives it to
+        /// the aircraft as its own name, so everything that names an ace says the same. Overwatch and Theater Command
+        /// have call signs for the same aircraft ("Hornet 6-1"): ask here first.
+        /// </summary>
+        internal static string NameOf(Unit unit) => IsAce(unit) && !string.IsNullOrWhiteSpace(unit.UniqueName) ? unit.UniqueName : null;
+
+        /// <summary>What to call a unit in a line about another one: an ace by its name, the rest by their type.</summary>
+        internal static string Called(Unit unit) => NameOf(unit) ?? unit.unitName ?? "";
 
         internal static bool IsAce(Unit unit)
         {

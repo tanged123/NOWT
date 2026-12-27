@@ -465,14 +465,15 @@ namespace NOWT.UI
         private static void LayWatch(bool details)
         {
             shape = null;
-            kind.gameObject.SetActive(false);
+            bool twoLines = AceUnits.NameOf(unit) != null; // its type goes under an ace's own name
+            kind.gameObject.SetActive(twoLines);
             x0 = X0;
             headEnd = HeadEnd;
             footY = HintY;
             diagram.Place(8, 2, 212);
             MenuKit.Move(incoming.rectTransform, 4, 210, X0 - 12, 22);
-            MenuKit.Move(sideBar.rectTransform, X0, 18, 5, 28);
-            LayHead(14, 14, 36);
+            MenuKit.Move(sideBar.rectTransform, X0, twoLines ? 11 : 18, 5, twoLines ? 44 : 28);
+            LayHead(twoLines ? 3 : 14, twoLines ? 35 : 14, twoLines ? 22 : 36);
             foreach (Cell c in cells) Put(c, c.Home.x, c.Home.y, c.HomeW);
             float x = details ? WideX : WideNear;
             Put(wide, x, RowA, HeadEnd - x);
@@ -508,7 +509,7 @@ namespace NOWT.UI
             }
             else
             {
-                foreach ((Cell c, float w) in new[] { (speed, 104f), (altitude, 108f), (load, 90f), (small, 84f), (smallB, 84f), (wide, 230f) })
+                foreach ((Cell c, float w) in new[] { (speed, 104f), (altitude, 108f), (load, 90f), (small, 84f), (smallB, FlaresWidth()), (wide, 230f) })
                     if (c.Used) { shown.Add(c); widths.Add(w); }
                 shape = CommandShape.One(widths, guns, GunsWidth(), foot, laidLines);
             }
@@ -525,6 +526,13 @@ namespace NOWT.UI
             LayGuns(shape.GunX, shape.Right - FireRoom(), CommandShape.GunY, footY - 24);
             controls.Lay(shape);
             Resize();
+        }
+
+        /// <summary>Room for all its flares: a large aircraft has hundreds.</summary>
+        private static float FlaresWidth()
+        {
+            if (!(unit is Aircraft a) || !Flares(a, out _, out int full)) return 84f;
+            return Mathf.Max(84f, S.Width(smallB.Value, $"{full}/{full}") + 4f);
         }
 
         /// <summary>Room for the longest weapon's name, its rounds and FIRE.</summary>
@@ -621,7 +629,7 @@ namespace NOWT.UI
             ace = SpectatorAces.Read(unit as Aircraft, out string squadron, out string pilot);
             if (!ace) pilot = unit is Aircraft ac && ac.Player != null ? ac.Player.GetDisplayName(PlayerNameContext.Other) : "";
             sideBar.color = ace ? S.Gold : hq == null ? S.Faint : !known ? S.White : hq == mine ? Ui.HudInk : Ui.HudHostile;
-            string called = several ? $"{selected.Count} units" : (commanding ? CommandBridge.NameOf(unit) : null) ?? unit.unitName ?? "";
+            string called = several ? $"{selected.Count} units" : AceUnits.NameOf(unit) ?? (commanding ? CommandBridge.NameOf(unit) : null) ?? unit.unitName ?? "";
             Ui.SetText(name, several || string.IsNullOrEmpty(pilot) || called.Contains(pilot) ? called : $"{called}  {pilot}");
             name.color = ace ? S.Gold : S.White;
             int n = SpectatorKills.Of(unit);
@@ -839,14 +847,18 @@ namespace NOWT.UI
             float fuel = a.GetFuelLevel();
             Set(small, $"{Mathf.RoundToInt(fuel * 100f)}%", fuel < 0.15f ? S.Red : S.White);
             Bar(small, fuel, fuel < 0.15f ? S.Red : Ui.HudInk);
-            if (a.countermeasureManager != null && a.countermeasureManager.TryGetFlareEjector(out FlareEjector f))
-            {
-                int left = 0, full = 0;
-                foreach (FlareEjector e in Ejectors(a)) { left += e.GetAmmo(); full += e.GetMaxAmmo(); }
-                if (full == 0) { left = f.GetAmmo(); full = f.GetMaxAmmo(); }
-                Set(smallB, $"{left}/{full}", left > 0 ? S.White : S.Red);
-            }
+            if (Flares(a, out int left, out int full)) Set(smallB, $"{left}/{full}", left > 0 ? S.White : S.Red);
             else Set(smallB, "None", S.Dim);
+        }
+
+        /// <summary>The flares left in all its ejectors, and how many it began with. False without any ejector.</summary>
+        private static bool Flares(Aircraft a, out int left, out int full)
+        {
+            left = full = 0;
+            if (a.countermeasureManager == null || !a.countermeasureManager.TryGetFlareEjector(out FlareEjector f)) return false;
+            foreach (FlareEjector e in Ejectors(a)) { left += e.GetAmmo(); full += e.GetMaxAmmo(); }
+            if (full == 0) { left = f.GetAmmo(); full = f.GetMaxAmmo(); }
+            return true;
         }
 
         private static FlareEjector[] ejectors;
@@ -867,7 +879,7 @@ namespace NOWT.UI
             bool looking = !commanding && SceneSingleton<CameraStateManager>.i.orbitState.TryGetLookAtUnit(out target);
             if (!looking) target = gone ? null : Target();
             Ui.SetText(wide.Caption, looking ? "LOOKING AT" : "TARGET");
-            Set(wide, target == null ? "None" : $"{target.unitName}, {UnitConverter.DistanceReading(Vector3.Distance(target.transform.position, unit.transform.position))}",
+            Set(wide, target == null ? "None" : $"{AceUnits.Called(target)}, {UnitConverter.DistanceReading(Vector3.Distance(target.transform.position, unit.transform.position))}",
                 target != null ? S.White : S.Dim);
 
             if (commanding)
@@ -894,7 +906,7 @@ namespace NOWT.UI
             bool always = unit is Aircraft || unit is Missile || shipAI != null;
             Use(wideB, always || building || ordered, unit is Missile ? "LAUNCHED BY" : building ? "WORKING ON" : ordered ? "ORDER" : "DOING");
             float done = -1f;
-            if (unit is Missile m) Set(wideB, m.owner != null ? m.owner.unitName : "Unknown", m.owner != null ? S.White : S.Dim);
+            if (unit is Missile m) Set(wideB, m.owner != null ? AceUnits.Called(m.owner) : "Unknown", m.owner != null ? S.White : S.Dim);
             else if (building && !gone)
             {
                 string what = SpectatorText.Work(work, out done);

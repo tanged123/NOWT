@@ -164,11 +164,12 @@ While the camera follows another unit, a band of live telemetry along the bottom
 the unit seen from above (for an aircraft, the damage picture its own pilot has, unless a mod left it that of another aircraft): parts turn yellow, then red as they
 are hit and dark red when they are gone, and red marks on the ring show where missiles are coming from, brighter
 the nearer they are, with their number and the distance of the nearest below. For an aircraft the ring is its radar warning
-receiver too, with each radar's label at its bearing (radars that point the same way share one): faint when it only sweeps past, green when it sees the aircraft,
+receiver too, with each radar's label at its bearing (radars that point nearly the same way share one): faint when it only sweeps past, green when it sees the aircraft,
 amber when it has it targeted or locked, red when it guides a missile. Beside it are its name, side and kills, speed, height and G
 with their last half minute, target and what it is doing, and for your own side (or everyone's, without a side) its
 weapons, fuel and flares. Submarines show their depth, the state of the hull, flooding and what the crew is up to. Missiles show their motor, time to impact and who fired them; ships, vehicles and buildings
-their condition. With NO Aces High an ace is gold, with squadron, tier and pilot. In a Theater Command match the band
+their condition. With NO Aces High an ace is gold, with its
+name in the squadron ("Ochre II"), pilot, squadron and tier; the kill feed and Overwatch's labels call it the same. In a Theater Command match the band
 shows the unit's order, price and what a builder is working on, once that mod's version reports them.
 In that mod's command view the same band stands for the units you select, with a version of the mod that takes part. It is
 smaller there, only as large as what the unit has to show, without the graphs and with its type under its call sign. Its

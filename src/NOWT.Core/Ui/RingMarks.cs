@@ -11,6 +11,9 @@ namespace NOWT
     {
         /// <summary>Degrees two names must be apart to be read side by side.</summary>
         public const float Apart = 30f;
+        /// <summary>Degrees two bars across the ring must be apart to be told from each other.</summary>
+        public const float BarsApart = 7f;
+        private const float RingRoom = 8f, HalfLetter = 3.2f, HalfLine = 6f; // the text is 12 high
         private const float Close = 1500f, Far = 15000f; // metres: at full strength, and at the least
 
         /// <summary>One name on the ring, for one radar or for several that point the same way.</summary>
@@ -28,19 +31,54 @@ namespace NOWT
                 get
                 {
                     string first = Line(0);
-                    return labels.Count == 1 ? first : labels.Count == 2 ? first + "\n" + Line(1) : $"{first}\n+{Radars - counts[0]}";
+                    if (labels.Count == 1) return first;
+                    // Above and below the unit there is room beside each other, at its sides below each other.
+                    char between = Math.Abs(Math.Sin(Bearing * Math.PI / 180.0)) < 0.5 ? ' ' : '\n';
+                    return first + between + (labels.Count == 2 ? Line(1) : $"+{Radars - counts[0]}");
                 }
+            }
+
+            /// <summary>Its middle, from the ring's middle, and half of its size. In the text's own units, y up.</summary>
+            public float X { get; private set; }
+            public float Y { get; private set; }
+            public float HalfW { get; private set; }
+            public float HalfH { get; private set; }
+
+            internal void Place(float radius)
+            {
+                string text = Text;
+                int lines = 1, line = 0, longest = 0;
+                foreach (char c in text)
+                {
+                    if (c == '\n') { lines++; line = 0; }
+                    else longest = Math.Max(longest, ++line);
+                }
+                HalfW = longest * HalfLetter + 1f;
+                HalfH = lines * HalfLine;
+                double b = Bearing * Math.PI / 180.0;
+                float x = (float)Math.Sin(b), y = (float)Math.Cos(b);
+                float r = radius - RingRoom - Math.Abs(x) * HalfW - Math.Abs(y) * HalfH;
+                X = x * r;
+                Y = y * r;
+            }
+
+            internal bool Overlaps(Name n) => Math.Abs(X - n.X) < HalfW + n.HalfW && Math.Abs(Y - n.Y) < HalfH + n.HalfH;
+
+            /// <summary>Takes in the radars of a less dangerous name.</summary>
+            internal void Absorb(Name n)
+            {
+                for (int i = 0; i < n.labels.Count; i++) Count(n.labels[i], n.counts[i]);
             }
 
             private string Line(int i) => counts[i] > 1 ? $"{labels[i]} x{counts[i]}" : labels[i];
 
-            internal void Count(string label)
+            internal void Count(string label, int radars = 1)
             {
-                Radars++;
+                Radars += radars;
                 int i = labels.IndexOf(label);
-                if (i >= 0) { counts[i]++; return; }
+                if (i >= 0) { counts[i] += radars; return; }
                 labels.Add(label);
-                counts.Add(1);
+                counts.Add(radars);
             }
         }
 
@@ -65,16 +103,23 @@ namespace NOWT
             nearest.Count(label);
         }
 
-        /// <summary>How far inside the ring a name's middle lies, so that it stays clear of the bar across the ring. x, y: its direction.</summary>
-        public static float Inset(string text, float x, float y)
+        /// <summary>
+        /// Places each name just inside a ring of this radius, clear of the bars across it. Two that would lie over each
+        /// other, as on a small ring, become one at the more dangerous one's place.
+        /// </summary>
+        public static void Place(List<Name> names, float radius)
         {
-            int lines = 1, line = 0, longest = 0;
-            foreach (char c in text)
-            {
-                if (c == '\n') { lines++; line = 0; }
-                else longest = Math.Max(longest, ++line);
-            }
-            return 9f + Math.Abs(x) * longest * 3.2f + Math.Abs(y) * lines * 6f;
+            foreach (Name n in names) n.Place(radius);
+            for (int i = 0; i < names.Count; i++)
+                for (int j = i + 1; j < names.Count; j++)
+                {
+                    if (!names[i].Overlaps(names[j])) continue;
+                    names[i].Absorb(names[j]);
+                    names.RemoveAt(j);
+                    names[i].Place(radius);
+                    i = -1; // it is longer now and may touch another one: from the start
+                    break;
+                }
         }
 
         /// <summary>0 for a missile far off, 1 for one about to hit.</summary>
