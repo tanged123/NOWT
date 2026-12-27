@@ -440,8 +440,7 @@ namespace NOWT.UI
         private static void ShowOrders()
         {
             float x = stores ? 408f : X0, y = stores || several ? RowA : HintY + 2f;
-            float height = unit is Aircraft a && !several ? a.GlobalPosition().y : float.NaN;
-            int lines = controls.Show(rows, x, y, W - Pad - x, GunX + GunW, 14f, GunRow, GunRows, height);
+            int lines = controls.Show(rows, x, y, W - Pad - x, GunX + GunW, 14f, GunRow, GunRows);
             Grow(lines > 0 ? Mathf.Max(0f, y + lines * CommandControls.LineH + 6f - HintY) : 0f);
         }
 

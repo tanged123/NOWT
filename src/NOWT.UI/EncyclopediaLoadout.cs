@@ -181,16 +181,7 @@ namespace NOWT.UI
         /// <summary>The scroll areas switch their own bars on and off.</summary>
         private static bool IsScrollbar(Transform t) => t.GetComponent<Scrollbar>() != null;
 
-        private static string StationName(PylonRow row)
-        {
-            string a = fitting.sets[row.first].name ?? "";
-            if (!row.Pair) return a;
-            string both = fitting.sets[row.second].SymmetryName;
-            if (string.IsNullOrEmpty(both)) both = fitting.sets[row.first].SymmetryName;
-            if (!string.IsNullOrEmpty(both)) return both;
-            string shared = NOWT.HangarText.SharedEnding(a, fitting.sets[row.second].name);
-            return (shared.Length > 0 ? shared : a) + " ×2";
-        }
+        private static string StationName(PylonRow row) => AircraftFitting.StationName(fitting.sets, row);
 
         private static void DrawPylons()
         {

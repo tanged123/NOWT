@@ -18,7 +18,6 @@ namespace NOWT.UI
     /// </summary>
     internal static class CargoPicker
     {
-        private const float MaxW = 1614f, MaxH = 1386f, MinW = 1080f, MinH = 860f;
         private const float Pad = 26f, RowH = 54f, FootH = 130f, TabH = 40f;
         private const int LoadedRows = 5;
         private const float RecheckEvery = 1f; // prices and stock change while it is open
@@ -106,7 +105,7 @@ namespace NOWT.UI
             Close();
             try
             {
-                if (!FindBays(aircraft, start) || !Fits(room)) return false;
+                if (!FindBays(aircraft, start) || !PanelRoom.Fits(room)) return false;
                 CargoPicker.aircraft = aircraft;
                 CargoPicker.refuse = refuse;
                 priceOf = price;
@@ -118,8 +117,8 @@ namespace NOWT.UI
                 note = null;
                 if (root == null) root = MenuKit.Canvas("NOWT.CargoPicker", 90, S.Scale, menu: false);
                 root.SetActive(true);
-                Build(Size(room));
-                Place(room);
+                Build(PanelRoom.Size(room));
+                PanelRoom.Place(panel, room);
                 Recheck();
                 return true;
             }
@@ -137,10 +136,10 @@ namespace NOWT.UI
         public static void Move(Rect room)
         {
             if (!IsOpen()) return;
-            if (!Fits(room)) { CloseByPlayer(); return; }
-            Vector2 size = Size(room);
+            if (!PanelRoom.Fits(room)) { CloseByPlayer(); return; }
+            Vector2 size = PanelRoom.Size(room);
             if (size != builtSize) Build(size);
-            Place(room);
+            PanelRoom.Place(panel, room);
         }
 
         /// <summary>Hides the panel without calling closed.</summary>
@@ -155,9 +154,7 @@ namespace NOWT.UI
         public static Rect Covered()
         {
             if (!IsOpen() || panel == null) return default;
-            float k = PixelsPerUnit();
-            Vector2 at = panel.anchoredPosition;
-            return new Rect(at.x * k, -at.y * k, panel.sizeDelta.x * k, panel.sizeDelta.y * k);
+            return PanelRoom.Covered(panel);
         }
 
         // ---------- the load ----------
@@ -481,18 +478,6 @@ namespace NOWT.UI
         }
 
         // ---------- placing and building ----------
-
-        private static float PixelsPerUnit() =>
-            WideLayout.MatchHeight(Screen.width, Screen.height, MenuKit.Wide / S.Scale, WideLayout.BaseHeight / S.Scale)
-                ? Screen.height * S.Scale / WideLayout.BaseHeight : Screen.width * S.Scale / MenuKit.Wide;
-
-        private static bool Fits(Rect room) => room.width / PixelsPerUnit() >= MinW && room.height / PixelsPerUnit() >= MinH;
-
-        private static Vector2 Size(Rect room) =>
-            new Vector2(Mathf.Floor(Mathf.Min(MaxW, room.width / PixelsPerUnit())), Mathf.Floor(Mathf.Min(MaxH, room.height / PixelsPerUnit())));
-
-        private static void Place(Rect room) =>
-            panel.anchoredPosition = new Vector2(room.x / PixelsPerUnit(), -room.y / PixelsPerUnit());
 
         private static void Build(Vector2 size)
         {

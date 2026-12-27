@@ -16,7 +16,7 @@ namespace NOWT
     /// </summary>
     internal sealed class CommandRow
     {
-        /// <summary>kind, place, key, label, enabled, on, tip, value, min, max, text.</summary>
+        /// <summary>kind, place, key, label, enabled, on, tip, value, min, max, text; a slider may add where the unit is now.</summary>
         public const int Fields = 11;
 
         public CommandKind Kind;
@@ -26,6 +26,8 @@ namespace NOWT
         public string Label = "", Tip = "", Text = "";
         public bool Enabled, On;
         public float Value, Min, Max;
+        /// <summary>Where the unit is now on a slider's own scale, which need not be in metres; NaN when that isn't known.</summary>
+        public float Now = float.NaN;
 
         /// <summary>
         /// Reads what the mod handed over. Null for a row this version doesn't know, so that a newer mod can add kinds
@@ -43,6 +45,7 @@ namespace NOWT
                 Tip = (string)raw[6] ?? "",
                 Value = (float)raw[7], Min = (float)raw[8], Max = (float)raw[9],
                 Text = (string)raw[10] ?? "",
+                Now = raw.Length > Fields ? (float)raw[Fields] : float.NaN,
             };
         }
 
