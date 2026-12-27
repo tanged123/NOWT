@@ -24,6 +24,9 @@ namespace NOWT.UI
         private static Func<Unit, string> nameOf;
         private static Func<Rect> freeRoom;
         private static bool looked, failed, isDrawn;
+
+        /// <summary>How long the mod has taken to say what is selected, in milliseconds, all calls together.</summary>
+        public static double ModMs { get; private set; }
         private static Rect drawnAt;
         private static readonly List<object[]> raw = new List<object[]>();
 
@@ -79,7 +82,10 @@ namespace NOWT.UI
             if (!Works) return false;
             try
             {
-                if (!read(units, raw, out room) || units.Count == 0 || units[0] == null) return false;
+                long begin = System.Diagnostics.Stopwatch.GetTimestamp();
+                bool any = read(units, raw, out room);
+                ModMs += (System.Diagnostics.Stopwatch.GetTimestamp() - begin) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                if (!any || units.Count == 0 || units[0] == null) return false;
                 foreach (object[] r in raw)
                 {
                     CommandRow row = CommandRow.From(r);

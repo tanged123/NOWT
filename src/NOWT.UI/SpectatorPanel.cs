@@ -98,6 +98,7 @@ namespace NOWT.UI
         {
             if (failed) return;
             long begin = System.Diagnostics.Stopwatch.GetTimestamp();
+            double mod = CommandBridge.ModMs;
             try
             {
                 bool on = Plugin.Cfg.HudSpectator.Value && Plugin.Cfg.NewHud.Value && !ModCompat.UiPlus.OwnsHud && Plugin.AllowedHere();
@@ -149,7 +150,12 @@ namespace NOWT.UI
                 {
                     double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - begin) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
                     cost.Add(ms);
-                    if (ms > SlowFrame && slowTold++ < 20) Plugin.Log.LogInfo($"Spectator panel: {ms:F1} ms in one frame while watching {unit.unitName}");
+                    if (ms > SlowFrame && slowTold++ < 20)
+                    {
+                        mod = CommandBridge.ModMs - mod;
+                        string share = mod > 1 ? $", {mod:F1} of them in Theater Command" : "";
+                        Plugin.Log.LogInfo($"Spectator panel: {ms:F1} ms in one frame while watching {unit.unitName}{share}");
+                    }
                 }
             }
         }
@@ -173,6 +179,7 @@ namespace NOWT.UI
             _ = ModCompat.ModpackBalance.HasTags;
             warming = Encyclopedia.i != null ? Encyclopedia.i.missiles.Find(m => m != null && m.unitPrefab != null) : null;
             Build();
+            if (CommandBridge.Works) controls.Warm(GunRow, GunRows);
             layer.GetComponent<CanvasGroup>().alpha = 0f;
             layer.gameObject.SetActive(true);
             Plugin.Log.LogInfo($"Spectator panel: ready, prepared in {(System.Diagnostics.Stopwatch.GetTimestamp() - begin) * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F0} ms");

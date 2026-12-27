@@ -156,6 +156,30 @@ namespace NOWT.UI
             return several ? 0 : taken;
         }
 
+        /// <summary>
+        /// Makes as many buttons, cards and stocks as a unit usually needs, so that the first selected unit doesn't have to
+        /// wait for them. What they say is never seen: <see cref="Hide"/> follows before the bar shows.
+        /// </summary>
+        public void Warm(float gunRow, int gunRows)
+        {
+            var rows = new List<CommandRow>();
+            void Add(CommandKind kind, CommandPlace place, int times)
+            {
+                for (int i = 0; i < times; i++)
+                    rows.Add(new CommandRow { Kind = kind, Place = place, Key = kind.ToString(), Label = "HOLD FIRE", Text = "120 / 200 m", Tip = "", Enabled = true, Value = 1f, Max = 2f });
+            }
+            Add(CommandKind.Button, CommandPlace.Order, 6);
+            Add(CommandKind.Slider, CommandPlace.Slot, 1);
+            Add(CommandKind.Text, CommandPlace.Slot, 1);
+            Add(CommandKind.Weapon, CommandPlace.Side, gunRows);
+            Add(CommandKind.Button, CommandPlace.More, 2 * MoreColumns);
+            Add(CommandKind.Card, CommandPlace.Main, Cards);
+            Add(CommandKind.Stock, CommandPlace.Main, 2);
+            Add(CommandKind.Text, CommandPlace.Main, 1);
+            Add(CommandKind.Button, CommandPlace.Main, 6);
+            Show(rows, 0f, 0f, OrderW, OrderW, 0f, gunRow, gunRows);
+        }
+
         private void ShowOrders(List<CommandRow> rows)
         {
             int n = 0;
