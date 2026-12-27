@@ -20,7 +20,7 @@ namespace NOWT.UI
     {
         private const string LeftSide = "Boscali", RightSide = "Primeva";
 
-        private const float TickEvery = 0.25f, TrackEvery = 4f, AmmoEvery = 8f, PlaneEvery = 6f, FirstReport = 20f, ReportEvery = 60f;
+        private const float TickEvery = 0.25f, TrackEvery = 4f, AmmoEvery = 6f, PlaneEvery = 6f, FirstReport = 20f, ReportEvery = 60f;
 
         /// <summary>A new battle's ships come this far apart in time (s), so none is a noticeable hitch. The first battle's come at once, under the curtain.</summary>
         private const float ShipEvery = 1.5f;
@@ -40,9 +40,6 @@ namespace NOWT.UI
         /// <summary>Fighters set out this long (s) before the shooting starts, to arrive with it.</summary>
         private const float FlightTime = 15f;
 
-        /// <summary>Fighters per side.</summary>
-        private const int PlanesPerSide = 4;
-
         /// <summary>Between a carrier's launches (s); its hangars take their own time as well.</summary>
         private const float LaunchEvery = 8f;
 
@@ -52,8 +49,11 @@ namespace NOWT.UI
         /// <summary>Jets of one type lost on one ship's deck before that ship stops launching them.</summary>
         private const int MostDeckLosses = 2;
 
-        /// <summary>Missiles left in a ship's launchers, as a share of a full load: a salvo now and then, not two hundred at once.</summary>
-        private const float FewMissiles = 0.1f;
+        /// <summary>Missiles one ship gets at a time, a few in each launcher: a salvo now and then, not two hundred at once.</summary>
+        private const int Salvo = 4, PerLauncher = 2;
+
+        /// <summary>How quickly the usual length of a frame follows the last ones: about a second and a half.</summary>
+        private const float FrameMemory = 1.5f;
 
         /// <summary>A menu left open: about two hours of new battles, then the last one's survivors just sail on.</summary>
         private const int MostBattles = 15;
@@ -79,7 +79,6 @@ namespace NOWT.UI
             public int placed;
             public TestRange.Opponent plane;
             public float nextLaunch;
-            public int launched;
             public readonly List<Ship> ships = new List<Ship>();
             public readonly List<Aircraft> planes = new List<Aircraft>();
 
@@ -132,14 +131,14 @@ namespace NOWT.UI
         private static readonly Dictionary<string, int> deckLosses = new Dictionary<string, int>(); // by DeckKey
         private static readonly HashSet<string> grounded = new HashSet<string>(); // types that got stuck on a deck or fell into the sea
         private static readonly HashSet<Rigidbody> pushed = new HashSet<Rigidbody>();
-        private static readonly HashSet<Unit> rationed = new HashSet<Unit>();
         private static readonly Dictionary<Unit, float> heat = new Dictionary<Unit, float>();
         private static readonly List<Berth> berths = new List<Berth>();
         private static Battle current, next;
         private static List<TestRange.Opponent> fighters;
         private static readonly MenuPatience patience = new MenuPatience();
         private static float started, nextTick, nextTrack, nextAmmo, lastReport, nextReport;
-        private static int battles, names, frames, viewSince;
+        private static int battles, names, frames, viewSince, salvos;
+        private static float usualFrame; // s
 
         /// <summary>The battle on screen, null while there is none (yet).</summary>
         internal static Battle Current => current;
@@ -206,7 +205,7 @@ namespace NOWT.UI
                 f.supplies.Clear();
             }
             m.missionSettings.nuclearEscalationThreshold = m.missionSettings.strategicEscalationThreshold = 1e9f; // never nuclear
-            m.missionSettings.wrecksMaxNumber = 10;
+            m.missionSettings.wrecksMaxNumber = 4;
             m.missionSettings.wrecksDecayTime = 60f;
 
             float[] hours = { 6.8f, 8.5f, 11f, 15f, 17f, 18f }; // no night: the menu's world should be seen
@@ -234,7 +233,7 @@ namespace NOWT.UI
             Forget();
             started = Time.unscaledTime;
             patience.Start();
-            nextTick = nextTrack = nextAmmo = 0f;
+            nextTick = nextTrack = nextAmmo = usualFrame = 0f;
             lastReport = Time.unscaledTime;
             nextReport = lastReport + FirstReport;
             frames = Time.frameCount;
@@ -249,7 +248,6 @@ namespace NOWT.UI
             toClear.Clear();
             berths.Clear();
             launches.Clear();
-            rationed.Clear();
             heat.Clear();
             MenuCamera.Reset();
         }
@@ -283,6 +281,8 @@ namespace NOWT.UI
                     HoldFire(current);
                     if (berths.Count > 0) return;
                 }
+                float frame = Mathf.Min(Time.unscaledDeltaTime, 0.1f); // one long stall isn't a slow battle
+                usualFrame += (frame - usualFrame) * Mathf.Min(frame / FrameMemory, 1f);
                 foreach (Launch l in launches) if (Up(l.plane)) Push(l); // every frame, for a smooth run
                 if (now < nextTick) return;
                 nextTick = now + TickEvery;
@@ -360,7 +360,7 @@ namespace NOWT.UI
             if (current.fighting && now >= nextAmmo)
             {
                 nextAmmo = now + AmmoEvery;
-                foreach (Side s in current.Sides) foreach (Ship ship in s.ships) if (Up(ship)) Ration(ship);
+                Rearm(current);
             }
             Report();
         }
@@ -376,7 +376,6 @@ namespace NOWT.UI
             next = null;
             current.shownAt = now;
             launches.Clear();
-            rationed.RemoveWhere(u => u == null);
             foreach (Unit gone in heat.Keys.Where(u => u == null).ToList()) heat.Remove(gone);
             MenuCamera.Open();
         }
@@ -543,7 +542,7 @@ namespace NOWT.UI
         {
             foreach (Side side in b.Sides) side.planes.RemoveAll(p => !Up(p));
             // a carrier's side sends its own up from the deck
-            Side s = b.Sides.Where(x => x.planes.Count < PlanesPerSide && !Launches(x)).OrderBy(x => x.planes.Count).FirstOrDefault();
+            Side s = b.Sides.Where(x => x.planes.Count < MostInTheAir.fighters && !Launches(x)).OrderBy(x => x.planes.Count).FirstOrDefault();
             if (s == null) return;
             if (s.plane == null) // one type a side and battle: each new one also loads its paint
             {
@@ -590,35 +589,37 @@ namespace NOWT.UI
             return c != null && DeckTypes(c).Count > 0;
         }
 
-        /// <summary>One jet from the side's carrier, through its hangars as in any mission: the game's own fighters first, then a modded type.</summary>
+        private static (int fighters, int missiles) MostInTheAir => MenuBattlePlan.MostInTheAir(usualFrame);
+
+        /// <summary>
+        /// One jet from the side's carrier, through its hangars as in any mission. One type a side and battle, because a
+        /// type's first jet is a hitch of about 0.3 s: the game's own in a visit's first battle, modded ones after that.
+        /// </summary>
         private static void LaunchFrom(Side s, float now)
         {
             s.nextLaunch = now + 2f;
             Ship carrier = s.Carrier;
-            if (carrier == null || s.planes.Count(Up) >= PlanesPerSide) return;
+            if (carrier == null || s.planes.Count(Up) >= MostInTheAir.fighters) return;
             Airbase deck = carrier.GetAirbase();
-            List<TestRange.Opponent> can = DeckTypes(carrier).Where(o => deck.CanSpawnAircraft(o.def)).ToList();
-            if (can.Count == 0) return; // no hangar free
-            List<TestRange.Opponent> own = can.Where(o => !o.plane.modded).ToList(), modded = can.Where(o => o.plane.modded).ToList();
-            TestRange.Opponent type;
-            if (own.Count > 0 && (s.launched < 2 || modded.Count == 0)) type = own[Random.Range(0, own.Count)];
-            else
+            List<TestRange.Opponent> types = DeckTypes(carrier);
+            if (s.plane == null || !types.Contains(s.plane))
             {
-                if (s.plane == null || !modded.Contains(s.plane)) s.plane = picker.Fresh(modded, o => o.plane.key);
-                type = s.plane;
+                List<TestRange.Opponent> can = types.Where(o => deck.CanSpawnAircraft(o.def)).ToList();
+                bool modded = battles > 1;
+                s.plane = picker.Fresh(can.Where(o => o.plane.modded == modded), o => o.plane.key) ?? picker.Fresh(can, o => o.plane.key);
             }
-            AircraftDefinition d = type.def;
+            if (s.plane == null || !deck.CanSpawnAircraft(s.plane.def)) return; // no hangar free
+            AircraftDefinition d = s.plane.def;
             try
             {
                 Loadout load = TestRange.LoadoutFor(d, s.hq, out float fuel, out _, noBigBursts: true);
                 if (!deck.TrySpawnAircraft(null, d, new LiveryKey(d.aircraftParameters.GetRandomLiveryForFaction(s.hq.faction)), load, null, Mathf.Min(fuel, MenuBattlePlan.DeckFuel(d.aircraftParameters.lowFuelThreshold))).Allowed) return;
-                s.launched++;
                 s.nextLaunch = now + LaunchEvery;
             }
             catch (Exception e)
             {
                 Plugin.Log.LogWarning($"Main menu battle: {d.unitName} can't launch from the {carrier.definition.unitName}: {e.Message}");
-                grounded.Add(type.plane.key);
+                grounded.Add(s.plane.plane.key);
             }
         }
 
@@ -788,7 +789,7 @@ namespace NOWT.UI
             foreach (Aircraft u in about.planes) if (Up(u)) hq.RpcUpdateTrackingInfo(u.persistentID);
         }
 
-        /// <summary>Empty guns and launchers, until the fight starts (<see cref="Ration"/> fills them). They still train on the enemy.</summary>
+        /// <summary>Empty guns and launchers, until the fight starts (<see cref="Rearm"/> fills them). They still train on the enemy.</summary>
         private static void HoldFire(Battle b)
         {
             foreach (Side s in b.Sides)
@@ -800,21 +801,44 @@ namespace NOWT.UI
                 }
         }
 
-        /// <summary>Guns never run dry. Missiles are few, and come back once they are gone.</summary>
-        private static void Ration(Ship u)
+        /// <summary>
+        /// Guns never run dry. Missiles come a few at a time, to one ship after the other, and only while few are in the
+        /// air: they and what the other side shoots at them are most of what a battle costs.
+        /// </summary>
+        private static void Rearm(Battle b)
         {
-            bool first = rationed.Add(u);
-            for (int i = 0; i < u.weaponStations.Count; i++)
+            List<Ship> ships = b.Sides.SelectMany(s => s.ships).Where(Up).ToList();
+            foreach (Ship ship in ships)
+                for (int i = 0; i < ship.weaponStations.Count; i++)
+                {
+                    WeaponStation ws = ship.weaponStations[i];
+                    if (Armed(ws) && !OfMissiles(ws) && ws.Ammo <= ws.FullAmmo / 2) Fill(ship, i, 1f);
+                }
+            if (ships.Count == 0 || MissilesFlying() >= MostInTheAir.missiles) return;
+            Ship next = ships[salvos++ % ships.Count];
+            int left = Salvo;
+            foreach (int i in Enumerable.Range(0, next.weaponStations.Count).OrderBy(x => Random.value))
             {
-                WeaponStation ws = u.weaponStations[i];
-                if (ws == null || ws.WeaponInfo == null || ws.Cargo) continue;
-                bool missile = ws.WeaponInfo.missile || ws.WeaponInfo.bomb;
-                float level = missile ? Mathf.Max(FewMissiles, 1f / Mathf.Max(1, ws.FullAmmo)) : 1f; // one at least
-                if (missile ? !first && ws.Ammo > 0 : ws.Ammo > ws.FullAmmo / 2) continue;
-                ws.SetAmmoLevel(level);
-                u.RpcSetStationAmmoLevel((byte)i, level);
+                WeaponStation ws = next.weaponStations[i];
+                if (!Armed(ws) || !OfMissiles(ws) || ws.Ammo > 0) continue;
+                Fill(next, i, (float)PerLauncher / Mathf.Max(PerLauncher, ws.FullAmmo));
+                if (ws.Ammo <= 0) Fill(next, i, 0.1f); // a launcher of many tubes rounds so small a share down to none
+                left -= Mathf.Max(ws.Ammo, 0);
+                if (left <= 0) return;
             }
         }
+
+        private static bool Armed(WeaponStation ws) => ws != null && ws.WeaponInfo != null && !ws.Cargo;
+
+        private static bool OfMissiles(WeaponStation ws) => ws.WeaponInfo.missile || ws.WeaponInfo.bomb;
+
+        private static void Fill(Ship ship, int station, float level)
+        {
+            ship.weaponStations[station].SetAmmoLevel(level);
+            ship.RpcSetStationAmmoLevel((byte)station, level);
+        }
+
+        private static int MissilesFlying() => UnitRegistry.allUnits.Count(u => u is Missile && Up(u));
 
         // ---------- hits ----------
 
@@ -841,7 +865,7 @@ namespace NOWT.UI
             if (now < nextReport) return;
             nextReport = now + ReportEvery;
             Plugin.Log.LogInfo($"Main menu battle: {now - started:0} s, ships {current.left.Afloat} to {current.right.Afloat}, fighters {current.left.planes.Count(Up)} to "
-                               + $"{current.right.planes.Count(Up)}, {UnitRegistry.allUnits.Count} units, {(Time.frameCount - frames) / (now - lastReport):0} fps");
+                               + $"{current.right.planes.Count(Up)}, {MissilesFlying()} missiles, {UnitRegistry.allUnits.Count} units, {(Time.frameCount - frames) / (now - lastReport):0} fps");
             lastReport = now;
             frames = Time.frameCount;
         }
