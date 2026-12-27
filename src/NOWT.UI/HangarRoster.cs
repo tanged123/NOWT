@@ -385,10 +385,10 @@ namespace NOWT.UI
         /// Lays buttons side by side over a width, each as wide as its text and an equal margin. When that gets tight the
         /// tier bars go first, then the text gets smaller.
         /// </summary>
-        internal static void SpreadFilters(List<SBtn> row, float x, float width, RectTransform[] bars)
+        internal static void SpreadFilters(List<SBtn> row, float x, float width, RectTransform[] bars, float most = 14f, float least = 11f)
         {
             if (row.Count == 0) return;
-            float room = width - FilterGap * (row.Count - 1), text = 0f, size = 14f;
+            float room = width - FilterGap * (row.Count - 1), text = 0f, size = most;
             float Measure()
             {
                 float sum = 0f;
@@ -397,7 +397,7 @@ namespace NOWT.UI
             }
             text = Measure();
             bool withBars = bars != null && text + row.Count * (BarsW + FilterPad) <= room;
-            while (!withBars && size > 11f && text + row.Count * FilterPad > room) { size -= 1f; text = Measure(); }
+            while (!withBars && size > least && text + row.Count * FilterPad > room) { size -= 1f; text = Measure(); }
             if (bars != null) foreach (RectTransform b in bars) b.gameObject.SetActive(withBars);
 
             float extra = withBars ? BarsW : 0f, pad = (room - text) / row.Count - extra;

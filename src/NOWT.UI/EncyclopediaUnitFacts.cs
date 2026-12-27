@@ -62,14 +62,13 @@ namespace NOWT.UI
             UnitFacts f = current.facts;
             string priceNow = UnitConverter.ValueReading(current.price), priceBefore = f.PriceBefore is float p ? UnitConverter.ValueReading(p) : null;
 
-            var figures = new List<(string, string)> { ("Price", FactSheet.Change(priceBefore, priceNow)) };
-            void Add(string key, string value) { if (!string.IsNullOrEmpty(value)) figures.Add((key, value)); }
+            float y = 0f;
+            void Add(string key, string value) => y = sheet.Row(key, value, y);
+            y = sheet.Rich("Price", FactSheet.Change(priceBefore, priceNow), y);
+            Add("Type", current.kind.label);
             if (current.missile != null) AddMissile(Add, (MissileDefinition)d, current.missile);
             else AddUnit(Add, d);
-            Add("Length", UnitConverter.DimensionReading(d.length));
-            Add("Width", UnitConverter.DimensionReading(d.width));
-            Add("Height", UnitConverter.DimensionReading(d.height));
-            float y = sheet.Figures(figures, 8f);
+            Add("Size", FactSheet.Size(d));
             if (current.missile != null)
             {
                 y = sheet.Row("Good against", Targets(current.missile.info), y);
@@ -95,6 +94,7 @@ namespace NOWT.UI
                 y = sheet.Paragraph(text + MissionsScreen.Esc(f.Why), y + 4f);
             }
             sheet.Finish(y);
+            side.sizeDelta = new UnityEngine.Vector2(FactsW, sheet.panelH);
         }
 
         private static void AddMissile(Action<string, string> add, MissileDefinition d, MissileFigures m)

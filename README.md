@@ -257,6 +257,10 @@ In flight the rearmost unit still leaves first, so look at the bay drawing again
 The mouse wheel over the model brings the camera closer, on every page and in most hangars; over a list it scrolls. The next
 model starts at the usual distance again.
 
+The pages leave most of the screen to the model: a narrow list on the left, the name in one line below, and the facts on the
+right, each only as tall as its content. **FILTER** beside the search opens the filters, **ABOUT** the description, and
+**H** hides the panels and brings them back, as in the main menu.
+
 Aircraft have a page of their own: the list is grouped by role, filters by role, tier and nation, and searches names, mods and authors.
 **Facts** shows the figures and, with Modpack Balance 1.11 or later, the mod an aircraft comes from and what was
 rebalanced and why. **Loadout** hangs real weapons on the aircraft: pick a station, then a weapon. Nothing is short of
