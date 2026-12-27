@@ -201,6 +201,9 @@ resolution.
 The pause menu is one narrow column on the left, so the mission stays in view: the menu's entries, and under them the
 score of both sides with their players. In multiplayer, right-click a player for their profile, mute, block and kick.
 
+On the airbase map the game's map is as tall as the screen allows. Your side's bases are listed on the left; the mission,
+both sides' figures and the map's options are tabs on the right. The picked base's hangars are counted beside it on the map.
+
 A message of the game's that comes up under one of these menus (the requisition queue, no free hangar, a friend's
 invitation) shows as a NOWT notice; in the hangar, Enter or Esc closes it. Any other game or mod button you can see
 beside the boxes can be clicked. In a mission, what other mods draw on the screen just to be read (Overwatch's captions,
