@@ -161,7 +161,7 @@ namespace NOWT.UI
                 if (i == live.Count) live.Add(null);
                 if (live[i] == null || live[i].text != text || live[i].speaker != l.Speaker)
                 {
-                    Keep(live[i]);
+                    if (live[i] == null || !RadioText.CutShort(live[i].text, text)) Keep(live[i]); // cut off, it is still one call
                     live[i] = new Entry { speaker = l.Speaker, text = text };
                 }
                 live[i].alpha = l.Alpha;

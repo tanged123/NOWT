@@ -42,6 +42,11 @@ namespace NOWT
             return monitored && !string.IsNullOrEmpty(net) ? $"{who} [{net}]" : who;
         }
 
+        /// <summary>True when a caption is the last one again, cut off where its speaker was ("Viper three-one—").</summary>
+        public static bool CutShort(string whole, string now) =>
+            whole != null && now != null && now.EndsWith("—", StringComparison.Ordinal)
+            && whole.StartsWith(now.Substring(0, now.Length - 1), StringComparison.Ordinal);
+
         /// <summary>A channel's short name from Overwatch's number for it (1 Command, 2 Tactical, 3 Air, 4 Tower); "" for none.</summary>
         public static string Net(int net)
         {
