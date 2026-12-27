@@ -147,6 +147,21 @@ namespace NOWT.UI
         }
     }
 
+    /// <summary>
+    /// The game draws the first-person cockpit with a second camera over the main one: only what belongs to a cockpit, up
+    /// to 5 m away. Every view outside the cockpit has it off, but the encyclopedia leaves it on. Nobody sees that from the
+    /// game's own distance. Zoomed in, it drew the aircraft's cockpit a second time, and beside the first one, because
+    /// ShiftedView moves only the main camera's picture.
+    /// </summary>
+    [HarmonyPatch(typeof(CameraEncyclopediaState), nameof(CameraEncyclopediaState.EnterState))]
+    internal static class EncyclopediaCockpitCameraPatch
+    {
+        private static void Postfix(CameraStateManager cam)
+        {
+            if (cam.cockpitCamRender != null) cam.cockpitCamRender.enabled = false;
+        }
+    }
+
     /// <summary>The next view gets the camera as the game expects it.</summary>
     [HarmonyPatch]
     internal static class LeaveZoomPatch
