@@ -1,7 +1,9 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Reflection;
+using System.Threading.Tasks;
 using BepInEx.Bootstrap;
 using HarmonyLib;
 using UnityEngine;
@@ -43,7 +45,7 @@ namespace NOWT.UI
             if (failed) return;
             try
             {
-                if (InMission) ModGui.Patch(); // once, with every plugin loaded
+                ModGui.Patch(InMission); // from the first frame, so with every plugin loaded
                 if (forKey != HudToggle.Hiding)
                 {
                     forKey = HudToggle.Hiding;
@@ -164,34 +166,74 @@ namespace NOWT.UI
     {
         private const int MaxMethods = 4000; // a drawing call that reaches more of its mod than this isn't judged, and stays
 
-        private static bool done;
+        private const long FrameBudgetMs = 4;
 
-        /// <summary>Patches the installed plugins' OnGUI pieces, once.</summary>
-        internal static void Patch()
+        private static bool done;
+        private static Task<List<(MethodBase method, bool beside)>> search;
+        private static Harmony harmony;
+        private static int next;
+        private static long spent;
+        private static readonly List<string> names = new List<string>();
+
+        /// <summary>
+        /// Patches the installed plugins' OnGUI pieces, once. Finding them means reading a good part of every mod's code,
+        /// so that runs beside the loading of the game, and the patches are spread over frames. A mission that is
+        /// already up gets what is left at once.
+        /// </summary>
+        internal static void Patch(bool now)
         {
             if (done) return;
-            done = true;
-            var harmony = new Harmony(Plugin.Guid + ".menucover");
-            var watch = System.Diagnostics.Stopwatch.StartNew();
-            var names = new List<string>();
-            var assemblies = new HashSet<Assembly>();
-            foreach (var info in Chainloader.PluginInfos.Values)
-                if (info?.Instance != null) assemblies.Add(info.Instance.GetType().Assembly);
-            foreach (Assembly a in assemblies)
+            if (search == null)
             {
+                List<(Assembly, bool)> mods = Mods();
+                search = Task.Run(() => Find(mods));
+            }
+            if (!search.IsCompleted && !now) return;
+            var watch = Stopwatch.StartNew();
+            List<(MethodBase method, bool beside)> pieces = search.GetAwaiter().GetResult();
+            harmony ??= new Harmony(Plugin.Guid + ".menucover");
+            while (next < pieces.Count && (now || watch.ElapsedMilliseconds < FrameBudgetMs))
+            {
+                (MethodBase m, bool beside) = pieces[next++];
+                try
+                {
+                    harmony.Patch(m, prefix: new HarmonyMethod(typeof(ModGui), beside ? nameof(InMenus) : nameof(InMenusAndMap)) { priority = Priority.First });
+                    names.Add($"{m.DeclaringType?.Assembly.GetName().Name}: {m.DeclaringType?.Name}.{m.Name}");
+                }
+                catch (Exception e) { Plugin.Log.LogWarning($"Can't keep {m.DeclaringType?.FullName}.{m.Name} off the menus: {e.Message}"); }
+            }
+            spent += watch.ElapsedMilliseconds;
+            if (next < pieces.Count) return;
+            done = true;
+            Plugin.Log.LogInfo($"Kept off NOWT's menus ({spent} ms): {(names.Count > 0 ? string.Join(", ", names) : "nothing")}.");
+        }
+
+        /// <summary>The installed mods that may draw in OnGUI, and whether NOWT shows theirs beside the big map.</summary>
+        private static List<(Assembly, bool)> Mods()
+        {
+            var mods = new List<(Assembly, bool)>();
+            var seen = new HashSet<Assembly>();
+            Assembly overwatch = ModCompat.Overwatch.Mod.Info?.Instance?.GetType().Assembly;
+            foreach (var info in Chainloader.PluginInfos.Values)
+            {
+                Assembly a = info?.Instance == null ? null : info.Instance.GetType().Assembly;
+                if (a == null || !seen.Add(a)) continue;
                 // an RTS mod is drawn or not as a whole (CommanderView): its command view needs every piece
                 if (a.GetName().Name.StartsWith("NOWT") || ModCompat.GroundControl.Owns(a) || !DrawsGui(a)) continue;
                 // NOWT draws these two mods' pieces around the big map itself, from what their OnGUI hands over
-                bool beside = a == ModCompat.Overwatch.Mod.Info?.Instance?.GetType().Assembly || a.GetName().Name == "NOAcesHigh";
-                foreach (MethodBase m in Pieces(a))
-                    try
-                    {
-                        harmony.Patch(m, prefix: new HarmonyMethod(typeof(ModGui), beside ? nameof(InMenus) : nameof(InMenusAndMap)) { priority = Priority.First });
-                        names.Add($"{a.GetName().Name}: {m.DeclaringType?.Name}.{m.Name}");
-                    }
-                    catch (Exception e) { Plugin.Log.LogWarning($"Can't keep {m.DeclaringType?.FullName}.{m.Name} off the menus: {e.Message}"); }
+                mods.Add((a, a == overwatch || a.GetName().Name == "NOAcesHigh"));
             }
-            Plugin.Log.LogInfo($"Kept off NOWT's menus ({watch.ElapsedMilliseconds} ms): {(names.Count > 0 ? string.Join(", ", names) : "nothing")}.");
+            return mods;
+        }
+
+        /// <summary>Runs on another thread: reads code only, and touches nothing of Unity's.</summary>
+        private static List<(MethodBase, bool)> Find(List<(Assembly, bool)> mods)
+        {
+            var pieces = new List<(MethodBase, bool)>();
+            foreach ((Assembly a, bool beside) in mods)
+                try { foreach (MethodBase m in Pieces(a)) pieces.Add((m, beside)); }
+                catch (Exception e) { Plugin.Log.LogWarning($"Can't tell what {a.GetName().Name} draws, so it stays over the menus: {e.Message}"); }
+            return pieces;
         }
 
         private static bool InMenus() => !MenuCover.Active;
