@@ -100,11 +100,20 @@ namespace NOWT.UI
             return Rested(key, pool);
         }
 
-        /// <summary>A list of the mod's lines less those said last on this occasion, as a new list of its type.</summary>
+        /// <summary>
+        /// A list of the mod's lines less those said last on this occasion, as a new list of its type. With no pilot in a
+        /// cockpit it is also without those said to one, as long as there are others.
+        /// </summary>
         internal static object Rested(string key, IEnumerable lines)
         {
             var rested = (IList)Activator.CreateInstance(listType);
-            foreach (object line in fresh.Of(key, lines.Cast<object>().ToList(), l => lineText.GetValue(l) as string ?? "", l => !(lineConditions.GetValue(l) is ICollection c) || c.Count == 0))
+            List<object> all = lines.Cast<object>().ToList();
+            if (AcesOverheard.NoCockpit)
+            {
+                List<object> fitting = all.Where(l => !Overheard.ToThePilot(key, lineText.GetValue(l) as string)).ToList();
+                if (fitting.Count > 0) all = fitting; // else AcesOverheard drops it, unless it is a controller's
+            }
+            foreach (object line in fresh.Of(key, all, l => lineText.GetValue(l) as string ?? "", l => !(lineConditions.GetValue(l) is ICollection c) || c.Count == 0))
                 rested.Add(line);
             return rested;
         }

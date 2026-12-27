@@ -155,15 +155,15 @@ namespace NOWT.UI
         }
 
         /// <summary>
-        /// A squadron says something to the player's side. The mod gets recordings ready only for one that comes for the
+        /// A squadron says something to the player's side, or the player overhears it (<see cref="AcesOverheard"/>). The mod gets recordings ready only for one that comes for the
         /// player's own aircraft, but others talk too: those sent after another aircraft of the side, as in an RTS match
         /// with nobody in a cockpit. This has theirs loaded with their first words, usually the controller's
         /// announcement, whose recordings are there since the mission started.
         /// </summary>
-        internal static void Speaks(object encounter, object audience)
+        internal static void Speaks(object encounter, object audience, bool overheard)
         {
             if (entryEncounter == null || encounter == null || encounters.Contains(encounter) || (bool)ended.GetValue(encounter)) return;
-            if (!GameManager.GetLocalHQ(out FactionHQ ours) || !ReferenceEquals(audience, ours)) return;
+            if (!overheard && (!GameManager.GetLocalHQ(out FactionHQ ours) || !ReferenceEquals(audience, ours))) return;
             Forget();
             Join(encounter);
         }
@@ -308,7 +308,7 @@ namespace NOWT.UI
 
         private static MethodBase TargetMethod() => target;
 
-        private static void Prefix(object[] __args) => AcesVoices.Speaks(encounter.GetValue(__args[0]), audience.GetValue(__args[0]));
+        private static void Prefix(object[] __args) => AcesVoices.Speaks(encounter.GetValue(__args[0]), audience.GetValue(__args[0]), AcesOverheard.Hears(__args[0]));
     }
 
     /// <summary>

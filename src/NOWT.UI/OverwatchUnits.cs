@@ -10,6 +10,8 @@ namespace NOWT.UI
     /// its own pitch (<see cref="UnitVoice"/>), a lost unit keeps its callsign on the radio instead of becoming
     /// "Friendly unit", and a unit that is destroyed while it talks says nothing more. Overwatch lets a pilot shot down
     /// in mid-sentence call the ejection after that, so one pilot was heard twice.
+    /// NO Aces High's aces stay out of it: they have voices and a name of their own ("Ochre II"), and on the player's side
+    /// Overwatch had them call as "Hornet 6-1" too.
     /// Each patch is found on its own, so a renamed member only brings back Overwatch's own way in that one thing.
     /// </summary>
     internal static class OverwatchUnits
@@ -17,6 +19,7 @@ namespace NOWT.UI
         // By Overwatch's number for the unit; numbers are used again in the next mission.
         private static readonly Dictionary<uint, string> names = new Dictionary<uint, string>();
         private static readonly HashSet<uint> finished = new HashSet<uint>();
+        private static readonly HashSet<uint> aces = new HashSet<uint>(); // stays one after the aircraft is gone
 
         private static MethodInfo callsign;
         private static FieldInfo registry, subject, receipt;
@@ -68,6 +71,66 @@ namespace NOWT.UI
             return name;
         }
 
+        private static bool Ace(uint unit)
+        {
+            if (unit == 0u) return false;
+            if (aces.Contains(unit)) return true;
+            if (!UnitRegistry.TryGetUnit(new PersistentID { Id = unit }, out Unit u) || !AceUnits.IsAce(u)) return false;
+            aces.Add(unit);
+            return true;
+        }
+
+        /// <summary>
+        /// Overwatch asks for an aircraft's callsign: an ace has none, and without one its pilots neither talk nor are
+        /// talked about.
+        /// </summary>
+        [HarmonyPatch]
+        internal static class AcesHaveTheirOwn
+        {
+            private static MethodBase target;
+
+            private static bool Prepare()
+            {
+                if (target != null) return true;
+                Type units = LoadedTypes.Find("Overwatch.Game.FriendlyTacticalRegistry");
+                if (units == null) return false;
+                MethodInfo name = AccessTools.Method(units, "AirCallsign", new[] { typeof(uint) });
+                if (name == null || name.ReturnType != typeof(string)) return Missing("aircraft callsigns");
+                target = name;
+                return true;
+            }
+
+            private static MethodBase TargetMethod() => target;
+
+            private static void Postfix(uint __0, ref string __result)
+            {
+                if (__result != null && Ace(__0)) __result = null;
+            }
+        }
+
+        /// <summary>Its small talk names an aircraft by its type when it has no callsign: none about an ace.</summary>
+        [HarmonyPatch]
+        internal static class NoSmallTalkForAces
+        {
+            private static MethodBase target;
+
+            private static bool Prepare()
+            {
+                if (target != null) return true;
+                Type chatter = LoadedTypes.Find("Overwatch.Comms.BattlefieldChatterFeed");
+                if (chatter == null) return false;
+                MethodInfo add = AccessTools.Method(chatter, "AddCandidate");
+                ParameterInfo[] args = add?.GetParameters();
+                if (args == null || args.Length == 0 || args[0].ParameterType != typeof(uint) || add.ReturnType != typeof(void)) return Missing("small talk");
+                target = add;
+                return true;
+            }
+
+            private static MethodBase TargetMethod() => target;
+
+            private static bool Prefix(uint __0) => !Ace(__0);
+        }
+
         /// <summary>A new mission, or a restart.</summary>
         [HarmonyPatch]
         internal static class NewMission
@@ -89,6 +152,7 @@ namespace NOWT.UI
             {
                 names.Clear();
                 finished.Clear();
+                aces.Clear();
             }
         }
 
