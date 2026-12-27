@@ -30,7 +30,7 @@ namespace NOWT.UI
         private const float W = 1484, H = 236, Pad = 20, Bottom = 14;
         private const float X0 = 228, HeadEnd = 1164, WideX = 874, WideNear = 734, GunX = 1196, GunW = 268, Shift = 60; // the columns; how far the weapons reach left to make room for FIRE
         private const float RowA = 60, RowB = 120, HintY = 180;
-        private const float WarnW = 720, WarnH = 38, WarnGap = 12;
+        private const float MoreGap = 12; // between the panel, the one over it and the tooltip
         private const float GunRow = 26;
         private const int GunRows = 6;
         private const float Every = 0.1f, ScanEvery = 0.25f, SampleEvery = 0.5f, OrdersEvery = 0.2f; // seconds between two reads; two looks for missiles; two points of a graph; two looks at the orders
@@ -46,12 +46,12 @@ namespace NOWT.UI
         private const double SlowFrame = 5; // ms, worth a line in the log
         private static int slowTold;
         private static bool failed, veiled, prepared;
+        private static UnitDefinition warming; // a small model drawn ahead, so that the first one followed doesn't pay for what is slow only once
         private static float nextFind, nextRead, nextScan;
 
-        private static RectTransform layer, band, panel, foot, hints, warn, gunRule;
+        private static RectTransform layer, band, panel, foot, hints, gunRule;
         private static Image sideBar;
-        private static TextMeshProUGUI name, killCount, tags, warnText, gunNote;
-        private static Neon warnNeon;
+        private static TextMeshProUGUI name, killCount, tags, incoming, gunNote;
         private static SpectatorDiagram diagram;
         private static Cell speed, altitude, load, small, smallB, wide, wideB;
         private static Cell[] cells;
@@ -64,12 +64,12 @@ namespace NOWT.UI
         private static float headEnd = HeadEnd, gunX = GunX;
         private static ShipAI shipAI;
         private static bool hintsOwnAircraft, hintsAces, acesAbout, open, ace;
-        private static readonly List<float> threats = new List<float>();
+        private static readonly List<SpectatorDiagram.Threat> threats = new List<SpectatorDiagram.Threat>();
         private static readonly SpectatorRadars radars = new SpectatorRadars();
         private static readonly List<Vector3> guides = new List<Vector3>(); // the radars that steer those missiles
         private static readonly FrameCost cost = new FrameCost();
         private static int missiles;
-        private static float nearest, nearestFrom, nextSample;
+        private static float nearest, nextSample;
         private static string order = "", work = "";
         private static float price;
 
@@ -109,6 +109,11 @@ namespace NOWT.UI
                 Unit watched = commanding ? Selected() : on && game != null ? Watched() : null;
                 if (watched == null)
                 {
+                    if (warming != null)
+                    {
+                        SpectatorShapes.Shape s = SpectatorShapes.Of(warming);
+                        if (s == null || s.View != null || s.Failed) warming = null;
+                    }
                     Hide();
                     CommandBridge.Drawn(commanding && !HudCanvas.Hidden, default); // its own bar mustn't flash up when a unit is selected
                     return;
@@ -158,7 +163,7 @@ namespace NOWT.UI
             prepared = true;
             long begin = System.Diagnostics.Stopwatch.GetTimestamp();
             foreach (Type t in new[] { typeof(SpectatorPanel), typeof(SpectatorDiagram), typeof(SpectatorRing), typeof(SpectatorGraph), typeof(SpectatorGlyph),
-                typeof(SpectatorShapes), typeof(SpectatorRadars), typeof(SpectatorBoat), typeof(SpectatorAces), typeof(SpectatorOrders), typeof(SpectatorText), typeof(Trace), typeof(TopView),
+                typeof(SpectatorShapes), typeof(SpectatorRadars), typeof(SpectatorBoat), typeof(SpectatorAces), typeof(SpectatorOrders), typeof(SpectatorText), typeof(RingMarks), typeof(Trace), typeof(TopView),
                 typeof(CommandControls), typeof(CommandBridge), typeof(CommandRow), typeof(CommandLayout) })
                 Compile(t);
             SpectatorBoat.Look();
@@ -166,6 +171,7 @@ namespace NOWT.UI
             SpectatorOrders.Look();
             CommandBridge.Look();
             _ = ModCompat.ModpackBalance.HasTags;
+            warming = Encyclopedia.i != null ? Encyclopedia.i.missiles.Find(m => m != null && m.unitPrefab != null) : null;
             Build();
             layer.GetComponent<CanvasGroup>().alpha = 0f;
             layer.gameObject.SetActive(true);
@@ -277,11 +283,8 @@ namespace NOWT.UI
             if (band.anchoredPosition != at) band.anchoredPosition = at;
             if (band.localScale.x != fit) band.localScale = new Vector3(fit, fit, 1f);
 
-            float over = controls.MoreHeight > 0f ? controls.MoreHeight + WarnGap : 0f, warned = warn.gameObject.activeSelf ? WarnH + WarnGap : 0f;
-            float top = -(WarnH + WarnGap); // the panel's top edge from the band's
-            var warnAt = new Vector2((W - WarnW) / 2f, top + over + WarnGap + WarnH);
-            if (warn.anchoredPosition != warnAt) warn.anchoredPosition = warnAt;
-            controls.Place(X0, top + over, W, top + over + warned + WarnGap + CommandControls.TipHeight);
+            float over = controls.MoreHeight > 0f ? controls.MoreHeight + MoreGap : 0f;
+            controls.Place(X0, over, W, over + MoreGap + CommandControls.TipHeight);
             CommandBridge.Drawn(true, Covered());
         }
 
@@ -309,10 +312,11 @@ namespace NOWT.UI
             band = Ui.Rect("Band", layer);
             band.anchorMin = band.anchorMax = band.pivot = new Vector2(0.5f, 0f);
             band.anchoredPosition = new Vector2(0f, Bottom);
-            band.sizeDelta = new Vector2(W, H + WarnGap + WarnH);
-            panel = SS.NBox(band, "Panel", 0, WarnH + WarnGap, W, H, out _, 20f).rectTransform;
+            band.sizeDelta = new Vector2(W, H);
+            panel = SS.NBox(band, "Panel", 0, 0, W, H, out _, 20f).rectTransform;
 
-            diagram = new SpectatorDiagram(panel, 8, 12, 212);
+            diagram = new SpectatorDiagram(panel, 8, 2, 212);
+            incoming = S.Label(panel, "Incoming", Fc.TextMedium, 15, Ui.HudAlert, 4, 210, X0 - 12, 22, 0f, TextAlignmentOptions.Center);
             sideBar = MenuKit.Box(panel, "Side", X0, 18, 5, 28, Color.white);
             name = HangarScreen.Cut(panel, "Name", Fc.Wide, 16, S.White, X0 + 18, 14, 430, 36);
             name.characterSpacing = 6f;
@@ -341,8 +345,6 @@ namespace NOWT.UI
             foot = Ui.Place(Ui.Rect("Foot", panel), Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(W, H - HintY));
             MenuKit.Box(foot, "Rule", X0, -1, W - X0 - Pad, 1, SS.RowLine);
 
-            warn = SS.NBox(band, "Missiles", (W - WarnW) / 2f, 0, WarnW, WarnH, out warnNeon).rectTransform;
-            warnText = SS.W(warn, "Text", 14, S.White, 0, 0, WarnW, WarnH, TextAlignmentOptions.Center, 0.1f);
             controls = new CommandControls(band, panel, foot, X0, W - Pad);
         }
 
@@ -429,7 +431,6 @@ namespace NOWT.UI
                 controls.Hide();
                 Grow(0f);
                 band.anchoredPosition = new Vector2(0f, Bottom);
-                warn.anchoredPosition = new Vector2((W - WarnW) / 2f, 0f);
             }
 
             ReadWho();
@@ -448,7 +449,7 @@ namespace NOWT.UI
         {
             if (by == extra) return;
             extra = by;
-            band.sizeDelta = new Vector2(W, H + WarnGap + WarnH + by);
+            band.sizeDelta = new Vector2(W, H + by);
             panel.sizeDelta = new Vector2(W, H + by);
         }
 
@@ -612,12 +613,8 @@ namespace NOWT.UI
             if (small.Used) ReadStores();
             if (aims) ReadAims(gone);
 
-            bool warned = missiles > 0;
-            if (warn.gameObject.activeSelf != warned) warn.gameObject.SetActive(warned);
-            if (!warned) return;
-            Ui.SetText(warnText, SpectatorText.Incoming(missiles, UnitConverter.DistanceReading(nearest), SpectatorText.From(nearestFrom)));
-            warnText.color = Ui.HudAlert;
-            warnNeon.SetTube(Ui.HudAlert, Ui.HudAlert);
+            Ui.SetText(incoming, missiles > 0 ? SpectatorText.Incoming(missiles, UnitConverter.DistanceReading(nearest)) : "");
+            incoming.color = Ui.HudAlert;
         }
 
         private static void ReadFlight(bool gone, float condition, bool sample)
@@ -815,13 +812,10 @@ namespace NOWT.UI
                 if (gone || !(u is Missile m) || m == null || m.disabled || m == unit || m.targetID != unit.persistentID) continue;
                 missiles++;
                 Vector3 way = m.transform.position - unit.transform.position;
-                float from = Bearing(unit, m.transform.position);
-                threats.Add(from);
+                threats.Add(new SpectatorDiagram.Threat { Bearing = Bearing(unit, m.transform.position), Urgency = RingMarks.Urgency(way.magnitude) });
                 string seeker = m.GetSeekerType();
                 if (seeker == "ARH" || seeker == "SARH") guides.Add(m.GetEvasionPoint().ToLocalPosition());
-                if (way.magnitude >= nearest) continue;
-                nearest = way.magnitude;
-                nearestFrom = from;
+                nearest = Mathf.Min(nearest, way.magnitude);
             }
             acesAbout = aces;
         }

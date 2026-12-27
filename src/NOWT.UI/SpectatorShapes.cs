@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -14,7 +15,7 @@ namespace NOWT.UI
     /// </summary>
     internal static class SpectatorShapes
     {
-        private const int AsksPerFrame = 6;
+        private const double AskFor = 1.0; // ms a frame spent on asking for meshes; one is always asked for
 
         internal sealed class Shape
         {
@@ -91,9 +92,15 @@ namespace NOWT.UI
             if (s.Asked == 0 && s.Pieces.Count == 0)
             {
                 Collect(s, root);
-                if (s.Pieces.Count == 0) { Fail(s, "its model has no meshes"); return; }
+                if (s.Pieces.Count == 0) Fail(s, "its model has no meshes");
+                return; // the meshes from the next frame on
             }
-            for (int n = 0; n < AsksPerFrame && s.Asked < s.Pieces.Count; n++) Ask(s.Pieces[s.Asked++]);
+            long begin = Stopwatch.GetTimestamp();
+            while (s.Asked < s.Pieces.Count)
+            {
+                Ask(s.Pieces[s.Asked++]);
+                if ((Stopwatch.GetTimestamp() - begin) * 1000.0 / Stopwatch.Frequency > AskFor) break;
+            }
             if (s.Asked < s.Pieces.Count) return;
             foreach (Piece p in s.Pieces) if (p.Waiting > 0) return;
             foreach (Piece p in s.Pieces) if (p.Bad) s.Missing++;
