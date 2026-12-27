@@ -119,7 +119,7 @@ namespace NOWT.UI
             pictureBox = MenuKit.TL(box, "Picture", textW, 2f, rightW - textW - 2f, h - 4f);
             picture = pictureBox.gameObject.AddComponent<RawImage>();
             picture.enabled = false;
-            MenuKit.Hit(picture, null).drag = e => WeaponTurntable.Turn(e.delta.x);
+            WeaponTurntable.TurnOn(picture);
             pictureIcon = MenuKit.Box(pictureBox, "Icon", (rightW - textW) * 0.25f, h * 0.25f, (rightW - textW) * 0.5f, h * 0.5f, MenuKit.A(S.White, 0.75f));
             pictureIcon.preserveAspect = true;
             pictureIcon.enabled = false;

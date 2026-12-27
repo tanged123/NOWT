@@ -24,7 +24,7 @@ namespace NOWT.UI
         {
             Image bg = MenuKit.Box(p, "Display", x, y, w, h, WeaponTurntable.Backdrop);
             displays[i] = bg.rectTransform;
-            MenuKit.Hit(bg, null).drag = e => WeaponTurntable.Turn(e.delta.x);
+            WeaponTurntable.TurnOn(bg);
             // green and dark scanlines with a band sweeping left to right (the screen's own band rolls down)
             bg.gameObject.AddComponent<RectMask2D>();
             displayLabels[i] = S.Label(bg.transform, "Label", Fc.Wide, 18, new Color(207 / 255f, 232 / 255f, 224 / 255f, 0.75f), 24, 18, w - 48, 24, 0.14f);

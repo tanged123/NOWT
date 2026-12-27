@@ -35,6 +35,9 @@ namespace NOWT
         /// <summary>True while this aircraft's flares and ECM fire together (the HUD then marks both as selected).</summary>
         public static Func<Aircraft, bool> BothCountermeasures = _ => false;
 
+        /// <summary>The key that lets go of the unit the camera watches, None while it does nothing.</summary>
+        public static Func<KeyCode> LetGoKey = () => KeyCode.None;
+
         // --- From NOWT-UI ---
 
         /// <summary>True while NOWT-UI's HUD is on screen.</summary>
