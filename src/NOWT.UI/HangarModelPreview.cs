@@ -57,8 +57,8 @@ namespace NOWT.UI
             previewIcon.preserveAspect = true;
             previewIcon.color = MenuKit.A(S.White, 0.75f);
             RectTransform icon = previewIcon.rectTransform;
-            icon.anchorMin = new Vector2(0.25f, 0.25f);
-            icon.anchorMax = new Vector2(0.75f, 0.75f);
+            icon.anchorMin = new Vector2(0.08f, 0.12f);
+            icon.anchorMax = new Vector2(0.92f, 0.88f);
             icon.offsetMin = icon.offsetMax = Vector2.zero;
             previewIcon.enabled = false;
         }
@@ -81,7 +81,7 @@ namespace NOWT.UI
             if (def == null || def.unitPrefab == null || previewHover == null) { HidePreview(); return; }
             previewView.enabled = WeaponTurntable.Show(previewHover, host.rect.width - 4f, host.rect.height - 4f - inset, canvas != null ? canvas.scaleFactor : 1f);
             previewView.texture = WeaponTurntable.Picture;
-            previewIcon.sprite = previewHover.info != null ? previewHover.info.weaponIcon : null;
+            previewIcon.sprite = WeaponFacts.Drawing(previewHover);
             previewIcon.enabled = !previewView.enabled && !WeaponTurntable.Loading && previewIcon.sprite != null;
         }
 

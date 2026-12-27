@@ -15,7 +15,7 @@ namespace NOWT.UI
     internal static class WeaponTurntable
     {
         /// <summary>Behind the model; a display box has it too, so the picture has no edge.</summary>
-        public static readonly Color Backdrop = new Color32(0x05, 0x08, 0x07, 255);
+        public static readonly Color Backdrop = SortieKit.Inset;
 
         private const int Layer = 31;
         private static readonly Vector3 Origin = new Vector3(0f, -20000f, 0f);
