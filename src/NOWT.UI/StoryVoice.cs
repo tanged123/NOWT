@@ -14,9 +14,16 @@ namespace NOWT.UI
         public const string Guid = "tanged123.radiodirector";
 
         private static Func<bool> talking;
+        private static Func<string, bool> ownVoice; // null in versions before 1.3.0
 
         /// <summary>One of its lines is being spoken.</summary>
         public static bool Talking => talking != null && talking();
+
+        /// <summary>
+        /// Whether the pilot with this callsign ("Viper 2-1") speaks on Overwatch's radio with one of Radio Director's
+        /// recorded characters.
+        /// </summary>
+        public static bool HasOwnVoice(string callsign) => ownVoice != null && callsign != null && ownVoice(callsign);
 
         /// <summary>Once, at startup.</summary>
         internal static void Connect()
@@ -24,6 +31,8 @@ namespace NOWT.UI
             Type radio = LoadedTypes.Find("RadioDirector.Radio");
             if (radio == null) return;
             MapReports.Connect(radio);
+            MethodInfo own = AccessTools.Method(radio, "HasOwnVoice", new[] { typeof(string) });
+            if (own?.ReturnType == typeof(bool)) ownVoice = (Func<string, bool>)Delegate.CreateDelegate(typeof(Func<string, bool>), own);
             MethodInfo talks = AccessTools.PropertyGetter(radio, "Talking");
             FieldInfo caption = AccessTools.Field(radio, "Caption"), blocked = AccessTools.Field(radio, "Blocked");
             if (talks?.ReturnType != typeof(bool) || caption?.FieldType != typeof(Action<string, string, bool, float>)
