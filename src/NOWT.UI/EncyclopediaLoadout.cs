@@ -6,7 +6,6 @@ using UnityEngine;
 using UnityEngine.UI;
 using Fc = NOWT.UI.SortieKit.Face;
 using H = NOWT.UI.HangarScreen;
-using static NOWT.UI.Compact;
 using static NOWT.UI.EncyclopediaKit;
 using S = NOWT.UI.SortieKit;
 
@@ -18,11 +17,11 @@ namespace NOWT.UI
     /// </summary>
     internal static partial class EncyclopediaAircraft
     {
-        private const float LoadY = 16f, ColH = 740f, ListRowH = 54f, WHeadH = 34f, InfoH = 96f, TotalsH = 84f, SavedRowH = 52f, SavedHeadH = 36f, SavedShown = 3f;
-        private const float TotalsY = LoadY + ColH + Gap, SavedY = TotalsY + TotalsH + Gap, SavedListY = SavedY + SavedHeadH + 4f,
-            SaveY = SavedListY + SavedShown * SavedRowH + TileGap, LoadoutH = SaveY + ButtonH + Pad, NoStationsH = 120f;
-        private const float InnerW = LoadoutW - 2f * Pad, PylonW = 320f, WeaponX = Pad + PylonW + Pad, WeaponW = InnerW - PylonW - Pad;
+        private const float LoadY = 16f, ColH = 748f, CardGap = 9f, ListRowH = 43f, WSearchH = 44f, WHeadH = 28f, InfoH = 88f, TotalsH = 66f, SavedRowH = 52f;
         private const float SettleTime = 0.3f; // an aircraft stands this long before its weapons go on, so leafing through stays quick
+        private static float PylonW => Mathf.Round(FactW * 0.35f);
+        private static float WeaponX => FactPad + PylonW + 14f;
+        private static float WeaponW => FactW - PylonW - 14f;
 
         private static AircraftFitting fitting;
         private static float fitAt;
@@ -66,52 +65,49 @@ namespace NOWT.UI
 
         private static void BuildLoadout(RectTransform p)
         {
-            pylonScroll = Scroller(p, "Pylons", Pad, LoadY, PylonW, ColH, out pylonContent);
-            weaponSearch = H.SearchField(p, "WeaponSearch", WeaponX, LoadY, WeaponW, ButtonH, "Search weapons", 28f);
+            pylonScroll = H.Scroller(p, "Pylons", FactPad, LoadY, PylonW, ColH, out pylonContent, FactPad - 12f);
+            weaponSearch = H.SearchField(p, "WeaponSearch", WeaponX, LoadY, WeaponW, WSearchH, "Search weapons", 20f);
             weaponSearch.onValueChanged.AddListener(_ => weaponContent.anchoredPosition = Vector2.zero);
-            float y = LoadY + ButtonH + 4f;
+            float y = LoadY + WSearchH + 6f;
             void Head(string text, float right, float w, TextAlignmentOptions a) =>
-                S.Label(p, "Head", Fc.Wide, Caption, S.Dim, WeaponX + WeaponW - right, y, w, WHeadH, 0.04f, a).text = text;
+                S.Label(p, "Head", Fc.Wide, 11.5f, S.Dim, WeaponX + WeaponW - right, y, w, WHeadH, 0.08f, a).text = text;
             Head("WEAPON", WeaponW - 14f, 200f, TextAlignmentOptions.MidlineLeft);
-            Head("QTY", QtyX, QtyW, TextAlignmentOptions.Center);
-            Head("VALUE", PriceX, PriceW, TextAlignmentOptions.MidlineRight);
+            Head("QTY", 200f, 70f, TextAlignmentOptions.Center);
+            Head("VALUE", 124f, 110f, TextAlignmentOptions.MidlineRight);
             y += WHeadH;
-            float h = LoadY + ColH - InfoH - Gap - y;
-            weaponScroll = Scroller(p, "Weapons", WeaponX, y, WeaponW, h, out weaponContent);
+            float h = LoadY + ColH - InfoH - 10f - y;
+            weaponScroll = H.Scroller(p, "Weapons", WeaponX, y, WeaponW, h, out weaponContent, WeaponX + WeaponW + 6f);
             for (int i = 0; i < Mathf.CeilToInt(h / ListRowH) + 1; i++) weaponRows.Add(MakeWeaponRow(i));
 
             RectTransform info = H.SBox(p, "Info", WeaponX, LoadY + ColH - InfoH, WeaponW, InfoH);
-            infoName = H.Cut(info, "Name", Fc.TextMedium, Reading, S.White, 16, 6, WeaponW - 32, 44);
-            infoText = H.Cut(info, "Text", Fc.Text, 27, S.Body, 16, 50, WeaponW - 32, 40);
-            H.ShrinkToFit(infoText, 20f);
+            infoName = H.Cut(info, "Name", Fc.TextMedium, 23, S.White, 16, 8, WeaponW - 32, 36);
+            infoText = H.Cut(info, "Text", Fc.Text, 19, S.Body, 16, 44, WeaponW - 32, 34);
+            H.ShrinkToFit(infoText, 14f);
 
-            RectTransform sum = H.SBox(p, "Totals", Pad, TotalsY, InnerW, TotalsH);
-            string[] labels = { "VALUE", "LOAD", "T/W", "RADAR" };
+            RectTransform sum = H.SBox(p, "Totals", FactPad, LoadY + ColH + 12f, FactW, TotalsH);
+            string[] labels = { "VALUE", "LOAD", "T/W", "RADAR SIGNATURE" };
             for (int i = 0; i < totals.Length; i++)
             {
-                float x = 16f + i * InnerW / totals.Length, w = InnerW / totals.Length - 16f;
-                TextMeshProUGUI l = S.Label(sum, "L", Fc.Wide, 17f, S.Dim, x, 8, w, 28, 0.02f);
+                float x = 14f + i * FactW / totals.Length, w = FactW / totals.Length - 16f;
+                TextMeshProUGUI l = S.Label(sum, "L", Fc.Wide, 11f, S.Dim, x, 6, w, 20, 0.08f);
                 l.text = labels[i];
-                H.ShrinkToFit(l, 14f);
                 if (i == 2) pushLabel = l;
-                totals[i] = H.Cut(sum, "V", Fc.Text, 34, S.White, x, 34, w, 44);
+                totals[i] = H.Cut(sum, "V", Fc.Text, 23, S.White, x, 26, w, 34);
             }
-            loadNote = S.Label(p, "Note", Fc.Text, Reading, S.Dim, Pad, 30f, InnerW, 60f, 0f, TextAlignmentOptions.Center);
-            BuildSaved(p);
+            loadNote = S.Label(p, "Note", Fc.Text, 23, S.Dim, FactPad, LoadY + 200f, FactW, 60f, 0f, TextAlignmentOptions.Center);
+            BuildSaved(p, LoadY + ColH + 12f + TotalsH + 10f);
         }
-
-        private const float PriceX = 146f, PriceW = 136f, QtyX = 216f, QtyW = 66f; // from the right edge
 
         private static WeaponRow MakeWeaponRow(int i)
         {
             var r = new WeaponRow { bg = MenuKit.Box(weaponContent, "Row" + i, 0, 0, WeaponW, ListRowH, Color.clear) };
             r.rt = r.bg.rectTransform;
-            MenuKit.Box(r.rt, "Line", 0, ListRowH - 2f, WeaponW, 2f, S.Line);
-            r.bar = MenuKit.Box(r.rt, "Bar", 0, 0, 6, ListRowH, S.Gold);
-            r.name = H.Cut(r.rt, "Name", Fc.Text, Reading, S.White, 14, 0, WeaponW - QtyX - 14, ListRowH);
-            H.ShrinkToFit(r.name, 21f);
-            r.qty = S.Label(r.rt, "Qty", Fc.Text, Reading, S.Body, WeaponW - QtyX, 0, QtyW, ListRowH, 0f, TextAlignmentOptions.Center);
-            r.price = S.Label(r.rt, "Price", Fc.Text, Reading, S.Body, WeaponW - PriceX, 0, PriceW, ListRowH, 0f, TextAlignmentOptions.MidlineRight);
+            MenuKit.Box(r.rt, "Line", 0, ListRowH - 1f, WeaponW, 1f, S.Line);
+            r.bar = MenuKit.Box(r.rt, "Bar", 0, 0, 4, ListRowH, S.Gold);
+            r.name = H.Cut(r.rt, "Name", Fc.Text, 22, S.White, 14, 0, WeaponW - 214, ListRowH);
+            H.ShrinkToFit(r.name, 15f);
+            r.qty = S.Label(r.rt, "Qty", Fc.Text, 22, S.Body, WeaponW - 200, 0, 70, ListRowH, 0f, TextAlignmentOptions.Center);
+            r.price = S.Label(r.rt, "Price", Fc.Text, 22, S.Body, WeaponW - 124, 0, 110, ListRowH, 0f, TextAlignmentOptions.MidlineRight);
             r.hit = MenuKit.Hit(r.bg, () => { if (r.entry < entries.Count) PickWeapon(entries[r.entry]); });
             return r;
         }
@@ -189,7 +185,7 @@ namespace NOWT.UI
 
         private static void DrawPylons()
         {
-            float h = Mathf.Clamp((ColH + TileGap) / rows.Count - TileGap, PylonLeast, 100f);
+            float h = Mathf.Clamp((ColH + CardGap) / rows.Count - CardGap, 62f, 100f);
             for (int i = 0; i < Mathf.Max(rows.Count, pylons.Count); i++)
             {
                 if (i >= pylons.Count) pylons.Add(MakePylon(i));
@@ -201,8 +197,8 @@ namespace NOWT.UI
                 bool on = row.first == selected || row.second == selected;
                 int blocked = fitting.BlockedBy(row.first);
                 WeaponMount w = fitting[row.first];
-                MenuKit.Move(p.rt, 0, i * (h + TileGap), PylonW, h);
-                p.weapon.rectTransform.sizeDelta = new Vector2(PylonW - 24f, h - PylonHeadH);
+                MenuKit.Move(p.rt, 0, i * (h + CardGap), PylonW, h);
+                p.weapon.rectTransform.sizeDelta = new Vector2(PylonW - 24f, h - 26f);
                 Ui.SetText(p.name, MissionsScreen.Esc(StationName(row).ToUpperInvariant()));
                 Ui.SetText(p.weapon, blocked >= 0 ? $"Blocked by {MissionsScreen.Esc(fitting.sets[blocked].name ?? "another station")}"
                     : w != null ? MissionsScreen.Esc(H.Pretty(w.mountName)) : "Empty");
@@ -212,25 +208,22 @@ namespace NOWT.UI
                 p.neon.SetFill(p.hit.hover && !on ? S.Hover : S.BoxBg);
                 if (p.split.rt.gameObject.activeSelf != row.Pair) p.split.rt.gameObject.SetActive(row.Pair);
                 if (row.Pair) H.Paint(p.split, true);
-                p.name.rectTransform.sizeDelta = new Vector2(PylonW - 24f - (row.Pair ? SplitW + 6f : 0f), PylonHeadH);
+                p.name.rectTransform.sizeDelta = new Vector2(PylonW - 24f - (row.Pair ? 70f : 0f), 26f);
             }
-            pylonContent.sizeDelta = new Vector2(PylonW, rows.Count * (h + TileGap) - TileGap);
+            pylonContent.sizeDelta = new Vector2(PylonW, rows.Count * (h + CardGap) - CardGap);
         }
-
-        private const float PylonHeadH = 32f, PylonLeast = 78f, SplitW = 84f;
 
         private static Pylon MakePylon(int i)
         {
             var p = new Pylon { rt = H.SBox(pylonContent, "Pylon" + i, 0, 0, PylonW, 100) };
             p.neon = H.NeonOf(p.rt);
             p.hit = MenuKit.Hit(p.rt.GetComponent<Image>(), () => { if (i < rows.Count) SelectStation(rows[i].first); });
-            p.head = MenuKit.Box(p.rt, "Head", 2, 2, PylonW - 4, PylonHeadH - 2f, S.Strip);
-            p.name = S.Label(p.rt, "Name", Fc.Wide, 17f, S.Dim, 12, 0, PylonW - 24, PylonHeadH, 0.02f);
+            p.head = MenuKit.Box(p.rt, "Head", 2, 2, PylonW - 4, 24, S.Strip);
+            p.name = S.Label(p.rt, "Name", Fc.Wide, 11.5f, S.Dim, 12, 0, PylonW - 24, 26, 0.08f);
             p.name.overflowMode = TextOverflowModes.Ellipsis;
-            H.ShrinkToFit(p.name, 14f);
-            p.weapon = H.Cut(p.rt, "Weapon", Fc.Text, Reading, S.White, 12, PylonHeadH, PylonW - 24, 60);
-            H.ShrinkToFit(p.weapon, 21f);
-            p.split = H.MakeBtn(p.rt, "Split", PylonW - SplitW - 4f, 3, 27, "SPLIT", false, () => { if (fitting != null && i < rows.Count) split.Add(rows[i].first); }, SplitW, 15f, 0.02f);
+            p.weapon = H.Cut(p.rt, "Weapon", Fc.Text, 23, S.White, 12, 26, PylonW - 24, 70);
+            H.ShrinkToFit(p.weapon, 15f);
+            p.split = H.MakeBtn(p.rt, "Split", PylonW - 68, 3, 22, "SPLIT", false, () => { if (fitting != null && i < rows.Count) split.Add(rows[i].first); }, 64f, 10f, 0.06f);
             return p;
         }
 
@@ -356,16 +349,16 @@ namespace NOWT.UI
         private static string status;
         private static bool statusBad;
 
-        private static void BuildSaved(RectTransform p)
+        private static void BuildSaved(RectTransform p, float y)
         {
-            const float saveW = 128f;
-            savedHead = S.Label(p, "SavedHead", Fc.Wide, Label, S.Gold, Pad, SavedY, 400, SavedHeadH, 0.04f);
-            savedSide = H.Cut(p, "SavedSide", Fc.Text, 26, S.Dim, Pad + 380f, SavedY, InnerW - 380f, SavedHeadH, TextAlignmentOptions.MidlineRight);
-            Scroller(p, "Saved", Pad, SavedListY, InnerW, SavedShown * SavedRowH, out savedContent);
-            saveName = H.SearchField(p, "SaveName", Pad, SaveY, InnerW - saveW - Gap, ButtonH, "Name this loadout", 28f, magnifier: false);
+            savedHead = S.Label(p, "SavedHead", Fc.Wide, 14, S.Gold, FactPad, y, 400, 24, 0.08f);
+            savedSide = H.Cut(p, "SavedSide", Fc.Text, 19, S.Dim, FactPad + 300f, y, FactW - 300f, 24, TextAlignmentOptions.MidlineRight);
+            float bottom = p.sizeDelta.y - 12f, fieldY = bottom - 46f;
+            saveBtn = H.MakeBtn(p, "Save", RightW - FactPad - 110f, fieldY, 46, "SAVE", true, Save, 110f, 15f, 0.08f);
+            saveName = H.SearchField(p, "SaveName", FactPad, fieldY, FactW - 122f, 46, "Name this loadout", 21f, magnifier: false);
             saveName.characterLimit = 40;
             saveName.onSubmit.AddListener(_ => Save());
-            saveBtn = H.MakeBtn(p, "Save", Pad + InnerW - saveW, SaveY, ButtonH, "SAVE", true, Save, saveW, Label, 0.04f);
+            H.Scroller(p, "Saved", FactPad, y + 28f, FactW, fieldY - 8f - y - 28f, out savedContent, RightW - FactPad + 6f);
         }
 
         private static void DrawSaved()
@@ -375,7 +368,7 @@ namespace NOWT.UI
                 savedFor = current;
                 savedVersion = SavedLoadouts.Version;
                 saved = SavedLoadouts.Read(current);
-                savedContent.sizeDelta = new Vector2(InnerW, saved.Count * SavedRowH);
+                savedContent.sizeDelta = new Vector2(FactW, saved.Count * SavedRowH);
             }
             if (pendingDelete != null && Time.unscaledTime > pendingUntil) pendingDelete = null;
             Ui.SetText(savedHead, "SAVED FOR " + (current.code ?? "").ToUpperInvariant());
@@ -394,7 +387,7 @@ namespace NOWT.UI
                 r.data = saved[i];
                 Ui.SetText(r.name, MissionsScreen.Esc(r.data.name));
                 Ui.SetText(r.summary, MissionsScreen.Esc(r.data.summary));
-                float nameW = Mathf.Min(S.Width(r.name) + 4f, InnerW * 0.4f), end = InnerW - LoadW - DeleteW - TileGap - 10f;
+                float nameW = Mathf.Min(S.Width(r.name) + 4f, FactW * 0.4f), end = FactW - 210f;
                 r.name.rectTransform.sizeDelta = new Vector2(nameW, SavedRowH);
                 MenuKit.Move(r.summary.rectTransform, nameW + 14f, 0, end - nameW - 26f, SavedRowH);
                 bool sure = pendingDelete == r.data;
@@ -405,22 +398,20 @@ namespace NOWT.UI
             }
         }
 
-        private const float LoadW = 104f, DeleteW = 132f;
-
         private static SavedRow MakeSavedRow(int i)
         {
-            var r = new SavedRow { rt = MenuKit.TL(savedContent, "Saved" + i, 0, i * SavedRowH, InnerW, SavedRowH) };
-            MenuKit.Box(r.rt, "Line", 0, SavedRowH - 2f, InnerW, 2f, S.Line);
-            r.name = H.Cut(r.rt, "Name", Fc.Text, Reading, S.White, 0, 0, 10, SavedRowH);
-            r.summary = H.Cut(r.rt, "Summary", Fc.Text, 25, S.Dim, 0, 0, 10, SavedRowH);
-            r.load = H.MakeBtn(r.rt, "Load", InnerW - DeleteW - TileGap - LoadW, 4, 42, "LOAD", true, () => Load(r.data), LoadW, 18f, 0.02f);
-            r.delete = H.MakeBtn(r.rt, "Delete", InnerW - DeleteW, 4, 42, "DELETE", false, () =>
+            var r = new SavedRow { rt = MenuKit.TL(savedContent, "Saved" + i, 0, i * SavedRowH, FactW, SavedRowH) };
+            MenuKit.Box(r.rt, "Line", 0, SavedRowH - 1f, FactW, 1f, S.Line);
+            r.name = H.Cut(r.rt, "Name", Fc.Text, 23, S.White, 0, 0, 10, SavedRowH);
+            r.summary = H.Cut(r.rt, "Summary", Fc.Text, 18, S.Dim, 0, 0, 10, SavedRowH);
+            r.load = H.MakeBtn(r.rt, "Load", FactW - 200f, 6, 40, "LOAD", true, () => Load(r.data), 92f, 13f, 0.08f);
+            r.delete = H.MakeBtn(r.rt, "Delete", FactW - 100f, 6, 40, "DELETE", false, () =>
             {
                 if (pendingDelete != r.data) { pendingDelete = r.data; pendingUntil = Time.unscaledTime + 4f; return; }
                 pendingDelete = null;
                 try { SavedLoadouts.Delete(r.data); Say($"Deleted {r.data.name}", false); }
                 catch (Exception e) { Plugin.Log.LogWarning($"Deleting saved loadout {r.data.path}: {e.Message}"); Say("Couldn't delete it", true); }
-            }, DeleteW, 18f, 0.02f);
+            }, 100f, 13f, 0.08f);
             return r;
         }
 
@@ -487,15 +478,13 @@ namespace NOWT.UI
         private static TextMeshProUGUI markText;
         private static readonly List<Image> dots = new List<Image>();
 
-        private const float MarkH = 52f;
-
         private static void BuildPylonMarks(Transform t)
         {
             marks = MenuKit.TL(t, "Marks", 0, 0, 10, 10);
             markLine = MenuKit.Box(marks, "Line", 0, 0, 2, 90, S.Gold);
-            markBox = H.SBox(marks, "Label", 0, 0, 10, MarkH);
+            markBox = H.SBox(marks, "Label", 0, 0, 10, 42);
             H.NeonOf(markBox).SetGold(true);
-            markText = H.Cut(markBox, "T", Fc.Text, 28, S.Gold, 16, 0, 10, MarkH);
+            markText = H.Cut(markBox, "T", Fc.Text, 20, S.Gold, 14, 0, 10, 42);
         }
 
         /// <summary>A dot at every station of the aircraft, and a label over the selected one.</summary>
@@ -520,7 +509,7 @@ namespace NOWT.UI
                         d.sprite = Ui.Disc;
                         dots.Add(d);
                     }
-                    float size = picked ? 20f : 13f;
+                    float size = picked ? 14f : 9f;
                     dots[n].color = picked ? S.Gold : MenuKit.A(S.Body, 0.75f);
                     dots[n].gameObject.SetActive(true);
                     MenuKit.Move(dots[n++].rectTransform, at.x - size / 2f, at.y - size / 2f, size, size);
@@ -533,11 +522,10 @@ namespace NOWT.UI
             if (!labelled) return;
             WeaponMount w = fitting[row.first];
             Ui.SetText(markText, $"{MissionsScreen.Esc(StationName(row))} · {(w != null ? MissionsScreen.Esc(H.Pretty(w.mountName)) : "Empty")}");
-            FreeArea room = UnitRoom(curtain, LoadoutW, card.top);
-            float width = Mathf.Min(S.Width(markText) + 36f, room.w - 20f), top = Mathf.Max(room.y + 12f, label.y - 240f);
-            MenuKit.Move(markBox, Mathf.Clamp(label.x - 24f, room.x, room.x + room.w - width), top, width, MarkH);
-            markText.rectTransform.sizeDelta = new Vector2(width - 32f, MarkH);
-            MenuKit.Move(markLine.rectTransform, label.x - 1f, top + MarkH, 2f, Mathf.Max(0f, label.y - top - MarkH));
+            float width = Mathf.Min(S.Width(markText) + 32f, MidW - 20f), top = Mathf.Max(HeadH + 12f, label.y - 180f);
+            MenuKit.Move(markBox, Mathf.Clamp(label.x - 24f, MidX, MidX + MidW - width), top, width, 42f);
+            markText.rectTransform.sizeDelta = new Vector2(width - 28f, 42f);
+            MenuKit.Move(markLine.rectTransform, label.x - 1f, top + 42f, 2f, Mathf.Max(0f, label.y - top - 42f));
         }
 
         /// <summary>Where a point of the world is on the page, if it is in the part the boxes leave free.</summary>
@@ -548,8 +536,7 @@ namespace NOWT.UI
             if (p.z <= 0f) return false;
             Vector2 size = ((RectTransform)root.transform).rect.size;
             at = new Vector2(p.x * size.x, (1f - p.y) * size.y);
-            FreeArea room = UnitRoom(curtain, LoadoutW, card.top);
-            return at.x > room.x && at.x < room.x + room.w && at.y > room.y && at.y < room.y + room.h;
+            return at.x > MidX && at.x < MidX + MidW && at.y > HeadH && at.y < card.top;
         }
     }
 }

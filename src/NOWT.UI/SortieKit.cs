@@ -196,11 +196,11 @@ namespace NOWT.UI
 
         /// <summary>
         /// A keyboard key cap with its action after it ("H  HIDE MENU"), h high: the one way NOWT shows a key. Returns
-        /// the right edge. The text grows and shrinks with the height unless it has a size of its own.
+        /// the right edge.
         /// </summary>
-        public static float KeyHint(Transform parent, float x, float y, string key, string what, out RectTransform group, float h = 52f, float textSize = 0f)
+        public static float KeyHint(Transform parent, float x, float y, string key, string what, out RectTransform group, float h = 52f)
         {
-            float k = h / 52f, size = textSize > 0f ? textSize : 18f * k, gap = 12f * k;
+            float k = h / 52f, size = 18f * k, gap = 12f * k;
             group = MenuKit.TL(parent, "Hint", x, y, 10, h);
             var cap = Label(group, "Key", Face.Wide, size, White, 0, 0, 10, h, 0.08f, TextAlignmentOptions.Center);
             cap.text = key;
