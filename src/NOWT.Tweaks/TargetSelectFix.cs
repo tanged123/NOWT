@@ -8,7 +8,7 @@ namespace NOWT.Tweaks
     /// Click-to-select fixes. The game's click (CombatHUD.TargetSelect on the Select release) takes the one
     /// marker nearest the designator, skipping markers flagged selected.
     ///  - Marker flags are synced with the target list first: a marker left flagged selected for a unit no
-    ///    longer in the list (the lock overhaul's fire-and-restore could leave one) was skipped for good.
+    ///    longer in the list was skipped for good.
     ///  - With the lock rules on, units they would drop (air while a ground weapon is up) go to the back of the
     ///    pick, so a click on a stack still selects the valid target in it instead of nothing.
     ///  - A click that selects nothing logs what was under the designator.

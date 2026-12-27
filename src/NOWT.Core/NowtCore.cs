@@ -37,7 +37,7 @@ namespace NOWT
 
         /// <summary>True in a single-player or multiplayer mission where the mod may run.</summary>
         /// <summary>Module switches (Mods tab). NOWT-UI and NOWT-Tweaks have none.</summary>
-        internal static ModuleSwitch MouseFlight, LockOverhaul;
+        internal static ModuleSwitch MouseFlight;
 
         /// <summary>NOWT-MouseFlight is installed and switched on (its crosshair replaces the game's).</summary>
         internal static bool MouseFlightActive =>
@@ -58,7 +58,6 @@ namespace NOWT
             upd.Finish();
             BindFixer.Init(Cfg);
             MouseFlight = new ModuleSwitch(Cfg.MouseFlightModule, "NOWT-MouseFlight");
-            LockOverhaul = new ModuleSwitch(Cfg.LockOverhaulModule, "NOWT-LockOverhaul");
             new Harmony(Guid).PatchAll(typeof(NowtCore).Assembly);
 
             // Our own hidden object for Update/OnGUI, in case the game destroys BepInEx's manager object.

@@ -587,8 +587,8 @@ namespace NOWT
         /// <summary>
         /// CNO-EVIL (github.com/croezus/CNO-EVIL) is a radar, sensor and EW overhaul: radar physics, faction
         /// tracks, warnings from sensor knowledge, chaff and DRFM decoys. While it is active it owns radar: our
-        /// radar missile lock and radar lock warning stand down (the heat-seeker lock stays, it has nothing like
-        /// it). It can be switched off in a mission (F10, single player / host); then ours come back.
+        /// radar lock warning stands down. It can be switched off in a mission (F10, single player / host); then
+        /// ours comes back.
         /// </summary>
         internal static class CnoEvil
         {
@@ -597,7 +597,7 @@ namespace NOWT
             internal static Plugin Mod => plugin;
 
             private static readonly Plugin plugin = new Plugin(Guid, null, "CNOEVIL", "CNO-EVIL", () =>
-                "while it is active, NOWT's radar missile lock and radar lock warning are off (it handles radar). The heat-seeker lock stays.");
+                "while it is active, NOWT's radar lock warning is off (it handles radar).");
 
             private static bool flagLooked;
             private static Func<bool> isModActive;

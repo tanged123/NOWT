@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace NOWT.LockOverhaul
+namespace NOWT.Tweaks
 {
     /// <summary>
     /// Radar lock warning: which enemy aircraft have a radar missile (ARH / SARH) aimed at you right now.
@@ -13,6 +13,7 @@ namespace NOWT.LockOverhaul
     /// </summary>
     internal static class LockWarning
     {
+        private static readonly Dictionary<WeaponInfo, bool> radarMissiles = new Dictionary<WeaponInfo, bool>();
         private static readonly List<Unit> locks = new List<Unit>();
         private static readonly IList<Unit> none = Array.Empty<Unit>();
         private static float nextScan;
@@ -38,7 +39,7 @@ namespace NOWT.LockOverhaul
                 if (a == null || a == me || a.disabled || a.NetworkHQ == null || a.NetworkHQ == me.NetworkHQ) continue;
                 foreach (WeaponStation ws in a.weaponStations)
                 {
-                    if (ws == null || ws.WeaponInfo == null || Seeker.KindOf(ws.WeaponInfo) != Seeker.Kind.Radar) continue;
+                    if (ws == null || ws.WeaponInfo == null || !IsRadarMissile(ws.WeaponInfo)) continue;
                     if (ws.GetStationTarget() != me) continue;
                     Vector3 from = a.transform.position;
                     float range = ws.WeaponInfo.targetRequirements.maxRange;
@@ -48,6 +49,13 @@ namespace NOWT.LockOverhaul
                     break;
                 }
             }
+        }
+
+        private static bool IsRadarMissile(WeaponInfo info)
+        {
+            if (radarMissiles.TryGetValue(info, out bool radar)) return radar;
+            MissileSeeker seeker = info.weaponPrefab != null ? info.weaponPrefab.GetComponentInChildren<MissileSeeker>(true) : null;
+            return radarMissiles[info] = seeker is ARHSeeker || seeker is SARHSeeker;
         }
     }
 }

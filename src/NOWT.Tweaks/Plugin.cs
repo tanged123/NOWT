@@ -8,7 +8,7 @@ namespace NOWT.Tweaks
 {
     /// <summary>
     /// NOWT-Tweaks: gameplay and menu fixes that are neither HUD nor mouse flight: one-target lock rules,
-    /// hold-to-unlock, defensive target (select the nearest incoming missile), skip empty weapons, flares and ECM together and a sound for each, no firing from menu clicks, Esc closes menus, big-map mouse fallback,
+    /// hold-to-unlock, defensive target (select the nearest incoming missile), skip empty weapons, flares and ECM together and a sound for each, radar lock warning, no firing from menu clicks, Esc closes menus, big-map mouse fallback,
     /// G effects that build up gradually in every view, pilot skill (how much G you take), camera inertia in the cockpit and chase views, bigger AI air battles.
     /// </summary>
     [BepInPlugin(Guid, Name, NowtCore.Version)]
@@ -37,6 +37,7 @@ namespace NOWT.Tweaks
             PilotSkillGloc.Init();
             Bridge.BothCountermeasures = Countermeasures.BothActive;
             Hooks.OnUpdate("Countermeasures", 0, Countermeasures.Tick);
+            Bridge.RadarLocksOnMe = LockWarning.Get;
             BattleSize.Init();
             Hooks.OnUpdate("Battle size", 0, BattleSize.Tick);
             Hooks.OnLateUpdate("Esc closes menus", 200, EscBack.LateUpdate); // after the game's own Update-time Esc handlers

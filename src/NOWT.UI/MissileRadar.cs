@@ -75,7 +75,7 @@ namespace NOWT.UI
         private readonly List<Unit> pingStale = new List<Unit>();
         private readonly Strobe[] strobes = new Strobe[10];
         private Aircraft subscribed;
-        private IList<Unit> radarLocks = System.Array.Empty<Unit>(); // enemy radar locks on us (lock overhaul), this frame
+        private IList<Unit> radarLocks = System.Array.Empty<Unit>(); // enemy radar locks on us (NOWT-Tweaks), this frame
 
         private class Ping { public float Time; public bool Detected, IsTarget; public string Label; }
 
@@ -600,7 +600,7 @@ namespace NOWT.UI
             }
             foreach (Unit u in pingStale) pings.Remove(u);
 
-            // Radar locks on us (lock overhaul): at least targeted, pulsing.
+            // Radar locks on us: at least targeted, pulsing.
             float pulse = 0.45f + 0.55f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * Mathf.PI * 3f));
             foreach (Unit u in radarLocks)
             {
