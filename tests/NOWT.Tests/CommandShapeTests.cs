@@ -40,6 +40,15 @@ namespace NOWT.Tests
         }
 
         [Fact]
+        public void An_armed_depot_has_room_for_a_stock_and_its_buttons()
+        {
+            CommandShape armed = CommandShape.One(new[] { 108f, 230f }, 3, 200f, CommandShape.Foot(1, CommandShape.SlotW), lines: true);
+            Assert.True(armed.Right - CommandShape.X0 >= CommandShape.LineW);
+            CommandShape store = CommandShape.Store(true, 0f);
+            Assert.True(store.Right - CommandShape.StoreX >= CommandShape.LineW);
+        }
+
+        [Fact]
         public void Many_weapons_make_it_higher()
         {
             float low = CommandShape.One(new[] { 96f }, 4, 200f, 0f).FootY;

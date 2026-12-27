@@ -18,7 +18,7 @@ namespace NOWT.UI
     internal sealed class CommandControls
     {
         public const float LineH = 38f;
-        private const float Gap = CommandShape.ButtonGap, ButtonH = 34f, SlotW = CommandShape.SlotW, MinButton = 120f, StockW = 380f, StockBar = 150f;
+        private const float Gap = CommandShape.ButtonGap, ButtonH = 34f, SlotW = CommandShape.SlotW, MinButton = 100f, StockW = 210f, StockBar = 90f;
         public const int Cards = 8;
         private const float MoreMin = 165f; // the least width of a rarer order's button
         private const float CardH = CommandShape.CardH, FireW = 52f, FireH = 23f, TipH = 34f;
@@ -387,9 +387,9 @@ namespace NOWT.UI
         private Stock MakeStock()
         {
             var k = new Stock { Root = MenuKit.TL(mainRoot, "Stock", 0, 0, StockW, ButtonH) };
-            k.Caption = SS.W(k.Root, "Caption", 9, S.Dim, 0, -3, 200, 16);
-            k.Value = HangarScreen.Cut(k.Root, "Value", Fc.TextMedium, 18, S.White, 0, 11, 210, 26);
-            k.Fill = MenuKit.Box(MenuKit.Box(k.Root, "Bar", 220, 22, StockBar, 4, S.Line).transform, "Fill", 0, 0, 0, 4, S.Gold);
+            k.Caption = SS.W(k.Root, "Caption", 9, S.Dim, 0, -3, StockW - StockBar - 6f, 16);
+            k.Value = HangarScreen.Cut(k.Root, "Value", Fc.TextMedium, 18, S.White, 0, 11, StockW, 26);
+            k.Fill = MenuKit.Box(MenuKit.Box(k.Root, "Bar", StockW - StockBar, 4, StockBar, 4, S.Line).transform, "Fill", 0, 0, 0, 4, S.Gold);
             return k;
         }
 

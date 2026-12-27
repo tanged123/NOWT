@@ -83,7 +83,7 @@ namespace NOWT.UI
         private static bool wasSeveral, wasStores;
         private static CommandShape shape; // null while watching
         private static int laidGuns, laidCards; // what the shape was made for
-        private static bool laidStore;
+        private static bool laidStore, laidLines;
         private static float footY = HintY, extra, nextOrders; // the lowest row's height; how much lower it has moved for what found no room
 
         /// <summary>One figure: its name, its value, and where it helps a bar or a graph under it.</summary>
@@ -265,7 +265,7 @@ namespace NOWT.UI
             if (Lead() == unit && several == wasSeveral && stores == wasStores)
             {
                 // other types were added, or it was armed differently: the bar needs another size
-                if (several ? Count(CommandKind.Card) != laidCards : stores ? HasStore() != laidStore : Count(CommandKind.Weapon) > laidGuns) Start(unit);
+                if (several ? Count(CommandKind.Card) != laidCards : stores ? HasStore() != laidStore : Count(CommandKind.Weapon) > laidGuns || (HasStore() && !laidLines)) Start(unit);
                 else ShowOrders();
             }
             return Lead();
@@ -495,7 +495,8 @@ namespace NOWT.UI
             float foot = CommandShape.Foot(orders, slot);
             laidGuns = several || stores ? 0 : Count(CommandKind.Weapon);
             laidCards = Count(CommandKind.Card);
-            laidStore = stores && HasStore();
+            laidLines = HasStore();
+            laidStore = stores && laidLines;
             var shown = new List<Cell>();
             var widths = new List<float>();
             int guns = CommandLayout.Shown(laidGuns, GunRows);
@@ -509,7 +510,7 @@ namespace NOWT.UI
             {
                 foreach ((Cell c, float w) in new[] { (speed, 104f), (altitude, 108f), (load, 90f), (small, 84f), (smallB, 84f), (wide, 230f) })
                     if (c.Used) { shown.Add(c); widths.Add(w); }
-                shape = CommandShape.One(widths, guns, GunsWidth(), foot);
+                shape = CommandShape.One(widths, guns, GunsWidth(), foot, laidLines);
             }
             x0 = CommandShape.X0;
             headEnd = shape.HeadEnd;

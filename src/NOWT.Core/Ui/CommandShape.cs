@@ -18,8 +18,10 @@ namespace NOWT
         public const float CardH = 50f, CardGap = 6f;
         public const float StoreX = X0 + 140f;                         // a building's stocks begin after its condition
         public const int CardColumns = 4;
+        /// <summary>What a line of the middle needs: a stock with its three buttons, or a few words and what can be done about them.</summary>
+        public const float LineW = 688f;
 
-        private const float Low = 122f, Narrow = 420f, GunGap = 28f, CardMin = 200f, CardMax = 224f, StocksW = 804f, ButtonsW = 548f;
+        private const float Low = 122f, Narrow = 420f, GunGap = 28f, CardMin = 200f, CardMax = 224f, ButtonsW = 548f;
 
         /// <summary>The bar's width, and the height above its row of orders.</summary>
         public float W { get; private set; }
@@ -46,14 +48,14 @@ namespace NOWT
 
         public float CellW(int i) => cells[i];
 
-        /// <summary>One unit. readings: how wide each wants to be. guns: rows of weapons, gunsW their width. foot: see <see cref="Foot"/>.</summary>
-        public static CommandShape One(IReadOnlyList<float> readings, int guns, float gunsW, float foot)
+        /// <summary>One unit. readings: how wide each wants to be. guns: rows of weapons, gunsW their width. foot: see <see cref="Foot"/>. lines: it has lines of its own below the readings.</summary>
+        public static CommandShape One(IReadOnlyList<float> readings, int guns, float gunsW, float foot, bool lines = false)
         {
             var s = new CommandShape { cells = new List<float>(readings).ToArray() };
             float wants = -Gap;
             foreach (float w in s.cells) wants += w + Gap;
             float side = guns > 0 ? GunGap + gunsW : 0f;
-            float inner = Math.Max(Math.Max(wants + side, foot), Narrow);
+            float inner = Math.Max(Math.Max(wants + side, foot), lines ? LineW : Narrow);
             if (s.cells.Length > 1) s.cells[s.cells.Length - 1] += inner - side - wants;
             s.Close(inner);
             s.HeadEnd = s.Right - side;
@@ -79,7 +81,7 @@ namespace NOWT
         public static CommandShape Store(bool stocks, float foot)
         {
             var s = new CommandShape { cells = new[] { StoreX - X0 - Gap } };
-            s.Close(Math.Max(StoreX - X0 + (stocks ? StocksW : ButtonsW), foot));
+            s.Close(Math.Max(StoreX - X0 + (stocks ? LineW : ButtonsW), foot));
             return s;
         }
 
