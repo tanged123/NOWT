@@ -239,7 +239,8 @@ A variant that the FS-20 Vortex or KR-67 Ifrit mod's settings switch off isn't l
 With a version of Theater Command that takes part, its Buy window opens this picker beside itself. It has the hangar's
 weapons with their pictures and figures, the aircraft from above with a dot at each station, and one list of ready-made and
 saved loadouts: what you save here is in the hangar and the encyclopedia too, and the other way round. A weapon the side
-can't get is dim, with the reason beside its name. Every change goes to the Buy window at once, and the battle keeps running.
+can't get is dim, with the reason beside its name. Every change goes to the Buy window at once, and the battle keeps running. The panel is as large as the
+aircraft's loadouts, stations and weapons need, and its box about one weapon says whether that one is fitted or only pointed at.
 
 ## Cargo (hangar)
 

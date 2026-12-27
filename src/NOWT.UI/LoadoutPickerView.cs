@@ -14,8 +14,9 @@ namespace NOWT.UI
     /// </summary>
     internal static partial class LoadoutPicker
     {
-        private const float Pad = 26f, Gap = 26f, Top = 74f, FootH = 130f, LblH = 30f;
-        private const float CardH = 80f, CardGap = 8f, StationH = 64f, StationGap = 7f, RowH = 52f, SearchH = 54f, HeadH = 38f;
+        private const float Pad = 20f, Gap = 20f, Top = PickerShape.Top, FootH = PickerShape.FootH, LblH = PickerShape.LabelH, Between = PickerShape.Between;
+        private const float CardGap = PickerShape.CardGap, CardH = PickerShape.CardPitch - CardGap, StationGap = PickerShape.StationGap, StationH = PickerShape.StationPitch - StationGap;
+        private const float RowH = PickerShape.RowH, SearchH = 42f, InfoH = PickerShape.InfoH, HeadH = PickerShape.HeadH;
 
         private sealed class Card { public string Name, Summary, Price; public bool Warn, On, Mine, Sure; }
         private sealed class Station { public string Name, Weapon; public bool Bare, On, Pair; }
@@ -26,24 +27,25 @@ namespace NOWT.UI
         private static readonly List<Entry> entries = new List<Entry>();
         private static readonly List<(string label, string value)> info = new List<(string label, string value)>();
         private static readonly string[] totals = new string[4];
-        private static string pushLabel = "", infoName = "", note = "";
-        private static bool noteBad, blockedStation;
+        private const string Fitted = "FITTED"; // said of the weapon in the info box when it isn't one that is only pointed at
+        private static string pushLabel = "", infoName = "", infoTag = "", infoWords = "", note = "";
+        private static bool noteBad, blockedStation, infoWarns;
         private static int weaponCount;
-        private static int hovered = -1; // the entry under the pointer
+        private static int hovered = -1, hoveredCard = -1; // the entry and the loadout under the pointer
 
-        private sealed class CardView { public RectTransform Root; public Neon Neon; public TextMeshProUGUI Name, Summary, Price; public H.SBtn Delete; public Hit Hit; }
+        private sealed class CardView { public RectTransform Root; public Neon Neon; public TextMeshProUGUI Name, Price; public H.SBtn Delete; public Hit Hit; }
         private sealed class StationView { public RectTransform Root; public Neon Neon; public TextMeshProUGUI Name, Weapon; public H.SBtn Split; public Hit Hit; }
         private sealed class EntryView { public RectTransform Root; public Image Back, Bar; public TextMeshProUGUI Name, Why, Qty, Price; public Hit Hit; public int At; }
         private sealed class DotView { public RectTransform Root; public Image Disc; public int Station; }
 
         private static GameObject root;
-        private static RectTransform panel, cardContent, stationContent, entryContent, outlineBox, pictureBox;
+        private static RectTransform panel, list, cardContent, stationContent, entryContent, outlineBox, pictureBox;
         private static ScrollRect entryScroll;
         private static RawImage outlineView, picture;
         private static Image pictureIcon;
         private static TMP_InputField search, saveName;
-        private static TextMeshProUGUI noteLabel, infoTitle, pushTitle, entriesNote, cardsNote;
-        private static readonly TextMeshProUGUI[] totalValues = new TextMeshProUGUI[4], infoLabels = new TextMeshProUGUI[5], infoValues = new TextMeshProUGUI[5];
+        private static TextMeshProUGUI noteLabel, infoTitle, infoWhich, infoText, pushTitle, entriesNote, cardsNote;
+        private static readonly TextMeshProUGUI[] totalValues = new TextMeshProUGUI[4], infoLabels = new TextMeshProUGUI[6], infoValues = new TextMeshProUGUI[6];
         private static H.SBtn save, done, close;
         private static float leftW, rightW, outlineSide, qtyX, priceX, priceW;
         private static readonly List<CardView> cardViews = new List<CardView>();
@@ -51,114 +53,115 @@ namespace NOWT.UI
         private static readonly List<EntryView> entryViews = new List<EntryView>();
         private static readonly List<DotView> dots = new List<DotView>();
 
-        private static void Build(Vector2 size)
+        private static void Build(PickerShape size)
         {
             if (panel != null) Object.Destroy(panel.gameObject);
             cardViews.Clear(); stationViews.Clear(); entryViews.Clear(); dots.Clear();
-            builtSize = size;
-            float w = size.x, h = size.y, foot = h - FootH, tall = foot - Top - 18f;
-            leftW = Mathf.Min(428f, w * 0.3f);
+            layout = size;
+            float w = size.W, h = size.H, foot = h - FootH;
+            leftW = Mathf.Floor(w * 0.35f);
             rightW = w - 2f * Pad - Gap - leftW;
-            priceW = Mathf.Min(200f, rightW * 0.2f);
-            priceX = rightW - 16f - priceW;
-            qtyX = priceX - Mathf.Min(114f, rightW * 0.14f);
-            panel = H.SBox(root.transform, "Panel", 0, 0, w, h, 26f, 26f);
+            priceW = 92f;
+            priceX = rightW - 12f - priceW;
+            qtyX = priceX - 72f;
+            panel = H.SBox(root.transform, "Panel", 0, 0, w, h, 20f, 20f);
             panel.GetComponent<Image>().raycastTarget = true;
 
-            var title = S.Label(panel, "Title", Fc.Wide, 23, S.White, Pad, 18, 200, 34, 0.05f);
+            var title = S.Label(panel, "Title", Fc.Wide, 19, S.White, Pad, 14, 200, 32, 0.05f);
             title.text = "LOADOUT";
-            float after = Pad + S.Width(title) + 24f, half = (w - after - 100f) * 0.5f;
-            H.Cut(panel, "Aircraft", Fc.Text, 25, S.Body, after, 18, half, 34).text = AircraftName();
-            noteLabel = H.Cut(panel, "Note", Fc.Text, 23, S.Gold, after + half + 10f, 18, half - 10f, 34, TextAlignmentOptions.MidlineRight);
-            close = H.MakeBtn(panel, "Close", w - Pad - 42f, 14, 42, "×", false, CloseByPlayer, 42f, 20f, 0f);
+            float after = Pad + S.Width(title) + 18f, half = (w - after - 80f) * 0.5f;
+            H.Cut(panel, "Aircraft", Fc.Text, 23, S.Body, after, 14, half, 32).text = AircraftName();
+            noteLabel = H.Cut(panel, "Note", Fc.Text, 21, S.Gold, after + half + 10f, 14, half - 10f, 32, TextAlignmentOptions.MidlineRight);
+            close = H.MakeBtn(panel, "Close", w - Pad - 34f, 13, 34, "×", false, CloseByPlayer, 34f, 17f, 0f);
 
             // left: whole loadouts, the aircraft with its stations, the stations by name
-            float y = Top, cardsH = Mathf.Min(4f * (CardH + CardGap) - CardGap, tall * 0.31f), outlineH = Mathf.Min(356f, tall * 0.3f);
-            H.ShrinkToFit(H.Lbl(panel, "READY-MADE AND SAVED", Pad, y, leftW), 12f);
+            float y = Top;
+            H.ShrinkToFit(H.Lbl(panel, "READY-MADE AND SAVED", Pad, y, leftW), 11f);
             y += LblH;
-            H.Scroller(panel, "Cards", Pad, y, leftW, cardsH, out cardContent, Pad + leftW + 6f);
-            cardsNote = S.Label(panel, "NoCards", Fc.Text, 23, S.Body, Pad, y, leftW, 40);
-            y += cardsH + 16f;
-            H.Lbl(panel, "ON THE AIRCRAFT", Pad, y, leftW);
+            H.Scroller(panel, "Cards", Pad, y, leftW, size.CardsH, out cardContent, Pad + leftW + 5f);
+            cardsNote = S.Label(panel, "NoCards", Fc.Text, 21, S.Body, Pad, y, leftW, 34);
+            y += size.CardsH + Between;
+            H.ShrinkToFit(H.Lbl(panel, "ON THE AIRCRAFT", Pad, y, leftW), 11f);
             y += LblH;
-            outlineBox = MenuKit.Box(panel, "Outline", Pad, y, leftW, outlineH, S.Inset).rectTransform;
+            outlineBox = MenuKit.Box(panel, "Outline", Pad, y, leftW, size.OutlineH, S.Inset).rectTransform;
             S.Outline(outlineBox, S.Line);
-            outlineSide = Mathf.Min(leftW, outlineH) - 20f;
-            outlineView = MenuKit.TL(outlineBox, "View", (leftW - outlineSide) / 2f, (outlineH - outlineSide) / 2f, outlineSide, outlineSide).gameObject.AddComponent<RawImage>();
+            outlineSide = Mathf.Min(leftW, size.OutlineH) - 12f;
+            outlineView = MenuKit.TL(outlineBox, "View", (leftW - outlineSide) / 2f, (size.OutlineH - outlineSide) / 2f, outlineSide, outlineSide).gameObject.AddComponent<RawImage>();
             outlineView.raycastTarget = false;
             ShowOutline(outline);
-            y += outlineH + 14f;
-            H.Scroller(panel, "Stations", Pad, y, leftW, foot - 14f - y, out stationContent, Pad + leftW + 6f);
+            y += size.OutlineH + Between;
+            H.Scroller(panel, "Stations", Pad, y, leftW, foot - Between - y, out stationContent, Pad + leftW + 5f);
 
             // right: the weapons for the selected station, and the one under the pointer
-            float x = Pad + leftW + Gap, infoH = Mathf.Min(376f, tall * 0.34f);
+            float x = Pad + leftW + Gap;
             y = Top;
-            search = H.SearchField(panel, "Search", x, y, rightW, SearchH, "Search weapons", 23f);
+            search = H.SearchField(panel, "Search", x, y, rightW, SearchH, "Search weapons", 21f);
             search.SetTextWithoutNotify(query);
             search.onValueChanged.AddListener(Search);
-            y += SearchH + 6f;
-            H.Lbl(panel, "WEAPON", x + 16f, y + 7f);
-            H.Lbl(panel, "QTY", x + qtyX, y + 7f, 100f, TextAlignmentOptions.Center);
-            H.Lbl(panel, "VALUE", x + priceX, y + 7f, priceW, TextAlignmentOptions.MidlineRight);
+            if (size.Search) y += PickerShape.SearchRow;
+            list = MenuKit.TL(panel, "List", 0, 0, w, h);
+            H.ShrinkToFit(H.Lbl(list, "WEAPON", x + 12f, y, 200f), 11f);
+            H.ShrinkToFit(H.Lbl(list, "QTY", x + qtyX, y, 70f, TextAlignmentOptions.Center), 11f);
+            H.ShrinkToFit(H.Lbl(list, "VALUE", x + priceX, y, priceW, TextAlignmentOptions.MidlineRight), 11f);
             y += HeadH;
-            float listH = foot - 14f - infoH - 14f - y;
-            entryScroll = H.Scroller(panel, "Entries", x, y, rightW, listH, out entryContent, x + rightW + 6f);
-            entriesNote = S.Label(panel, "NoEntries", Fc.Text, 24, S.Body, x + 16f, y, rightW - 32f, RowH);
+            float listH = foot - Between - InfoH - Between - y;
+            entryScroll = H.Scroller(list, "Entries", x, y, rightW, listH, out entryContent, x + rightW + 5f);
+            entriesNote = S.Label(list, "NoEntries", Fc.Text, 21, S.Body, x + 12f, y, rightW - 24f, RowH);
             for (int i = 0; i < Mathf.CeilToInt(listH / RowH) + 1; i++) entryViews.Add(MakeEntry(i));
-            BuildInfo(x, foot - 14f - infoH, infoH);
+            BuildInfo(x, foot - Between - InfoH);
 
             NeonRule.Add(panel, Pad, foot, w - 2f * Pad);
             BuildFoot(w, foot);
         }
 
-        private static void BuildInfo(float x, float y, float h)
+        private static void BuildInfo(float x, float y)
         {
-            RectTransform box = MenuKit.Box(panel, "Info", x, y, rightW, h, WeaponTurntable.Backdrop).rectTransform;
+            RectTransform box = MenuKit.Box(panel, "Info", x, y, rightW, InfoH, WeaponTurntable.Backdrop).rectTransform;
             box.gameObject.AddComponent<RectMask2D>();
-            const float textW = 240f;
-            pictureBox = MenuKit.TL(box, "Picture", textW, 2f, rightW - textW - 2f, h - 4f);
+            const float textW = 250f, column = 122f, headH = 42f;
+            pictureBox = MenuKit.TL(box, "Picture", textW, headH, rightW - textW - 2f, InfoH - headH - 2f);
             picture = pictureBox.gameObject.AddComponent<RawImage>();
             picture.enabled = false;
             MenuKit.Hit(picture, null).drag = e => WeaponTurntable.Turn(e.delta.x);
-            pictureIcon = MenuKit.Box(pictureBox, "Icon", (rightW - textW) * 0.25f, h * 0.25f, (rightW - textW) * 0.5f, h * 0.5f, MenuKit.A(S.White, 0.75f));
+            pictureIcon = MenuKit.Box(pictureBox, "Icon", 0, 6f, rightW - textW - 14f, InfoH - headH - 18f, MenuKit.A(S.White, 0.75f));
             pictureIcon.preserveAspect = true;
             pictureIcon.enabled = false;
-            infoTitle = H.Cut(box, "Name", Fc.TextMedium, 28, S.White, 20, 14, rightW - 40f, 40);
-            float pitch = Mathf.Min(58f, (h - 66f) / infoLabels.Length);
+            infoTitle = H.Cut(box, "Name", Fc.TextMedium, 24, S.White, 14, 6, rightW - 200f, 34);
+            infoWhich = S.Label(box, "Which", Fc.Wide, 11, S.Dim, rightW - 196f, 6, 182f, 34, 0.06f, TextAlignmentOptions.MidlineRight);
             for (int i = 0; i < infoLabels.Length; i++)
             {
-                bool low = pitch < 50f; // little room: label and value on one line
-                infoLabels[i] = S.Label(box, "L" + i, Fc.Wide, 14, S.Dim, 20, 62f + i * pitch, textW, low ? pitch : 22f, 0.08f);
-                infoValues[i] = H.Cut(box, "V" + i, Fc.TextMedium, low ? 21 : 25, S.White, low ? 150f : 20f, 62f + i * pitch + (low ? 0f : 22f), low ? 110f : textW - 30f, low ? pitch : 34f);
+                float at = 14f + i % 2 * column, top = headH + 4f + i / 2 * 50f;
+                infoLabels[i] = S.Label(box, "L" + i, Fc.Wide, 11, S.Dim, at, top, column - 8f, 18f, 0.04f);
+                H.ShrinkToFit(infoLabels[i], 9f);
+                infoValues[i] = H.Cut(box, "V" + i, Fc.TextMedium, 21, S.White, at, top + 17f, column - 8f, 28f);
+                H.ShrinkToFit(infoValues[i], 15f);
             }
+            infoText = S.Label(box, "Text", Fc.Text, 21, S.Body, 14, headH + 4f, rightW - 28f, InfoH - headH - 12f, 0f, TextAlignmentOptions.TopLeft);
+            infoText.enableWordWrapping = true;
             S.Outline(box, S.Line);
             DrawInfo();
         }
 
         private static void BuildFoot(float w, float foot)
         {
-            const float bh = 58f;
-            float by = foot + 36f, doneW = Mathf.Min(166f, w * 0.12f), saveW = Mathf.Min(128f, w * 0.1f);
-            float doneX = w - Pad - doneW, saveX = doneX - 14f - saveW, nameW = Mathf.Min(460f, w * 0.26f), nameX = saveX - 14f - nameW;
-            done = H.MakeBtn(panel, "Done", doneX, by, bh, "DONE", true, CloseByPlayer, doneW, 16f, 0.06f);
-            save = H.MakeBtn(panel, "Save", saveX, by, bh, "SAVE", false, () => Save(saveName.text), saveW, 16f, 0.06f);
-            saveName = H.SearchField(panel, "SaveName", nameX, by, nameW, bh, "Name this loadout", 23f, magnifier: false);
-            saveName.characterLimit = 40;
-            saveName.onSubmit.AddListener(Save);
+            const float bh = 42f, doneW = 110f, saveW = 96f;
             string[] labels = { "WEAPONS", "LOAD", "T/W", "RADAR SIGNATURE" };
-            float[] shares = { 0.21f, 0.22f, 0.27f, 0.3f };
-            float x = Pad, room = nameX - 16f - Pad;
+            float cw = (w - 2f * Pad) / labels.Length;
             for (int i = 0; i < labels.Length; i++)
             {
-                float cw = room * shares[i];
-                TextMeshProUGUI l = S.Label(panel, "TL" + i, Fc.Wide, 14, S.Dim, x, foot + 30f, cw - 12f, 24, 0.06f);
+                TextMeshProUGUI l = S.Label(panel, "TL" + i, Fc.Wide, 11, S.Dim, Pad + i * cw, foot + 8f, cw - 12f, 18, 0.06f);
                 H.ShrinkToFit(l, 9f);
                 l.text = labels[i];
                 if (i == 2) pushTitle = l;
-                totalValues[i] = H.Cut(panel, "TV" + i, Fc.TextMedium, 28, S.White, x, foot + 58f, cw - 12f, 38);
-                H.ShrinkToFit(totalValues[i], 18f);
-                x += cw;
+                totalValues[i] = H.Cut(panel, "TV" + i, Fc.TextMedium, 24, S.White, Pad + i * cw, foot + 25f, cw - 12f, 32);
+                H.ShrinkToFit(totalValues[i], 17f);
             }
+            float by = foot + 65f, doneX = w - Pad - doneW, saveX = doneX - 10f - saveW;
+            done = H.MakeBtn(panel, "Done", doneX, by, bh, "DONE", true, CloseByPlayer, doneW, 13f, 0.06f);
+            save = H.MakeBtn(panel, "Save", saveX, by, bh, "SAVE", false, () => Save(saveName.text), saveW, 13f, 0.06f);
+            saveName = H.SearchField(panel, "SaveName", Pad, by, saveX - 10f - Pad, bh, "Name this loadout to save it", 21f, magnifier: false);
+            saveName.characterLimit = 40;
+            saveName.onSubmit.AddListener(Save);
         }
 
         private static CardView MakeCard(int i)
@@ -166,11 +169,10 @@ namespace NOWT.UI
             var c = new CardView { Root = H.SBox(cardContent, "Card" + i, 1, i * (CardH + CardGap), leftW - 2f, CardH) };
             c.Neon = H.NeonOf(c.Root);
             c.Hit = MenuKit.Hit(c.Root.GetComponent<Image>(), () => PickCard(i));
-            c.Name = H.Cut(c.Root, "Name", Fc.TextMedium, 25, S.White, 16, 6, leftW - 150f, 38);
-            H.ShrinkToFit(c.Name, 18f);
-            c.Price = S.Label(c.Root, "Price", Fc.Text, 23, S.Body, leftW - 134f, 6, 116, 38, 0f, TextAlignmentOptions.MidlineRight);
-            c.Summary = H.Cut(c.Root, "Summary", Fc.Text, 20, S.Dim, 16, 42, leftW - 34f, 30);
-            c.Delete = H.MakeBtn(c.Root, "Delete", leftW - 118f, 8, 34, "DELETE", false, () => DeleteCard(i), 104f, 12f, 0.06f);
+            c.Name = H.Cut(c.Root, "Name", Fc.TextMedium, 21, S.White, 12, 0, leftW - 116f, CardH);
+            H.ShrinkToFit(c.Name, 17f);
+            c.Price = S.Label(c.Root, "Price", Fc.Text, 20, S.Body, leftW - 104f, 0, 92, CardH, 0f, TextAlignmentOptions.MidlineRight);
+            c.Delete = H.MakeBtn(c.Root, "Delete", leftW - 98f, 4, CardH - 8f, "DELETE", false, () => DeleteCard(i), 90f, 11f, 0.06f);
             return c;
         }
 
@@ -179,11 +181,11 @@ namespace NOWT.UI
             var s = new StationView { Root = H.SBox(stationContent, "Station" + i, 1, i * (StationH + StationGap), leftW - 2f, StationH) };
             s.Neon = H.NeonOf(s.Root);
             s.Hit = MenuKit.Hit(s.Root.GetComponent<Image>(), () => PickStation(i));
-            s.Name = S.Label(s.Root, "Name", Fc.Wide, 13, S.Dim, 14, 3, leftW - 30f, 24, 0.06f);
+            s.Name = S.Label(s.Root, "Name", Fc.Wide, 11, S.Dim, 12, 3, leftW - 26f, 18, 0.06f);
             s.Name.overflowMode = TextOverflowModes.Ellipsis;
-            s.Weapon = H.Cut(s.Root, "Weapon", Fc.TextMedium, 24, S.White, 14, 26, leftW - 30f, 34);
-            H.ShrinkToFit(s.Weapon, 17f);
-            s.Split = H.MakeBtn(s.Root, "Split", leftW - 88f, 6, 26, "SPLIT", false, () => SplitStation(i), 76f, 11f, 0.06f);
+            s.Weapon = H.Cut(s.Root, "Weapon", Fc.TextMedium, 20, S.White, 12, 19, leftW - 26f, 27);
+            H.ShrinkToFit(s.Weapon, 16f);
+            s.Split = H.MakeBtn(s.Root, "Split", leftW - 78f, 5, 22, "SPLIT", false, () => SplitStation(i), 68f, 10f, 0.06f);
             return s;
         }
 
@@ -193,17 +195,18 @@ namespace NOWT.UI
             r.Root = r.Back.rectTransform;
             MenuKit.Box(r.Root, "Line", 0, RowH - 1f, rightW, 1, S.Hover);
             r.Bar = MenuKit.Box(r.Root, "Bar", 0, 0, 4, RowH, S.Gold);
-            r.Name = H.Cut(r.Root, "Name", Fc.TextMedium, 25, S.White, 16, 0, 10, RowH);
-            r.Why = H.Cut(r.Root, "Why", Fc.Text, 21, S.Red, 16, 0, 10, RowH);
-            r.Qty = S.Label(r.Root, "Qty", Fc.TextMedium, 24, S.White, qtyX, 0, 100, RowH, 0f, TextAlignmentOptions.Center);
-            r.Price = S.Label(r.Root, "Price", Fc.TextMedium, 24, S.White, priceX, 0, priceW, RowH, 0f, TextAlignmentOptions.MidlineRight);
+            r.Name = H.Cut(r.Root, "Name", Fc.TextMedium, 21, S.White, 12, 0, 10, RowH);
+            r.Why = H.Cut(r.Root, "Why", Fc.Text, 18, S.Red, 12, 0, 10, RowH);
+            H.ShrinkToFit(r.Why, 14f);
+            r.Qty = S.Label(r.Root, "Qty", Fc.TextMedium, 20, S.White, qtyX, 0, 70, RowH, 0f, TextAlignmentOptions.Center);
+            r.Price = S.Label(r.Root, "Price", Fc.TextMedium, 20, S.White, priceX, 0, priceW, RowH, 0f, TextAlignmentOptions.MidlineRight);
             r.Hit = MenuKit.Hit(r.Back, () => PickEntry(r.At));
             return r;
         }
 
         private static DotView MakeDot()
         {
-            const float reach = 28f; // easier to hit than to see
+            const float reach = 20f; // easier to hit than to see
             Image area = MenuKit.Box(outlineView.transform, "Dot", 0, 0, reach, reach, Color.clear);
             var d = new DotView { Root = area.rectTransform, Disc = MenuKit.Box(area.transform, "Disc", 0, 0, 10, 10, S.White) };
             d.Disc.sprite = Ui.Disc;
@@ -236,6 +239,7 @@ namespace NOWT.UI
         {
             Ui.SetText(cardsNote, cards.Count == 0 ? "None yet. Name one below to save it." : "");
             cardContent.sizeDelta = new Vector2(leftW, cards.Count * (CardH + CardGap) - CardGap);
+            hoveredCard = -1;
             while (cardViews.Count < cards.Count) cardViews.Add(MakeCard(cardViews.Count));
             for (int i = 0; i < cardViews.Count; i++)
             {
@@ -246,9 +250,8 @@ namespace NOWT.UI
                 bool hover = v.Hit.hover || v.Delete.hit.hover, delete = c.Mine && (hover || c.Sure);
                 Ui.SetText(v.Name, c.Name);
                 Ui.SetText(v.Price, c.Price);
-                Ui.SetText(v.Summary, c.Summary);
-                v.Name.color = c.On ? S.Gold : S.White;
-                v.Summary.color = c.Warn ? S.Red : S.Dim;
+                if (hover) hoveredCard = i;
+                v.Name.color = c.On ? S.Gold : c.Warn ? S.Red : S.White;
                 v.Neon.SetGold(c.On);
                 v.Neon.SetFill(c.On ? S.Picked : hover ? S.Hover : S.BoxBg);
                 Show(v.Price, !delete);
@@ -278,7 +281,7 @@ namespace NOWT.UI
                 v.Weapon.color = s.Bare ? S.Dim : S.White;
                 v.Neon.SetGold(s.On);
                 v.Neon.SetFill(s.On ? S.Picked : hover ? S.Hover : S.BoxBg);
-                v.Name.rectTransform.sizeDelta = new Vector2(leftW - (canSplit ? 114f : 30f), 24f);
+                v.Name.rectTransform.sizeDelta = new Vector2(leftW - (canSplit ? 96f : 26f), 18f);
                 Show(v.Split.rt, canSplit);
                 if (canSplit) H.Paint(v.Split, true);
                 foreach (Vector2 at in Points(i))
@@ -287,7 +290,7 @@ namespace NOWT.UI
                     DotView d = dots[used++];
                     d.Station = i;
                     Show(d.Root, true);
-                    float r = d.Root.sizeDelta.x, size = s.On ? 15f : hover ? 13f : 10f;
+                    float r = d.Root.sizeDelta.x, size = s.On ? 12f : hover ? 11f : 8f;
                     MenuKit.Move(d.Root, at.x * outlineSide - r / 2f, at.y * outlineSide - r / 2f, r, r);
                     MenuKit.Move(d.Disc.rectTransform, (r - size) / 2f, (r - size) / 2f, size, size);
                     d.Disc.color = s.On ? S.Gold : S.White;
@@ -298,7 +301,11 @@ namespace NOWT.UI
 
         private static void DrawEntries()
         {
-            ((TextMeshProUGUI)search.placeholder).text = weaponCount == 1 ? "Search 1 weapon" : $"Search {weaponCount} weapons";
+            // a station with few weapons needs no search: its list starts higher, and the panel keeps its size
+            bool searched = PickerShape.WorthSearching(weaponCount);
+            Show(search, searched);
+            list.anchoredPosition = new Vector2(0f, layout.Search && !searched ? PickerShape.SearchRow : 0f);
+            ((TextMeshProUGUI)search.placeholder).text = $"Search {weaponCount} weapons";
             Ui.SetText(entriesNote, entries.Count > 0 ? "" : blockedStation ? "Empty the station that blocks this one to use it." : "No weapon has that in its name.");
             entryContent.sizeDelta = new Vector2(rightW, entries.Count * RowH);
             int first = Mathf.Max(0, Mathf.FloorToInt(entryContent.anchoredPosition.y / RowH));
@@ -317,9 +324,9 @@ namespace NOWT.UI
                 Ui.SetText(v.Qty, e.Qty);
                 Ui.SetText(v.Price, e.Price);
                 Ui.SetText(v.Why, e.Why);
-                float most = qtyX - 16f, nameW = can ? most : Mathf.Min(S.Width(v.Name) + 4f, most * 0.6f);
+                float most = qtyX - 12f, nameW = can ? most : Mathf.Min(S.Width(v.Name) + 4f, most * 0.6f);
                 v.Name.rectTransform.sizeDelta = new Vector2(nameW, RowH);
-                MenuKit.Move(v.Why.rectTransform, 16f + nameW + 16f, 0, most - nameW - 16f, RowH);
+                MenuKit.Move(v.Why.rectTransform, 12f + nameW + 12f, 0, most - nameW - 12f, RowH);
                 v.Name.color = v.Qty.color = v.Price.color = e.On ? S.Gold : can && !e.None ? S.White : S.Dim;
                 v.Bar.enabled = e.On;
                 v.Back.color = e.On ? MenuKit.A(S.Gold, 0.14f) : v.Hit.hover ? S.Hover : Color.clear;
@@ -329,6 +336,10 @@ namespace NOWT.UI
         private static void DrawInfo()
         {
             Ui.SetText(infoTitle, infoName);
+            Ui.SetText(infoWhich, infoTag);
+            infoWhich.color = infoTag == Fitted ? S.Gold : S.Dim;
+            Ui.SetText(infoText, infoWords);
+            infoText.color = infoWarns ? S.Red : S.Body;
             for (int i = 0; i < infoLabels.Length; i++)
             {
                 Ui.SetText(infoLabels[i], i < info.Count ? info[i].label : "");

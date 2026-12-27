@@ -55,8 +55,11 @@ namespace NOWT.UI
         public static readonly Color Good = new Color32(0x8F, 0xF0, 0xA4, 255);
         /// <summary>Between gold and red, where a scale has a middle step (tactical, with strategic red).</summary>
         public static readonly Color Amber = new Color32(0xE8, 0xA3, 0x3D, 255);
-        /// <summary>Behind pictures and in fields: darker than a box.</summary>
-        public static readonly Color Inset = new Color32(0x10, 0x12, 0x14, 255);
+        /// <summary>
+        /// Behind pictures and in fields: darker than a box. The game stores a UI colour in 255 linear steps, so between black
+        /// and 0x0D there is nothing: a darker grey than this comes out tinted (0x05, 0x08, 0x07 was dark green).
+        /// </summary>
+        public static readonly Color Inset = new Color32(0x0D, 0x0D, 0x0D, 255);
         /// <summary>A header strip in a box.</summary>
         public static readonly Color Strip = new Color32(0x1E, 0x21, 0x25, 255);
         /// <summary>A row, tile or card under the pointer, and a picked one.</summary>
