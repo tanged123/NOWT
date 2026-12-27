@@ -84,11 +84,8 @@ namespace NOWT.UI
         private static CommandRoom Measure()
         {
             Rect free = CommandBridge.FreeRoom();
-            if (CargoPicker.IsOpen())
-            {
-                Rect panel = CargoPicker.Covered();
-                if (panel.Overlaps(free)) free.xMin = Mathf.Min(panel.xMax, free.xMax);
-            }
+            Rect panel = LoadoutPicker.IsOpen() ? LoadoutPicker.Covered() : CargoPicker.IsOpen() ? CargoPicker.Covered() : default;
+            if (panel.width > 0f && panel.Overlaps(free)) free.xMin = Mathf.Min(panel.xMax, free.xMax);
             // The HUD's canvas is an overlay: world units are screen pixels.
             RectTransform area = HudCanvas.Area;
             area.GetWorldCorners(corners);
