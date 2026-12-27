@@ -51,16 +51,6 @@ namespace NOWT
 
         /// <summary>How far along a slider's value is, or how full a stock or a weapon is: 0 to 1.</summary>
         public float Share => Max > Min ? Math.Max(0f, Math.Min(1f, (Value - Min) / (Max - Min))) : 0f;
-
-        /// <summary>What is left of all weapons together, 0 to 1; -1 without any. Each kind counts alike.</summary>
-        public static float Ammunition(List<CommandRow> rows)
-        {
-            float sum = 0f;
-            int n = 0;
-            foreach (CommandRow r in rows)
-                if (r.Kind == CommandKind.Weapon && r.Max > 0f) { sum += Math.Min(1f, r.Value / r.Max); n++; }
-            return n > 0 ? sum / n : -1f;
-        }
     }
 
     /// <summary>Where things go on the command bar. In the HUD canvas's units, y down. No game or Unity types.</summary>

@@ -1,0 +1,98 @@
+using System;
+using System.Collections.Generic;
+
+namespace NOWT
+{
+    /// <summary>
+    /// How large the bar of a selected unit is in the command view, and where its columns are: only as wide and as high as
+    /// what the unit has to show. Worked out once when a unit is selected, so that the bar keeps its size while it stays
+    /// selected. In the HUD canvas's units, y down from the bar's top. No game or Unity types.
+    /// </summary>
+    internal sealed class CommandShape
+    {
+        public const float Pad = 18f, X0 = 166f, Ring = 148f;          // the margin, the first column, the damage picture
+        public const float RowY = 62f, CardY = 50f, StockY = 52f;      // the readings; the cards of several units; a building's stocks
+        public const float FootH = 56f, OrderW = 108f, SlotW = 240f;   // the row of orders, one button, the slider
+        public const float Gap = 20f, ButtonGap = 8f;
+        public const float GunY = 10f, GunRow = 26f;
+        public const float CardH = 50f, CardGap = 6f;
+        public const float StoreX = X0 + 140f;                         // a building's stocks begin after its condition
+        public const int CardColumns = 4;
+        /// <summary>What a line of the middle needs: a stock with its three buttons, or a few words and what can be done about them.</summary>
+        public const float LineW = 688f;
+
+        private const float Low = 122f, Narrow = 420f, GunGap = 28f, CardMin = 200f, CardMax = 224f, ButtonsW = 548f;
+
+        /// <summary>The bar's width, and the height above its row of orders.</summary>
+        public float W { get; private set; }
+        public float FootY { get; private set; } = Low;
+        /// <summary>Where the readings end; the name and what is beside it end there too.</summary>
+        public float HeadEnd { get; private set; }
+        /// <summary>The weapons' column; 0 without one.</summary>
+        public float GunX { get; private set; }
+        public float Right => W - Pad;
+        public float H => FootY + FootH;
+
+        public int Columns { get; private set; } = CardColumns;
+        public float CardW { get; private set; }
+
+        private float[] cells = new float[0];
+
+        /// <summary>Where a reading starts and how wide it is; the last of several has what room is left.</summary>
+        public float CellX(int i)
+        {
+            float x = X0;
+            for (int j = 0; j < i; j++) x += cells[j] + Gap;
+            return x;
+        }
+
+        public float CellW(int i) => cells[i];
+
+        /// <summary>One unit. readings: how wide each wants to be. guns: rows of weapons, gunsW their width. foot: see <see cref="Foot"/>. lines: it has lines of its own below the readings.</summary>
+        public static CommandShape One(IReadOnlyList<float> readings, int guns, float gunsW, float foot, bool lines = false)
+        {
+            var s = new CommandShape { cells = new List<float>(readings).ToArray() };
+            float wants = -Gap;
+            foreach (float w in s.cells) wants += w + Gap;
+            float side = guns > 0 ? GunGap + gunsW : 0f;
+            float inner = Math.Max(Math.Max(wants + side, foot), lines ? LineW : Narrow);
+            if (s.cells.Length > 1) s.cells[s.cells.Length - 1] += inner - side - wants;
+            s.Close(inner);
+            s.HeadEnd = s.Right - side;
+            if (guns > 0) s.GunX = s.HeadEnd + GunGap;
+            s.FootY = Math.Max(Low, guns > 0 ? GunY + guns * GunRow + 4f : 0f);
+            return s;
+        }
+
+        /// <summary>Several units: a card for each type.</summary>
+        public static CommandShape Several(int cards, float foot)
+        {
+            var s = new CommandShape { Columns = Math.Max(1, Math.Min(CardColumns, cards)) };
+            float gaps = (s.Columns - 1) * ButtonGap;
+            float inner = Math.Max(s.Columns * CardMin + gaps, foot);
+            s.CardW = Math.Min(CardMax, (inner - gaps) / s.Columns);
+            s.Close(inner);
+            int lines = (cards + s.Columns - 1) / s.Columns;
+            s.FootY = Math.Max(Low, CardY + lines * (CardH + CardGap) + 4f);
+            return s;
+        }
+
+        /// <summary>A building with things of its own to do beside its condition. stocks: it has a store with buttons after it.</summary>
+        public static CommandShape Store(bool stocks, float foot)
+        {
+            var s = new CommandShape { cells = new[] { StoreX - X0 - Gap } };
+            s.Close(Math.Max(StoreX - X0 + (stocks ? LineW : ButtonsW), foot));
+            return s;
+        }
+
+        private void Close(float inner)
+        {
+            W = X0 + inner + Pad;
+            HeadEnd = Right;
+        }
+
+        /// <summary>The width the lowest row needs for its orders, and for the slider or words beside them (0 without).</summary>
+        public static float Foot(int orders, float slot) =>
+            Math.Max(0f, orders * (OrderW + ButtonGap) - ButtonGap) + (slot > 0f ? slot + 2 * ButtonGap : 0f);
+    }
+}
