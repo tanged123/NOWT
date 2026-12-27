@@ -43,8 +43,21 @@ namespace NOWT
     /// </summary>
     internal static class MenuBattlePlan
     {
-        /// <summary>Escorts beside each flagship.</summary>
-        public const int Escorts = 3;
+        /// <summary>
+        /// Escorts beside the left flagship, the carrier the menu mostly looks at, and beside the right one. A small battle:
+        /// it is a backdrop, and every ship costs frame rate with its guns, radars and missiles.
+        /// </summary>
+        public const int LeftEscorts = 2, RightEscorts = 1;
+
+        /// <summary>A frame longer than this (s) means the PC has enough to do already.</summary>
+        private const float SlowFrame = 1f / 60f;
+
+        /// <summary>
+        /// The most there may be in the air before more is added: fighters per side, and missiles in all. Fewer while
+        /// frames are slow, so that the battle gives way and not the menu.
+        /// </summary>
+        /// <param name="frame">Usual length of a frame lately (s).</param>
+        public static (int fighters, int missiles) MostInTheAir(float frame) => frame > SlowFrame ? (1, 3) : (2, 10);
 
         /// <summary>
         /// Between the two lines (m), the widest that fits the water. The fleets fight with missiles and jets, out of
@@ -149,18 +162,18 @@ namespace NOWT
             MenuBattleKind kind = picker.Fresh(Kinds.Where(k => Ready(k.left, installed) && Ready(k.right, installed)), k => "battle " + k.name);
             if (kind == null && Ready(Vanilla.left, installed) && Ready(Vanilla.right, installed)) kind = Vanilla;
             if (kind == null) return null;
-            var cast = new MenuCast { name = kind.name, left = Pick(kind.left, installed, picker), right = Pick(kind.right, installed, picker) };
+            var cast = new MenuCast { name = kind.name, left = Pick(kind.left, LeftEscorts, installed, picker), right = Pick(kind.right, RightEscorts, installed, picker) };
             if (first && installed.Contains(OpeningCarrier)) cast.left[0] = OpeningCarrier;
             return cast;
         }
 
         private static bool Ready(MenuFleet f, ICollection<string> installed) => f.flagships.Any(installed.Contains) && f.escorts.Any(installed.Contains);
 
-        private static List<string> Pick(MenuFleet f, ICollection<string> installed, RangePicker picker)
+        private static List<string> Pick(MenuFleet f, int number, ICollection<string> installed, RangePicker picker)
         {
             var ships = new List<string> { picker.Fresh(f.flagships.Where(installed.Contains), x => x) };
             List<string> escorts = f.escorts.Where(installed.Contains).ToList();
-            for (int i = 0; i < Escorts; i++) ships.Add(picker.Fresh(escorts, x => x)); // the same class again if few are installed
+            for (int i = 0; i < number; i++) ships.Add(picker.Fresh(escorts, x => x)); // the same class again if few are installed
             return ships;
         }
 
@@ -189,8 +202,8 @@ namespace NOWT
             return Start + (1f - Start) * t;
         }
 
-        /// <summary>The battle is decided: one side is down to its last ship or has none, or it has gone on long enough.</summary>
-        public static bool Over(float age, int left, int right) => age >= LongestBattle || (age > 45f && Math.Min(left, right) <= 1);
+        /// <summary>The battle is decided: one side has no ship left, or it has gone on long enough.</summary>
+        public static bool Over(float age, int left, int right) => age >= LongestBattle || (age > 45f && Math.Min(left, right) <= 0);
 
         /// <summary>
         /// Degrees to tilt the camera down so that its subject sits in the middle of what the menu's bars leave free

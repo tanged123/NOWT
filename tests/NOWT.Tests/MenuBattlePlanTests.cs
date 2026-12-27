@@ -43,8 +43,8 @@ namespace NOWT.Tests
                 MenuCast c = MenuBattlePlan.Next(all, p, false);
                 MenuBattleKind k = MenuBattlePlan.Kinds.Single(x => x.name == c.name);
                 Assert.NotEqual(last, c.name);
-                Assert.Equal(1 + MenuBattlePlan.Escorts, c.left.Count);
-                Assert.Equal(1 + MenuBattlePlan.Escorts, c.right.Count);
+                Assert.Equal(1 + MenuBattlePlan.LeftEscorts, c.left.Count);
+                Assert.Equal(1 + MenuBattlePlan.RightEscorts, c.right.Count);
                 Assert.Contains(c.left[0], k.left.flagships);
                 Assert.Contains(c.right[0], k.right.flagships);
                 seen.Add(last = c.name);
@@ -71,7 +71,7 @@ namespace NOWT.Tests
         [Fact]
         public void Place_KeepsShipsApart()
         {
-            var at = Enumerable.Range(0, 1 + MenuBattlePlan.Escorts).Select(i =>
+            var at = Enumerable.Range(0, 1 + MenuBattlePlan.LeftEscorts).Select(i =>
             {
                 MenuBattlePlan.Place(i, out float a, out float o);
                 Assert.True(o >= 0f); // never towards the enemy
@@ -137,12 +137,20 @@ namespace NOWT.Tests
         }
 
         [Theory]
-        [InlineData(10f, 1, 4, false)] // still assembling
-        [InlineData(60f, 2, 4, false)]
-        [InlineData(60f, 1, 4, true)]
-        [InlineData(60f, 4, 0, true)]
-        [InlineData(480f, 4, 4, true)]
+        [InlineData(10f, 0, 2, false)] // still assembling
+        [InlineData(60f, 1, 2, false)]
+        [InlineData(60f, 0, 2, true)]
+        [InlineData(60f, 3, 0, true)]
+        [InlineData(480f, 3, 2, true)]
         public void Over(float age, int left, int right, bool over) => Assert.Equal(over, MenuBattlePlan.Over(age, left, right));
+
+        [Fact]
+        public void MostInTheAir_GivesWayWhenFramesAreSlow()
+        {
+            (int fighters, int missiles) quick = MenuBattlePlan.MostInTheAir(1f / 140f), slow = MenuBattlePlan.MostInTheAir(1f / 30f);
+            Assert.True(slow.fighters < quick.fighters && slow.missiles < quick.missiles);
+            Assert.True(slow.fighters >= 1 && slow.missiles >= 1); // still a battle, with a jet to see
+        }
 
         [Fact]
         public void TiltDown_LiftsTheSubjectIntoTheFreeBand()
