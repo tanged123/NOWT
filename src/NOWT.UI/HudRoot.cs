@@ -32,6 +32,7 @@ namespace NOWT.UI
         private static CapacitorCard capacitor;
         private static SystemsLine systems;
         private static GadgetPanel gadgets;
+        private static RefuelCue refuel;
         private static MovingGlyph glyph;
         private static ObjectiveMarkers objectives;
         private static OverwatchMarkers overwatchMarkers;
@@ -85,6 +86,7 @@ namespace NOWT.UI
                 { long t0 = UiPerf.Mark(); weapons.Update(ac); UiPerf.Add("weapons", t0); }
                 { long t0 = UiPerf.Mark(); capacitor.Update(ac); UiPerf.Add("capacitor", t0); }
                 { long t0 = UiPerf.Mark(); gadgets.Update(ac); UiPerf.Add("gadgets", t0); }
+                { long t0 = UiPerf.Mark(); refuel.Update(ac); UiPerf.Add("refuel", t0); }
                 { long t0 = UiPerf.Mark(); glyph.Update(ac, gadgets.Pusher); UiPerf.Add("glyph", t0); }
                 { long t0 = UiPerf.Mark(); systems.Update(ac); UiPerf.Add("systems", t0); }
                 { long t0 = UiPerf.Mark(); objectives.Update(ac); UiPerf.Add("objectives", t0); }
@@ -193,6 +195,7 @@ namespace NOWT.UI
             damage = new StatusDisplayMover(bottomDock);
             glyph = new MovingGlyph();
             gadgets = new GadgetPanel(t, bottomDock, glyph);
+            refuel = new RefuelCue(t);
             // The minimap's column (bottom right) has its own dock: it also makes room for the aces block under it.
             mapDock = Dock(t, "MapDock");
             systems = new SystemsLine(mapDock);
