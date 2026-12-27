@@ -133,7 +133,7 @@ namespace NOWT.UI
         {
             root = MenuKit.Canvas("NOWT.EncyclopediaUnits", 121, Scale);
             Transform t = root.transform;
-            frame = new Frame(t, Leave, GoToCategory, (ArrowKeys, "PREVIOUS / NEXT"), ("HOLD RIGHT MOUSE", "LOOK AROUND"));
+            frame = new Frame(t, Leave, GoToCategory, (ArrowKeys, "PREVIOUS / NEXT"), ("HOLD RIGHT MOUSE", "LOOK AROUND"), ("WHEEL", "ZOOM"));
             BuildList(t);
             card = new NameCard(t, Step);
             RectTransform side = H.SBox(t, "Side", RightX, BodyY, RightW, BodyB - BodyY);
