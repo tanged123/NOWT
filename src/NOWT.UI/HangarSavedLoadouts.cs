@@ -5,6 +5,7 @@ using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using C = NOWT.UI.Compact;
 using Fc = NOWT.UI.SortieKit.Face;
 using S = NOWT.UI.SortieKit;
 
@@ -12,116 +13,43 @@ namespace NOWT.UI
 {
     /// <summary>
     /// Saved loadouts (hangar canvas, HangarFlow boards 1 and 3): saved on step 3 under a name, listed for the
-    /// selected aircraft under the tiles on step 1 to load or delete, before the ones that come with the aircraft. Loading sets the game's own hardpoint
-    /// dropdowns the way the game applies its remembered loadout (SetValue, then UpdateWeapons and SaveDefaults),
+    /// selected aircraft on step 1, in the bar under it: one click loads one. The player's own, which have a ✕ to delete them,
+    /// stand before the ones that come with the aircraft. Loading sets the game's own hardpoint dropdowns the way the game applies its remembered loadout (SetValue, then UpdateWeapons and SaveDefaults),
     /// plus livery, fuel and CNO-EVIL's countermeasures. A weapon the base can't supply stays as it was.
     /// </summary>
     internal static partial class HangarScreen
     {
-        private const float SavedRowH = 80f, SavedHead = 56f, SavedFoot = 24f, SavedEmptyH = 64f;
-        private const int SavedMostRows = 4; // then the list scrolls
-        private const float SavedLaneW = 60f; // the scroll bar's lane, right of the buttons
+        private const float LoadTileH = C.RowH, LoadTileLeast = 370f;
+        private const int LoadRowsMost = 2; // then they scroll
 
         private static List<SavedLoadout> saved = new List<SavedLoadout>();
         private static AircraftDefinition savedFor;
         private static int savedVersion = -1; // SavedLoadouts.Version of the list read
-        private static RectTransform savedBox, savedContent;
+        private static RectTransform savedContent;
         private static ScrollRect savedScroll;
-        private static RectTransform savedLane;
-        private static Image savedLaneLine;
-        private static SBtn savedUp, savedDown;
-        private static HudB.Caret savedUpMark, savedDownMark;
-        private static TextMeshProUGUI savedSide;
-        private static readonly List<SavedRow> savedRows = new List<SavedRow>();
+        private static readonly List<LoadTile> loadTiles = new List<LoadTile>();
+        private static string loadedName; // the one loaded last, until something else is picked
+        private static bool loadedReady;
         private static string pendingDelete;
         private static float pendingDeleteUntil, statusUntil;
         private static string status;
         private static bool statusBad;
 
-        private class SavedRow
+        private class LoadTile
         {
             public RectTransform rt;
-            public NeonRule rule;
-            public TextMeshProUGUI name, summary, value;
-            public SBtn load, delete;
+            public Neon neon;
+            public Hit hit;
+            public TextMeshProUGUI name, value;
+            public SBtn delete;
             public GameObject cross;
             public SavedLoadout data;
         }
 
         // ---------- step 1: the list ----------
 
-        private static void BuildSavedList(RectTransform p)
-        {
-            // sits at the bottom of the column, as tall as its rows (DrawSavedList); bottom-right corner cut at 45°
-            savedBox = SBox(p, "SavedLoadouts", Pad, 0, S1LeftW, SavedEmptyH, 24f, 24f);
-            Lbl(savedBox, "SAVED LOADOUTS", 24, 20);
-            savedSide = Cut(savedBox, "Side", Fc.Text, 24, S.Dim, 300, 12, S1LeftW - 324, 40, TextAlignmentOptions.MidlineRight);
-            savedScroll = Scroller(savedBox, "Rows", 0, SavedHead, S1LeftW, SavedRowH, out savedContent);
-            StyleSavedBar(savedScroll.verticalScrollbar);
-            BuildSavedLane(); // after the rows, whose wheel area would take the arrows' clicks
-        }
-
-        /// <summary>The scroll bar's lane (canvas, "Saved loadouts · B"): a line, and an arrow button over and under the bar.</summary>
-        private static void BuildSavedLane()
-        {
-            savedLane = MenuKit.TL(savedBox, "Lane", S1LeftW - SavedLaneW, SavedHead, SavedLaneW, SavedRowH);
-            savedLaneLine = MenuKit.Box(savedLane, "Line", 0, 0, 2, SavedRowH, S.Line);
-            savedUp = MakeBtn(savedLane, "Up", 10, 10, 40, "", false, () => StepSaved(-1), 40f);
-            savedDown = MakeBtn(savedLane, "Down", 10, 0, 40, "", false, () => StepSaved(1), 40f);
-            savedUpMark = Arrow(savedUp.rt, 90f);
-            savedDownMark = Arrow(savedDown.rt, -90f);
-            savedLane.gameObject.SetActive(false);
-        }
-
-        private static HudB.Caret Arrow(Transform p, float turn)
-        {
-            HudB.Caret c = HudB.CaretAt(p, "Arrow", 0, 0, 10, 14);
-            var mid = new Vector2(0.5f, 0.5f);
-            Ui.Place(c.rectTransform, mid, mid, Vector2.zero, new Vector2(10f, 14f));
-            c.rectTransform.localEulerAngles = new Vector3(0f, 0f, turn);
-            c.raycastTarget = false;
-            return c;
-        }
-
-        /// <summary>A gold handle, 2 in from the edges of a black track.</summary>
-        private static void StyleSavedBar(Scrollbar bar)
-        {
-            bar.GetComponent<Image>().color = Color.clear; // still the pointer target
-            Neon.Add(bar.transform, behind: true).SetFill(S.Inset);
-            Ui.Fill(bar.handleRect, 2, 2, 2, 2);
-            bar.handleRect.GetComponent<Image>().color = S.Gold;
-            ColorBlock cb = bar.colors;
-            cb.highlightedColor = new Color(1.15f, 1.15f, 1.15f, 1f);
-            cb.pressedColor = Color.white;
-            bar.colors = cb;
-        }
-
-        /// <summary>An arrow button: one row up or down, landing on a whole row.</summary>
-        private static void StepSaved(int by)
-        {
-            float at = savedContent.anchoredPosition.y / SavedRowH;
-            int row = by > 0 ? Mathf.FloorToInt(at + 0.01f) + 1 : Mathf.CeilToInt(at - 0.01f) - 1;
-            savedScroll.StopMovement();
-            savedContent.anchoredPosition = new Vector2(0f, Mathf.Clamp(row, 0, Mathf.Max(0, saved.Count - SavedMostRows)) * SavedRowH);
-        }
-
-        private static void DrawSavedLane(bool scrolls, float rowsH)
-        {
-            if (savedLane.gameObject.activeSelf != scrolls) savedLane.gameObject.SetActive(scrolls);
-            if (!scrolls) return;
-            float x = S1LeftW - SavedLaneW, at = savedContent.anchoredPosition.y;
-            MenuKit.Move(savedLane, x, SavedHead, SavedLaneW, rowsH);
-            savedLaneLine.rectTransform.sizeDelta = new Vector2(2f, rowsH);
-            savedDown.rt.anchoredPosition = new Vector2(10f, -(rowsH - 50f));
-            MenuKit.Move((RectTransform)savedScroll.verticalScrollbar.transform, x + 18f, SavedHead + 56f, 24f, rowsH - 112f);
-            bool up = at > 0.5f, down = at < saved.Count * SavedRowH - rowsH - 0.5f;
-            Paint(savedUp, up);
-            Paint(savedDown, down);
-            savedUpMark.color = up ? S.Gold : S.Faint;
-            savedDownMark.color = down ? S.Gold : S.Faint;
-        }
-
-        private static float SavedHeight(int rows) => rows == 0 ? SavedEmptyH : SavedHead + Mathf.Min(rows, SavedMostRows) * SavedRowH + SavedFoot;
+        private static void BuildSavedList(RectTransform bar) =>
+            savedScroll = C.Scroller(bar, "Loadouts", C.Pad, 0, BarInner, LoadTileH, out savedContent);
 
         /// <summary>The player's own loadouts first, then the ones that come with the aircraft.</summary>
         private static void ReadSaved(AircraftDefinition def)
@@ -131,96 +59,101 @@ namespace NOWT.UI
             catch (Exception e) { Plugin.Log.LogWarning($"Ready-made loadouts of {(def != null ? def.name : "no aircraft")}: {e.Message}"); }
         }
 
-        /// <summary>Draws the list and returns where its top edge is: it takes only the height its rows need.</summary>
-        private static float DrawSavedList(AircraftDefinition def)
+        /// <summary>Draws the loadouts from y down, and what the bar says about them. Returns the height they take.</summary>
+        private static float DrawSavedList(AircraftDefinition def, float y)
         {
-            if (def != savedFor || savedVersion != SavedLoadouts.Version) { savedFor = def; savedVersion = SavedLoadouts.Version; ReadSaved(def); }
+            if (def != savedFor) loadedName = null;
+            if (def != savedFor || savedVersion != SavedLoadouts.Version)
+            {
+                savedFor = def;
+                savedVersion = SavedLoadouts.Version;
+                ReadSaved(def);
+                savedScroll.StopMovement();
+                savedContent.anchoredPosition = Vector2.zero;
+            }
             if (pendingDelete != null && Time.unscaledTime > pendingDeleteUntil) pendingDelete = null;
 
-            string code = def != null ? def.code : "";
-            if (status != null && Time.unscaledTime < statusUntil)
-            {
-                Ui.SetText(savedSide, status);
-                savedSide.color = statusBad ? S.Red : S.Gold;
-            }
-            else
-            {
-                Ui.SetText(savedSide, saved.Count > 0 ? $"for {code} · {saved.Count}" : def != null ? $"none for {code} yet, save one on step 3" : "");
-                savedSide.color = S.Dim;
-            }
+            int perRow = WideLayout.Columns(BarInner, LoadTileLeast, C.TileGap, 1), rows = (saved.Count + perRow - 1) / perRow;
+            float w = (BarInner - (perRow - 1) * C.TileGap) / perRow, pitch = LoadTileH + C.TileGap;
+            float shownH = Mathf.Max(0f, Mathf.Min(rows, LoadRowsMost) * pitch - C.TileGap);
+            C.MoveScroller(savedScroll, C.Pad, y, BarInner, shownH);
+            savedContent.sizeDelta = new Vector2(BarInner, Mathf.Max(0f, rows * pitch - C.TileGap));
 
-            float rowsH = Mathf.Min(saved.Count, SavedMostRows) * SavedRowH;
-            float h = SavedHeight(saved.Count), top = BodyY + BodyH - h;
-            MenuKit.Move(savedBox, Pad, top, S1LeftW, h);
-            savedScroll.viewport.sizeDelta = new Vector2(S1LeftW, rowsH);
-            bool scrolls = saved.Count > SavedMostRows;
-            DrawSavedLane(scrolls, rowsH);
-            // the texts and buttons end before the lane
-            float ruleW = scrolls ? S1LeftW - SavedLaneW : S1LeftW, right = scrolls ? ruleW - 16f : S1LeftW - 24f;
-            savedSide.rectTransform.sizeDelta = new Vector2(right - 300f, 40f);
-
+            SavedLoadout pointed = null;
             for (int i = 0; i < saved.Count; i++)
             {
-                if (i >= savedRows.Count) savedRows.Add(MakeSavedRow(i));
-                SavedRow r = savedRows[i];
-                if (!r.rt.gameObject.activeSelf) r.rt.gameObject.SetActive(true);
-                r.rt.anchoredPosition = new Vector2(0f, -i * SavedRowH);
-                r.data = saved[i];
-                r.rule.rectTransform.sizeDelta = new Vector2(ruleW, 12f);
-                Ui.SetText(r.name, r.data.name);
-                Ui.SetText(r.summary, r.data.summary);
-                Ui.SetText(r.value, r.data.value);
-
-                // ✕, then DELETE in red to confirm; the row's texts end before the buttons
-                bool ready = r.data.ReadyMade, confirm = !ready && pendingDelete == r.data.path;
-                if (r.delete.rt.gameObject.activeSelf == ready) r.delete.rt.gameObject.SetActive(!ready);
-                float dw = Relabel(r.delete, confirm ? "DELETE" : "");
-                if (!confirm && dw != 52f) { r.delete.rt.sizeDelta = new Vector2(52f, 52f); r.delete.label.rectTransform.sizeDelta = r.delete.rt.sizeDelta; dw = 52f; }
-                r.delete.tubeOverride = confirm ? S.Red : (Color?)null;
-                if (r.cross.activeSelf == confirm) r.cross.SetActive(!confirm);
-                float dx = right - dw;
-                r.delete.rt.anchoredPosition = new Vector2(dx, -14f);
-                float lx = (ready ? right : dx - 16f) - r.load.rt.sizeDelta.x;
-                r.load.rt.anchoredPosition = new Vector2(lx, -14f);
-                MenuKit.Move(r.value.rectTransform, lx - 16f - 150f, 0, 150f, SavedRowH);
-                float tw = lx - 16f - 150f - 24f - 12f;
-                r.name.rectTransform.sizeDelta = new Vector2(tw, 40f);
-                r.summary.rectTransform.sizeDelta = new Vector2(tw, 32f);
-                Paint(r.load, true);
-                Paint(r.delete, true);
+                if (i >= loadTiles.Count) loadTiles.Add(MakeLoadTile(i));
+                LoadTile t = loadTiles[i];
+                if (!t.rt.gameObject.activeSelf) t.rt.gameObject.SetActive(true);
+                t.data = saved[i];
+                MenuKit.Move(t.rt, i % perRow * (w + C.TileGap), i / perRow * pitch, w, LoadTileH);
+                DrawLoadTile(t, w);
+                if (t.hit.hover || t.delete.hit.hover) pointed = t.data;
             }
-            for (int i = saved.Count; i < savedRows.Count; i++)
-                if (savedRows[i].rt.gameObject.activeSelf) savedRows[i].rt.gameObject.SetActive(false);
-            savedContent.sizeDelta = new Vector2(S1LeftW, saved.Count * SavedRowH);
-            return top;
+            for (int i = saved.Count; i < loadTiles.Count; i++)
+                if (loadTiles[i].rt.gameObject.activeSelf) loadTiles[i].rt.gameObject.SetActive(false);
+
+            // under them: what the pointed one carries, what just happened, or what they are
+            bool news = status != null && Time.unscaledTime < statusUntil;
+            Ui.SetText(loadoutNote, MissionsScreen.Esc(pointed != null ? pointed.summary : news ? status
+                : saved.Count > 0 ? "Click a loadout to put it on, or build your own next" : def != null ? "No loadouts yet: build one next and save it" : ""));
+            loadoutNote.color = pointed != null ? S.Body : !news ? S.Dim : statusBad ? S.Red : S.Gold;
+            return shownH > 0f ? shownH + C.Gap : 0f;
         }
 
-        private static SavedRow MakeSavedRow(int i)
+        private static void DrawLoadTile(LoadTile t, float w)
         {
-            var r = new SavedRow { rt = MenuKit.TL(savedContent, "Saved" + i, 0, 0, S1LeftW, SavedRowH) };
-            r.rule = NeonRule.Add(r.rt, 0, 0, S1LeftW);
-            r.name = Cut(r.rt, "Name", Fc.Text, 28, S.White, 24, 6, 300, 40);
-            r.summary = Cut(r.rt, "Summary", Fc.Text, 22, S.Dim, 24, 42, 300, 32);
-            r.value = Cut(r.rt, "Value", Fc.Text, 24, S.Body, 0, 0, 150, SavedRowH, TextAlignmentOptions.MidlineRight);
-            r.load = MakeBtn(r.rt, "Load", 0, 14, 52, "LOAD", true, () => { if (r.data != null) Apply(r.data); }, 0f, 18f);
-            r.delete = MakeBtn(r.rt, "Delete", 0, 18, 52, "", false, () =>
+            bool own = !t.data.ReadyMade, sure = own && pendingDelete == t.data.path, on = t.data.name == loadedName && t.data.ReadyMade == loadedReady;
+            t.neon.SetGold(on);
+            t.neon.SetFill(t.hit.hover && !on ? S.Hover : S.BoxBg);
+            Ui.SetText(t.name, MissionsScreen.Esc(t.data.name));
+            t.name.color = on ? S.Gold : S.White;
+            Ui.SetText(t.value, t.data.value);
+
+            // the ✕ of the player's own, then SURE? in red to confirm
+            if (t.delete.rt.gameObject.activeSelf != own) t.delete.rt.gameObject.SetActive(own);
+            float right = w - 14f;
+            if (own)
             {
-                if (r.data == null || r.data.ReadyMade) return;
-                if (pendingDelete == r.data.path) { Delete(r.data); pendingDelete = null; }
-                else { pendingDelete = r.data.path; pendingDeleteUntil = Time.unscaledTime + 4f; }
-            }, 52f, 18f);
-            r.delete.padL = r.delete.padR = 20f;
+                float dw = sure ? 104f : 42f;
+                Ui.SetText(t.delete.label, sure ? "SURE?" : "");
+                t.delete.rt.sizeDelta = t.delete.label.rectTransform.sizeDelta = new Vector2(dw, 42f);
+                t.delete.rt.anchoredPosition = new Vector2(w - 7f - dw, -7f);
+                t.delete.tubeOverride = sure ? S.Red : (Color?)null;
+                if (t.cross.activeSelf == sure) t.cross.SetActive(!sure);
+                Paint(t.delete, true);
+                right = w - 7f - dw - 12f;
+            }
+            float valueW = Mathf.Min(S.Width(t.value) + 2f, 140f);
+            MenuKit.Move(t.value.rectTransform, right - valueW, 0, valueW, LoadTileH);
+            t.name.rectTransform.sizeDelta = new Vector2(right - valueW - 12f - 14f, LoadTileH);
+        }
+
+        private static LoadTile MakeLoadTile(int i)
+        {
+            Image bg = MenuKit.Box(savedContent, "Loadout" + i, 0, 0, LoadTileLeast, LoadTileH, Color.clear);
+            var t = new LoadTile { rt = bg.rectTransform, neon = Neon.Add(bg.transform, behind: true) };
+            t.hit = MenuKit.Hit(bg, () => { if (t.data != null) Apply(t.data); });
+            t.name = Cut(t.rt, "Name", Fc.Text, C.Reading, S.White, 14, 0, 100, LoadTileH);
+            ShrinkToFit(t.name, 21f);
+            t.value = Cut(t.rt, "Value", Fc.Text, 27, S.Dim, 0, 0, 100, LoadTileH, TextAlignmentOptions.MidlineRight);
+            t.delete = MakeBtn(t.rt, "Delete", 0, 7, 42, "", false, () =>
+            {
+                if (t.data == null || t.data.ReadyMade) return;
+                if (pendingDelete == t.data.path) { Delete(t.data); pendingDelete = null; }
+                else { pendingDelete = t.data.path; pendingDeleteUntil = Time.unscaledTime + 4f; }
+            }, 42f, 18f, 0.02f);
             // ✕ from two bars
-            RectTransform x = MenuKit.TL(r.delete.rt, "Cross", 16, 16, 20, 20);
+            RectTransform x = MenuKit.TL(t.delete.rt, "Cross", 11, 11, 20, 20);
             for (int k = 0; k < 2; k++)
             {
                 Image bar = Ui.Image(x, "Bar", S.Dim);
                 bar.raycastTarget = false;
-                Ui.Place(bar.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(24f, 2.5f));
+                Ui.Place(bar.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(22f, 2.5f));
                 bar.rectTransform.localEulerAngles = new Vector3(0, 0, k == 0 ? 45f : -45f);
             }
-            r.cross = x.gameObject;
-            return r;
+            t.cross = x.gameObject;
+            return t;
         }
 
         private static void Status(string text, bool bad)
@@ -240,33 +173,27 @@ namespace NOWT.UI
 
         private static TMP_InputField saveName;
         private static SBtn saveBtn;
-        private static TextMeshProUGUI saveFor, saveNote;
-        private const string SaveNoteText = "Weapons, cargo, livery, fuel and countermeasures. The same name replaces the old one.";
-        private const float SaveBoxH = 236f;
+        private static TextMeshProUGUI saveNote;
+        private const float SaveBoxH = 36f + 6f + C.ButtonH;
 
-        private static void BuildSaveBox(Transform p, float y)
+        /// <summary>A heading that also says what happened, over the name and SAVE.</summary>
+        private static void BuildSaveBox(Transform panel, float y, float w)
         {
-            RectTransform box = SBox(p, "SaveLoadout", Pad, y, S3LeftW, SaveBoxH);
-            Lbl(box, "SAVE LOADOUT", 24, 22);
-            saveFor = Cut(box, "For", Fc.Text, 22, S.Dim, 260, 12, S3LeftW - 284, 40, TextAlignmentOptions.MidlineRight);
-            saveBtn = MakeBtn(box, "Save", 0, 64, 68, "SAVE", false, Save);
-            float bw = saveBtn.rt.sizeDelta.x;
-            saveBtn.rt.anchoredPosition = new Vector2(S3LeftW - 24 - bw, -64f);
-            saveName = SearchField(box, "Name", 24, 64, S3LeftW - 48 - 16 - bw, 68, "Name this loadout", 26, magnifier: false);
+            const float saveW = 128f;
+            Caption(panel, "SAVE LOADOUT", C.Pad, y + 6f, 220);
+            saveNote = Cut(panel, "SaveNote", Fc.Text, 26, S.Dim, C.Pad + 220f, y, w - 220f, 36, TextAlignmentOptions.MidlineRight);
+            y += 42f;
+            saveName = SearchField(panel, "Name", C.Pad, y, w - saveW - C.Gap, C.ButtonH, "Name this loadout", 28, magnifier: false);
             saveName.characterLimit = 40;
             saveName.onSubmit.AddListener(_ => Save());
-            saveNote = S.Label(box, "Note", Fc.Text, 22, S.Dim, 24, 148, S3LeftW - 48, 76, 0f, TextAlignmentOptions.TopLeft);
-            saveNote.enableWordWrapping = true;
-            saveNote.lineSpacing = -8f;
-            saveNote.text = SaveNoteText;
+            saveBtn = PanelBtn(panel, "Save", C.Pad + w - saveW, y, "SAVE", false, Save, saveW);
         }
 
         private static void DrawSaveBox(AircraftDefinition def)
         {
-            Ui.SetText(saveFor, def != null ? "for " + def.code : "");
             Paint(saveBtn, def != null && !string.IsNullOrWhiteSpace(saveName.text));
             bool recent = status != null && Time.unscaledTime < statusUntil;
-            Ui.SetText(saveNote, recent ? status : SaveNoteText);
+            Ui.SetText(saveNote, MissionsScreen.Esc(recent ? status : def != null ? $"weapons, livery and fuel, for {def.code}" : ""));
             saveNote.color = recent ? (statusBad ? S.Red : S.Gold) : S.Dim;
         }
 
@@ -369,6 +296,8 @@ namespace NOWT.UI
                         if (want[i] >= 0 && s != null) s.value = Mathf.Clamp(want[i], s.minValue, s.maxValue);
                     }
                 }
+                loadedName = d.name;
+                loadedReady = d.ReadyMade;
                 Status(missing == 0 ? $"Loaded {d.name}" : $"Loaded {d.name} · {missing} not available here", missing > 0);
             }
             catch (Exception e)

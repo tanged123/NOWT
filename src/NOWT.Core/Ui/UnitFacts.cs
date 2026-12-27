@@ -42,13 +42,5 @@ namespace NOWT
         public static UnitFacts ReadWeapon(string[] f) => new UnitFacts(At(f, 0), At(f, 1), null, null, At(f, 2), At(f, 3));
 
         private static string At(string[] f, int i) => f != null && i < f.Length ? f[i] : null;
-
-        /// <summary>Whether a search finds the unit by its name, code, class, mod or author.</summary>
-        public bool Matches(string query, string name, string code, string label)
-        {
-            foreach (string s in new[] { name, code, label, mod, author })
-                if (s != null && s.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0) return true;
-            return false;
-        }
     }
 }

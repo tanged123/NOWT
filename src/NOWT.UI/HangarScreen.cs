@@ -7,6 +7,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using C = NOWT.UI.Compact;
 using Fc = NOWT.UI.SortieKit.Face;
 using S = NOWT.UI.SortieKit;
 
@@ -27,17 +28,11 @@ namespace NOWT.UI
         internal static AircraftSelectionMenu menu;
         public static bool Visible { get; private set; }
 
-        // layout: the 960x540 board at 2x, on a canvas larger than 1920x1080 (so it draws smaller): the Sortie
-        // screens' scale, and the hangar at 85% of that
-        private const float HScale = S.Scale * 0.85f;
-        private const float H = WideLayout.BaseHeight / HScale, Pad = 48f, Gap = 32f, BodyY = 104f, BtnH = 80f;
-        /// <summary>The canvas's width: 1920 / HScale at 16:9, wider on an ultrawide screen.</summary>
-        private static float W => MenuKit.Wide / HScale;
-        private static float ExtraW => MenuKit.Extra / HScale;
-        private const float FootY = H - 40f - BtnH;     // footer buttons
-        private const float BodyH = FootY - 8f - BodyY; // steps 1 and 2
-
-        private static readonly Vector3[] corners = new Vector3[4];
+        /// <summary>The canvas and the room between the strips (Compact, the size rule).</summary>
+        private const float H = C.ScreenH, PanelMostH = C.FootY - C.Edge - C.PanelY;
+        private static float W => C.ScreenW;
+        /// <summary>The way forward stands in the bottom right corner, without a strip behind it.</summary>
+        private const float NextH = 64f, NextY = H - C.Edge - NextH;
 
         private static GameObject root;
         private static RectTransform frame;
@@ -84,12 +79,17 @@ namespace NOWT.UI
                     return;
                 }
                 if (root == null) Build();
-                if (!Visible) step = 0; // every visit starts at the aircraft
+                if (!Visible) // every visit starts at the aircraft, with everything in view
+                {
+                    step = 0;
+                    curtain.Set(false);
+                }
                 if (!root.activeSelf) root.SetActive(true);
                 Visible = true;
                 FitAspect();
                 HideGameMenu();
                 HideModButtons();
+                Keys();
                 Refresh();
                 FrameView();
             }
@@ -117,10 +117,16 @@ namespace NOWT.UI
             Visible = false;
             previewHover = null;
             CloseCargo();
-            if (search != null && search.isFocused) search.DeactivateInputField();
+            LeaveSearch();
             RestoreGameMenu();
             HidePreview();
             if (root != null) root.SetActive(false);
+        }
+
+        private static void LeaveSearch()
+        {
+            if (list != null && list.search.isFocused) list.search.DeactivateInputField();
+            if (weaponSearch != null && weaponSearch.isFocused) weaponSearch.DeactivateInputField();
         }
 
         internal static bool Owns(Canvas c) => root != null && c != null && c.gameObject == root;
@@ -135,10 +141,19 @@ namespace NOWT.UI
         {
             s = Mathf.Clamp(s, 0, 2);
             if (s == step) return;
-            if (search != null && search.isFocused) search.DeactivateInputField();
+            LeaveSearch();
             previewHover = null;
             CloseCargo();
             step = s;
+        }
+
+        /// <summary>H hides the panels, as in the main menu and the encyclopedia, unless a text field or the chat has the keys.</summary>
+        private static void Keys()
+        {
+            GameObject picked = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+            bool typing = picked != null && ((picked.TryGetComponent(out TMP_InputField tmp) && tmp.isFocused)
+                || (picked.TryGetComponent(out InputField field) && field.isFocused));
+            if (!typing && Input.GetKeyDown(KeyCode.H)) curtain.Toggle();
         }
 
         private static void Refresh()
@@ -151,7 +166,6 @@ namespace NOWT.UI
 
             for (int i = 0; i < pages.Length; i++)
                 if (pages[i].gameObject.activeSelf != (i == step)) pages[i].gameObject.SetActive(i == step);
-            MenuKit.MoveFootStrip(footStrip, step == 2 ? H - 40f - FlyH - 12f : FootY - 6f);
             DrawHeader();
             if (step != 1) previewHover = null;
             switch (step)
@@ -264,72 +278,43 @@ namespace NOWT.UI
         // ---------- header: steps · spawn point · funds (and escalation on step 3) ----------
 
         private static readonly string[] StepNames = { "1 AIRCRAFT", "2 LOADOUT", "3 FUEL & CHECK" };
-        private static readonly TextMeshProUGUI[] stepLabels = new TextMeshProUGUI[3];
-        private static readonly Hit[] stepHits = new Hit[3];
+        private static readonly EncyclopediaKit.Tab[] stepTabs = new EncyclopediaKit.Tab[3];
         private static TextMeshProUGUI spawnName, fundsVal, escState;
         private static SBtn prevBtn, nextBtn;
-        private static RectTransform escGroup, escDivider;
+        private static RectTransform escGroup;
         private static readonly Image[] escFill = new Image[3];
         private static Image escMarker;
-        private const float EscW = 560f, EscSegW = (EscW - 4f) / 3f, FundsW = 200f;
+        private const float EscW = 720f, EscSegW = (EscW - 4f) / 3f, EscBarY = 32f, EscBarH = 8f, FundsW = 340f;
 
         private static void BuildHeader(Transform t)
         {
-            // steps, left: one clickable label each, the font shrunk until the line fits the left third
-            var dots = new TextMeshProUGUI[2];
+            float x = C.Edge;
             for (int i = 0; i < 3; i++)
             {
                 int s = i;
-                stepLabels[i] = S.Label(t, "Step" + i, Fc.Wide, 18, S.Faint, Pad, 38, 10, 28, 0.1f);
-                stepLabels[i].text = StepNames[i];
-                stepHits[i] = MenuKit.Hit(stepLabels[i], () => GoTo(s));
-                if (i < 2) { dots[i] = S.Label(t, "Dot" + i, Fc.Wide, 18, S.Faint, Pad, 38, 10, 28, 0.1f); dots[i].text = "·"; }
-            }
-            const float leftW = 620f, dotGap = 18f;
-            for (float size = 18f; ; size -= 1f)
-            {
-                float total = 0f;
-                foreach (var l in stepLabels) { l.fontSize = size; total += S.Width(l); }
-                foreach (var d in dots) { d.fontSize = size; total += S.Width(d) + 2 * dotGap; }
-                if (total <= leftW || size <= 11f) break;
-            }
-            float x = Pad;
-            for (int i = 0; i < 3; i++)
-            {
-                float w = S.Width(stepLabels[i]) + 2f;
-                MenuKit.Move(stepLabels[i].rectTransform, x, 38, w, 28);
+                float w = i == 2 ? 300f : 236f;
+                stepTabs[i] = EncyclopediaKit.MakeTab(t, StepNames[i], x, 0, w, C.Strip - 2f, () => GoTo(s));
                 x += w;
-                if (i < 2)
-                {
-                    float dw = S.Width(dots[i]) + 2f;
-                    MenuKit.Move(dots[i].rectTransform, x + dotGap, 38, dw, 28);
-                    x += dw + 2 * dotGap;
-                }
             }
 
-            // spawn point, centre: gold ‹ › with "SPAWN AT" over the name
-            const float nameW = 360f, arrowS = 60f;
+            // spawn point, centre, between gold ‹ ›
+            const float nameW = 640f, arrowS = C.ButtonH, arrowY = (C.Strip - arrowS) / 2f;
             float nx = (W - nameW) / 2f;
-            prevBtn = MakeBtn(t, "PrevSpawn", nx - 16 - arrowS, 22, arrowS, "‹", true, () => { AirStart.Clear(); menu.GoToPreviousAirbase(); }, arrowS, 34, 0f);
-            nextBtn = MakeBtn(t, "NextSpawn", nx + nameW + 16, 22, arrowS, "›", true, () => { AirStart.Clear(); menu.GoToNextAirbase(); }, arrowS, 34, 0f);
-            var at = S.Label(t, "SpawnAt", Fc.Wide, 16, S.Dim, nx, 20, nameW, 22, 0.18f, TextAlignmentOptions.Center);
-            at.text = "SPAWN AT";
-            spawnName = S.Label(t, "SpawnName", Fc.Wide, 20, S.White, nx, 46, nameW, 34, 0.1f, TextAlignmentOptions.Center);
-            spawnName.enableAutoSizing = true;
-            spawnName.fontSizeMin = 11f;
-            spawnName.fontSizeMax = 20f;
+            prevBtn = MakeBtn(t, "PrevSpawn", nx - C.Gap - arrowS, arrowY, arrowS, "‹", true, () => { AirStart.Clear(); menu.GoToPreviousAirbase(); }, arrowS, 30, 0f);
+            nextBtn = MakeBtn(t, "NextSpawn", nx + nameW + C.Gap, arrowY, arrowS, "›", true, () => { AirStart.Clear(); menu.GoToNextAirbase(); }, arrowS, 30, 0f);
+            spawnName = S.Label(t, "SpawnName", Fc.Wide, 23, S.White, nx, 0, nameW, C.Strip, 0.05f, TextAlignmentOptions.Center);
+            ShrinkToFit(spawnName, 13f);
 
             // funds, right
-            float fx = W - Pad - FundsW;
-            S.Label(t, "FundsL", Fc.Wide, 16, S.Dim, fx, 22, FundsW, 22, 0.18f, TextAlignmentOptions.MidlineRight).text = "FUNDS";
-            fundsVal = S.Label(t, "Funds", Fc.TextBold, 36, S.White, fx - 100, 44, FundsW + 100, 44, 0f, TextAlignmentOptions.MidlineRight);
+            float fx = W - C.Edge - FundsW;
+            S.Label(t, "FundsL", Fc.Wide, C.Caption, S.Dim, fx, 0, 110, C.Strip, 0.05f).text = "FUNDS";
+            fundsVal = S.Label(t, "Funds", Fc.TextBold, 38, S.White, fx + 110, 0, FundsW - 110, C.Strip, 0f, TextAlignmentOptions.MidlineRight);
+            ShrinkToFit(fundsVal, 24f);
 
             // escalation (step 3): three zones, the current one filled, a marker where the mission stands
-            escDivider = MenuKit.Box(t, "EscDivider", fx - Gap - 2, 24, 2, 56, S.Line).rectTransform;
-            float ex = fx - Gap - 2 - Gap - EscW;
-            escGroup = MenuKit.TL(t, "Escalation", ex, 22, EscW, 70);
-            S.Label(escGroup, "L", Fc.Wide, 16, S.Dim, 0, 0, 200, 22, 0.18f).text = "ESCALATION";
-            escState = S.Label(escGroup, "State", Fc.Wide, 16, S.White, 120, 0, EscW - 120, 22, 0.1f, TextAlignmentOptions.MidlineRight);
+            escGroup = MenuKit.TL(t, "Escalation", fx - 48f - EscW, 0, EscW, C.Strip);
+            S.Label(escGroup, "L", Fc.Wide, C.Caption, S.Dim, 0, 4, 240, 24, 0.05f).text = "ESCALATION";
+            escState = S.Label(escGroup, "State", Fc.Wide, C.Caption, S.White, 240, 4, EscW - 240, 24, 0.05f, TextAlignmentOptions.MidlineRight);
             Color[] bg = { S.Line, MenuKit.A(S.Amber, 0.35f), MenuKit.A(S.Red, 0.35f) };
             Color[] fill = { S.Body, S.Amber, S.Red };
             string[] zones = { "Non-nuclear", "Tactical", "Strategic" };
@@ -337,28 +322,27 @@ namespace NOWT.UI
             for (int i = 0; i < 3; i++)
             {
                 float sx = i * (EscSegW + 2f);
-                MenuKit.Box(escGroup, "Zone" + i, sx, 30, EscSegW, 12, bg[i]);
-                escFill[i] = MenuKit.Box(escGroup, "Fill" + i, sx, 30, 0, 12, fill[i]);
-                S.Label(escGroup, "ZoneL" + i, Fc.Text, 20, zc[i], sx, 46, EscSegW, 24).text = zones[i];
+                MenuKit.Box(escGroup, "Zone" + i, sx, EscBarY, EscSegW, EscBarH, bg[i]);
+                escFill[i] = MenuKit.Box(escGroup, "Fill" + i, sx, EscBarY, 0, EscBarH, fill[i]);
+                S.Label(escGroup, "ZoneL" + i, Fc.Text, 20, zc[i], sx, 42, EscSegW, 24).text = zones[i];
             }
-            escMarker = MenuKit.Box(escGroup, "Marker", 0, 24, 4, 24, S.White);
+            escMarker = MenuKit.Box(escGroup, "Marker", 0, EscBarY - 5f, 4, EscBarH + 10f, S.White);
         }
 
         private static void DrawHeader()
         {
-            for (int i = 0; i < 3; i++)
-                stepLabels[i].color = i == step ? S.Gold : stepHits[i].hover ? S.White : i < step ? S.Dim : S.Faint;
+            for (int i = 0; i < 3; i++) EncyclopediaKit.PaintTab(stepTabs[i], i == step);
 
             var airbase = F<Airbase>(menu, "airbase");
             string baseName = AirStart.On ? AirStart.Name : Txt(menu, "airbaseName");
             if (string.IsNullOrEmpty(baseName) && airbase != null) baseName = airbase.SavedAirbase?.DisplayName ?? airbase.name;
-            Ui.SetText(spawnName, (baseName ?? "").ToUpperInvariant());
+            Ui.SetText(spawnName, "<size=78%><color=#8C9096>SPAWN AT</color></size>   " + MissionsScreen.Esc(baseName ?? "").ToUpperInvariant());
             Paint(prevBtn, true);
             Paint(nextBtn, true);
             Ui.SetText(fundsVal, Txt(menu, "playerAllocation"));
 
             bool esc = step == 2;
-            if (escGroup.gameObject.activeSelf != esc) { escGroup.gameObject.SetActive(esc); escDivider.gameObject.SetActive(esc); }
+            if (escGroup.gameObject.activeSelf != esc) escGroup.gameObject.SetActive(esc);
             if (esc) DrawEscalation();
         }
 
@@ -374,9 +358,9 @@ namespace NOWT.UI
             else if (e < strat) { pos = 1f + Mathf.InverseLerp(tac, strat, e); state = "TACTICAL"; sc = S.Amber; }
             else { pos = 2f + Mathf.InverseLerp(strat, 2f * strat, e); state = "STRATEGIC"; sc = S.Red; }
             for (int i = 0; i < 3; i++)
-                escFill[i].rectTransform.sizeDelta = new Vector2(EscSegW * Mathf.Clamp01(pos - i), 12f);
+                escFill[i].rectTransform.sizeDelta = new Vector2(EscSegW * Mathf.Clamp01(pos - i), EscBarH);
             int seg = Mathf.Min(2, (int)pos);
-            escMarker.rectTransform.anchoredPosition = new Vector2(seg * (EscSegW + 2f) + EscSegW * Mathf.Clamp01(pos - seg) - 2f, -24f);
+            escMarker.rectTransform.anchoredPosition = new Vector2(seg * (EscSegW + 2f) + EscSegW * Mathf.Clamp01(pos - seg) - 2f, 5f - EscBarY);
             Ui.SetText(escState, state);
             escState.color = sc;
         }
@@ -402,7 +386,7 @@ namespace NOWT.UI
         }
 
         internal static SBtn MakeBtn(Transform p, string name, float x, float y, float h, string text, bool gold, Action click,
-            float w = 0f, float size = 22f, float spacing = 0.14f, Shape shape = Shape.Box)
+            float w = 0f, float size = 22f, float spacing = 0.14f, Shape shape = Shape.Box, float padding = 36f)
         {
             var b = new SBtn { gold = gold, solid = gold && shape == Shape.Next };
             b.bg = MenuKit.Box(p, name, x, y, 10, h, Color.clear);
@@ -413,7 +397,7 @@ namespace NOWT.UI
                 // the cut starts halfway down the end: straight for the top half, then 45° in to the bottom
                 case Shape.Next: b.neon.SetCuts(h * 0.5f, h * 0.5f); b.padL = 40f; b.padR = 68f; break;
                 case Shape.Back: b.neon.SetCuts(0f, 0f, h * 0.5f, h * 0.5f); b.padL = 64f; b.padR = 40f; break;
-                default: b.padL = b.padR = 36f; break;
+                default: b.padL = b.padR = padding; break;
             }
             b.label = S.Label(b.rt, "Label", Fc.Wide, size, gold ? S.Gold : S.White, shape == Shape.Box ? 0f : b.padL, 0, 10, h, spacing, TextAlignmentOptions.Center);
             b.label.text = text;
@@ -441,8 +425,50 @@ namespace NOWT.UI
         private static float LabelW(SBtn b, float w) => b.padL == b.padR ? w : Mathf.Max(10f, w - b.padL - b.padR);
 
 
-        /// <summary>A box over the hangar view that lets a little of it through.</summary>
-        private static readonly Color OverView = new Color(18 / 255f, 20 / 255f, 22 / 255f, 0.88f);
+        /// <summary>A caption in one of the hangar's panels.</summary>
+        private static TextMeshProUGUI Caption(Transform p, string text, float x, float y, float w = 400f, TextAlignmentOptions a = TextAlignmentOptions.MidlineLeft) =>
+            Lbl(p, text, x, y, w, a, C.Caption, 0.04f);
+
+        /// <summary>A button in one of the hangar's panels, for a line of <see cref="C.ButtonH"/>.</summary>
+        private static SBtn PanelBtn(Transform p, string name, float x, float y, string text, bool gold, Action click, float w = 0f, float h = C.ButtonH) =>
+            MakeBtn(p, name, x, y, h, text, gold, click, w, C.Label, 0.04f, padding: 24f);
+
+        /// <summary>The way forward, gold, in the bottom right corner.</summary>
+        private static SBtn CornerBtn(Transform p, string name, string text, float h, Action click, Shape shape = Shape.Next)
+        {
+            SBtn b = MakeBtn(p, name, 0, H - C.Edge - h, h, text, true, click, size: 23f, spacing: 0.06f, shape: shape);
+            b.rt.anchoredPosition = new Vector2(W - C.Edge - b.rt.sizeDelta.x, -(H - C.Edge - h));
+            return b;
+        }
+
+        /// <summary>One line on a dark box, left of a button and only while there is something to say: why it can't be pressed.</summary>
+        private sealed class Reason
+        {
+            private readonly RectTransform box;
+            private readonly TextMeshProUGUI text;
+            private readonly float right, y;
+
+            public Reason(Transform p, SBtn button)
+            {
+                right = button.rt.anchoredPosition.x - C.Gap;
+                y = -button.rt.anchoredPosition.y + (button.rt.sizeDelta.y - C.ButtonH) / 2f;
+                box = MenuKit.Box(p, "Reason", 0, y, 10, C.ButtonH, S.BoxBg).rectTransform;
+                text = S.Label(box, "Text", Fc.Text, C.Reading, S.Red, C.Pad, 0, 10, C.ButtonH);
+                box.gameObject.SetActive(false);
+            }
+
+            public void Set(string reason)
+            {
+                bool any = reason.Length > 0;
+                if (box.gameObject.activeSelf != any) box.gameObject.SetActive(any);
+                if (!any || text.text == reason) return;
+                text.text = reason;
+                float w = S.Width(text) + 4f;
+                text.rectTransform.sizeDelta = new Vector2(w, C.ButtonH);
+                MenuKit.Move(box, right - w - 2f * C.Pad, y, w + 2f * C.Pad, C.ButtonH);
+            }
+        }
+
         private static readonly Color BtnBack = new Color(18 / 255f, 20 / 255f, 22 / 255f, 0.9f);
 
         internal static void Paint(SBtn b, bool enabled)
@@ -467,9 +493,10 @@ namespace NOWT.UI
         }
 
         /// <summary>The small wide-spaced label over a value or a box ("lbl" on the boards).</summary>
-        internal static TextMeshProUGUI Lbl(Transform p, string text, float x, float y, float w = 400f, TextAlignmentOptions a = TextAlignmentOptions.MidlineLeft)
+        internal static TextMeshProUGUI Lbl(Transform p, string text, float x, float y, float w = 400f, TextAlignmentOptions a = TextAlignmentOptions.MidlineLeft,
+            float size = 16f, float spacing = 0.18f)
         {
-            var l = S.Label(p, "Lbl " + text, Fc.Wide, 16, S.Dim, x, y, w, 24, 0.18f, a);
+            var l = S.Label(p, "Lbl " + text, Fc.Wide, size, S.Dim, x, y, w, 24, spacing, a);
             l.text = text;
             return l;
         }
@@ -501,7 +528,7 @@ namespace NOWT.UI
 
         /// <summary>
         /// A vertical scroll area with a thin bar at its right edge. Content is placed top-left. barX/barY/barH place
-        /// the bar elsewhere (the roster's area reaches past its tiles for their glow; its bar sits by the tiles).
+        /// the bar elsewhere, for an area that reaches past its content.
         /// </summary>
         internal static ScrollRect Scroller(Transform p, string name, float x, float y, float w, float h, out RectTransform content,
             float barX = float.NaN, float barY = float.NaN, float barH = float.NaN)
@@ -608,8 +635,8 @@ namespace NOWT.UI
             if (scaler.matchWidthOrHeight != m) scaler.matchWidthOrHeight = m;
         }
 
-        /// <summary>The strip behind the footer; higher on the check step, whose Fly button is taller.</summary>
-        private static RectTransform footStrip;
+        /// <summary>Everything on the screen but the hangar itself.</summary>
+        private static C.Curtain curtain;
 
         private static void Build()
         {
@@ -628,16 +655,15 @@ namespace NOWT.UI
             root.AddComponent<MenuMark>();
 
             MenuKit.Clicks(root.transform); // the game's own hangar view stays clear behind the boxes
-            frame = Ui.Place(Ui.Rect("Frame", root.transform), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, H));
-            MenuKit.HeadStrip(frame, BodyY - 8f);
-            footStrip = MenuKit.FootStrip(frame, FootY);
+            curtain = new C.Curtain(root.transform);
+            frame = Ui.Place(Ui.Rect("Frame", curtain.panels), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, H));
+            MenuKit.HeadStrip(frame, C.Strip);
 
             for (int i = 0; i < 3; i++) pages[i] = MenuKit.TL(frame, "Step" + (i + 1), 0, 0, W, H);
             BuildHeader(frame);
             BuildAircraftStep(pages[0]);
             BuildLoadoutStep(pages[1]);
             BuildCheckStep(pages[2]);
-            BuildPreview(displays[1]);
             Plugin.Log.LogInfo("Hangar screen built.");
         }
     }

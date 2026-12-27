@@ -4,101 +4,98 @@ using NuclearOption.Networking;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using C = NOWT.UI.Compact;
 using Fc = NOWT.UI.SortieKit.Face;
 using S = NOWT.UI.SortieKit;
 
 namespace NOWT.UI
 {
     /// <summary>
-    /// Hangar step 3, Fuel and check: fuel, takeoff weight, the aircraft's value and Save loadout on the left;
-    /// the display and a check list of everything fitted on the right; Fly (with the reason it's locked) below.
+    /// Hangar step 3, Fuel and check: at the left one panel with fuel, takeoff weight, the aircraft's value, Save loadout
+    /// and the faction; at the right a list of everything fitted; Fly in the corner, with the reason while it is locked.
+    /// The aircraft stands between them.
     /// </summary>
     internal static partial class HangarScreen
     {
-        private const float S3BodyH = H - 40f - 128f - BodyY, S3LeftW = 560f;
-        private static float S3RightW => WideLayout.SidePanel(W - 2 * Pad - S3LeftW - Gap, ExtraW, 1700f);
-        private static float S3RightX => W - Pad - S3RightW;
-        private const float FlyW = 440f, FlyH = 112f, BarW = S3LeftW - 48f;
+        private const float S3W = 720f, S3In = S3W - 2f * C.Pad, FlyH = 88f;
+        private static float CheckX => W - C.Edge - S3W;
 
-        private static TextMeshProUGUI fuelVal, weightVal, valueVal, weightSums, checkLbl, flyReason;
+        private static TextMeshProUGUI fuelVal, weightVal, valueVal, weightSums;
+        private static Reason flyReason;
         private static Track fuelTrack;
         private static RectTransform weightBar;
         private static readonly Image[] weightSegs = new Image[3];
         private static GameObject spareFrame;
         private static RectTransform spareRt;
         private static Image overMark;
-        private static SBtn toLoadoutBtn2, flyBtn, donateBtn;
+        private static SBtn flyBtn, donateBtn;
+        private static C.KeyStrip checkKeys;
         private static TextMeshProUGUI factionName;
         private static readonly TextMeshProUGUI[] factionVals = new TextMeshProUGUI[3];
-        private static RectTransform checkRoot, checkBox;
-        private const float CheckPad = 28f;
+        private static RectTransform checkBox;
         private static readonly List<(TextMeshProUGUI label, TextMeshProUGUI value, Image rule)> checkRows = new List<(TextMeshProUGUI, TextMeshProUGUI, Image)>();
 
         private static void BuildCheckStep(RectTransform p)
         {
-            float y = BodyY;
-            // fuel
-            RectTransform fuel = SBox(p, "Fuel", Pad, y, S3LeftW, 124);
-            Lbl(fuel, "FUEL", 24, 22);
-            fuelVal = S.Label(fuel, "Value", Fc.Text, 30, S.White, 200, 12, S3LeftW - 224, 44, 0f, TextAlignmentOptions.MidlineRight);
-            fuelTrack = MakeSlider(fuel, "Slider", 24, 66, BarW, SetFuel);
-            y += 124 + 28;
+            RectTransform left = C.Panel(p, "Fuel", C.Edge, C.PanelY, S3W, 200f);
+            TextMeshProUGUI Value(string name, float y) =>
+                Cut(left, name, Fc.Text, C.Reading, S.White, C.Pad + 260f, y, S3In - 260f, C.HeadingH, TextAlignmentOptions.MidlineRight);
+            void Rule(float y) => MenuKit.Box(left, "Rule", C.Pad, y, S3In, 2, S.Line);
+
+            Caption(left, "FUEL", C.Pad, 22);
+            fuelVal = Value("FuelValue", 14);
+            fuelTrack = MakeSlider(left, "Slider", C.Pad, 54, S3In, SetFuel);
+            float y0 = 102f;
+            Rule(y0);
 
             // takeoff weight: airframe, fuel and stores in a bar against the aircraft's maximum, the sums on one line
-            RectTransform wt = SBox(p, "Weight", Pad, y, S3LeftW, 156);
-            Lbl(wt, "TAKEOFF WEIGHT", 24, 22);
-            weightVal = S.Label(wt, "Value", Fc.Text, 30, S.White, 284, 12, S3LeftW - 308, 44, 0f, TextAlignmentOptions.MidlineRight);
-            weightVal.enableAutoSizing = true;
-            weightVal.fontSizeMin = 16f;
-            weightVal.fontSizeMax = 30f;
-            weightBar = MenuKit.TL(wt, "Bar", 24, 68, BarW, 16);
+            Caption(left, "TAKEOFF WEIGHT", C.Pad, y0 + 20f);
+            weightVal = Value("WeightValue", y0 + 12f);
+            ShrinkToFit(weightVal, 18f);
+            weightBar = MenuKit.TL(left, "Bar", C.Pad, y0 + 60f, S3In, 14);
             Color[] segC = { S.Body, S.Blue, S.Gold };
-            for (int i = 0; i < 3; i++) weightSegs[i] = MenuKit.Box(weightBar, "Seg" + i, 0, 0, 0, 16, segC[i]);
-            spareRt = MenuKit.TL(weightBar, "Spare", 0, 0, 0, 16);
+            for (int i = 0; i < 3; i++) weightSegs[i] = MenuKit.Box(weightBar, "Seg" + i, 0, 0, 0, 14, segC[i]);
+            spareRt = MenuKit.TL(weightBar, "Spare", 0, 0, 0, 14);
             spareFrame = S.Outline(spareRt, S.Edge);
-            overMark = MenuKit.Box(weightBar, "Max", 0, -6, 4, 28, S.Red);
-            weightSums = Cut(wt, "Sums", Fc.Text, 24, S.Dim, 24, 96, BarW, 40);
-            weightSums.enableAutoSizing = true;
-            weightSums.fontSizeMin = 16f;
-            weightSums.fontSizeMax = 24f;
-            y += 156 + 28;
+            overMark = MenuKit.Box(weightBar, "Max", 0, -6, 4, 26, S.Red);
+            weightSums = Cut(left, "Sums", Fc.Text, 27, S.Dim, C.Pad, y0 + 80f, S3In, C.HeadingH);
+            ShrinkToFit(weightSums, 20f);
+            y0 += 128f;
+            Rule(y0);
 
-            // the aircraft's value (its figures are on step 1)
-            RectTransform info = SBox(p, "Info", Pad, y, S3LeftW, 92);
-            valueVal = InfoRow(info, "Aircraft value", 24, out _);
-            y += 92 + 28;
+            valueVal = InfoRow(left, "Aircraft value", y0 + 4f); // its figures are on step 1
+            y0 += C.FactH + 8f;
+            Rule(y0);
 
-            BuildSaveBox(p, y);
-            y += SaveBoxH + 28;
+            BuildSaveBox(left, y0 + 8f, S3In);
+            y0 += 8f + SaveBoxH + 16f;
+            Rule(y0);
 
             // faction, with Donate (the game's donate panel opens above this screen)
-            RectTransform fac = SBox(p, "Faction", Pad, y, S3LeftW, 236);
-            Lbl(fac, "FACTION", 24, 20);
-            factionName = S.Label(fac, "Name", Fc.Wide, 20, S.White, 24, 48, S3LeftW - 220, 30, 0.1f);
-            factionName.overflowMode = TextOverflowModes.Ellipsis;
-            donateBtn = MakeBtn(fac, "Donate", 0, 24, 60, "DONATE", true, () => Press(F<Button>(menu, "contributeButton")), 0f, 18f);
-            donateBtn.rt.anchoredPosition = new Vector2(S3LeftW - 24 - donateBtn.rt.sizeDelta.x, -24f);
+            y0 += C.Gap;
+            Caption(left, "FACTION", C.Pad, y0 + 14f, 130f);
+            donateBtn = PanelBtn(left, "Donate", 0, y0, "DONATE", false, () => Press(F<Button>(menu, "contributeButton")));
+            donateBtn.rt.anchoredPosition = new Vector2(C.Pad + S3In - donateBtn.rt.sizeDelta.x, -y0);
+            factionName = S.Label(left, "FactionName", Fc.Wide, C.Label, S.White, C.Pad + 130f, y0, S3In - 130f - donateBtn.rt.sizeDelta.x - C.Gap, C.ButtonH, 0.05f);
+            ShrinkToFit(factionName, 13f);
+            y0 += C.ButtonH + 4f;
             string[] fl = { "Faction funds", "Faction score", "Nuclear stockpile" };
-            for (int i = 0; i < 3; i++) factionVals[i] = InfoRow(fac, fl[i], 96 + i * 40, out _);
+            for (int i = 0; i < 3; i++, y0 += C.FactH) factionVals[i] = InfoRow(left, fl[i], y0);
+            left.sizeDelta = new Vector2(S3W, y0 + C.Gap);
 
-            // right: open (the game's own hangar camera on the aircraft), CHECK and the list in a panel at the bottom
-            checkBox = SBox(p, "CheckBox", S3RightX, BodyY + 300, S3RightW, 400);
-            NeonOf(checkBox)?.SetFill(OverView);
-            checkLbl = Lbl(p, "CHECK", S3RightX + CheckPad, BodyY + 324);
-            checkRoot = MenuKit.TL(p, "Check", S3RightX + CheckPad, BodyY + 360, S3RightW - 2 * CheckPad, 400);
+            checkBox = C.Panel(p, "Check", CheckX, C.PanelY, S3W, 200f);
+            S.Label(checkBox, "Title", Fc.Wide, C.Label, S.Gold, C.Pad, 14, S3In, C.HeadingH, 0.05f).text = "CHECK";
 
-            // footer
-            toLoadoutBtn2 = MakeBtn(p, "ToLoadout", Pad, FootY, BtnH, "‹ LOADOUT", false, () => GoTo(1), shape: Shape.Back);
-            flyBtn = MakeBtn(p, "Fly", W - Pad - FlyW, H - 40 - FlyH, FlyH, "FLY", true, () => Press(F<Button>(menu, "flyButton")), FlyW, 32f, 0.4f);
+            checkKeys = new C.KeyStrip(p, "‹ LOADOUT", () => GoTo(1), ("H", "HIDE PANELS"));
+            flyBtn = MakeBtn(p, "Fly", W - C.Edge - 360f, H - C.Edge - FlyH, FlyH, "FLY", true, () => Press(F<Button>(menu, "flyButton")), 360f, 32f, 0.3f);
             flyBtn.fill = 0.1f;
-            flyReason = S.Label(p, "Reason", Fc.Text, 26, S.Red, 600, H - 40 - FlyH, W - Pad - FlyW - Gap - 600, FlyH, 0f, TextAlignmentOptions.MidlineRight);
+            flyReason = new Reason(p, flyBtn);
         }
 
-        private static TextMeshProUGUI InfoRow(Transform box, string label, float y, out TextMeshProUGUI labelText)
+        private static TextMeshProUGUI InfoRow(Transform box, string label, float y)
         {
-            labelText = Cut(box, label, Fc.Text, 28, S.Dim, 24, y, 260, 44);
-            labelText.text = label;
-            return Cut(box, label + "V", Fc.Text, 28, S.White, 240, y, S3LeftW - 264, 44, TextAlignmentOptions.MidlineRight);
+            Cut(box, label, Fc.Text, C.Reading, S.Body, C.Pad, y, 300, C.FactH).text = label;
+            return Cut(box, label + "V", Fc.Text, C.Reading, S.White, C.Pad + 300f, y, S3In - 300f, C.FactH, TextAlignmentOptions.MidlineRight);
         }
 
         private static void DrawCheck(LoadoutSelector loadout, Player player, AircraftDefinition selected)
@@ -119,7 +116,7 @@ namespace NOWT.UI
             Ui.SetText(factionVals[2], Txt(menu, "warheads"));
             var contribute = F<Button>(menu, "contributeButton");
             Paint(donateBtn, contribute != null && contribute.interactable);
-            Paint(toLoadoutBtn2, true);
+            checkKeys.Paint();
             DrawFly(flyBtn, flyReason, player, selected, "Buy or requisition this aircraft first (step 1)");
         }
 
@@ -145,24 +142,24 @@ namespace NOWT.UI
             float x = 0f;
             for (int i = 0; i < 3; i++)
             {
-                float w = parts[i] / scale * BarW;
-                MenuKit.Move(weightSegs[i].rectTransform, x, 0, Mathf.Max(0f, w - (w > 3f ? 2f : 0f)), 16);
+                float w = parts[i] / scale * S3In;
+                MenuKit.Move(weightSegs[i].rectTransform, x, 0, Mathf.Max(0f, w - (w > 3f ? 2f : 0f)), 14);
                 x += w;
             }
             float spare = max - gross;
             bool hasSpare = spare > 0f;
             if (spareRt.gameObject.activeSelf != hasSpare) spareRt.gameObject.SetActive(hasSpare);
-            if (hasSpare) MenuKit.Move(spareRt, x, 0, BarW - x, 16);
+            if (hasSpare) MenuKit.Move(spareRt, x, 0, S3In - x, 14);
             bool over = gross > max;
             if (overMark.gameObject.activeSelf != over) overMark.gameObject.SetActive(over);
-            if (over) overMark.rectTransform.anchoredPosition = new Vector2(max / scale * BarW - 2f, 6f);
+            if (over) overMark.rectTransform.anchoredPosition = new Vector2(max / scale * S3In - 2f, 6f);
 
             Ui.SetText(weightSums, $"Airframe {UnitConverter.WeightReading(airframe)} · Fuel {UnitConverter.WeightReading(fuel)} · "
                 + $"Stores {UnitConverter.WeightReading(stores)} · "
                 + (over ? "<color=#E06A3A>Over " + UnitConverter.WeightReading(-spare) + "</color>" : "Spare " + UnitConverter.WeightReading(spare)));
         }
 
-        /// <summary>Every hardpoint, the countermeasures (CNO-EVIL), the livery and the pilot's skill, two to a row.</summary>
+        /// <summary>Every hardpoint, the countermeasures (CNO-EVIL), the livery and the pilot's skill, a line each.</summary>
         private static void DrawCheckList(LoadoutSelector loadout, Player player)
         {
             var items = new List<(string label, string value)>();
@@ -172,7 +169,7 @@ namespace NOWT.UI
                 string v = dd != null && dd.options.Count > 0 ? dd.options[Mathf.Clamp(dd.value, 0, dd.options.Count - 1)].text : "-";
                 string label = Txt(s, "hardpointName");
                 if (string.IsNullOrWhiteSpace(label) && IsLinkedPair(s)) label = PairName(s);
-                if (label.Length > 1) label = char.ToUpperInvariant(label[0]) + label.Substring(1).ToLowerInvariant();
+                label = NOWT.HangarText.Sentence(label);
                 items.Add((label, Pretty(v)));
             }
             string cm = CountermeasureSummary(loadout);
@@ -181,34 +178,28 @@ namespace NOWT.UI
             if (lv != null && lv.options.Count > 0) items.Add(("Livery", lv.options[Mathf.Clamp(lv.value, 0, lv.options.Count - 1)].text));
             if (Bridge.PilotLevel != null && HasLivingPilot()) items.Add(("Pilot", PilotSkills.Short(Bridge.PilotLevel(player))));
 
-            const float colGap = 48f, rowH = 56f;
-            float colW = (S3RightW - 2 * CheckPad - colGap) / 2f;
+            const float top = 14f + C.HeadingH + 4f;
             for (int i = 0; i < items.Count; i++)
             {
                 if (i >= checkRows.Count)
                 {
-                    var l = Cut(checkRoot, "L" + i, Fc.Text, 26, S.Dim, 0, 0, 10, 44);
-                    var v = Cut(checkRoot, "V" + i, Fc.Text, 26, S.White, 0, 0, 10, 44, TextAlignmentOptions.MidlineRight);
-                    var rule = MenuKit.Box(checkRoot, "Rule" + i, 0, 0, colW, 2, Neon.Faint(0.55f));
-                    checkRows.Add((l, v, rule));
+                    float y = top + i * C.FactH;
+                    var l = Cut(checkBox, "L" + i, Fc.Text, C.Reading, S.Body, C.Pad, y, 10, C.FactH);
+                    var v = Cut(checkBox, "V" + i, Fc.Text, C.Reading, S.White, 0, y, 10, C.FactH, TextAlignmentOptions.MidlineRight);
+                    ShrinkToFit(v, 21f);
+                    checkRows.Add((l, v, MenuKit.Box(checkBox, "Rule" + i, C.Pad, y + C.FactH - 2f, S3In, 2, S.Line)));
                 }
                 var (label, value, line) = checkRows[i];
-                float x = (i % 2) * (colW + colGap), y = (i / 2) * rowH;
                 if (!label.gameObject.activeSelf) { label.gameObject.SetActive(true); value.gameObject.SetActive(true); line.gameObject.SetActive(true); }
-                Ui.SetText(label, items[i].label);
-                Ui.SetText(value, items[i].value);
                 value.color = items[i].value == "Empty" || items[i].value == "-" ? S.Faint : S.White;
-                float lw = Mathf.Min(S.Width(label) + 4f, colW * 0.45f);
-                MenuKit.Move(label.rectTransform, x, y, lw, 44);
-                MenuKit.Move(value.rectTransform, x + lw + 16f, y, colW - lw - 16f, 44);
-                MenuKit.Move(line.rectTransform, x, y + 48f, colW, 2);
+                if (label.text == items[i].label && value.text == items[i].value) continue;
+                label.text = items[i].label;
+                value.text = items[i].value;
+                float lw = Mathf.Min(S.Width(label) + 4f, S3In * 0.5f), y0 = -label.rectTransform.anchoredPosition.y;
+                label.rectTransform.sizeDelta = new Vector2(lw, C.FactH);
+                MenuKit.Move(value.rectTransform, C.Pad + lw + 16f, y0, S3In - lw - 16f, C.FactH);
             }
-            // the panel sits on the bottom of the body: CHECK, then the list
-            float listH = Mathf.Ceil(items.Count / 2f) * rowH;
-            float listY = BodyY + S3BodyH - 24f - listH;
-            MenuKit.Move(checkRoot, S3RightX + CheckPad, listY, S3RightW - 2 * CheckPad, listH);
-            checkLbl.rectTransform.anchoredPosition = new Vector2(S3RightX + CheckPad, -(listY - 40f));
-            MenuKit.Move(checkBox, S3RightX, listY - 64f, S3RightW, listH + 88f);
+            checkBox.sizeDelta = new Vector2(S3W, top + items.Count * C.FactH + C.Gap);
             for (int i = items.Count; i < checkRows.Count; i++)
             {
                 var (label, value, line) = checkRows[i];
@@ -224,7 +215,7 @@ namespace NOWT.UI
         }
 
         /// <summary>A Fly button and why it can't be pressed: steps 1 and 3 have one each.</summary>
-        private static void DrawFly(SBtn button, TextMeshProUGUI reasonText, Player player, AircraftDefinition selected, string notOwned)
+        private static void DrawFly(SBtn button, Reason why, Player player, AircraftDefinition selected, string notOwned)
         {
             var fly = F<Button>(menu, "flyButton");
             // The game only rechecks "can't afford this loadout" / "not enough warheads" when the aircraft or
@@ -246,7 +237,7 @@ namespace NOWT.UI
                 else if (On(menu, "insufficientWarheads")) reason = "Not enough warheads at this base";
             }
             if (reason.Length == 0 && On(menu, "overWeight")) reason = "Over max takeoff weight";
-            Ui.SetText(reasonText, reason);
+            why.Set(reason);
         }
 
         private static void SetFuel(float t)

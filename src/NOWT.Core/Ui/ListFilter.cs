@@ -1,0 +1,119 @@
+using System;
+using System.Collections.Generic;
+
+namespace NOWT
+{
+    /// <summary>One unit of a menu's list, as the filters and the order see it (ListFilter, ListPlan). No game or Unity types.</summary>
+    internal class ListEntry
+    {
+        /// <summary>The heading it stands under, as a place in the list's groups.</summary>
+        public int group;
+        /// <summary>The rank it needs, or -1 where ranks don't matter.</summary>
+        public int rank = -1;
+        public AircraftTags tags;
+        public bool rebalanced, modded;
+        /// <summary>Variants share one entry of the list: the same text here. Null for a unit without any.</summary>
+        public string family;
+        public string name = "";
+        public float price;
+        /// <summary>The list's own order within a group: weakest first.</summary>
+        public float strength;
+        /// <summary>What a search finds it by, such as code, name, nation, mod and author. Nulls are fine.</summary>
+        public string[] words = Array.Empty<string>();
+    }
+
+    /// <summary>
+    /// What a menu's list lets through: a search, one group, and any of the chosen ranks, tiers, nations and origins.
+    /// Within one kind any chosen value will do; a unit has to pass every kind. Nothing chosen lets everything through.
+    /// </summary>
+    internal sealed class ListFilter
+    {
+        public enum Kind { None = -1, Rank, Tier, Nation, Rebalanced, Modded, Group }
+
+        private const int Sets = (int)Kind.Modded + 1;
+        private readonly SortedSet<int>[] chosen = new SortedSet<int>[Sets];
+        private int beforeSearch = -1;
+
+        /// <summary>The only group shown, or -1 for all.</summary>
+        public int Group { get; private set; } = -1;
+        public string Query { get; private set; } = "";
+        public bool Searching => Query.Length > 0;
+        /// <summary>Whether anything is left out.</summary>
+        public bool Any => Group >= 0 || Searching || AnyChosen;
+        private bool AnyChosen => Array.Exists(chosen, s => s.Count > 0);
+
+        public ListFilter()
+        {
+            for (int i = 0; i < Sets; i++) chosen[i] = new SortedSet<int>();
+        }
+
+        public bool Has(Kind kind, int value) => chosen[(int)kind].Contains(value);
+        public IEnumerable<int> Chosen(Kind kind) => chosen[(int)kind];
+
+        public void Toggle(Kind kind, int value)
+        {
+            SortedSet<int> s = chosen[(int)kind];
+            if (!s.Remove(value)) s.Add(value);
+        }
+
+        /// <summary>Shows one group, or all with -1.</summary>
+        public void ShowGroup(int group)
+        {
+            Group = group;
+            beforeSearch = -1;
+        }
+
+        /// <summary>
+        /// A search looks through every group, so the first letter opens them all; without a text the group from before is
+        /// back, unless another was picked meanwhile.
+        /// </summary>
+        public void Search(string text)
+        {
+            text = (text ?? "").Trim();
+            bool was = Searching;
+            Query = text;
+            if (was == Searching) return;
+            if (Searching)
+            {
+                beforeSearch = Group;
+                Group = -1;
+            }
+            else
+            {
+                if (Group < 0) Group = beforeSearch;
+                beforeSearch = -1;
+            }
+        }
+
+        public void Clear()
+        {
+            foreach (SortedSet<int> s in chosen) s.Clear();
+            Query = "";
+            ShowGroup(-1);
+        }
+
+        /// <param name="but">A kind that doesn't count, to tell what choosing another of its values would show.</param>
+        public bool Passes(ListEntry e, Kind but = Kind.None)
+        {
+            if (Searching && !Array.Exists(e.words, w => w != null && w.IndexOf(Query, StringComparison.OrdinalIgnoreCase) >= 0)) return false;
+            if (but != Kind.Group && Group >= 0 && e.group != Group) return false;
+            for (int i = 0; i < Sets; i++)
+                if (i != (int)but && chosen[i].Count > 0 && !chosen[i].Contains(Value(e, (Kind)i))) return false;
+            return true;
+        }
+
+        /// <summary>An entry's value of a kind: its rank, a place in AircraftTags' lists, or 1 for rebalanced or modded.</summary>
+        public static int Value(ListEntry e, Kind kind)
+        {
+            switch (kind)
+            {
+                case Kind.Rank: return e.rank;
+                case Kind.Tier: return e.tags.Tier;
+                case Kind.Nation: return e.tags.Nation;
+                case Kind.Rebalanced: return e.rebalanced ? 1 : 0;
+                case Kind.Modded: return e.modded ? 1 : 0;
+                default: return e.group;
+            }
+        }
+    }
+}

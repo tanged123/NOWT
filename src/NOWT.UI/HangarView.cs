@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using C = NOWT.UI.Compact;
 
 namespace NOWT.UI
 {
@@ -10,7 +11,6 @@ namespace NOWT.UI
     /// </summary>
     internal static partial class HangarScreen
     {
-        private const float ViewGap = 24f;
         private static readonly List<FreeArea> freeAreas = new List<FreeArea>();
         private static readonly ShiftedView view = new ShiftedView();
         private static bool viewFailed;
@@ -44,27 +44,22 @@ namespace NOWT.UI
             view.Place(cam, aircraft, freeAreas, canvasSize);
         }
 
-        /// <summary>What the current step's boxes leave free, moved by (dx, dy).</summary>
+        /// <summary>What the current step's panels leave free, moved by (dx, dy): the whole screen while they are hidden.</summary>
         private static void FindFreeAreas(float dx, float dy)
         {
             freeAreas.Clear();
             void Add(float x, float y, float right, float bottom) => freeAreas.Add(new FreeArea(x + dx, y + dy, right - x, bottom - y));
-            float left, side = W - ViewGap;
+            if (curtain.Hidden) { Add(0f, 0f, W, H); return; }
             switch (step)
             {
-                case 0: // right of the roster, above the information strip and the variants
-                    left = Pad + S1LeftW + ViewGap;
-                    Add(left, BodyY, side, VariantsTop);
+                case 0: // right of the list, over the bar
+                    Add(BarRoomX, C.Strip, W - C.Edge, barTop - C.Edge);
                     break;
-                case 1: // between the weapon list and the weapon display, or under the display and the description
-                    left = WListX + WListW + ViewGap;
-                    Add(left, BodyY, DispX - ViewGap, BodyY + BodyH);
-                    Add(left, DescY + DescMax + ViewGap, side, BodyY + BodyH);
+                case 1: // between the weapons and the panel of one of them
+                    Add(WListX + WListW + C.Edge, C.Strip, WPanelX - C.Edge, NextY - C.Edge);
                     break;
-                default: // above the check list, or between it and the left column
-                    left = Pad + S3LeftW + ViewGap;
-                    Add(left, BodyY, side, -checkBox.anchoredPosition.y);
-                    Add(left, BodyY, S3RightX - ViewGap, BodyY + S3BodyH);
+                default:
+                    Add(C.Edge + S3W + C.Edge, C.Strip, CheckX - C.Edge, H - C.Edge - FlyH - C.Edge);
                     break;
             }
         }

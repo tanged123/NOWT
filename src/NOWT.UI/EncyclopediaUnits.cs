@@ -4,13 +4,14 @@ using HarmonyLib;
 using UnityEngine;
 using UnityEngine.UI;
 using H = NOWT.UI.HangarScreen;
+using static NOWT.UI.Compact;
 using static NOWT.UI.EncyclopediaKit;
 
 namespace NOWT.UI
 {
     /// <summary>
     /// The encyclopedia's page for vehicles, ships, buildings and missiles, laid out like the aircraft's: a list in groups
-    /// with a search on the left (EncyclopediaUnitList), the unit in the middle over its name and description, and its
+    /// with a search on the left (EncyclopediaUnitList), the unit in the middle over one line with its name, and its
     /// facts and weapons on the right (EncyclopediaUnitFacts). The game still spawns the unit and turns the camera.
     /// </summary>
     internal static partial class EncyclopediaUnits
@@ -21,9 +22,11 @@ namespace NOWT.UI
         private static int category = -1; // as EncyclopediaScreen.CatNames has them
         private static Entry current;      // what the page is drawn for
         private static Unit shown;         // the game's spawned unit
+        private static Curtain curtain;
         private static Frame frame;
         private static NameCard card;
         private static FactSheet sheet;
+        private static RectTransform side;
 
         /// <summary>Draws the page for this frame. False when it has failed: the plain page takes over then.</summary>
         public static bool Show(int cat)
@@ -36,6 +39,7 @@ namespace NOWT.UI
                 {
                     visible = true;
                     root.SetActive(true);
+                    curtain.Set(false);
                     category = -1; // read the list anew
                 }
                 Refresh(cat);
@@ -73,15 +77,14 @@ namespace NOWT.UI
             Unit unit = EncyclopediaScreen.ShownUnit;
             if (now != null && (now != current || unit != shown))
             {
-                bool other = now != current;
                 current = now;
                 shown = unit;
                 ShowCard();
                 ShowFacts();
-                if (other) ScrollTo(now);
+                list.SetCurrent(now);
             }
-            DrawList();
-            card.Paint(listed.Count > 1);
+            list.Draw();
+            card.Paint(list.Listed.Count > 1);
             frame.Paint(category);
             FrameView();
         }
@@ -98,9 +101,11 @@ namespace NOWT.UI
 
         private static void Step(int by)
         {
+            IReadOnlyList<ListEntry> listed = list.Listed;
             if (listed.Count == 0) return;
-            int at = listed.IndexOf(current);
-            Pick(listed[at < 0 ? 0 : (at + by + listed.Count) % listed.Count]);
+            int at = -1;
+            for (int i = 0; i < listed.Count && at < 0; i++) if (listed[i] == current) at = i;
+            Pick((Entry)listed[at < 0 ? 0 : (at + by + listed.Count) % listed.Count]);
         }
 
         private static void Leave()
@@ -118,10 +123,11 @@ namespace NOWT.UI
         private static bool Keys()
         {
             // the frame that ends the typing is still the text field's: Esc leaves the field, not the page
-            bool typing = search.isFocused, mine = !typing && !wasTyping;
+            bool typing = list.search.isFocused, mine = !typing && !wasTyping;
             wasTyping = typing;
             if (!mine) return false;
             if (Input.GetKeyDown(KeyCode.Escape)) { Leave(); return true; }
+            if (Input.GetKeyDown(KeyCode.H)) curtain.Toggle();
             if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.UpArrow)) Step(-1);
             if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.DownArrow)) Step(1);
             return false;
@@ -132,21 +138,20 @@ namespace NOWT.UI
         private static void Build()
         {
             root = MenuKit.Canvas("NOWT.EncyclopediaUnits", 121, Scale);
-            Transform t = root.transform;
-            frame = new Frame(t, Leave, GoToCategory, (ArrowKeys, "PREVIOUS / NEXT"), ("HOLD RIGHT MOUSE", "LOOK AROUND"), ("WHEEL", "ZOOM"));
+            curtain = new Curtain(root.transform);
+            Transform t = curtain.panels;
+            frame = new Frame(t, Leave, GoToCategory, (ArrowKeys, "PREVIOUS / NEXT"), ("H", "HIDE PANELS"));
             BuildList(t);
-            card = new NameCard(t, Step);
-            RectTransform side = H.SBox(t, "Side", RightX, BodyY, RightW, BodyB - BodyY);
-            side.GetComponent<Image>().raycastTarget = true; // a click between the rows isn't one on the world
-            sheet = new FactSheet(side);
+            card = new NameCard(t, Step, FactsW, frame.keys);
+            side = Panel(t, "Side", ScreenW - Edge - FactsW, PanelY, FactsW, PanelMost);
+            sheet = new FactSheet(side, 0f);
             Plugin.Log.LogInfo("Encyclopedia unit page built.");
         }
 
         private static void ShowCard()
         {
             card.name.text = MissionsScreen.Esc(NameOf(current.def));
-            card.SetChips(MidW - NameCard.CardPad, current.kind.label.ToUpperInvariant(), MadeBy(current.facts.Known, current.facts.Modded, current.facts.Author));
-            card.SetAbout(SubHunt.IsBoat(current.def) ? UnitGroups.BoatDescription(current.def.description) : current.def.description, NameCard.ChipY + NameCard.ChipH + 14f);
+            card.SetText(SubHunt.IsBoat(current.def) ? UnitGroups.BoatDescription(current.def.description) : current.def.description);
         }
 
         // ---------- the view ----------
@@ -165,7 +170,7 @@ namespace NOWT.UI
                 Vector2 size = ((RectTransform)root.transform).rect.size;
                 if (size.x <= 0f || size.y <= 0f) return;
                 free.Clear();
-                free.Add(new FreeArea(MidX, HeadH, MidW, card.top - HeadH));
+                free.Add(UnitRoom(curtain, FactsW, card.top));
                 view.Place(csm.mainCamera, shown, free, size);
             }
             catch (Exception e)

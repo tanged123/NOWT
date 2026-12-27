@@ -87,16 +87,12 @@ namespace NOWT.Tests
             Assert.True(launcher.Modded);
             Assert.Equal("Radar SAM", launcher.Kind);
             Assert.Equal(7.5f, launcher.PriceBefore);
-            Assert.True(launcher.Matches("cold war", "S-75", "S-75", "Radar SAM"));
-            Assert.True(launcher.Matches("s-75", "S-75", "", ""));
-            Assert.False(launcher.Matches("tank", "S-75", "S-75", "Radar SAM"));
 
             UnitFacts own = UnitFacts.ReadWeapon(new[] { "Vanilla", "Shockfront Studios", "Too cheap.", "" });
             Assert.False(own.Modded);
             Assert.Equal("Too cheap.", own.Why);
             Assert.Null(own.PriceBefore);
             Assert.False(UnitFacts.ReadUnit(null).Known);
-            Assert.False(default(UnitFacts).Matches("x", null, null, null));
         }
     }
 }

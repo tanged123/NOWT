@@ -48,36 +48,5 @@ namespace NOWT.Tests
             }
             finally { System.Globalization.CultureInfo.CurrentCulture = old; }
         }
-
-        private static bool Passes(ShowcaseFilter f, AircraftFacts facts) => f.Passes(2, default, facts, "A-10E", "A-10E Thunderbolt II");
-
-        [Theory]
-        [InlineData("a-10", true)]
-        [InlineData("thunder", true)]
-        [InlineData("DANI", true)]
-        [InlineData("brawler", false)]
-        public void Search_LooksAtNameModAndAuthor(string query, bool found)
-        {
-            Assert.Equal(found, Passes(new ShowcaseFilter { query = query }, Hog));
-        }
-
-        [Fact]
-        public void Search_IgnoresTheFilters()
-        {
-            Assert.True(Passes(new ShowcaseFilter { query = "A-10", group = 5, rebalanced = true }, Cricket));
-        }
-
-        [Fact]
-        public void Filters_AllHaveToPass()
-        {
-            var f = new ShowcaseFilter { group = 2, rebalanced = true, modded = true };
-            Assert.True(Passes(f, Hog));
-            Assert.False(Passes(f, Cricket));
-            f.group = 1;
-            Assert.False(Passes(f, Hog));
-            f.Clear();
-            Assert.False(f.Any);
-            Assert.True(Passes(f, Cricket));
-        }
     }
 }

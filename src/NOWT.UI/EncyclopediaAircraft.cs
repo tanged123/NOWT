@@ -5,17 +5,18 @@ using UnityEngine;
 using UnityEngine.UI;
 using Fc = NOWT.UI.SortieKit.Face;
 using H = NOWT.UI.HangarScreen;
+using static NOWT.UI.Compact;
 using static NOWT.UI.EncyclopediaKit;
 using S = NOWT.UI.SortieKit;
 
 namespace NOWT.UI
 {
     /// <summary>
-    /// The encyclopedia's aircraft page: the modpack's guide as a showcase. The list on the left (EncyclopediaRoster), the
-    /// aircraft itself in the middle over its name and description, and on the right either its facts (EncyclopediaFacts)
+    /// The encyclopedia's aircraft page: the modpack's guide as a showcase. A narrow list on the left (EncyclopediaRoster), the
+    /// aircraft itself in the middle over one line with its name, and on the right either its facts (EncyclopediaFacts)
     /// or its weapons, which hang on the aircraft as they are picked (EncyclopediaLoadout, AircraftFitting).
     /// The game still spawns the aircraft and turns the camera; EncyclopediaScreen drives its browser.
-    /// This file: the page itself, what the name card adds for aircraft, and the view.
+    /// This file: the page itself, what the name bar adds for aircraft, and the view.
     /// </summary>
     internal static partial class EncyclopediaAircraft
     {
@@ -36,6 +37,7 @@ namespace NOWT.UI
                 {
                     visible = true;
                     root.SetActive(true);
+                    curtain.Set(false);
                     ModCompat.F35Bays.Fill();
                     ReadCrafts();
                 }
@@ -78,14 +80,16 @@ namespace NOWT.UI
             if (def != null && def != current)
             {
                 current = def;
+                list.SetCurrent(CraftOf(def));
                 ShowCard(CraftOf(def));
                 ShowFacts(CraftOf(def));
                 StartLoadout();
             }
-            DrawRoster();
+            list.Draw();
             DrawCard();
             DrawTabs();
             if (onLoadout) DrawLoadout();
+            FitSide();
             frame.Paint(0);
             FrameView();
             DrawPylonMarks();
@@ -103,9 +107,11 @@ namespace NOWT.UI
 
         private static void Step(int by)
         {
+            IReadOnlyList<ListEntry> listed = list.Listed;
             if (listed.Count == 0) return;
-            int at = listed.FindIndex(c => c.def == current);
-            Pick(listed[at < 0 ? 0 : (at + by + listed.Count) % listed.Count]);
+            int at = -1;
+            for (int i = 0; i < listed.Count && at < 0; i++) if (((Craft)listed[i]).def == current) at = i;
+            Pick((Craft)listed[at < 0 ? 0 : (at + by + listed.Count) % listed.Count]);
         }
 
         private static void Leave()
@@ -125,10 +131,11 @@ namespace NOWT.UI
         private static bool Keys()
         {
             // the frame that ends the typing is still the text field's: Esc leaves the field, not the page
-            bool typing = search.isFocused || weaponSearch.isFocused || saveName.isFocused, mine = !typing && !wasTyping;
+            bool typing = list.search.isFocused || weaponSearch.isFocused || saveName.isFocused, mine = !typing && !wasTyping;
             wasTyping = typing;
             if (!mine) return false;
             if (Input.GetKeyDown(KeyCode.Escape)) { Leave(); return true; }
+            if (Input.GetKeyDown(KeyCode.H)) curtain.Toggle();
             if (Input.GetKeyDown(KeyCode.LeftArrow)) Step(-1);
             if (Input.GetKeyDown(KeyCode.RightArrow)) Step(1);
             if (Input.GetKeyDown(KeyCode.Tab)) SetTab(!onLoadout);
@@ -137,33 +144,43 @@ namespace NOWT.UI
 
         // ---------- build ----------
 
+        private const float LoadoutW = 960f, SideTabW = FactsW / 2f;
+        private static Curtain curtain;
         private static Frame frame;
         private static readonly Tab[] sideTabs = new Tab[2];
-        private static RectTransform factsPage, loadoutPage;
+        private static RectTransform side, sideHead, factsPage, loadoutPage;
         private static bool onLoadout;
 
         private static void Build()
         {
             root = MenuKit.Canvas("NOWT.EncyclopediaAircraft", 121, Scale);
-            Transform t = root.transform;
+            curtain = new Curtain(root.transform);
+            Transform t = curtain.panels;
             BuildPylonMarks(t); // under the boxes
-            frame = new Frame(t, Leave, GoToCategory,
-                (ArrowKeys, "PREVIOUS / NEXT"), ("TAB", "FACTS / LOADOUT"), ("HOLD RIGHT MOUSE", "LOOK AROUND"), ("WHEEL", "ZOOM"));
+            frame = new Frame(t, Leave, GoToCategory, (ArrowKeys, "PREVIOUS / NEXT"), ("TAB", "FACTS / LOADOUT"), ("H", "HIDE PANELS"));
 
-            BuildRoster((RectTransform)t);
+            BuildRoster(t);
             BuildCard(t);
 
-            RectTransform side = H.SBox(t, "Side", RightX, BodyY, RightW, BodyB - BodyY);
-            side.GetComponent<Image>().raycastTarget = true; // a click between the rows isn't one on the world
-            sideTabs[0] = MakeTab(side, "FACTS", 0, 0, RightW / 2f, () => SetTab(false));
-            sideTabs[1] = MakeTab(side, "LOADOUT", RightW / 2f, 0, RightW / 2f, () => SetTab(true));
-            factsPage = MenuKit.TL(side, "Facts", 0, TabH, RightW, BodyB - BodyY - TabH);
-            loadoutPage = MenuKit.TL(side, "Loadout", 0, TabH, RightW, BodyB - BodyY - TabH);
-            sheet = new FactSheet(factsPage);
+            side = Panel(t, "Side", ScreenW - Edge - FactsW, PanelY, FactsW, PanelMost);
+            factsPage = MenuKit.TL(side, "Facts", 0, 0, FactsW, PanelMost);
+            loadoutPage = MenuKit.TL(side, "Loadout", 0, TabH, LoadoutW, LoadoutH);
+            sideHead = MenuKit.TL(side, "Tabs", 0, 0, FactsW, TabH);
+            sideTabs[0] = MakeTab(sideHead, "FACTS", 0, 0, SideTabW, TabH, () => SetTab(false));
+            sideTabs[1] = MakeTab(sideHead, "LOADOUT", SideTabW, 0, SideTabW, TabH, () => SetTab(true));
+            sheet = new FactSheet(factsPage, TabH);
             BuildLoadout(loadoutPage);
             loadoutPage.gameObject.SetActive(false);
 
             Plugin.Log.LogInfo("Encyclopedia aircraft page built.");
+        }
+
+        /// <summary>The panel is only as large as what it shows. Its tabs stay at the right, under the pointer that clicks them.</summary>
+        private static void FitSide()
+        {
+            float w = onLoadout ? LoadoutW : FactsW;
+            MenuKit.Move(side, ScreenW - Edge - w, PanelY, w, !onLoadout ? sheet.panelH : TabH + (noStations ? NoStationsH : LoadoutH));
+            sideHead.anchoredPosition = new Vector2(w - FactsW, 0f);
         }
 
         private static void SetTab(bool loadout)
@@ -181,98 +198,42 @@ namespace NOWT.UI
             PaintTab(sideTabs[1], onLoadout);
         }
 
-        // ---------- the name card, under the aircraft ----------
+        // ---------- the name bar, under the aircraft ----------
 
-        private const float ChipH = NameCard.ChipH, CardPad = NameCard.CardPad;
         private static NameCard card;
         private static TextMeshProUGUI paintText;
         private static H.SBtn canopyBtn, paintPrev, paintNext;
-        private static RectTransform paintBox;
-        private static readonly List<H.SBtn> variantBtns = new List<H.SBtn>();
-        private static readonly List<Craft> variants = new List<Craft>();
 
         private static void BuildCard(Transform t)
         {
-            card = new NameCard(t, Step);
-            const float y = NameCard.ChipY;
-            float x = MidW - CardPad;
-            H.SBtn Small(string name, string text, float w, Action click)
-            {
-                x -= w;
-                return H.MakeBtn(card.rt, name, x, y, ChipH, text, false, click, w, 12.5f, 0.06f);
-            }
-            paintNext = Small("PaintNext", "", ChipH, () => Repaint(1));
-            MissionsScreen.Chevron(paintNext.rt, ChipH / 2f, ChipH / 2f, S.Body, false);
-            const float paintW = 190f;
-            x -= paintW;
-            paintBox = H.SBox(card.rt, "Paint", x, y, paintW, ChipH);
-            paintText = H.Cut(paintBox, "T", Fc.Text, 18, S.Body, 8, 0, paintW - 16, ChipH, TextAlignmentOptions.Center);
-            paintPrev = Small("PaintPrev", "", ChipH, () => Repaint(-1));
-            MissionsScreen.Chevron(paintPrev.rt, ChipH / 2f, ChipH / 2f, S.Body, true);
-            x -= 8f;
-            canopyBtn = Small("Canopy", "CANOPY", 112f, ToggleCanopy);
+            card = new NameCard(t, Step, LoadoutW, frame.keys);
+            const float paintW = 248f;
+            paintNext = card.Button("PaintNext", "", ChipH, () => Repaint(1));
+            MissionsScreen.Chevron(paintNext.rt, ChipH / 2f, ChipH / 2f, S.Body, false, 1.3f);
+            paintText = H.Cut(card.line, "Paint", Fc.Text, 28, S.Body, card.Take(paintW), 0, paintW, NameCard.LineH, TextAlignmentOptions.Center);
+            paintPrev = card.Button("PaintPrev", "", ChipH, () => Repaint(-1));
+            MissionsScreen.Chevron(paintPrev.rt, ChipH / 2f, ChipH / 2f, S.Body, true, 1.3f);
+            canopyBtn = card.Button("Canopy", "CANOPY", 152f, ToggleCanopy);
         }
 
-        /// <summary>Fills the card for a newly shown aircraft; it is as tall as its texts need, from the bottom up.</summary>
+        /// <summary>Fills the bar for a newly shown aircraft.</summary>
         private static void ShowCard(Craft c)
         {
             AircraftDefinition d = c.def;
             string code = d.code ?? "", rest = d.unitName ?? "";
             rest = AircraftFamilies.WithoutCode(code, rest);
             card.name.text = code.Length == 0 ? MissionsScreen.Esc(rest) : rest.Length == 0 ? MissionsScreen.Esc(code)
-                : $"{MissionsScreen.Esc(code)}<size=54%><cspace=0.24em><color=#F2C14E>   {MissionsScreen.Esc(rest.ToUpperInvariant())}</color></cspace></size>";
-
-            card.SetChips(canopyBtn.rt.anchoredPosition.x - 12f,
-                c.tags.Tier >= 0 ? AircraftTags.TierLabels[c.tags.Tier] : "",
-                c.tags.Nation >= 0 ? AircraftTags.Nations[c.tags.Nation].ToUpperInvariant() : "",
-                MadeBy(c.facts.Known, c.facts.Modded, c.facts.Author));
-            float y = NameCard.ChipY + ChipH + 8f;
-            card.SetAbout(d.description, y + ShowVariants(c, y) + 6f);
+                : $"{MissionsScreen.Esc(code)}<size=54%><cspace=0.1em><color=#F2C14E>   {MissionsScreen.Esc(rest.ToUpperInvariant())}</color></cspace></size>";
+            card.SetText(d.description);
 
             liveries.Clear();
             try { LoadoutSelector.GetLiveryOptions(liveries, d, null, true); }
             catch (Exception e) { Plugin.Log.LogWarning($"Encyclopedia: paint schemes of {d.name}: {e.Message}"); }
         }
 
-        /// <summary>A button for each variant of the aircraft's family. Returns the height they take.</summary>
-        private static float ShowVariants(Craft c, float y)
-        {
-            variants.Clear();
-            if (c.family.all.Count > 1) variants.AddRange(c.family.all);
-            while (variantBtns.Count < variants.Count)
-            {
-                int k = variantBtns.Count;
-                variantBtns.Add(H.MakeBtn(card.rt, "Variant" + k, 0, 0, ChipH, "", false, () => { if (k < variants.Count) Pick(variants[k]); }, 10f, 14f, 0.04f));
-            }
-            for (int i = 0; i < variantBtns.Count; i++) variantBtns[i].rt.gameObject.SetActive(i < variants.Count);
-            if (variants.Count == 0) return 0f;
-            int perRow = WideLayout.Columns(MidW - 2 * CardPad, 120f, 8f, 1), rows = (variants.Count + perRow - 1) / perRow;
-            for (int r = 0; r < rows; r++)
-            {
-                var row = new List<H.SBtn>();
-                for (int i = r * perRow; i < Mathf.Min((r + 1) * perRow, variants.Count); i++)
-                {
-                    H.SBtn b = variantBtns[i];
-                    b.label.text = variants[i].def.code ?? "";
-                    b.rt.anchoredPosition = new Vector2(0f, -(y + r * (ChipH + 8f)));
-                    row.Add(b);
-                }
-                H.SpreadFilters(row, CardPad, Mathf.Min(MidW - 2 * CardPad, row.Count * 200f), null);
-            }
-            return rows * (ChipH + 8f);
-        }
-
         private static void DrawCard()
         {
-            card.Paint(listed.Count > 1);
-            for (int i = 0; i < variants.Count; i++)
-            {
-                H.SBtn b = variantBtns[i];
-                H.Paint(b, true);
-                bool on = variants[i].def == current;
-                b.neon.SetGold(on);
-                b.label.color = on ? S.Gold : b.hit.hover ? S.White : S.Body;
-            }
+            card.Paint(list.Listed.Count > 1);
             H.Paint(canopyBtn, HasCanopy);
             canopyBtn.neon.SetGold(canopyOpen);
             bool many = liveries.Count > 1;
@@ -328,7 +289,7 @@ namespace NOWT.UI
                 Vector2 size = ((RectTransform)root.transform).rect.size;
                 if (size.x <= 0f || size.y <= 0f) return;
                 free.Clear();
-                free.Add(new FreeArea(MidX, HeadH, MidW, card.top - HeadH));
+                free.Add(UnitRoom(curtain, LoadoutW, card.top));
                 view.Place(cam, shown, free, size);
             }
             catch (Exception e)

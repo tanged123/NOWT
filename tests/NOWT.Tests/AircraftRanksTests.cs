@@ -12,13 +12,6 @@ namespace NOWT.Tests
         [InlineData(12, 9)]
         public void Group_KeepsToTheList(int rank, int group) => Assert.Equal(group, AircraftRanks.Group(rank));
 
-        [Fact]
-        public void Lowest_IsTheFirstOfTheLowest()
-        {
-            Assert.Equal(0, AircraftRanks.Lowest(new[] { 3, 4, 3 })); // the original stays the family's face
-            Assert.Equal(2, AircraftRanks.Lowest(new[] { 5, 4, 3, 3 }));
-        }
-
         [Theory]
         [InlineData(true, false, 3, 3, 0f, 58f, true)]   // rank reached
         [InlineData(true, false, 0, 3, 45f, 58f, false)]

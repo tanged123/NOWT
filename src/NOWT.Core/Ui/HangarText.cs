@@ -23,5 +23,25 @@ namespace NOWT
                 n++;
             return n == 0 ? "" : string.Join(" ", wa, wa.Length - n, n);
         }
+
+        /// <summary>
+        /// A station's name as a line of a list: "Inner Wing Pylons" and "INNER WING PYLONS" give "Inner wing pylons". Among
+        /// words in mixed case, one in capitals or with a digit is a name and stays: "Wing pylons (HSAB)".
+        /// </summary>
+        public static string Sentence(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return "";
+            bool shouted = name == name.ToUpperInvariant();
+            string[] words = name.Split(' ');
+            for (int i = 0; i < words.Length; i++)
+            {
+                string w = words[i];
+                bool keep = !shouted && (w == w.ToUpperInvariant() || w.IndexOfAny(Digits) >= 0);
+                if (!keep) words[i] = i == 0 ? w.Substring(0, Math.Min(1, w.Length)).ToUpperInvariant() + (w.Length > 1 ? w.Substring(1).ToLowerInvariant() : "") : w.ToLowerInvariant();
+            }
+            return string.Join(" ", words);
+        }
+
+        private static readonly char[] Digits = "0123456789".ToCharArray();
     }
 }

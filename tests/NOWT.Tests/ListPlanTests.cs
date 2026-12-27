@@ -1,0 +1,149 @@
+using System.Collections.Generic;
+using System.Linq;
+using NOWT;
+using Xunit;
+using Kind = NOWT.ListFilter.Kind;
+
+namespace NOWT.Tests
+{
+    public class ListPlanTests
+    {
+        private static ListEntry E(string name, int group, float strength, string nation = "US", string family = null, float price = 0f, bool modded = false) =>
+            new ListEntry
+            {
+                name = name, group = group, strength = strength, price = price, family = family, modded = modded,
+                tags = AircraftTags.Read(new[] { "Elite", "", nation }), words = new[] { name, nation, null }
+            };
+
+        private static readonly ListEntry Hog = E("A-10E", 1, 2, price: 40f), Frogfoot = E("Su-25", 1, 1, "Russia", price: 50f, modded: true),
+            Vortex = E("FS-20", 0, 3, "Boscali", "FS-20"), VortexC = E("FS-20C", 0, 1, "Boscali", "FS-20"), Felon = E("Su-57", 0, 4, "Russia", modded: true),
+            Shrike = E("F-99", 0, 1, "Boscali");
+        private static readonly ListEntry[] All = { Hog, Frogfoot, Vortex, VortexC, Felon, Shrike };
+
+        private static int Nation(string name) => AircraftTags.Read(new[] { "", "", name }).Nation;
+        private static string Names(IEnumerable<ListEntry> of) => string.Join(" ", of.Select(e => e.name));
+        /// <summary>"[1" is a folded heading of group 1, "[1:" an open one, ">" a variant, "*4" a family of four.</summary>
+        private static string Lines(ListFilter f, int openGroup = -1, ListEntry current = null) =>
+            string.Join(" ", ListPlan.Lines(ListPlan.Listed(All, f, ListOrder.Strength), f, openGroup, current).Select(l =>
+                l.entry == null ? $"[{l.group}{(l.open ? ":" : "")}{l.count}" : (l.variant ? ">" : "") + l.entry.name + (l.count > 1 ? "*" + l.count : "")));
+
+        [Fact]
+        public void Order_IsByGroup_AndAFamilyStandsWhereItsFirstDoes()
+        {
+            var f = new ListFilter();
+            Assert.Equal("F-99 FS-20 FS-20C Su-57 Su-25 A-10E", Names(ListPlan.Listed(All, f, ListOrder.Strength)));
+            Assert.EndsWith("A-10E Su-25", Names(ListPlan.Listed(All, f, ListOrder.Price)));
+            Assert.EndsWith("A-10E Su-25", Names(ListPlan.Listed(All, f, ListOrder.Name)));
+        }
+
+        [Fact]
+        public void NothingFiltered_OnlyOneGroupIsOpen()
+        {
+            Assert.Equal("[03 [12", Lines(new ListFilter()));
+            Assert.Equal("[03 [1:2 Su-25 A-10E", Lines(new ListFilter(), 1));
+        }
+
+        [Fact]
+        public void Family_IsOneLine_UntilOneOfItIsCurrent()
+        {
+            Assert.Equal("[0:3 F-99 FS-20*2 Su-57 [12", Lines(new ListFilter(), 0, Felon));
+            Assert.Equal("[0:3 F-99 FS-20*2 >FS-20C Su-57 [12", Lines(new ListFilter(), 0, VortexC));
+        }
+
+        [Fact]
+        public void OneGroup_HasNoHeading()
+        {
+            var f = new ListFilter();
+            f.ShowGroup(1);
+            Assert.Equal("Su-25 A-10E", Lines(f, 0));
+        }
+
+        [Fact]
+        public void Filtered_EveryGroupIsOpen()
+        {
+            var f = new ListFilter();
+            f.Toggle(Kind.Nation, Nation("Russia"));
+            Assert.Equal("[0:1 Su-57 [1:1 Su-25", Lines(f));
+        }
+
+        [Fact]
+        public void Search_LooksThroughEveryGroup_AndGivesThePickedOneBack()
+        {
+            var f = new ListFilter();
+            f.ShowGroup(1);
+            f.Search(" russ");
+            Assert.Equal("[0:1 Su-57 [1:1 Su-25", Lines(f));
+            f.Search("russia");
+            f.Search("");
+            Assert.Equal(1, f.Group);
+
+            f.Search("su");
+            f.ShowGroup(0); // picked while searching
+            Assert.Equal("Su-57", Lines(f));
+            f.Search("");
+            Assert.Equal(0, f.Group);
+        }
+
+        [Fact]
+        public void Kinds_AllHaveToPass_AnyValueWithinOne()
+        {
+            var f = new ListFilter();
+            Assert.False(f.Any);
+            f.Toggle(Kind.Nation, Nation("Russia"));
+            f.Toggle(Kind.Nation, Nation("US"));
+            Assert.Equal("Su-57 Su-25 A-10E", Names(ListPlan.Listed(All, f, ListOrder.Strength)));
+            f.Toggle(Kind.Modded, 1);
+            Assert.Equal("Su-57 Su-25", Names(ListPlan.Listed(All, f, ListOrder.Strength)));
+            Assert.True(f.Passes(Hog, Kind.Modded)); // what turning it off would show
+            f.Toggle(Kind.Nation, Nation("Russia")); // off again
+            Assert.Empty(ListPlan.Listed(All, f, ListOrder.Strength));
+            f.Clear();
+            Assert.False(f.Any);
+            Assert.Equal(All.Length, ListPlan.Listed(All, f, ListOrder.Strength).Count);
+        }
+
+        [Fact]
+        public void Ranks_AreAFilterOfTheirOwn()
+        {
+            var f = new ListFilter();
+            f.Toggle(Kind.Rank, 4);
+            Assert.True(f.Passes(new ListEntry { rank = 4 }));
+            Assert.False(f.Passes(new ListEntry { rank = 5 }));
+            Assert.False(f.Passes(new ListEntry()));
+        }
+
+        [Fact]
+        public void Rebalanced_KeepsOnlyWhatTheModpackChanged()
+        {
+            var f = new ListFilter();
+            f.Toggle(Kind.Rebalanced, 1);
+            Assert.True(f.Passes(new ListEntry { rebalanced = true }));
+            Assert.False(f.Passes(Hog));
+        }
+
+        [Fact]
+        public void GroupCounts_CountAFamilyOnce_AndIgnoreThePickedGroup()
+        {
+            var f = new ListFilter();
+            f.ShowGroup(1);
+            Assert.Equal(new[] { 3, 2, 0 }, ListPlan.GroupCounts(All, f, 3));
+            f.Search("russia");
+            Assert.Equal(new[] { 1, 1, 0 }, ListPlan.GroupCounts(All, f, 3));
+        }
+
+        [Theory]
+        [InlineData("GROUND AND SHIPS", "Ground and ships")]
+        [InlineData("SAM", "SAM")]
+        [InlineData("AA GUNS", "AA guns")]
+        [InlineData("ANTI-AIR", "Anti-air")]
+        public void Plain_ReadsAsASentence(string heading, string plain) => Assert.Equal(plain, ListPlan.Plain(heading));
+
+        [Fact]
+        public void Whole_IsFalseForWhatTheEdgeCuts()
+        {
+            Assert.True(ListPlan.Whole(100f, 150f, 100f, 200f));
+            Assert.False(ListPlan.Whole(90f, 140f, 100f, 200f));
+            Assert.False(ListPlan.Whole(260f, 310f, 100f, 200f));
+        }
+    }
+}

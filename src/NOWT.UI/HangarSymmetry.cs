@@ -12,7 +12,7 @@ namespace NOWT.UI
     /// </summary>
     internal static partial class HangarScreen
     {
-        private const float SplitW = 90f, SplitH = 26f;
+        private const float SplitW = 84f, SplitH = 27f;
 
         /// <summary>The game shows its split button exactly while this selector stands for a linked pair.</summary>
         private static bool IsLinkedPair(WeaponSelector sel)
@@ -23,7 +23,7 @@ namespace NOWT.UI
 
         private static void MakeSlotSplit(Slot s)
         {
-            s.split = MakeBtn(s.rt, "Split", HpW - SplitW - 6f, 5f, SplitH, "SPLIT", false, () => Split(s.sel), SplitW, 13f, 0.1f);
+            s.split = MakeBtn(s.rt, "Split", CardW - SplitW - 5f, 4f, SplitH, "SPLIT", false, () => Split(s.sel), SplitW, 15f, 0.02f);
             s.split.rt.gameObject.SetActive(false);
         }
 
@@ -32,9 +32,9 @@ namespace NOWT.UI
         {
             bool pair = s.sel != null && s.usable && IsLinkedPair(s.sel);
             if (s.split.rt.gameObject.activeSelf != pair) s.split.rt.gameObject.SetActive(pair);
-            if (!pair) return HpW - 12f;
+            if (!pair) return CardW - CardIn;
             Paint(s.split, true);
-            return HpW - SplitW - 6f;
+            return CardW - SplitW - 11f;
         }
 
         private static void Split(WeaponSelector sel)
