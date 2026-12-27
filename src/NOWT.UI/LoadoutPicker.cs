@@ -46,7 +46,8 @@ namespace NOWT.UI
         private static Vector3 mouse;
         private static WeaponMount inspected, described;
         private static string query = "";
-        private static Vector2 builtSize;
+        private static PickerShape layout;
+        private static int longest; // the most weapons any station offers
         private static readonly FrameCost cost = new FrameCost();
 
         // ---------- called by the other mod ----------
@@ -69,7 +70,7 @@ namespace NOWT.UI
             Close();
             try
             {
-                if (!PanelRoom.Fits(room)) return false;
+                if (!RoomFor(room)) return false;
                 fit = PrefabFitting.For(aircraft, side, from);
                 if (fit == null) return false;
                 LoadoutPicker.aircraft = aircraft;
@@ -88,11 +89,15 @@ namespace NOWT.UI
                 note = "";
                 inspected = described = null;
                 pendingDelete = null;
-                loadoutsVersion = -1;
                 cost.Clear();
                 if (root == null) root = MenuKit.Canvas("NOWT.LoadoutPicker", 90, S.Scale, menu: false);
                 root.SetActive(true);
-                Build(PanelRoom.Size(room));
+                loadoutsVersion = SavedLoadouts.Version;
+                loadouts = SavedLoadouts.ReadyMade(aircraft).Concat(SavedLoadouts.Read(aircraft)).ToList();
+                refusals.Clear();
+                rows = RowsOf(fit, split);
+                longest = Longest();
+                Build(ShapeFor(room));
                 PanelRoom.Place(panel, room);
                 Recheck();
                 ScrollToFitted();
@@ -112,9 +117,9 @@ namespace NOWT.UI
         public static void Move(Rect room)
         {
             if (!IsOpen()) return;
-            if (!PanelRoom.Fits(room)) { CloseByPlayer(); return; }
-            Vector2 size = PanelRoom.Size(room);
-            if (size != builtSize) { Build(size); dirty = true; }
+            if (!RoomFor(room)) { CloseByPlayer(); return; }
+            PickerShape fits = ShapeFor(room);
+            if (fits.W != layout.W || fits.H != layout.H) { Build(fits); dirty = true; }
             PanelRoom.Place(panel, room);
         }
 
@@ -174,6 +179,22 @@ namespace NOWT.UI
 
         private static List<PylonRow> RowsOf(PrefabFitting f, HashSet<int> split) =>
             PylonRows.Build(Array.ConvertAll(f.sets, s => s.SymmetryWithPrev), Array.ConvertAll(f.mounts, m => m.WeaponMount != null ? m.WeaponMount.name : ""), split);
+
+        private static bool RoomFor(Rect room) =>
+            room.width / PanelRoom.PixelsPerUnit() >= PickerShape.Widest && room.height / PanelRoom.PixelsPerUnit() >= PickerShape.NeedH;
+
+        private static PickerShape ShapeFor(Rect room)
+        {
+            Vector2 free = PanelRoom.Size(room);
+            return PickerShape.Of(free.x, free.y, loadouts.Count, rows.Count, longest);
+        }
+
+        private static int Longest()
+        {
+            int most = 0;
+            foreach (PylonRow row in rows) most = Math.Max(most, fit.options[row.first].Count(m => !m.Cargo && Refusal(row, m) != null));
+            return most;
+        }
 
         private static PylonRow SelectedRow => rows.Find(r => r.first == selected || r.second == selected);
 
@@ -450,11 +471,17 @@ namespace NOWT.UI
         /// <summary>The weapon under the pointer, else the one on the selected station.</summary>
         private static void Inspect()
         {
+            if (hoveredCard >= 0 && hoveredCard < cards.Count) { InspectCard(cards[hoveredCard]); return; }
+            bool pointed = hovered >= 0 && hovered < offered.Count && offered[hovered] != null;
+            string tag = pointed && offered[hovered] != fit[SelectedRow.first] ? "UNDER THE POINTER" : Fitted;
             WeaponMount m = hovered >= 0 && hovered < offered.Count && offered[hovered] != null ? offered[hovered] : fit[SelectedRow.first];
-            if (m == inspected && m == described && m != null) return;
+            if (m == inspected && m == described && m != null && tag == infoTag) return;
             if (m != inspected) inspectedAt = Time.unscaledTime;
             inspected = described = m;
             info.Clear();
+            infoTag = m != null ? tag : "";
+            infoWords = "";
+            infoWarns = false;
             if (m == null)
             {
                 infoName = blockedStation ? "Blocked station" : "Empty station";
@@ -468,13 +495,24 @@ namespace NOWT.UI
                 if (w.costPerRound > 0f) info.Add((w.gun ? "EACH ROUND" : "EACH", UnitConverter.ValueReading(w.costPerRound)));
                 if (w.targetRequirements.maxRange > 0f && !w.cargo && !w.troops) info.Add(("RANGE", UnitConverter.DistanceReading(w.targetRequirements.maxRange)));
                 if (w.massPerRound > 0f && !w.gun) info.Add(("WEIGHT", UnitConverter.WeightReading(w.massPerRound)));
-                Missile missile = w.weaponPrefab != null ? w.weaponPrefab.GetComponent<Missile>() : null;
-                float blast = missile != null ? missile.GetYield() : w.blastDamage;
-                if (blast <= 0f) blast = NavalStores.YieldOf(m);
+                float rate = w.gun ? WeaponFacts.RoundsPerMinute(m, aircraft.unitPrefab) : 0f, blast = WeaponFacts.Blast(m);
+                if (rate > 0f) info.Add(("RATE OF FIRE", $"{rate:#,0} / min"));
                 if (blast > 0f) info.Add(("WARHEAD", UnitConverter.YieldReading(blast) + " TNT"));
             }
             bool guided = w != null && w.weaponPrefab != null && w.weaponPrefab.GetComponent<MissileSeeker>() != null;
             info.Add((guided ? "GUIDED BY" : "TYPE", Esc(H.GroupOf(m))));
+            DrawInfo();
+        }
+
+        /// <summary>What a loadout consists of, or why it can't be had, in the place of a weapon.</summary>
+        private static void InspectCard(Card c)
+        {
+            inspected = described = null;
+            info.Clear();
+            infoName = c.Name;
+            infoTag = c.On ? Fitted : "UNDER THE POINTER";
+            infoWords = c.Summary;
+            infoWarns = c.Warn;
             DrawInfo();
         }
 
@@ -485,7 +523,7 @@ namespace NOWT.UI
             Vector2 size = pictureBox.sizeDelta;
             bool model = WeaponTurntable.Show(inspected, size.x, size.y, PanelRoom.PixelsPerUnit(), Pictures);
             if (WeaponTurntable.Loading) return;
-            ShowPicture(model ? WeaponTurntable.Picture : null, model || inspected.info == null ? null : inspected.info.weaponIcon);
+            ShowPicture(model ? WeaponTurntable.Picture : null, model ? null : WeaponFacts.Drawing(inspected));
         }
 
         // ---------- the aircraft from above ----------

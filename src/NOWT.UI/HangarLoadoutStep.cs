@@ -827,10 +827,9 @@ namespace NOWT.UI
                     Missile missile = info.weaponPrefab != null ? info.weaponPrefab.GetComponent<Missile>() : null;
                     if (info.targetRequirements.maxRange > 0f) v[0] = UnitConverter.DistanceReading(info.targetRequirements.maxRange);
                     float ap = missile != null ? missile.GetPierce() : info.pierceDamage;
-                    float he = missile != null ? missile.GetYield() : info.blastDamage;
-                    if (he <= 0f) he = NavalStores.YieldOf(m);
+                    float he = WeaponFacts.Blast(m);
                     v[1] = ap.ToString("0.#");
-                    v[2] = UnitConverter.YieldReading(he);
+                    if (he > 0f) v[2] = UnitConverter.YieldReading(he);
                     if (info.massPerRound > 0f) v[4] = UnitConverter.WeightReading(info.massPerRound);
                     if (missile != null && missile.definition != null) v[5] = missile.definition.radarSize.ToString("0.0###");
                 }
