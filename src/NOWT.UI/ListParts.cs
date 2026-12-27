@@ -9,7 +9,7 @@ using S = NOWT.UI.SortieKit;
 
 namespace NOWT.UI
 {
-    // What the lists of the compact menus are made of (ListPanel, MissionsScreen, SettingsScreen).
+    // What the lists of the compact menus are made of (ListPanel, MissionsScreen, SettingsScreen, WorkshopScreen).
 
     /// <summary>A small button whose text always fits: the filters, what is filtered (with a ✕) and the order of a list.</summary>
     internal class ListChip
@@ -86,7 +86,7 @@ namespace NOWT.UI
         private readonly Image bg, bar;
         private readonly TextMeshProUGUI count;
         private readonly Hit hit;
-        private int number;
+        private int number = -1; // none shown until it is set
         /// <summary>Something in the group needs a look: its number is red.</summary>
         public bool alarm;
 
