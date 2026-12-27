@@ -31,7 +31,7 @@ namespace NOWT.UI
                     Missile m = d.unitPrefab != null ? d.unitPrefab.GetComponentInChildren<Missile>() : null;
                     if (m == null) return f;
                     f.info = m.GetWeaponInfo();
-                    f.yield = m.GetYield();
+                    f.yield = WeaponFacts.Yield(m, f.info != null && f.info.nuclear);
                     var guide = m.GetComponent<MissileSeeker>();
                     if (guide != null) f.seeker = guide.GetSeekerType() ?? "";
                     f.traits.shell = guide is InertialSeekerShell || guide is OpticalSeekerShell;

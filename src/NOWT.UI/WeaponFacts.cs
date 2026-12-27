@@ -14,9 +14,27 @@ namespace NOWT.UI
         {
             WeaponInfo info = m.info;
             Missile missile = info != null && info.weaponPrefab != null ? info.weaponPrefab.GetComponent<Missile>() : null;
-            float blast = missile != null ? missile.GetYield() : info != null ? info.blastDamage : 0f;
+            float blast = missile != null ? Yield(missile, info.nuclear) : info != null ? info.blastDamage : 0f;
             if (blast <= 0f) blast = NavalStores.YieldOf(m);
             return blast >= 0.5f ? blast : 0f;
+        }
+
+        private static readonly AccessTools.FieldRef<Missile, Missile.Warhead> Warhead = AccessTools.FieldRefAccess<Missile, Missile.Warhead>("warhead");
+        private static readonly AccessTools.FieldRef<Missile.Warhead, GameObject> AirEffect = AccessTools.FieldRefAccess<Missile.Warhead, GameObject>("airEffect");
+        private static readonly AccessTools.FieldRef<Shockwave, float> Kilotons = AccessTools.FieldRefAccess<Shockwave, float>("yieldKilotons");
+
+        /// <summary>
+        /// The missile's blast in kg of TNT. The game leaves a blast of up to 200 kg to the explosion itself, which for one
+        /// nuclear missile (the AAM-45N Sabre) is far stronger than the 80 kg in its data.
+        /// </summary>
+        public static float Yield(Missile missile, bool nuclear)
+        {
+            float own = missile.GetYield();
+            if (!nuclear || own > 200f) return own;
+            Missile.Warhead warhead = Warhead(missile);
+            GameObject effect = warhead != null ? AirEffect(warhead) : null;
+            Shockwave wave = effect != null ? effect.GetComponentInChildren<Shockwave>(true) : null;
+            return wave != null ? Mathf.Max(own, Kilotons(wave) * 1e6f) : own;
         }
 
         /// <summary>Rounds a minute of a gun in a pod, or of one built into the aircraft; 0 when it can't be found.</summary>

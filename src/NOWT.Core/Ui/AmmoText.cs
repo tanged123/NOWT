@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace NOWT
 {
     /// <summary>Ammo readouts for the HUD (game-free, unit tested).</summary>
@@ -17,6 +19,24 @@ namespace NOWT
             if (!hasReserve) return ammo.ToString();
             if (reserve < 0) reserve = 0;
             return ammo + "<size=" + ReserveSize + ">+" + reserve + "</size>";
+        }
+
+        private static readonly Regex Yield = new Regex(@"\s*\((?:\d+x )?[\d.]+ ?[km]t\)$", RegexOptions.IgnoreCase);
+
+        /// <summary>The same in a short name, where the game also writes "TBM 20kt".</summary>
+        private static readonly Regex OwnYield = new Regex(@"\s*\(?(?:\d+x )?[\d.]+ ?[km]t\)?$", RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// The weapon's name on the HUD: the short one in capitals. A nuclear weapon keeps the yield that its full name ends
+        /// with, so "B61" and "B61 (340kt)" give "B61 (340kt)".
+        /// </summary>
+        public static string WeaponName(string shortName, string fullName)
+        {
+            fullName = fullName ?? "";
+            string name = string.IsNullOrEmpty(shortName) ? fullName : shortName;
+            Match yield = Yield.Match(fullName);
+            if (!yield.Success) return name.ToUpperInvariant();
+            return OwnYield.Replace(name, "").ToUpperInvariant() + " " + yield.Value.Trim();
         }
     }
 }
