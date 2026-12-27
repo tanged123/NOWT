@@ -15,6 +15,7 @@ namespace NOWT.UI
     ///    meanwhile wait and show once it is visible again, if still fresh.
     ///  - On the big map in flight the captions and the kill feed move beside it (see <see cref="MapHud"/>); the game
     ///    messages, which would cover it, wait as above.
+    ///  - In the RTS command view only the captions show, beside its windows (see <see cref="CommandHud"/>).
     /// Anything that still lands in the game's kill feed (sent before this turned on, or by a path the
     /// redirect doesn't see) is moved here and cleared from the game's box. Chat stays in the game's box.
     /// </summary>
@@ -50,8 +51,8 @@ namespace NOWT.UI
             try
             {
                 Active = Plugin.Cfg.NewHud.Value && !ModCompat.UiPlus.OwnsHud && Plugin.AllowedHere();
-                bool show = Active && !GameplayUI.GameIsPaused && (!DynamicMap.mapMaximized || MapHud.Visible) && !SpawnScreen.Visible && !HangarScreen.Visible
-                    && !ModCompat.GroundControl.CommanderActive; // the RTS view has no flight HUD to sit over
+                bool show = Active && !GameplayUI.GameIsPaused && !SpawnScreen.Visible && !HangarScreen.Visible
+                    && (ModCompat.GroundControl.CommanderActive ? CommandHud.Visible : !DynamicMap.mapMaximized || MapHud.Visible);
                 if (Active && Plugin.Cfg.HudKillLog.Value) GameBox.MoveKillFeed();
 
                 if (!show)
@@ -67,6 +68,16 @@ namespace NOWT.UI
                     radio = new RadioCaptions(root.transform);
                 }
                 Visible = true;
+                if (CommandHud.Visible)
+                {
+                    // The RTS mod's alerts tell what happens; only what is said on the radio joins them.
+                    root.SetActive(CommandHud.Room.Fits);
+                    messages.Hide();
+                    killLog.Hide();
+                    CommandHud.Place((RectTransform)root.transform);
+                    if (CommandHud.Room.Fits) radio.Update(LeftColumn.Top, CommandHud.Room.Rows);
+                    return;
+                }
                 bool onMap = MapHud.Visible, fits = !onMap || MapHud.Side.Fits;
                 if (root.activeSelf != fits) root.SetActive(fits);
                 if (!fits) return; // panels open on both sides of the map

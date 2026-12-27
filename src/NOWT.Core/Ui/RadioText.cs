@@ -14,6 +14,12 @@ namespace NOWT
         /// <summary>Captions on screen at once; more would reach down to the speed and throttle readouts.</summary>
         public const int CaptionRows = 3;
 
+        /// <summary>With what was said last kept below them, in the command view, which has no speed or throttle.</summary>
+        public const int HistoryRows = 6;
+
+        /// <summary>Height to count on for a caption with two lines of words.</summary>
+        public const float CaptionRoom = 62f;
+
         /// <summary>Share of its volume Overwatch keeps while the WSO talks.</summary>
         public const float UnderWso = 0.3f;
 

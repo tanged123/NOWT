@@ -64,14 +64,16 @@ namespace NOWT.UI
     /// • Under it a thin outlined bar like the capacitor's: the threat, or with aces up one bar each, filled to its
     ///   health, eight to a row. An ace that is leaving is faded.
     /// Around the big map (<see cref="MapHud"/>) the same block sits in the middle of the bottom edge, under the map.
+    /// In the RTS command view (<see cref="CommandHud"/>) it sits under the top edge while a squadron hunts your side.
     /// Pulses while NO Aces High's gauge does (threat high, aces inbound).
     /// NO Aces High draws in OnGUI, after this runs, so the block shows the previous frame's readings; a reading
     /// older than <see cref="Stale"/> seconds is dropped.
     /// </summary>
     internal class AcesHud
     {
+        internal const float W = 340;
         private const float Stale = 0.25f;
-        private const float X = 1567, W = 340, Margin = 10;        // the countermeasures line's column; its gap to the screen edge
+        private const float X = 1567, Margin = 10;        // the countermeasures line's column; its gap to the screen edge
         private const float LineH = 20, Size = 14, Pad = 6, Gap = 10;
         private const float BarTop = 24, BarH = 7, BarGap = 6, RowStep = 10;
         private const float Clear = 8;                              // between the block and the countermeasures line
@@ -118,7 +120,7 @@ namespace NOWT.UI
             {
                 try
                 {
-                    return ok && Plugin.Cfg.HudRestyleAces.Value && NowtCore.Cfg.AcesHighIntegration.Value && (HudRoot.Visible || MapHud.Visible)
+                    return ok && Plugin.Cfg.HudRestyleAces.Value && NowtCore.Cfg.AcesHighIntegration.Value && (HudRoot.Visible || MapHud.Visible || CommandHud.Visible)
                            && !(bool)editing.GetValue(null);
                 }
                 catch { return false; }
@@ -156,6 +158,15 @@ namespace NOWT.UI
             catch { return false; }
         }
 
+        /// <summary>Readings from <see cref="AcesWatch"/>, for the command view: NO Aces High gives them only to someone in an aircraft.</summary>
+        internal static void Take(string name, List<(float health, bool left)> members)
+        {
+            aces.Clear();
+            aces.AddRange(members);
+            squadron = (name ?? "").ToUpperInvariant();
+            healthTime = Time.unscaledTime;
+        }
+
         // --- drawing ---
 
         private readonly RectTransform root;
@@ -170,6 +181,9 @@ namespace NOWT.UI
 
         /// <summary>Height the minimap's column gives up to the block this frame (0 while it is hidden).</summary>
         public float Room { get; private set; }
+
+        /// <summary>The block's top edge, counted from the bottom of its layer.</summary>
+        public float Top { get; private set; }
 
         public AcesHud(Transform parent, bool onMap = false)
         {
@@ -215,6 +229,7 @@ namespace NOWT.UI
             root.localScale = Vector3.one * scale;
             root.anchoredPosition = new Vector2(onMap ? -W * scale / 2f : root.anchoredPosition.x, (Margin + height) * scale);
             Room = height + Clear;
+            Top = (Margin + height) * scale;
 
             Text(hasThreat ? threat.Text : HealthText(), hasAces || (hasThreat && threat.Pulse));
             group.alpha = hasThreat && threat.Pulse ? 0.75f + 0.25f * Mathf.Sin(now * 6f) : 1f;

@@ -108,9 +108,16 @@ namespace NOWT.UI
             return r;
         }
 
+        /// <summary>Off the screen; the lines age on.</summary>
+        public void Hide()
+        {
+            if (root.gameObject.activeSelf) root.gameObject.SetActive(false);
+        }
+
         /// <summary>top: board y to start at; the oldest lines that would reach past the column's end stay hidden. room: the widest a line may be.</summary>
         public void Update(float top, float room = float.MaxValue)
         {
+            if (!root.gameObject.activeSelf) root.gameObject.SetActive(true);
             if (room != this.room) { this.room = room; dirty = true; }
             root.anchoredPosition = new Vector2(LeftColumn.X, -top);
             int fit = LeftColumn.Rows(top, H, Max);

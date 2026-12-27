@@ -9,8 +9,8 @@ namespace NOWT.UI
     /// Everything said on the radio as captions in the top left corner, under Overwatch's radio panel: Overwatch's
     /// calls for as long as it shows them (see <see cref="OverwatchCaptions"/>), then the lines of NO
     /// Aces High's pilots (see <see cref="AcesRadio"/>), the missions' stories (see
-    /// <see cref="StoryVoice"/>) and WSO Yappinator's back-seater (see <see cref="WsoVoice"/>), newest first. Each is a small callsign with the words under it; an enemy's callsign shows inverse. They show and
-    /// hide with NOWT's game messages (on the Feeds layer, for the whole mission).
+    /// <see cref="StoryVoice"/>) and WSO Yappinator's back-seater (see <see cref="WsoVoice"/>), newest first. Each is a small callsign with the words under it; an enemy's callsign shows inverse. In the RTS command view the last ones stay below,
+    /// fainter. They show and hide with NOWT's game messages (on the Feeds layer, for the whole mission).
     /// </summary>
     internal class RadioCaptions
     {
@@ -32,12 +32,15 @@ namespace NOWT.UI
 
         internal const float W = LeftColumn.W, Size = 14f;
         private const float WhoSize = 12f, WhoH = 18f, LineH = 20f, Gap = 6f, Fade = 0.5f;
+        private const float PastLife = 45f, PastAlpha = 0.55f;
 
         private static readonly List<Entry> entries = new List<Entry>(); // oldest first
 
         private readonly RectTransform root;
         private readonly List<Row> rows = new List<Row>();
         private readonly List<Entry> live = new List<Entry>(); // Overwatch's captions this frame
+        private readonly List<Entry> past = new List<Entry>(); // what was said last, newest first; only kept in the command view
+        private int history; // rows with the past ones, 0 for none
         private List<Entry> current; // what the rows hold
 
         public RadioCaptions(Transform parent)
@@ -74,22 +77,28 @@ namespace NOWT.UI
             return r;
         }
 
-        /// <summary>top: board y to start at.</summary>
-        public void Update(float top)
+        /// <summary>top: board y to start at. history: rows to fill up with what was said before, fainter; 0 for none.</summary>
+        public void Update(float top, int history = 0)
         {
+            this.history = history;
             root.anchoredPosition = new Vector2(root.anchoredPosition.x, -top);
             float now = Time.time;
+            if (history == 0) past.Clear();
+            foreach (Entry e in entries) if (now - e.start > e.life) Keep(e);
             entries.RemoveAll(e => now - e.start > e.life);
 
             UpdateLive();
+            past.RemoveAll(e => now - e.start > PastLife);
             var shown = new List<Entry>(live);
             for (int i = entries.Count - 1; i >= 0 && shown.Count < RadioText.CaptionRows; i--) shown.Add(entries[i]);
+            int fresh = shown.Count;
+            for (int i = 0; i < past.Count && shown.Count < history; i++) shown.Add(past[i]);
             if (current == null || !shown.SequenceEqual(current)) Rebuild(shown);
 
             for (int i = 0; i < shown.Count; i++)
             {
                 Entry e = shown[i];
-                rows[i].group.alpha = i < live.Count ? e.alpha : Mathf.Clamp01((e.life - (now - e.start)) / Fade);
+                rows[i].group.alpha = i >= fresh ? PastAlpha : i < live.Count ? e.alpha : Mathf.Clamp01((e.life - (now - e.start)) / Fade);
             }
         }
 
@@ -101,16 +110,32 @@ namespace NOWT.UI
         {
             List<OverwatchCaptions.Line> lines = OverwatchCaptions.Current;
             int count = Mathf.Min(lines.Count, RadioText.CaptionRows);
-            while (live.Count > count) live.RemoveAt(live.Count - 1);
+            while (live.Count > count)
+            {
+                Keep(live[live.Count - 1]);
+                live.RemoveAt(live.Count - 1);
+            }
             for (int i = 0; i < count; i++)
             {
                 OverwatchCaptions.Line l = lines[i];
                 string text = (l.Text ?? "").ToUpperInvariant();
                 if (i == live.Count) live.Add(null);
                 if (live[i] == null || live[i].text != text || live[i].speaker != l.Speaker)
+                {
+                    Keep(live[i]);
                     live[i] = new Entry { speaker = l.Speaker, text = text };
+                }
                 live[i].alpha = l.Alpha;
             }
+        }
+
+        /// <summary>A caption that is over goes to the top of the past ones, once.</summary>
+        private void Keep(Entry over)
+        {
+            if (history == 0 || over == null) return;
+            past.RemoveAll(e => e.speaker == over.speaker && e.text == over.text);
+            past.Insert(0, new Entry { speaker = over.speaker, text = over.text, enemy = over.enemy, start = Time.time });
+            if (past.Count > RadioText.HistoryRows) past.RemoveAt(past.Count - 1);
         }
 
         private void Rebuild(List<Entry> shown)

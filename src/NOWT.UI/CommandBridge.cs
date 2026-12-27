@@ -22,12 +22,21 @@ namespace NOWT.UI
         private static Action<string, float> set;
         private static Action<bool, Rect> drawn;
         private static Func<Unit, string> nameOf;
+        private static Func<Rect> freeRoom;
         private static bool looked, failed, isDrawn;
         private static Rect drawnAt;
         private static readonly List<object[]> raw = new List<object[]>();
 
         /// <summary>The mod is there and takes part.</summary>
         public static bool Works => read != null && !failed;
+
+        /// <summary>The part of the screen the mod's windows leave free, in pixels, y down; empty when it doesn't say.</summary>
+        public static Rect FreeRoom()
+        {
+            if (freeRoom == null || failed) return default;
+            try { return freeRoom(); }
+            catch (Exception e) { Fail(e); return default; }
+        }
 
         /// <summary>Finds the mod's methods, once.</summary>
         public static void Look()
@@ -47,6 +56,7 @@ namespace NOWT.UI
                 Plugin.Log.LogWarning("Command bar: Theater Command's unit bar changed; it shows its own.");
                 return;
             }
+            freeRoom = Bind<Func<Rect>>(bar, "FreeRoom");
             Type feed = LoadedTypes.Find("GroundControlRts.CommandFeed");
             if (feed != null) nameOf = Bind<Func<Unit, string>>(feed, "NameOf");
             Plugin.Log.LogInfo("Command bar: NOWT shows the units selected in Theater Command's view.");
