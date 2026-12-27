@@ -198,6 +198,9 @@ The menus (hangar, spawn map, settings, missions, Workshop and the rest) reach t
 their panels keep their size there, so the aircraft gets the extra room. They take the width when the game starts, so restart it after changing the
 resolution.
 
+The pause menu is one narrow column on the left, so the mission stays in view: the menu's entries, and under them the
+score of both sides with their players. In multiplayer, right-click a player for their profile, mute, block and kick.
+
 A message of the game's that comes up under one of these menus (the requisition queue, no free hangar, a friend's
 invitation) shows as a NOWT notice; in the hangar, Enter or Esc closes it. Any other game or mod button you can see
 beside the boxes can be clicked. In a mission, what other mods draw on the screen just to be read (Overwatch's captions,
