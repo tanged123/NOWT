@@ -12,18 +12,23 @@ namespace NOWT.UI
         private static MethodInfo encounterOf;
         private static bool looked;
 
+        /// <summary>Finds the mod's method, once.</summary>
+        public static void Look()
+        {
+            if (looked) return;
+            looked = true;
+            Type t = LoadedTypes.Find("NOAcesHigh.Encounters");
+            if (t == null) return; // not installed
+            encounterOf = AccessTools.Method(t, "EncounterOf", new[] { typeof(Aircraft) });
+            if (encounterOf == null) Plugin.Log.LogWarning("Spectator panel: can't read NO Aces High's squadrons; aces show without one.");
+        }
+
         /// <summary>The ace's squadron line and pilot name; false for any other aircraft.</summary>
         public static bool Read(Aircraft ac, out string line, out string pilot)
         {
             line = pilot = "";
             if (ac == null || !AceUnits.IsAce(ac)) return false;
-            if (!looked)
-            {
-                looked = true;
-                Type t = LoadedTypes.Find("NOAcesHigh.Encounters");
-                encounterOf = t != null ? AccessTools.Method(t, "EncounterOf", new[] { typeof(Aircraft) }) : null;
-                if (encounterOf == null) Plugin.Log.LogWarning("Spectator panel: can't read NO Aces High's squadrons; aces show without one.");
-            }
+            Look();
             object encounter = encounterOf?.Invoke(null, new object[] { ac });
             int total = 0, left = 0;
             if (AcesBridge.Get<IEnumerable>(encounter, "Members") is IEnumerable members)
@@ -51,19 +56,24 @@ namespace NOWT.UI
         private static Describe describe;
         private static bool looked;
 
+        /// <summary>Finds the mod's method, once.</summary>
+        public static void Look()
+        {
+            if (looked) return;
+            looked = true;
+            Type t = LoadedTypes.Find("GroundControlRts.CommanderUnitReport");
+            if (t == null) return; // not installed
+            MethodInfo m = AccessTools.Method(t, "TryDescribe");
+            if (m != null) describe = (Describe)Delegate.CreateDelegate(typeof(Describe), m, false);
+            if (describe == null) Plugin.Log.LogWarning("Spectator panel: Theater Command's unit report changed; orders aren't shown.");
+        }
+
         /// <summary>order: "Move, 4.2 km". work: "Fuel Exchange 60%". price: in millions, 0 if unknown. False outside an RTS match.</summary>
         public static bool Read(Unit unit, out string order, out string work, out float price)
         {
             order = work = "";
             price = 0f;
-            if (!looked)
-            {
-                looked = true;
-                Type t = LoadedTypes.Find("GroundControlRts.CommanderUnitReport");
-                MethodInfo m = t != null ? AccessTools.Method(t, "TryDescribe") : null;
-                if (m != null) describe = (Describe)Delegate.CreateDelegate(typeof(Describe), m, false);
-                if (t != null && describe == null) Plugin.Log.LogWarning("Spectator panel: Theater Command's unit report changed; orders aren't shown.");
-            }
+            Look();
             if (describe == null) return false;
             try { return describe(unit, out order, out work, out price); }
             catch (Exception e)
