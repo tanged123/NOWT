@@ -37,6 +37,9 @@ namespace NOWT
         /// <summary>Which part is seen at a point of the map (0, 0 is the front left corner); -1 for none.</summary>
         public int PartAt(int column, int row) => parts[row * Size + column] - 1;
 
+        /// <summary>Where a point of the ground is in the picture: 0 to 1 from its left edge and from its top.</summary>
+        public (float x, float y) Place(float x, float z) => ((Column(x) + 0.5f) / Size, (Row(z) + 0.5f) / Size);
+
         /// <summary>Adds a model piece: points as x, y (up), z triples, corners as triples of point numbers.</summary>
         public void Add(float[] points, int[] corners, int part)
         {

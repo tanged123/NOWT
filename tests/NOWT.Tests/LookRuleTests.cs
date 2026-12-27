@@ -13,8 +13,8 @@ namespace NOWT.Tests
     /// </summary>
     public class LookRuleTests
     {
-        // SortieNeon: the lines' own colours. HangarModelPreview: light on a weapon's model, not part of a screen.
-        private static readonly string[] Palette = { "SortieKit.cs", "SortieNeon.cs", "HangarModelPreview.cs" };
+        // SortieNeon: the lines' own colours. WeaponTurntable: light on a weapon's model, not part of a screen.
+        private static readonly string[] Palette = { "SortieKit.cs", "SortieNeon.cs", "WeaponTurntable.cs" };
 
         private static string Ui([CallerFilePath] string here = "") =>
             Path.Combine(Path.GetDirectoryName(here), "..", "..", "src", "NOWT.UI");

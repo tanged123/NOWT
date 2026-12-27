@@ -143,11 +143,11 @@ namespace NOWT.UI
         /// Shows the rows. mainX and mainY: where the middle rows start on the panel; mainW: how wide they may be. Returns
         /// how many lines they took.
         /// </summary>
-        public int Show(List<CommandRow> rows, float mainX, float mainY, float mainW, float gunRight, float gunTop, float gunRow, int gunRows, float altitudeNow)
+        public int Show(List<CommandRow> rows, float mainX, float mainY, float mainW, float gunRight, float gunTop, float gunRow, int gunRows)
         {
             foreach (Pool p in pools) p.Used = 0;
             ShowOrders(rows);
-            ShowSlot(rows, altitudeNow);
+            ShowSlot(rows);
             ShowFire(rows, gunRight, gunTop, gunRow, gunRows);
             ShowMore(rows);
             bool several = ShowCards(rows, mainX, mainY, mainW);
@@ -169,7 +169,7 @@ namespace NOWT.UI
                     Put(foot.Next(), r, ordersRight - OrderW + i++ * (w + Gap), 11, w, ButtonH);
         }
 
-        private void ShowSlot(List<CommandRow> rows, float altitudeNow)
+        private void ShowSlot(List<CommandRow> rows)
         {
             slider = null;
             CommandRow text = null;
@@ -192,9 +192,9 @@ namespace NOWT.UI
             slotValue.color = slider.Enabled ? S.Gold : S.Dim;
             thumb.color = slider.Enabled ? S.Gold : S.Dim;
             thumb.rectTransform.anchoredPosition = new Vector2(slider.Share * (SlotW - 10f), 8f);
-            bool flies = !float.IsNaN(altitudeNow) && slider.Max > slider.Min;
+            bool flies = !float.IsNaN(slider.Now) && slider.Max > slider.Min;
             Active(now, flies);
-            if (flies) now.rectTransform.anchoredPosition = new Vector2(Mathf.InverseLerp(slider.Min, slider.Max, altitudeNow) * (SlotW - 3f), 6f);
+            if (flies) now.rectTransform.anchoredPosition = new Vector2(Mathf.InverseLerp(slider.Min, slider.Max, slider.Now) * (SlotW - 3f), 6f);
         }
 
         private void ShowFire(List<CommandRow> rows, float right, float top, float rowH, int gunRows)

@@ -29,6 +29,14 @@ namespace NOWT.Tests
         public void What_a_newer_mod_adds_is_left_out(string kind, string place) => Assert.Null(CommandRow.From(Raw(kind, place)));
 
         [Fact]
+        public void A_slider_may_say_where_the_unit_is_now()
+        {
+            Assert.True(float.IsNaN(CommandRow.From(Raw("slider", "slot", 0.5f, 0f, 1f)).Now));
+            var longer = new List<object>(Raw("slider", "slot", 0.5f, 0f, 1f)) { 0.3f };
+            Assert.Equal(0.3f, CommandRow.From(longer.ToArray()).Now);
+        }
+
+        [Fact]
         public void A_row_that_is_too_short_is_refused() => Assert.Throws<FormatException>(() => CommandRow.From(new object[] { "button" }));
 
         [Fact]

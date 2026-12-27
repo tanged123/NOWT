@@ -49,6 +49,18 @@ namespace NOWT.UI
             return list;
         }
 
+        /// <summary>What a row of stations is called: a pair by the game's name for both, or by what its two names share.</summary>
+        public static string StationName(HardpointSet[] sets, PylonRow row)
+        {
+            string a = sets[row.first].name ?? "";
+            if (!row.Pair) return a;
+            string both = sets[row.second].SymmetryName;
+            if (string.IsNullOrEmpty(both)) both = sets[row.first].SymmetryName;
+            if (!string.IsNullOrEmpty(both)) return both;
+            string shared = NOWT.HangarText.SharedEnding(a, sets[row.second].name);
+            return (shared.Length > 0 ? shared : a) + " ×2";
+        }
+
         public WeaponMount this[int set] => fitted[set];
         public WeaponMount[] Fitted => (WeaponMount[])fitted.Clone();
 
@@ -67,11 +79,7 @@ namespace NOWT.UI
         /// </summary>
         public bool Fit(WeaponMount[] want, int first = -1)
         {
-            WeaponMount[] before = fitted, now = new WeaponMount[sets.Length];
-            for (int i = 0; i < now.Length && i < want.Length; i++)
-                if (want[i] != null && options[i].Contains(want[i])) now[i] = want[i];
-            for (int i = 0; i < now.Length; i++)
-                if (i != first && now[i] != null && BlockedBy(i, now) >= 0) now[i] = null;
+            WeaponMount[] before = fitted, now = FittingRules.Settle(want, sets.Length, (i, w) => options[i].Contains(w), i => sets[i].precludingHardpointSets, first);
             if (Mount(now)) return true;
             if (!Mount(before)) Clear();
             return false;
@@ -87,16 +95,7 @@ namespace NOWT.UI
         }
 
         /// <summary>The set whose weapon keeps this one from carrying any, or -1.</summary>
-        public int BlockedBy(int set) => BlockedBy(set, fitted);
-
-        private int BlockedBy(int set, WeaponMount[] with)
-        {
-            List<byte> by = sets[set].precludingHardpointSets;
-            if (by != null)
-                foreach (byte other in by)
-                    if (other < with.Length && with[other] != null) return other;
-            return -1;
-        }
+        public int BlockedBy(int set) => FittingRules.BlockedBy(set, fitted, i => sets[i].precludingHardpointSets);
 
         private bool Mount(WeaponMount[] weapons)
         {
