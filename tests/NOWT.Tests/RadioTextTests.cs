@@ -73,5 +73,13 @@ namespace NOWT.Tests
             Assert.Equal(3f, RadioText.ReadingTime(null), 4);
             Assert.True(RadioText.ReadingTime("FOX TWO.") < RadioText.ReadingTime("GOOD SEPARATION! BOMBS AWAY!"));
         }
+
+        [Theory]
+        [InlineData("Viper three-one. Heavy damage!", "Viper three-one—", true)]
+        [InlineData("Ejecting! Ejecting!", "—", true)] // cut before the first word
+        [InlineData("Viper three-one. Heavy damage!", "Ejecting! Ejecting!", false)]
+        [InlineData("Viper three-one. Heavy damage!", "Hawg four-one—", false)]
+        [InlineData(null, "—", false)]
+        public void CutShort_KnowsTheSameCall(string whole, string now, bool same) => Assert.Equal(same, RadioText.CutShort(whole, now));
     }
 }
