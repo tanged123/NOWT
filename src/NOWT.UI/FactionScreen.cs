@@ -5,32 +5,34 @@ using NuclearOption.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using static NOWT.UI.Compact;
 using Fc = NOWT.UI.SortieKit.Face;
+using H = NOWT.UI.HangarScreen;
 using S = NOWT.UI.SortieKit;
 
 namespace NOWT.UI
 {
     /// <summary>
-    /// Select faction (NOWT Screens canvas, board "FactionSelect"): drawn over the game's LeaderboardMenu while it
-    /// is open in Join mode. The mission's world stays clear behind the cards.
-    /// One cut neon card per faction (emblem, name, score; gold on hover, a click joins), the hint line, and the
-    /// footer: ‹ QUIT MISSION on the left, SETTINGS and SPECTATE on the right. Every action goes through the
+    /// Picking a side: drawn over the game's LeaderboardMenu while it is open in Join mode, in the sizes of
+    /// <see cref="Compact"/>. The mission's world has the screen; the sides stand in a row at the bottom, one card each
+    /// (emblem, name, score; gold on hover, a click joins), under a line that says so. The mission is in the strip at the
+    /// top, QUIT MISSION in the bottom left corner, SETTINGS and SPECTATE in the right one. Every action goes through the
     /// game's own menu (its buttons and JoinFactionCallback). The scoreboard (Leaderboard mode) is PauseScreen's.
     /// </summary>
     internal static class FactionScreen
     {
         internal static LeaderboardMenu menu;
 
-        private const float H = S.RefH, Pad = 48f, HeadH = 120f, BtnH = 80f;
-        private static float W => S.RefW;
-        private const float CardW = 840f, CardH = 760f, CardGap = 80f, CardCut = 80f, CardPad = 32f;
-        private const float FootY = H - 40f - BtnH, HintY = FootY - 52f - 24f;
+        private const float EmblemW = 264f, EmblemH = 176f, TextX = Pad + EmblemW + 28f, TextW = 500f;
+        private const float CardW = TextX + TextW + Pad, CardH = EmblemH + 2f * Pad, CardCut = 40f;
+        private const float CardsY = FootY - Edge - CardH, SayH = 52f, SayY = CardsY - Gap - SayH;
 
         private static GameObject root;
-        private static RectTransform frame, cardsRoot;
+        private static RectTransform cardsRoot;
         private static bool failed;
         private static TextMeshProUGUI mission;
-        private static HangarScreen.SBtn quitBtn, settingsBtn, spectateBtn;
+        private static KeyStrip keys;
+        private static H.SBtn settingsBtn, spectateBtn;
 
         private class Card
         {
@@ -100,37 +102,35 @@ namespace NOWT.UI
 
         private static void Build()
         {
-            root = MenuKit.Canvas("NOWT.FactionSelect", 100, S.Scale);
+            root = MenuKit.Canvas("NOWT.FactionSelect", 100, Scale);
             Transform t = root.transform;
+            MenuKit.Clicks(t); // the world stays clear round the cards
 
-            MenuKit.Clicks(t); // the world stays clear behind the cards
-            frame = Ui.Place(Ui.Rect("Frame", t), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, H));
+            Head(t, "MISSION", "", out mission);
+            H.ShrinkToFit(mission, 14f);
 
-            MenuKit.Strips(frame, HeadH - 12f, HintY - 16f);
+            cardsRoot = MenuKit.TL(t, "Cards", 0, 0, ScreenW, ScreenH);
+            BuildSay(t);
 
-            // header: SELECT FACTION on the left, the mission in the middle
-            S.Label(frame, "Title", Fc.Wide, 18, S.Gold, Pad, 0, 600, HeadH, 0.1f).text = "SELECT FACTION";
-            HangarScreen.Lbl(frame, "MISSION", W / 2 - 600, 30, 1200, TextAlignmentOptions.Center);
-            mission = S.Label(frame, "Mission", Fc.Wide, 22, S.White, W / 2 - 600, 58, 1200, 36, 0.06f, TextAlignmentOptions.Center);
-            mission.overflowMode = TextOverflowModes.Ellipsis;
-
-            cardsRoot = MenuKit.TL(frame, "Cards", 0, 0, W, H);
-
-            var hint = HangarScreen.Lbl(frame, "CLICK A FACTION TO JOIN IT", 0, HintY, W, TextAlignmentOptions.Center);
-            hint.color = S.Dim;
-
-            // footer
-            quitBtn = HangarScreen.MakeBtn(frame, "Quit", Pad, FootY, BtnH, "‹ QUIT MISSION", false, QuitMission, shape: HangarScreen.Shape.Back);
-            spectateBtn = HangarScreen.MakeBtn(frame, "Spectate", 0, FootY, BtnH, "SPECTATE", false,
-                () => HangarScreen.Press(F<Button>("primaryActionButton")));
-            settingsBtn = HangarScreen.MakeBtn(frame, "Settings", 0, FootY, BtnH, "SETTINGS", false,
-                () => HangarScreen.Press(F<Button>("settingsButton")));
-            float x = W - Pad - spectateBtn.rt.sizeDelta.x;
-            MenuKit.Move(spectateBtn.rt, x, FootY, spectateBtn.rt.sizeDelta.x, BtnH);
-            x -= 32f + settingsBtn.rt.sizeDelta.x;
-            MenuKit.Move(settingsBtn.rt, x, FootY, settingsBtn.rt.sizeDelta.x, BtnH);
+            keys = new KeyStrip(t, "‹ QUIT MISSION", QuitMission);
+            spectateBtn = GoButton(t, "Spectate", "SPECTATE", false, () => H.Press(F<Button>("primaryActionButton")));
+            settingsBtn = GoButton(t, "Settings", "SETTINGS", false, () => H.Press(F<Button>("settingsButton")));
+            PlaceGo(spectateBtn, settingsBtn);
 
             Plugin.Log.LogInfo("Faction screen built.");
+        }
+
+        /// <summary>What to do here, on a small box in the middle over the cards.</summary>
+        private static void BuildSay(Transform t)
+        {
+            RectTransform box = H.SBox(t, "Say", 0, SayY, 10f, SayH);
+            TextMeshProUGUI what = S.Label(box, "What", Fc.Wide, Label, S.Gold, Pad, 0, 10f, SayH, 0.04f);
+            what.text = "SELECT FACTION";
+            float x = Pad + S.Width(what) + 24f;
+            TextMeshProUGUI how = S.Label(box, "How", Fc.Text, 28f, S.Body, x, 0, 10f, SayH);
+            how.text = "Click one to join it";
+            float w = x + S.Width(how) + Pad;
+            MenuKit.Move(box, (ScreenW - w) / 2f, SayY, w, SayH);
         }
 
         private static T F<T>(string field) where T : class => menu == null ? null : Traverse.Create(menu).Field(field).GetValue() as T;
@@ -138,7 +138,7 @@ namespace NOWT.UI
         private static void QuitMission()
         {
             var q = menu.GetComponentInChildren<QuitMissionButton>(true);
-            HangarScreen.Press(q != null ? q.GetComponent<Button>() : null);
+            H.Press(q != null ? q.GetComponent<Button>() : null);
         }
 
         /// <summary>One card per faction the game lists, rebuilt when that list changes.</summary>
@@ -159,48 +159,36 @@ namespace NOWT.UI
                 shownHqs.AddRange(hqs);
                 foreach (Card c in cards) UnityEngine.Object.Destroy(c.rt.gameObject);
                 cards.Clear();
-                float total = hqs.Count * CardW + Mathf.Max(0, hqs.Count - 1) * CardGap;
-                float x0 = (W - total) / 2f, y = HeadH + (HintY - 8f - HeadH - CardH) / 2f;
+                float x0 = (ScreenW - hqs.Count * (CardW + Gap) + Gap) / 2f;
                 for (int i = 0; i < hqs.Count; i++)
-                    cards.Add(MakeCard(hqs[i], x0 + i * (CardW + CardGap), y, i == 0 && hqs.Count > 1, i == hqs.Count - 1));
+                    cards.Add(MakeCard(hqs[i], x0 + i * (CardW + Gap), i == 0 && hqs.Count > 1, i == hqs.Count - 1));
             }
         }
 
         private static string Txt(string field) => F<TMP_Text>(field)?.text;
 
         /// <summary>A card cut at 45° on its outer bottom corner: bottom-left for the first, bottom-right for the last.</summary>
-        private static Card MakeCard(FactionHQ hq, float x, float y, bool cutLeft, bool cutRight)
+        private static Card MakeCard(FactionHQ hq, float x, bool cutLeft, bool cutRight)
         {
             var c = new Card { hq = hq };
-            Image bg = MenuKit.Box(cardsRoot, "Card", x, y, CardW, CardH, Color.clear);
+            Image bg = MenuKit.Box(cardsRoot, "Card", x, CardsY, CardW, CardH, Color.clear);
             c.rt = bg.rectTransform;
             c.neon = Neon.Add(c.rt, false, true);
             c.neon.SetFill(S.BoxBg);
             c.neon.SetCuts(cutRight ? CardCut : 0f, cutRight ? CardCut : 0f, cutLeft ? CardCut : 0f, cutLeft ? CardCut : 0f);
 
-            float iw = CardW - 2 * CardPad;
-            Image eb = MenuKit.Box(c.rt, "EmblemBox", CardPad, CardPad, iw, 472, Color.clear);
-            Neon en = Neon.Add(eb.transform, false, true);
-            en.SetFill(S.Inset);
-            en.SetGold(false);
-            c.emblem = MenuKit.Box(eb.transform, "Emblem", 24, 24, iw - 48, 472 - 48, Color.white);
+            Image eb = MenuKit.Box(c.rt, "EmblemBox", Pad, Pad, EmblemW, EmblemH, Color.clear);
+            c.emblem = MenuKit.Box(eb.transform, "Emblem", 0, 0, EmblemW, EmblemH, Color.white);
             c.emblem.preserveAspect = true;
             c.emblem.raycastTarget = false;
             c.emblem.sprite = hq.faction != null ? hq.faction.factionColorLogo : null;
             c.emblem.enabled = c.emblem.sprite != null;
 
-            float ny = CardPad + 472 + 36;
-            c.name = S.Label(c.rt, "Name", Fc.Wide, 28, S.White, CardPad, ny, iw, 40, 0.06f);
-            c.name.overflowMode = TextOverflowModes.Ellipsis;
+            c.name = S.Label(c.rt, "Name", Fc.Wide, 28f, S.White, TextX, 44f, TextW, 44f, 0.04f);
+            H.ShrinkToFit(c.name, 16f);
             c.name.text = (hq.faction != null ? hq.faction.factionExtendedName : hq.name ?? "").ToUpperInvariant();
-            ny += 40 + 28;
-            Image rule = MenuKit.Box(c.rt, "Rule", CardPad, ny, iw, 2, Neon.Line);
-            rule.color = Neon.Faint(0.45f);
-            ny += 2 + 24;
-            float sx = CardPad + (cutLeft ? CardCut : 0f);
-            var lbl = HangarScreen.Lbl(c.rt, "SCORE", sx, ny + 8, 140);
-            c.score = S.Label(c.rt, "Score", Fc.Text, 36, S.White, sx + 140, ny, 300, 44);
-            c.score.fontStyle = FontStyles.Bold;
+            TextMeshProUGUI lbl = Caps(c.rt, "SCORE", TextX, 116f, 200f);
+            c.score = S.Label(c.rt, "Score", Fc.TextBold, 36f, S.White, TextX + S.Width(lbl) + 20f, 114f, 240f, 44f);
 
             c.hit = MenuKit.Hit(bg, () => Join(c));
             return c;
@@ -224,9 +212,9 @@ namespace NOWT.UI
                 c.name.color = hot ? S.Gold : open ? S.White : S.Faint;
                 Ui.SetText(c.score, $"{c.hq.factionScore:F1}");
             }
-            HangarScreen.Paint(quitBtn, true);
-            HangarScreen.Paint(settingsBtn, true);
-            HangarScreen.Paint(spectateBtn, true);
+            keys.Paint();
+            H.Paint(settingsBtn, true);
+            H.Paint(spectateBtn, true);
         }
     }
 

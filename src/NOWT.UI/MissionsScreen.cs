@@ -269,7 +269,7 @@ namespace NOWT.UI
             MenuKit.HeadStrip(t, Strip);
             crumb = S.Label(t, "Crumb", Fc.Wide, Label, S.Dim, Edge, 0, 600, Strip, 0.04f);
             title = S.Label(t, "Title", Fc.Wide, Label, S.Gold, Edge, 0, 600, Strip, 0.04f);
-            status = S.Label(t, "Status", Fc.Text, 26f, S.Dim, ScreenW - Edge - 900, 0, 900, Strip, 0f, TextAlignmentOptions.MidlineRight);
+            status = S.Label(t, "Status", Fc.Text, 26f, S.Dim, ScreenW - Edge - 1800f, 0, 1800f, Strip, 0f, TextAlignmentOptions.MidlineRight);
 
             BuildList(t);
             BuildDetail(t);
@@ -433,7 +433,8 @@ namespace NOWT.UI
             Refilter();
             int all = groupData.FirstOrDefault(d => d.group is MissionGroup.AllGroup)?.items.Count ?? 0;
             int ws = groupData.FirstOrDefault(d => d.group is MissionGroup.WorkshopGroup)?.items.Count ?? 0;
-            Ui.SetText(status, Missions(all) + (ws > 0 ? $" · {ws} from the Workshop" : ""));
+            string folder = CurrentGroup is MissionGroup.UserGroup ? OwnFolder() : "";
+            Ui.SetText(status, (folder.Length > 0 ? $"Your missions: {Esc(folder)} · " : "") + Missions(all) + (ws > 0 ? $" · {ws} from the Workshop" : ""));
 
             int total = Pool.Count;
             Ui.SetText(listCount, shown.Count == total ? Missions(total) : $"{shown.Count} of {Missions(total)}");
@@ -452,6 +453,13 @@ namespace NOWT.UI
             emptyTitle.gameObject.SetActive(empty);
             emptyText.gameObject.SetActive(empty);
             if (empty) SayWhyEmpty(total);
+        }
+
+        /// <summary>Where the player's own missions are, from LocalLow on: the way there has their name in it.</summary>
+        private static string OwnFolder()
+        {
+            string dir = (MissionGroup.UserGroup.UserMissionDirectory ?? "").Replace('\\', '/');
+            return dir.Substring(Math.Max(0, dir.IndexOf("LocalLow", StringComparison.OrdinalIgnoreCase)));
         }
 
         private static string Missions(int n) => n == 1 ? "1 mission" : n + " missions";

@@ -113,7 +113,7 @@ namespace NOWT.UI
                 // CNO-EVIL sets the flare and chaff sliders' max to the aircraft's whole budget.
                 CmRow budgetRow = cmRows[CmFlareRow].rt.gameObject.activeSelf ? cmRows[CmFlareRow] : cmRows[1];
                 int budget = budgetRow.slider != null ? Mathf.RoundToInt(budgetRow.slider.maxValue) : 0;
-                Ui.SetText(cmFree, $"{Mathf.Max(0, budget - total)} left");
+                Ui.SetText(cmFree, $"{Mathf.Max(0, budget - total)} of {budget} left");
             }
 
             float ly = cm ? CmHeadH + shown * (CmRowH + CmRowGap) : 0f;
