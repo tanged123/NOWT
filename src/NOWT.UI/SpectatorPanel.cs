@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using HarmonyLib;
 using NuclearOption.Networking;
 using Rewired;
@@ -39,7 +40,9 @@ namespace NOWT.UI
 
         private static UnitDebug game;
         private static readonly List<CanvasGroup> veils = new List<CanvasGroup>();
-        private static bool failed, veiled;
+        private const double SlowFrame = 5; // ms, worth a line in the log
+        private static int slowTold;
+        private static bool failed, veiled, prepared;
         private static float nextFind, nextRead, nextScan;
 
         private static RectTransform layer, band, hintsRoot, hints, warn;
@@ -87,9 +90,9 @@ namespace NOWT.UI
                 bool on = Plugin.Cfg.HudSpectator.Value && Plugin.Cfg.NewHud.Value && !ModCompat.UiPlus.OwnsHud && Plugin.AllowedHere();
                 Find();
                 if (veiled != on) Veil(on);
+                if (on && game != null && !prepared) { Prepare(); return; }
                 Unit watched = on && game != null ? Watched() : null;
                 if (watched == null) { Hide(); return; }
-                if (layer == null) Build();
                 bool ownAircraft = OwnAircraft();
                 if (watched != unit || !layer.gameObject.activeSelf) Start(watched);
                 if (hints == null || ownAircraft != hintsOwnAircraft || acesAbout != hintsAces) BuildHints(ownAircraft);
@@ -107,7 +110,45 @@ namespace NOWT.UI
             }
             finally
             {
-                if (unit != null) cost.Add((System.Diagnostics.Stopwatch.GetTimestamp() - begin) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+                if (unit != null)
+                {
+                    double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - begin) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                    cost.Add(ms);
+                    if (ms > SlowFrame && slowTold++ < 20) Plugin.Log.LogInfo($"Spectator panel: {ms:F1} ms in one frame while watching {unit.unitName}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Everything that is slow only the first time, done while the mission loads: it took 86 ms when the first unit
+        /// was watched. The band is drawn once, invisible, so that its text is ready too; the next frame hides it.
+        /// </summary>
+        private static void Prepare()
+        {
+            prepared = true;
+            long begin = System.Diagnostics.Stopwatch.GetTimestamp();
+            foreach (Type t in new[] { typeof(SpectatorPanel), typeof(SpectatorDiagram), typeof(SpectatorRing), typeof(SpectatorGraph), typeof(SpectatorGlyph),
+                typeof(SpectatorShapes), typeof(SpectatorRadars), typeof(SpectatorBoat), typeof(SpectatorAces), typeof(SpectatorOrders), typeof(SpectatorText), typeof(Trace), typeof(TopView) })
+                Compile(t);
+            SpectatorBoat.Look();
+            SpectatorAces.Look();
+            SpectatorOrders.Look();
+            _ = ModCompat.ModpackBalance.HasTags;
+            Build();
+            layer.GetComponent<CanvasGroup>().alpha = 0f;
+            layer.gameObject.SetActive(true);
+            Plugin.Log.LogInfo($"Spectator panel: ready, prepared in {(System.Diagnostics.Stopwatch.GetTimestamp() - begin) * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F0} ms");
+        }
+
+        /// <summary>Has the runtime translate a class's methods now instead of when each is first called.</summary>
+        private static void Compile(Type type)
+        {
+            const BindingFlags Own = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+            foreach (MethodInfo m in type.GetMethods(Own))
+            {
+                if (m.IsAbstract || m.ContainsGenericParameters) continue;
+                try { System.Runtime.CompilerServices.RuntimeHelpers.PrepareMethod(m.MethodHandle); }
+                catch (Exception e) { Plugin.Log.LogInfo($"Spectator panel: {type.Name}.{m.Name} is left for its first use: {e.Message}"); }
             }
         }
 
@@ -180,6 +221,7 @@ namespace NOWT.UI
         private static void Build()
         {
             layer = HudCanvas.Layer("NOWT.Spectator", 0);
+            layer.gameObject.AddComponent<CanvasGroup>();
             band = Ui.Rect("Band", layer);
             band.anchorMin = band.anchorMax = band.pivot = new Vector2(0.5f, 0f);
             band.anchoredPosition = new Vector2(0f, Bottom);
@@ -243,6 +285,7 @@ namespace NOWT.UI
             threats.Clear();
             turret = unit is Aircraft ? null : unit.GetComponentInChildren<Turret>();
             shipAI = unit is Ship ? unit.GetComponent<ShipAI>() : null;
+            layer.GetComponent<CanvasGroup>().alpha = 1f;
             layer.gameObject.SetActive(true);
             diagram.Watch(unit);
             guides.Clear();

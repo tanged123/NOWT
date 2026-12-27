@@ -87,7 +87,8 @@ namespace NOWT.UI
 
         // ---------- the mods' own classes ----------
 
-        private static void Look()
+        /// <summary>Finds the two mods' classes, once.</summary>
+        public static void Look()
         {
             if (looked) return;
             looked = true;
