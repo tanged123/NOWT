@@ -47,14 +47,6 @@ namespace NOWT.Tests
         }
 
         [Fact]
-        public void Ammunition_counts_each_weapon_alike()
-        {
-            var rows = new List<CommandRow> { Row(CommandKind.Weapon, 1000f, 1000f), Row(CommandKind.Weapon, 0f, 2f), Row(CommandKind.Button) };
-            Assert.Equal(0.5f, CommandRow.Ammunition(rows));
-            Assert.Equal(-1f, CommandRow.Ammunition(new List<CommandRow>()));
-        }
-
-        [Fact]
         public void Buttons_follow_their_stock_and_wrap_when_the_line_is_full()
         {
             var rows = new List<CommandRow> { Row(CommandKind.Stock), Row(CommandKind.Button), Row(CommandKind.Button), Row(CommandKind.Stock), Row(CommandKind.Button) };

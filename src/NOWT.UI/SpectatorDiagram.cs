@@ -26,6 +26,9 @@ namespace NOWT.UI
             public float Urgency; // 0 far off, 1 about to hit
         }
 
+        private readonly RectTransform root;
+        private readonly float full; // the size it is built in
+        private float scale = 1f;
         private readonly RawImage picture;
         private readonly RectTransform middle; // where an aircraft's own picture goes
         private readonly float side;
@@ -45,7 +48,8 @@ namespace NOWT.UI
 
         public SpectatorDiagram(Transform parent, float x, float y, float size)
         {
-            RectTransform root = MenuKit.TL(parent, "Diagram", x, y, size, size);
+            full = size;
+            root = MenuKit.TL(parent, "Diagram", x, y, size, size);
             ring = Ui.Rect("Ring", root).gameObject.AddComponent<SpectatorRing>();
             ring.raycastTarget = false;
             Ui.Fill(ring.rectTransform);
@@ -67,6 +71,15 @@ namespace NOWT.UI
                 names[i].rectTransform.anchorMin = names[i].rectTransform.anchorMax = names[i].rectTransform.pivot = new Vector2(0.5f, 0.5f);
                 names[i].gameObject.SetActive(false);
             }
+        }
+
+        /// <summary>Moves it and makes it smaller or larger. The radars' names stay as large as they were, to be read.</summary>
+        public void Place(float x, float y, float size)
+        {
+            scale = size / full;
+            root.anchoredPosition = new Vector2(x, -y);
+            root.localScale = new Vector3(scale, scale, 1f);
+            foreach (TextMeshProUGUI n in names) n.rectTransform.localScale = new Vector3(1f / scale, 1f / scale, 1f);
         }
 
         public void Watch(Unit u)
@@ -122,7 +135,7 @@ namespace NOWT.UI
                 Ui.SetText(names[i], g.Text);
                 names[i].color = SpectatorRing.ColorOf(radars[g.First]);
                 Vector2 d = SpectatorRing.Dir(g.Bearing);
-                names[i].rectTransform.anchoredPosition = d * (ring.Radius - RingMarks.Inset(g.Text, d.x, d.y));
+                names[i].rectTransform.anchoredPosition = d * (ring.Radius - RingMarks.Inset(g.Text, d.x, d.y) / scale);
             }
         }
 

@@ -18,9 +18,10 @@ namespace NOWT.UI
     internal sealed class CommandControls
     {
         public const float LineH = 38f;
-        private const float Gap = 8f, ButtonH = 34f, OrderW = 906f, SlotW = 312f, MinButton = 120f, StockW = 470f;
-        private const int CardColumns = 4, Cards = 8, MoreColumns = 6;
-        private const float CardH = 50f, FireW = 52f, FireH = 23f, TipH = 34f;
+        private const float Gap = CommandShape.ButtonGap, ButtonH = 34f, SlotW = CommandShape.SlotW, MinButton = 120f, StockW = 380f, StockBar = 150f;
+        public const int Cards = 8;
+        private const float MoreMin = 165f; // the least width of a rarer order's button
+        private const float CardH = CommandShape.CardH, FireW = 52f, FireH = 23f, TipH = 34f;
 
         public static float TipHeight => TipH;
 
@@ -82,10 +83,12 @@ namespace NOWT.UI
         private readonly List<float> widths = new List<float>();
         private readonly List<CommandLayout.Spot> spots = new List<CommandLayout.Spot>();
 
-        private readonly float ordersRight;
+        private float ordersRight;
         private CommandRow slider;
         private Button hovered, down;
         private bool dragging;
+        private int cardColumns = CommandShape.CardColumns;
+        private float cardW = 200f;
         private float hoveredSince, tipRoom = 1000f, tipY;
 
         /// <summary>The height of the panel with the rarer orders, 0 while it is closed.</summary>
@@ -96,20 +99,18 @@ namespace NOWT.UI
 
         public RectTransform MoreBox => moreBox;
 
-        /// <summary>band: what the panel with the rarer orders goes on. footRoot: the bar's lowest row, x0 to right.</summary>
-        public CommandControls(RectTransform band, RectTransform panel, RectTransform footRoot, float x0, float right)
+        /// <summary>band: what the panel with the rarer orders goes on. footRoot: the bar's lowest row. <see cref="Lay"/> gives the widths.</summary>
+        public CommandControls(RectTransform band, RectTransform panel, RectTransform footRoot)
         {
             pools = new[] { foot, main, side, more };
             foot.Parent = Whole("Orders", footRoot);
             mainRoot = main.Parent = Whole("Main", panel);
             side.Parent = Whole("Fire", panel);
-            moreBox = SS.NBox(band, "More", 0, 0, right - x0, 100, out _, 20f).rectTransform;
+            moreBox = SS.NBox(band, "More", 0, 0, 100, 100, out _, 20f).rectTransform;
             more.Parent = Whole("Buttons", moreBox);
-            ordersRight = right;
-
-            slot = MenuKit.TL(footRoot, "Slot", x0, 0, SlotW, 56);
-            slotCaption = SS.W(slot, "Caption", 9, S.Dim, 0, 8, 110, 20);
-            slotValue = HangarScreen.Cut(slot, "Value", Fc.TextMedium, 18, S.Gold, 112, 5, SlotW - 112, 26);
+            slot = MenuKit.TL(footRoot, "Slot", CommandShape.X0, 0, SlotW, 56);
+            slotCaption = SS.W(slot, "Caption", 9, S.Dim, 0, 8, 84, 20);
+            slotValue = HangarScreen.Cut(slot, "Value", Fc.TextMedium, 17, S.Gold, 84, 5, SlotW - 84, 26, TextAlignmentOptions.MidlineRight);
             slotText = HangarScreen.Cut(slot, "Text", Fc.TextMedium, 17, S.Body, 0, 11, SlotW, 34);
             track = MenuKit.Box(slot, "Track", 0, 39, SlotW, 3, S.Edge).rectTransform;
             now = MenuKit.Box(track, "Now", 0, -6, 3, 15, Ui.HudInk);
@@ -119,6 +120,15 @@ namespace NOWT.UI
             tipBox = SS.NBox(band, "Tip", 0, 0, 400, TipH, out _).rectTransform;
             tipText = HangarScreen.Cut(tipBox, "Text", Fc.Text, 17, S.Body, 14, 0, 372, TipH);
             Hide();
+        }
+
+        /// <summary>Fits it to a bar of another shape: how far right the orders reach, and how wide the panel over the bar is.</summary>
+        public void Lay(CommandShape shape)
+        {
+            ordersRight = shape.Right;
+            cardColumns = shape.Columns;
+            cardW = shape.CardW;
+            moreBox.sizeDelta = new Vector2(shape.W, moreBox.sizeDelta.y);
         }
 
         private static RectTransform Whole(string name, RectTransform parent)
@@ -150,7 +160,7 @@ namespace NOWT.UI
             ShowSlot(rows);
             ShowFire(rows, gunRight, gunTop, gunRow, gunRows);
             ShowMore(rows);
-            bool several = ShowCards(rows, mainX, mainY, mainW);
+            bool several = ShowCards(rows, mainX, mainY);
             int taken = ShowMiddle(rows, mainX, mainY, mainW);
             foreach (Pool p in pools) p.End();
             return several ? 0 : taken;
@@ -172,12 +182,13 @@ namespace NOWT.UI
             Add(CommandKind.Slider, CommandPlace.Slot, 1);
             Add(CommandKind.Text, CommandPlace.Slot, 1);
             Add(CommandKind.Weapon, CommandPlace.Side, gunRows);
-            Add(CommandKind.Button, CommandPlace.More, 2 * MoreColumns);
+            Add(CommandKind.Button, CommandPlace.More, 12);
             Add(CommandKind.Card, CommandPlace.Main, Cards);
             Add(CommandKind.Stock, CommandPlace.Main, 2);
             Add(CommandKind.Text, CommandPlace.Main, 1);
             Add(CommandKind.Button, CommandPlace.Main, 6);
-            Show(rows, 0f, 0f, OrderW, OrderW, 0f, gunRow, gunRows);
+            Lay(CommandShape.Several(Cards, 0f));
+            Show(rows, 0f, 0f, 700f, 700f, 0f, gunRow, gunRows);
         }
 
         private void ShowOrders(List<CommandRow> rows)
@@ -186,11 +197,11 @@ namespace NOWT.UI
             foreach (CommandRow r in rows) if (r.Kind == CommandKind.Button && r.Place == CommandPlace.Order) n++;
             if (n == 0) return;
             int places = Mathf.Max(6, n); // the usual six keep their places when a unit has fewer
-            float w = (OrderW - (places - 1) * Gap) / places;
+            float all = CommandShape.Foot(6, 0f), w = (all - (places - 1) * Gap) / places;
             int i = places - n;
             foreach (CommandRow r in rows)
                 if (r.Kind == CommandKind.Button && r.Place == CommandPlace.Order)
-                    Put(foot.Next(), r, ordersRight - OrderW + i++ * (w + Gap), 11, w, ButtonH);
+                    Put(foot.Next(), r, ordersRight - all + i++ * (w + Gap), 11, w, ButtonH);
         }
 
         private void ShowSlot(List<CommandRow> rows)
@@ -243,33 +254,34 @@ namespace NOWT.UI
 
         private void ShowMore(List<CommandRow> rows)
         {
-            float width = moreBox.sizeDelta.x, w = (width - 2 * 14f - (MoreColumns - 1) * Gap) / MoreColumns;
-            int n = 0;
+            float width = moreBox.sizeDelta.x, inner = width - 2 * 14f;
+            int n = 0, columns = Mathf.Max(1, (int)((inner + Gap) / (MoreMin + Gap)));
+            float w = (inner - (columns - 1) * Gap) / columns;
             foreach (CommandRow r in rows)
             {
                 if (r.Place != CommandPlace.More || r.Kind != CommandKind.Button) continue;
-                Put(more.Next(), r, 14f + n % MoreColumns * (w + Gap), 12f + n / MoreColumns * (ButtonH + Gap), w, ButtonH);
+                Put(more.Next(), r, 14f + n % columns * (w + Gap), 12f + n / columns * (ButtonH + Gap), w, ButtonH);
                 n++;
             }
-            int filled = (n + MoreColumns - 1) / MoreColumns;
+            int filled = (n + columns - 1) / columns;
             MoreHeight = n > 0 ? filled * (ButtonH + Gap) - Gap + 24f : 0f;
             Active(moreBox, n > 0);
             if (n > 0 && moreBox.sizeDelta.y != MoreHeight) moreBox.sizeDelta = new Vector2(width, MoreHeight);
         }
 
-        private bool ShowCards(List<CommandRow> rows, float x0, float y0, float width)
+        private bool ShowCards(List<CommandRow> rows, float x0, float y0)
         {
             int n = 0, i = 0;
             foreach (CommandRow r in rows) if (r.Kind == CommandKind.Card) n++;
             int shown = CommandLayout.Shown(n, Cards);
-            float w = (width - (CardColumns - 1) * Gap) / CardColumns;
+            float w = cardW;
             foreach (CommandRow r in rows)
             {
                 if (r.Kind != CommandKind.Card || i >= shown) continue;
                 if (i == cards.Count) cards.Add(MakeCard());
                 Card c = cards[i];
                 Active(c.Button.Root, true);
-                float x = x0 + i % CardColumns * (w + Gap), y = y0 + i / CardColumns * (CardH + 6f);
+                float x = x0 + i % cardColumns * (w + Gap), y = y0 + i / cardColumns * (CardH + CommandShape.CardGap);
                 Put(c.Button, r, x, y, w, CardH, "");
                 Ui.SetText(c.Name, r.Label);
                 Ui.SetText(c.Count, Mathf.RoundToInt(r.Value).ToString());
@@ -291,7 +303,7 @@ namespace NOWT.UI
             if (shown < n)
             {
                 Ui.SetText(moreCards, $"and {n - shown} more types");
-                moreCards.rectTransform.anchoredPosition = new Vector2(x0 + shown % CardColumns * (w + Gap) + 12f, -(y0 + shown / CardColumns * (CardH + 6f)));
+                moreCards.rectTransform.anchoredPosition = new Vector2(x0 + shown % cardColumns * (w + Gap) + 12f, -(y0 + shown / cardColumns * (CardH + CommandShape.CardGap)));
             }
             return n > 0;
         }
@@ -336,7 +348,7 @@ namespace NOWT.UI
                     Ui.SetText(k.Caption, r.Label);
                     Ui.SetText(k.Value, r.Text);
                     float share = r.Share;
-                    k.Fill.rectTransform.sizeDelta = new Vector2(180f * share, 4);
+                    k.Fill.rectTransform.sizeDelta = new Vector2(StockBar * share, 4);
                     k.Fill.color = share < 0.25f ? S.Red : S.Gold;
                 }
                 else if (r.Kind == CommandKind.Text)
@@ -356,6 +368,9 @@ namespace NOWT.UI
         /// <summary>Texts that go beside the unit's name instead of into the middle.</summary>
         public static bool IsHead(CommandRow r) => r.Kind == CommandKind.Text && (r.Key == "status" || r.Key == "note");
 
+        /// <summary>How wide the words beside the orders are.</summary>
+        public float SlotTextWidth(string text) => Mathf.Min(SlotW, S.Width(slotText, text) + 2f);
+
         private int CountOf(CommandKind kind)
         {
             int n = 0;
@@ -373,8 +388,8 @@ namespace NOWT.UI
         {
             var k = new Stock { Root = MenuKit.TL(mainRoot, "Stock", 0, 0, StockW, ButtonH) };
             k.Caption = SS.W(k.Root, "Caption", 9, S.Dim, 0, -3, 200, 16);
-            k.Value = HangarScreen.Cut(k.Root, "Value", Fc.TextMedium, 18, S.White, 0, 11, 260, 26);
-            k.Fill = MenuKit.Box(MenuKit.Box(k.Root, "Bar", 270, 22, 180, 4, S.Line).transform, "Fill", 0, 0, 0, 4, S.Gold);
+            k.Value = HangarScreen.Cut(k.Root, "Value", Fc.TextMedium, 18, S.White, 0, 11, 210, 26);
+            k.Fill = MenuKit.Box(MenuKit.Box(k.Root, "Bar", 220, 22, StockBar, 4, S.Line).transform, "Fill", 0, 0, 0, 4, S.Gold);
             return k;
         }
 
