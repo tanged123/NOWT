@@ -73,8 +73,11 @@ namespace NOWT.UI
             glyph?.Show(u);
         }
 
-        /// <summary>threats: bearings of the missiles, from the nose.</summary>
-        public void Update(bool gone, List<float> threats, List<SpectatorRadars.Mark> radars)
+        /// <summary>
+        /// threats: bearings of the missiles, from the nose. hull: what is left of a unit that is one single part with a
+        /// strength of its own (0 to 1), or NaN.
+        /// </summary>
+        public void Update(bool gone, float hull, List<float> threats, List<SpectatorRadars.Mark> radars)
         {
             ring.Set(threats, radars);
             Name(radars);
@@ -87,7 +90,7 @@ namespace NOWT.UI
                 if (shape == null || shape.View == null) return;
                 Match();
             }
-            for (int i = 0; i < health.Length; i++) health[i] = Health(i, gone);
+            for (int i = 0; i < health.Length; i++) health[i] = gone || float.IsNaN(hull) ? Health(i, gone) : hull;
             if (painting != null || !Changed()) return;
             painted = (float[])health.Clone();
             float[] now = painted;
@@ -269,9 +272,13 @@ namespace NOWT.UI
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();
+            // The whole half minute has a base line, so that a graph which has just begun doesn't look cut off.
+            Rect r = rectTransform.rect;
+            Color ground = color;
+            ground.a *= 0.25f;
+            SpectatorRing.Quad(vh, new Vector2(r.xMin, r.yMin), new Vector2(r.xMin, r.yMin + 1f), new Vector2(r.xMax, r.yMin + 1f), new Vector2(r.xMax, r.yMin), ground);
             int n = trace != null ? trace.Heights(heights) : 0;
             if (n < 2) return;
-            Rect r = rectTransform.rect;
             float step = r.width / (trace.Room - 1), x0 = r.xMax - (n - 1) * step;
             Color fill = color;
             fill.a *= 0.1f;

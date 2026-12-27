@@ -159,12 +159,12 @@ On the full-screen map, the two faction buttons open NOWT panels: a side's score
 forces, reserves, losses, bases, players or totals. Aircraft and ships are listed by name, and only the ones that side has.
 
 While the camera follows another unit, a band of live telemetry along the bottom shows how it is doing. On its left is
-the unit seen from above (for an aircraft, the damage picture its own pilot has): parts turn yellow, then red as they
+the unit seen from above (for an aircraft, the damage picture its own pilot has, unless a mod left it that of another aircraft): parts turn yellow, then red as they
 are hit and dark red when they are gone, and red marks on the ring show where missiles are coming from. For an aircraft the ring is its radar warning
 receiver too, with each radar's label at its bearing: faint when it only sweeps past, green when it sees the aircraft,
 amber when it has it targeted or locked, red when it guides a missile. Beside it are its name, side and kills, speed, height and G
 with their last half minute, target and what it is doing, and for your own side (or everyone's, without a side) its
-weapons, fuel and flares. Missiles show their motor, time to impact and who fired them; ships, vehicles and buildings
+weapons, fuel and flares. Submarines show their depth, the state of the hull, flooding and what the crew is up to. Missiles show their motor, time to impact and who fired them; ships, vehicles and buildings
 their condition. With NO Aces High an ace is gold, with squadron, tier and pilot. In a Theater Command match the band
 shows the unit's order, price and what a builder is working on, once that mod's version reports them.
 After you are shot down, Home and End step through the other aircraft of the watched side, with Shift through the aces,
