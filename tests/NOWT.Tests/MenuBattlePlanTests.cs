@@ -182,6 +182,16 @@ namespace NOWT.Tests
             Assert.True(lowest > 10f, $"{lowest} m");
         }
 
+        [Theory]
+        [InlineData(0f, 0.5f)]
+        [InlineData(0.2f, 0.5f)]
+        [InlineData(0.4f, 0.65f)]
+        [InlineData(0.9f, 1f)]
+        public void DeckFuel_IsWellAboveWhereThePilotGoesHome(float lowFuel, float fuel)
+        {
+            Assert.Equal(fuel, MenuBattlePlan.DeckFuel(lowFuel), 3);
+        }
+
         [Fact]
         public void LaunchPush_HoldsUpAFastJetToo()
         {
