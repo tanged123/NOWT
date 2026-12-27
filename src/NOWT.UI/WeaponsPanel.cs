@@ -64,10 +64,13 @@ namespace NOWT.UI
             return AmmoText.Format(st.Ammo, tracked, reserve) + (tracked && progress >= 0f ? " RLD" : "");
         }
 
+        private static readonly Dictionary<WeaponInfo, string> names = new Dictionary<WeaponInfo, string>();
+
+        /// <summary>Asked for every station in every frame. Names are settled before anyone flies.</summary>
         private static string WeaponName(WeaponInfo info)
         {
-            string name = string.IsNullOrEmpty(info.shortName) ? info.weaponName : info.shortName;
-            return (name ?? "").ToUpperInvariant();
+            if (!names.TryGetValue(info, out string name)) names[info] = name = AmmoText.WeaponName(info.shortName, info.weaponName);
+            return name;
         }
     }
 }
