@@ -87,6 +87,29 @@ namespace NOWT.Tests
         }
 
         [Fact]
+        public void ThePacksGroup_ComesAfterThePlayersAndBeforeOurs()
+        {
+            var own = AircraftGroups.Parse("KR-44 = Attack");
+            Assert.Equal(AircraftGroup.Attack, AircraftGroups.Of("KR-44", null, default, own, "Bombers"));
+            Assert.Equal(AircraftGroup.Bombers, AircraftGroups.Of("KR-67", null, default, own, "Bombers"));
+            Assert.Equal(AircraftGroup.Fighters, AircraftGroups.Of("KR-67", null, default, own, "A heading of a later version"));
+        }
+
+        [Theory]
+        [InlineData("Fighters", "Fighters")]
+        [InlineData("Superplanes", "Superplanes")]
+        [InlineData("Attack and trainers", "Attack")]
+        [InlineData("Bombers", "Bombers")]
+        [InlineData("Drones", "Drones")]
+        [InlineData("Superheavies", "Superheavies")]
+        [InlineData("Helicopters", "Helicopters")]
+        [InlineData("Support", "Support")]
+        public void ThePacksHeadings_AreUnderstood(string heading, string expected)
+        {
+            Assert.Equal(expected, AircraftGroups.Of("ZZ-9", "ZZ-9 Unheard Of", default, null, heading).ToString());
+        }
+
+        [Fact]
         public void OwnList_ReportsWhatItCannotRead()
         {
             var bad = new List<string>();

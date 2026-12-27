@@ -17,9 +17,10 @@ namespace NOWT
     }
 
     /// <summary>
-    /// Sorts aircraft into the hangar roster's groups (game-free, unit tested). The player's own list comes first,
-    /// then the aircraft known by designation, then a guess from the aircraft's traits, so a new mod's aircraft
-    /// still lands somewhere sensible.
+    /// Sorts aircraft into the hangar roster's groups (game-free, unit tested). The player's own list comes first, then
+    /// what the modpack's records say (ModCompat.ModpackBalance), then the aircraft known by designation, then a guess
+    /// from the aircraft's traits, so a new mod's aircraft still lands somewhere sensible. A new aircraft of the modpack
+    /// gets its group in the pack's records, not here: the list below is for playing without the pack.
     /// </summary>
     internal static class AircraftGroups
     {
@@ -55,11 +56,28 @@ namespace NOWT
             return d;
         }
 
-        /// <summary>The group for an aircraft: the player's choice, else the known list, else a guess from its traits.</summary>
-        public static AircraftGroup Of(string code, string name, AircraftTraits traits, IReadOnlyDictionary<string, AircraftGroup> own = null)
+        /// <summary>
+        /// The group for an aircraft: the player's choice, else the modpack's (<paramref name="packs"/>, null without one),
+        /// else the known list, else a guess from its traits.
+        /// </summary>
+        public static AircraftGroup Of(string code, string name, AircraftTraits traits, IReadOnlyDictionary<string, AircraftGroup> own = null,
+            string packs = null)
         {
             if (own != null && Find(own, code, name, out AircraftGroup g)) return g;
+            if (packs != null && PackGroup(packs, out g)) return g;
             return Find(Known, code, name, out g) ? g : Guess(traits);
+        }
+
+        /// <summary>The pack's headings begin with our names: "Attack and trainers" is Attack.</summary>
+        private static bool PackGroup(string heading, out AircraftGroup group)
+        {
+            for (int i = 0; i < Count; i++)
+            {
+                group = (AircraftGroup)i;
+                if (heading.StartsWith(group.ToString(), StringComparison.Ordinal)) return true;
+            }
+            group = default;
+            return false;
         }
 
         public static AircraftGroup Guess(AircraftTraits t)
