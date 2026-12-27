@@ -402,7 +402,7 @@ namespace NOWT.UI
         }
 
         internal static SBtn MakeBtn(Transform p, string name, float x, float y, float h, string text, bool gold, Action click,
-            float w = 0f, float size = 22f, float spacing = 0.14f, Shape shape = Shape.Box, float padding = 36f)
+            float w = 0f, float size = 22f, float spacing = 0.14f, Shape shape = Shape.Box)
         {
             var b = new SBtn { gold = gold, solid = gold && shape == Shape.Next };
             b.bg = MenuKit.Box(p, name, x, y, 10, h, Color.clear);
@@ -413,7 +413,7 @@ namespace NOWT.UI
                 // the cut starts halfway down the end: straight for the top half, then 45° in to the bottom
                 case Shape.Next: b.neon.SetCuts(h * 0.5f, h * 0.5f); b.padL = 40f; b.padR = 68f; break;
                 case Shape.Back: b.neon.SetCuts(0f, 0f, h * 0.5f, h * 0.5f); b.padL = 64f; b.padR = 40f; break;
-                default: b.padL = b.padR = padding; break;
+                default: b.padL = b.padR = 36f; break;
             }
             b.label = S.Label(b.rt, "Label", Fc.Wide, size, gold ? S.Gold : S.White, shape == Shape.Box ? 0f : b.padL, 0, 10, h, spacing, TextAlignmentOptions.Center);
             b.label.text = text;
