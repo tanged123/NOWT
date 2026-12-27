@@ -27,7 +27,7 @@ namespace NOWT.UI
         }
 
         private const float Stale = 0.25f;               // Overwatch stopped ticking: drop what it said last
-        private const float Width = RadioCaptions.W, Font = RadioCaptions.Size; // what Overwatch cuts its pages to
+        private const float Width = RadioCaptions.WordsW, Font = RadioCaptions.Size; // what Overwatch cuts its pages to
         private const int MaxPrompts = 2, MaxCards = 2;
 
         private static readonly List<Line> lines = new List<Line>();

@@ -75,7 +75,7 @@ namespace NOWT.UI
                     messages.Hide();
                     killLog.Hide();
                     CommandHud.Place((RectTransform)root.transform);
-                    if (CommandHud.Room.Fits) radio.Update(LeftColumn.Top, CommandHud.Room.Rows);
+                    if (CommandHud.Room.Fits) radio.Update(LeftColumn.Top, true, CommandHud.Room.Rows);
                     return;
                 }
                 bool onMap = MapHud.Visible, fits = !onMap || MapHud.Side.Fits;
@@ -89,7 +89,7 @@ namespace NOWT.UI
                     messages.Update();
                 }
                 // The top left corner, from the top: Overwatch's radio panel (on the HUD's layer), the captions, the kill feed.
-                radio.Update(LeftColumn.CaptionsTop(OverwatchPanel.Bottom));
+                radio.Update(LeftColumn.CaptionsTop(OverwatchPanel.Bottom), !SpectatorPanel.Flying);
                 float want = LeftColumn.KillsTop(OverwatchPanel.Bottom, radio.Height);
                 killTop = Mathf.Abs(want - killTop) < 0.5f ? want : Mathf.Lerp(killTop, want, 1f - Mathf.Exp(-10f * Time.unscaledDeltaTime));
                 killLog.Update(killTop, onMap ? MapHud.Side.Room : float.MaxValue);
