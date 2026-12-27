@@ -2,23 +2,24 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using HarmonyLib;
 using NuclearOption.SavedMission;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using F = NOWT.UI.SortieKit.Face;
+using C = NOWT.UI.Compact;
+using Fc = NOWT.UI.SortieKit.Face;
+using K = NOWT.UI.EncyclopediaKit;
 using S = NOWT.UI.SortieKit;
-using SS = NOWT.UI.SettingsScreen;
 
 namespace NOWT.UI
 {
     /// <summary>
-    /// The spawn map (the big map with no aircraft) in the Sortie neon look, from the NOWT Screens board
-    /// "Spawn map · Select airbase" (board px x 1.4 on this 1920x1080 canvas):
-    /// your side's airbases on the left, the game's own map moved into a lit box in the middle, the picked
-    /// base with its hangar counts on the right, and under it the game's map panels as tabs (mission and
-    /// objectives, both sides' figures, map options). The world stays clear behind the boxes.
+    /// The spawn map (the big map with no aircraft), in the sizes of the compact menus: the game's own map moved into a
+    /// lit box in the middle, as tall as the screen allows; your side's airbases on the left; on the right the game's
+    /// map panels as tabs (mission and objectives, both sides' figures, map options). Both columns are only as tall as
+    /// what is in them, and the world stays clear behind. The picked base's hangar counts stand beside it on the map.
     /// Picking a base works as clicking its map icon does (GameplayUI.SelectAirbase); TO HANGAR presses the
     /// game's own Select Aircraft (GameplayUI.SelectAircraft). The game's MFD buttons, clock and airbase
     /// prompt are hidden while this shows. Everything shown is read from the game.
@@ -46,22 +47,16 @@ namespace NOWT.UI
         /// <summary>True while the pointer is on one of the panels (or a press started there), so the map's mouse drag ignores it.</summary>
         internal static bool BlocksMapDrag => Visible && (overPanel || pressOnPanel);
 
-        // ---------- layout (board px x 1.4) ----------
+        // ---------- layout (Compact's canvas, 2160 high) ----------
 
-        private const float X0 = 34, Top = 106, MapS = 864, Bot = Top + MapS, FootY = 994, FootH = 56;
-        private const float LeftX = X0, HeadW = 700;
-        // the map is as tall as fits; a wider screen's extra goes to the two side columns, half each
-        private static float R => MenuKit.Wide - 34;
-        private static float LeftW => 448 + MenuKit.Extra / 2f;
-        private static float MapX => LeftX + LeftW + 34;
-        private static float RightX => MapX + MapS + 34;
-        private static float RightW => R - RightX;
-        private const float DetH = 364, TabY = Top + DetH + 22, TabH = Bot - TabY;
-        private const float RowH = 62, PanelY = 64, PanelH = TabH - PanelY - 44;
-        private static float RowW => LeftW - 32 - 12;
-        private static float PanelW => RightW - 40;
+        private const float MapS = C.FootY - C.Edge - C.PanelY, ColW = 800f, InW = ColW - 2f * C.Pad;
+        private const float RowH = 60f, LineH = 44f, GoH = 64f, GoY = C.ScreenH - C.Edge - GoH;
+        private const float HeadW = 1100f, ClockW = 300f, ListTop = C.TabH + C.Gap, BodyY = C.TabH + C.Pad;
+        private const float CardW = 400f;
+        private static float W => C.ScreenW;
+        private static float MapX => (W - MapS) / 2f;
+        private static float RightX => W - C.Edge - ColW;
         private static readonly string[] CountLabels = { "HELIPADS", "REVETMENTS", "MEDIUM HANGARS", "HEAVY SHELTERS", "CARRIER SPOTS", "WARHEADS" };
-        private static readonly string[] CountShort = { "HPAD", "REV", "HGR-M", "HGR-H", "SHIP", "WHD" };
         private static readonly string[] Views = { "FORCES", "PLAYERS", "AIRBASES", "RESERVES", "LOSSES", "VALUE", "MANPOWER" };
         private static readonly string[] MapOpts = { "Objectives", "Target info", "Jamming", "Pilot icons", "Grid labels", "Airbase icons" };
         private static readonly string[] Tips = { "NONE", "INFO", "AMMO", "ORDER" };
@@ -97,22 +92,21 @@ namespace NOWT.UI
         // ---------- UI ----------
 
         private static GameObject root;
-        private static RectTransform frame, leftBox, mapBox, mapOverlay, detBox, tabBox, rowContent;
-        private static TextMeshProUGUI crumb, crumbTitle, clock, prompt, listCount, mapGrid;
-        private static TextMeshProUGUI detStatus, detName, detGrid;
-        private static readonly TextMeshProUGUI[] detVals = new TextMeshProUGUI[6];
+        private static RectTransform frame, leftBox, mapBox, mapOverlay, tabBox, rowContent, body, facHead;
+        private static ScrollRect rowScroll, bodyScroll;
+        private static TextMeshProUGUI crumb, crumbTitle, clock, listCount;
         private static readonly TextMeshProUGUI[] cardVals = new TextMeshProUGUI[6];
         private static RectTransform headRight, ring, card;
+        private static C.KeyStrip keys;
         private static AirStartIcon airIcon; // on the game's map
         internal static MapIcon AirIcon => airIcon;
         private static HangarScreen.SBtn goBtn, commandBtn;
         private static readonly List<Row> rows = new List<Row>();
-        private static readonly List<TabBtn> tabs = new List<TabBtn>();
+        private static readonly K.Tab[] tabs = new K.Tab[4];
         private static readonly RectTransform[] panels = new RectTransform[4];
+        private static readonly float[] heights = new float[4]; // of what is in each panel
 
-        private class Row { public Image bg, line; public Neon neon; public TextMeshProUGUI grid, name, status; public Hit hit; public BaseInfo info; }
-        private class TabBtn { public Image bg, under; public TextMeshProUGUI label; public Hit hit; }
-        private class Seg { public Image bg; public Neon neon; public TextMeshProUGUI label; public Hit hit; }
+        private class Row { public Image bg, bar, line; public TextMeshProUGUI grid, name, status; public Hit hit; public BaseInfo info; }
 
         public static void LateUpdate()
         {
@@ -130,7 +124,7 @@ namespace NOWT.UI
                 Visible = true;
 
                 Vector3 mouse = Input.mousePosition;
-                overPanel = Over(leftBox, mouse) || Over(detBox, mouse) || Over(tabBox, mouse) || Over(headRight, mouse) || Over(goBtn.rt, mouse) || Over(commandBtn.rt, mouse);
+                overPanel = Over(leftBox, mouse) || Over(tabBox, mouse) || Over(headRight, mouse) || Over(keys.strip, mouse) || Over(goBtn.rt, mouse) || Over(commandBtn.rt, mouse);
                 if (Input.GetMouseButtonDown(0)) pressOnPanel = overPanel;
                 if (!Input.GetMouseButton(0)) pressOnPanel = false;
 
@@ -413,83 +407,67 @@ namespace NOWT.UI
             map.mapLastUpdated = 0f; // redraw on the map's next Update instead of within 0.1 s
         }
 
+        /// <summary>The game's pause menu, as Esc opens it.</summary>
+        private static void OpenMenu()
+        {
+            GameplayUI ui = SceneSingleton<GameplayUI>.i;
+            if (ui != null && GameplayUI.AllowPauseKeybind) ui.PauseGame();
+        }
+
         // ---------- build ----------
 
         private static void Build()
         {
-            root = MenuKit.Canvas("NOWT.SpawnScreen", 100);
-            frame = Ui.Place(Ui.Rect("Frame", root.transform), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(MenuKit.Wide, 1080));
-            Transform t = frame;
+            root = MenuKit.Canvas("NOWT.SpawnScreen", 100, C.Scale);
+            frame = Ui.Place(Ui.Rect("Frame", root.transform), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, C.ScreenH));
 
             // the world stays clear behind the boxes; clicks beside them still reach the game's map
-            MenuKit.Strips(t, 82, FootY - 12);
-
-            BuildHeader(t);
-            BuildList(t);
-            BuildMapBox(t);
-            BuildDetail(t);
-            BuildPanels(t);
-            BuildFooter(t);
+            BuildHeader(frame);
+            BuildList(frame);
+            BuildMapBox(frame);
+            BuildPanels(frame);
+            BuildFooter(frame);
             SelectTab(0);
             Plugin.Log.LogInfo("Spawn screen built.");
         }
 
         private static void BuildHeader(Transform t)
         {
-            crumb = SS.W(t, "Crumb", 13, S.Dim, X0, 22, 900, 50, TextAlignmentOptions.MidlineLeft, 0.1f);
-            crumbTitle = SS.W(t, "CrumbTitle", 13, S.Gold, X0, 22, 600, 50, TextAlignmentOptions.MidlineLeft, 0.1f);
-            crumbTitle.text = "SELECT AIRBASE";
-            clock = SS.W(t, "Clock", 20, S.White, MenuKit.Wide / 2f - 200, 22, 400, 50, TextAlignmentOptions.Center, 0.16f);
-            headRight = MenuKit.TL(t, "Side", R - HeadW, 22, HeadW, 50);
-            NeonRule.Add(t, X0, 80, R - X0);
+            MenuKit.HeadStrip(t, C.Strip);
+            crumb = HangarScreen.Cut(t, "Crumb", Fc.Wide, C.Label, S.Dim, C.Edge, 0, 10, C.Strip);
+            crumbTitle = S.Label(t, "CrumbTitle", Fc.Wide, C.Label, S.Gold, C.Edge, 0, 600, C.Strip, 0.04f);
+            clock = S.Label(t, "Clock", Fc.Wide, 26f, S.White, (W - ClockW) / 2f, 0, ClockW, C.Strip, 0.04f, TextAlignmentOptions.Center);
+            headRight = MenuKit.TL(t, "Side", W - C.Edge - HeadW, 0, HeadW, C.Strip);
         }
 
         private static void BuildList(Transform t)
         {
-            Image box = SS.NBox(t, "Airbases", LeftX, Top, LeftW, MapS, out _, SS.Cut);
-            box.raycastTarget = true;
-            leftBox = box.rectTransform;
-            SS.W(leftBox, "Title", 17, S.White, 22, 18, 300, 40).text = "AIRBASES";
-            listCount = SS.W(leftBox, "Count", 11, S.Dim, LeftW - 22 - 200, 18, 200, 40, TextAlignmentOptions.MidlineRight, 0.18f);
-
-            Image vp = MenuKit.Box(leftBox, "Viewport", 16, 76, LeftW - 32, MapS - 76 - 130, Color.clear);
-            vp.raycastTarget = true;
-            vp.gameObject.AddComponent<RectMask2D>();
-            rowContent = MenuKit.TL(vp.transform, "Rows", 0, 0, LeftW - 32, 0);
-            var sr = vp.gameObject.AddComponent<ScrollRect>();
-            sr.content = rowContent;
-            sr.viewport = vp.rectTransform;
-            sr.horizontal = false;
-            sr.movementType = ScrollRect.MovementType.Clamped;
-            sr.scrollSensitivity = RowH;
-
-            var note = SS.P(leftBox, "Note", 16, S.Faint, 22, MapS - 120, LeftW - 44 - 40, 60);
-            note.text = "Click a base to centre the map on it and pick it. Only your side's bases are listed.";
+            leftBox = C.Panel(t, "Airbases", C.Edge, C.PanelY, ColW, 100);
+            S.Label(leftBox, "Title", Fc.Wide, 22f, S.White, C.Pad, 0, 300, ListTop, 0.04f).text = "AIRBASES";
+            listCount = S.Label(leftBox, "Count", Fc.Text, 26f, S.Dim, ColW - C.Pad - 300, 0, 300, ListTop, 0f, TextAlignmentOptions.MidlineRight);
+            rowScroll = C.Scroller(leftBox, "Rows", C.Pad, ListTop, InW, 100, out rowContent);
         }
 
         private static Row MakeRow()
         {
             var r = new Row();
-            r.bg = MenuKit.Box(rowContent, "Row", 2, 0, RowW, RowH, Color.clear);
-            r.neon = Neon.Add(r.bg.transform, true, behind: true); // gold tube round the picked base
-            r.neon.enabled = false;
-            r.line = MenuKit.Box(r.bg.transform, "Line", 0, RowH - 1, RowW, 1, SS.RowLine);
-            r.grid = SS.W(r.bg.transform, "Grid", 11, S.Dim, 16, 0, 60, RowH, TextAlignmentOptions.MidlineLeft, 0.08f);
-            r.name = SS.L(r.bg.transform, "Name", 22, S.Body, 84, 0, RowW - 84 - 130, RowH);
-            r.name.overflowMode = TextOverflowModes.Ellipsis;
-            r.name.enableWordWrapping = false;
-            r.status = SS.W(r.bg.transform, "Status", 11, S.Good, RowW - 16 - 130, 0, 130, RowH, TextAlignmentOptions.MidlineRight, 0.12f);
-            Row rr = r;
-            r.hit = MenuKit.Hit(r.bg, () => { if (rr.info != null) Click(rr.info); });
+            r.bg = MenuKit.Box(rowContent, "Row", 0, 0, InW, RowH, Color.clear);
+            r.line = MenuKit.Box(r.bg.transform, "Line", 0, RowH - 2f, InW, 2, S.Line);
+            r.bar = MenuKit.Box(r.bg.transform, "Bar", 0, 0, 4, RowH, S.Gold); // beside the picked base
+            r.grid = S.Label(r.bg.transform, "Grid", Fc.Text, 26f, S.Dim, 16, 0, 84, RowH);
+            r.name = HangarScreen.Cut(r.bg.transform, "Name", Fc.TextMedium, C.Reading, S.Body, 108, 0, InW - 108 - 212, RowH);
+            HangarScreen.ShrinkToFit(r.name, 22f);
+            r.status = S.Label(r.bg.transform, "Status", Fc.Wide, C.Caption, S.Good, InW - 12 - 192, 0, 192, RowH, 0.04f, TextAlignmentOptions.MidlineRight);
+            r.hit = MenuKit.Hit(r.bg, () => { if (r.info != null) Click(r.info); });
             rows.Add(r);
             return r;
         }
 
         private static void BuildMapBox(Transform t)
         {
-            Image box = SS.NBox(t, "MapFrame", MapX, Top, MapS, MapS, out _, fill: Color.clear);
-            box.raycastTarget = false; // clicks, drags and the wheel go through to the game's map
-            mapBox = box.rectTransform;
+            // no pointer target: clicks, drags and the wheel go through to the game's map
+            mapBox = MenuKit.TL(t, "MapFrame", MapX, C.PanelY, MapS, MapS);
+            Neon.Add(mapBox, false, true).SetFill(Color.clear);
             mapOverlay = MenuKit.TL(mapBox, "Overlay", 0, 0, MapS, MapS);
             mapOverlay.gameObject.AddComponent<RectMask2D>();
 
@@ -500,21 +478,19 @@ namespace NOWT.UI
             ringImg.raycastTarget = false;
             ring = ringImg.rectTransform;
             ring.anchorMin = ring.anchorMax = ring.pivot = new Vector2(0.5f, 0.5f);
-            ring.sizeDelta = new Vector2(96, 96);
+            ring.sizeDelta = new Vector2(192, 192);
 
-            // the picked base's hangar counts beside it, as the game's map tooltip shows them
-            Image c = SS.NBox(mapOverlay, "Card", 0, 0, 190, 6 * 26 + 20, out Neon cn, fill: new Color(10 / 255f, 12 / 255f, 14 / 255f, 0.92f));
-            c.raycastTarget = false;
-            cn.SetGold(false);
-            card = c.rectTransform;
+            // the picked base's hangar counts beside it
+            card = HangarScreen.SBox(mapOverlay, "Card", 0, 0, CardW, 6 * LineH + 2f * C.Gap);
+            card.GetComponent<Image>().raycastTarget = false;
             card.anchorMin = card.anchorMax = new Vector2(0.5f, 0.5f);
             card.pivot = new Vector2(0f, 1f);
             for (int i = 0; i < 6; i++)
             {
-                SS.W(card, "K", 10, S.Dim, 14, 10 + i * 26, 110, 26, TextAlignmentOptions.MidlineLeft, 0.12f).text = CountShort[i];
-                cardVals[i] = SS.L(card, "V", 19, S.White, 190 - 14 - 60, 10 + i * 26, 60, 26, TextAlignmentOptions.MidlineRight);
+                float y = C.Gap + i * LineH;
+                S.Label(card, "K", Fc.Wide, C.Caption, S.Dim, C.Pad, y, 270, LineH, 0.04f).text = CountLabels[i];
+                cardVals[i] = S.Label(card, "V", Fc.TextBold, C.Reading, S.White, CardW - C.Pad - 80, y, 80, LineH, 0f, TextAlignmentOptions.MidlineRight);
             }
-            mapGrid = SS.W(mapBox, "Grid", 12, S.Dim, MapS - 16 - 200, MapS - 14 - 28, 200, 28, TextAlignmentOptions.MidlineRight, 0.18f);
         }
 
         /// <summary>A white ring with a soft glow both ways (tinted gold by the RawImage).</summary>
@@ -538,47 +514,22 @@ namespace NOWT.UI
             return tex;
         }
 
-        private static void BuildDetail(Transform t)
-        {
-            Image box = SS.NBox(t, "Base", RightX, Top, RightW, DetH, out _);
-            box.raycastTarget = true;
-            detBox = box.rectTransform;
-            SS.W(detBox, "Lbl", 11, S.Dim, 20, 14, 250, 30, TextAlignmentOptions.MidlineLeft, 0.18f).text = "HOME AIRBASE";
-            detStatus = SS.W(detBox, "Status", 11, S.Good, RightW - 20 - 220, 14, 220, 30, TextAlignmentOptions.MidlineRight, 0.18f);
-            detName = SS.W(detBox, "Name", 18, S.Gold, 20, 46, RightW - 40, 32);
-            detName.overflowMode = TextOverflowModes.Ellipsis;
-            detGrid = SS.W(detBox, "Grid", 11, S.Dim, 20, 78, 300, 26, TextAlignmentOptions.MidlineLeft, 0.18f);
-            for (int i = 0; i < 6; i++)
-            {
-                float y = 110 + i * 40;
-                SS.W(detBox, "K", 11, S.Dim, 20, y, 300, 40, TextAlignmentOptions.MidlineLeft, 0.18f).text = CountLabels[i];
-                detVals[i] = SS.L(detBox, "V", 22, S.White, RightW - 20 - 100, y, 100, 40, TextAlignmentOptions.MidlineRight);
-                MenuKit.Box(detBox, "Line", 20, y + 39, RightW - 40, 1, SS.RowLine);
-            }
-        }
-
         private static void BuildFooter(Transform t)
         {
-            prompt = SS.W(t, "Prompt", 14, S.Body, X0, FootY, 500, FootH, TextAlignmentOptions.MidlineLeft, 0.14f);
-            goBtn = HangarScreen.MakeBtn(t, "Go", 0, FootY, FootH, "TO HANGAR ›", true, GoHangar, size: 15f, shape: HangarScreen.Shape.Next);
+            keys = new C.KeyStrip(t, "‹ MENU", OpenMenu, ("DRAG", "PAN"), ("WHEEL", "ZOOM"), ("ENTER", "HANGAR"));
+            goBtn = HangarScreen.MakeBtn(t, "Go", 0, GoY, GoH, "TO HANGAR ›", true, GoHangar, size: 22f, spacing: 0.04f, shape: HangarScreen.Shape.Next);
             float gw = goBtn.rt.sizeDelta.x;
-            MenuKit.Move(goBtn.rt, R - gw, FootY, gw, FootH);
+            MenuKit.Move(goBtn.rt, W - C.Edge - gw, GoY, gw, GoH);
             // the way into an RTS mod's command view, in the missions made for it
             string shortcut = ModCompat.GroundControl.ToggleCommanderKey.ToString();
-            commandBtn = HangarScreen.MakeBtn(t, "Command", 0, FootY, FootH, shortcut.Length > 0 ? $"COMMAND  [{shortcut}]" : "COMMAND", false, ModCompat.GroundControl.ToggleCommander, size: 15f);
+            commandBtn = HangarScreen.MakeBtn(t, "Command", 0, GoY, GoH, shortcut.Length > 0 ? $"COMMAND  [{shortcut}]" : "COMMAND", false,
+                ModCompat.GroundControl.ToggleCommander, size: 22f, spacing: 0.04f);
             float cw = commandBtn.rt.sizeDelta.x;
-            MenuKit.Move(commandBtn.rt, R - gw - 20f - cw, FootY, cw, FootH);
-            RectTransform hints = MenuKit.TL(t, "Hints", 0, FootY, 10, FootH);
-            float hx = 0;
-            foreach (var (key, what) in new[] { ("DRAG", "PAN"), ("WHEEL", "ZOOM"), ("ENTER", "HANGAR"), ("ESC", "MENU") })
-                hx = MissionsScreen.KeyHint(hints, hx, key, what) + 30;
-            hx -= 30;
-            MenuKit.Move(hints, (MenuKit.Wide - hx) / 2f, FootY, hx, FootH);
+            MenuKit.Move(commandBtn.rt, W - C.Edge - gw - C.Gap - cw, GoY, cw, GoH);
         }
 
         // ---------- the map panels (tabs) ----------
 
-        private static RectTransform misContent;
         private static TextMeshProUGUI misEsc, misName, misDesc, misTime, misObjLbl;
         private static readonly List<ObjRow> objRows = new List<ObjRow>();
         private static readonly List<PosRow> posRows = new List<PosRow>();
@@ -587,110 +538,93 @@ namespace NOWT.UI
         private static readonly List<MissionPosition.PositionResult> posCache = new List<MissionPosition.PositionResult>();
 
         private class ObjRow { public Image bg, line; public TextMeshProUGUI caret, name, state, pct; public Hit hit; public Objective obj; }
-        private class PosRow { public Image bg; public TextMeshProUGUI type, grid, dist; public Hit hit; public GlobalPosition pos; }
+        private class PosRow { public Image bg; public TextMeshProUGUI type, grid; public Hit hit; public GlobalPosition pos; }
 
         private static TextMeshProUGUI facName, facSide;
         private static readonly TextMeshProUGUI[] facVals = new TextMeshProUGUI[3];
-        private static readonly List<Seg> viewChips = new List<Seg>();
-        private static RectTransform facListContent;
+        private static readonly List<HangarScreen.SBtn> viewChips = new List<HangarScreen.SBtn>();
+        private static float facHeadH;
         private static readonly List<(TextMeshProUGUI k, TextMeshProUGUI v, TextMeshProUGUI v2, Image line)> facRows = new List<(TextMeshProUGUI, TextMeshProUGUI, TextMeshProUGUI, Image)>();
 
-        private static readonly List<(Seg off, Seg on)> optSegs = new List<(Seg, Seg)>();
-        private static readonly List<Seg> tipSegs = new List<Seg>();
-        private static readonly List<Seg> sizeSegs = new List<Seg>();
+        private static readonly List<(HangarScreen.SBtn off, HangarScreen.SBtn on)> optSegs = new List<(HangarScreen.SBtn, HangarScreen.SBtn)>();
+        private static readonly List<HangarScreen.SBtn> tipSegs = new List<HangarScreen.SBtn>();
+        private static readonly List<HangarScreen.SBtn> sizeSegs = new List<HangarScreen.SBtn>();
+
+        private static TextMeshProUGUI Caption(Transform p, string text, float x, float y, float w, float h, TextAlignmentOptions a = TextAlignmentOptions.MidlineLeft)
+        {
+            TextMeshProUGUI l = S.Label(p, "Lbl", Fc.Wide, C.Caption, S.Dim, x, y, w, h, 0.04f, a);
+            l.text = text;
+            return l;
+        }
 
         private static void BuildPanels(Transform t)
         {
-            Image box = SS.NBox(t, "Panels", RightX, TabY, RightW, TabH, out _, SS.Cut);
-            box.raycastTarget = true;
-            tabBox = box.rectTransform;
-            MenuKit.Box(tabBox, "TabRule", 14, 52, RightW - 28, 1, Neon.Faint(0.55f));
+            tabBox = C.Panel(t, "Panels", RightX, C.PanelY, ColW, 100);
             for (int i = 0; i < 4; i++)
             {
-                var b = new TabBtn();
-                b.bg = MenuKit.Box(tabBox, "Tab", 0, 10, 60, 42, Color.clear);
-                b.label = SS.W(b.bg.transform, "T", 13, S.Dim, 0, 0, 60, 42, TextAlignmentOptions.Center, 0.12f);
-                b.under = MenuKit.Box(b.bg.transform, "Under", 0, 38, 60, 4, S.Gold); // the picked tab's gold underline
-                b.under.raycastTarget = false;
                 int idx = i;
-                b.hit = MenuKit.Hit(b.bg, () => SelectTab(idx));
-                tabs.Add(b);
-                panels[i] = MenuKit.TL(tabBox, "Panel" + i, 20, PanelY, PanelW, PanelH);
+                tabs[i] = K.MakeTab(tabBox, "", i * ColW / 4f, 0, ColW / 4f, C.TabH, () => SelectTab(idx));
+                HangarScreen.ShrinkToFit(tabs[i].label, 14f);
             }
+            bodyScroll = C.Scroller(tabBox, "Body", C.Pad, BodyY, InW, 100, out body);
+            for (int i = 0; i < 4; i++) panels[i] = MenuKit.TL(body, "Panel" + i, 0, 0, InW, 10);
             BuildMission(panels[0]);
-            BuildFaction(panels[1]); // BDF and PALA share one panel: it shows whichever tab is picked
+            BuildFaction(panels[1]); // both sides share one panel: it shows whichever tab is picked
             BuildMapOptions(panels[3]);
         }
+
+        /// <summary>The panel that belongs to the picked tab.</summary>
+        private static int Shown => tab == 2 ? 1 : tab;
 
         private static void SelectTab(int i)
         {
             tab = i;
-            for (int k = 0; k < 4; k++)
-            {
-                bool show = k == i || (k == 1 && i == 2);
-                if (panels[k].gameObject.activeSelf != show) panels[k].gameObject.SetActive(show);
-            }
+            for (int k = 0; k < 4; k++) panels[k].gameObject.SetActive(k == Shown);
+            facHead.gameObject.SetActive(Shown == 1); // stays in view while the side's list scrolls
+            body.anchoredPosition = Vector2.zero;
             nextRefresh = 0f;
         }
 
-        private static void LayoutTabs()
+        /// <summary>Makes the panel on the right as tall as what the picked tab shows, down to the buttons; then it scrolls.</summary>
+        private static void FitPanel()
         {
-            string[] names = { "MIS", Tag(hq), Tag(enemy), "MAP" };
-            float x = 12;
-            for (int i = 0; i < 4; i++)
-            {
-                TabBtn b = tabs[i];
-                Ui.SetText(b.label, names[i]);
-                float w = S.Width(b.label) + 24f;
-                MenuKit.Move(b.bg.rectTransform, x, 10, w, 42);
-                b.label.rectTransform.sizeDelta = new Vector2(w, 42);
-                b.under.rectTransform.sizeDelta = new Vector2(w, 4);
-                S.PaintTab(b.label, b.under, i == tab, b.hit.hover);
-                x += w;
-            }
+            float head = Shown == 1 ? facHeadH : 0f, h = heights[Shown];
+            float view = PanelFit.Height(h, GoY - C.Edge - C.PanelY - BodyY - head - C.Pad);
+            body.sizeDelta = new Vector2(InW, h);
+            C.MoveScroller(bodyScroll, C.Pad, BodyY + head, InW, view);
+            tabBox.sizeDelta = new Vector2(ColW, BodyY + head + view + C.Pad);
         }
 
         private static void BuildMission(RectTransform p)
         {
-            Image vp = MenuKit.Box(p, "Viewport", 0, 0, PanelW, PanelH, Color.clear);
-            vp.raycastTarget = true;
-            vp.gameObject.AddComponent<RectMask2D>();
-            misContent = MenuKit.TL(vp.transform, "Content", 0, 0, PanelW - 12, 10);
-            var sr = vp.gameObject.AddComponent<ScrollRect>();
-            sr.content = misContent;
-            sr.viewport = vp.rectTransform;
-            sr.horizontal = false;
-            sr.movementType = ScrollRect.MovementType.Clamped;
-            sr.scrollSensitivity = 40f;
-
-            SS.W(misContent, "Lbl", 11, S.Dim, 0, 0, 200, 26, TextAlignmentOptions.MidlineLeft, 0.18f).text = "MISSION";
-            misEsc = SS.W(misContent, "Esc", 11, S.Dim, PanelW - 12 - 320, 0, 320, 26, TextAlignmentOptions.MidlineRight, 0.12f);
-            misName = SS.W(misContent, "Name", 15, S.White, 0, 32, PanelW - 12, 26);
+            misName = S.Label(p, "Name", Fc.Wide, 22f, S.White, 0, 0, InW, 36, 0.04f);
             misName.enableWordWrapping = true;
-            misDesc = SS.P(misContent, "Desc", 18, S.Body, 0, 64, PanelW - 12, 40);
-            misTime = SS.L(misContent, "Time", 18, S.White, 0, 0, PanelW - 12, 30);
+            misEsc = Caption(p, "", 0, 0, InW, 34);
+            misDesc = S.Label(p, "Desc", Fc.Text, 26f, S.Body, 0, 0, InW, 40, 0f, TextAlignmentOptions.TopLeft);
+            misDesc.enableWordWrapping = true;
+            misTime = S.Label(p, "Time", Fc.TextMedium, 26f, S.White, 0, 0, InW, LineH);
             misTime.richText = true;
-            misObjLbl = SS.W(misContent, "ObjLbl", 11, S.Dim, 0, 0, 200, 26, TextAlignmentOptions.MidlineLeft, 0.18f);
-            misObjLbl.text = "OBJECTIVES";
+            misObjLbl = Caption(p, "OBJECTIVES", 0, 0, 300, C.HeadingH);
         }
+
+        /// <summary>"CaptureAirbase" as "Capture Airbase".</summary>
+        private static string Spaced(string name) => Regex.Replace(name, "(?<=[a-z])(?=[A-Z])", " ");
 
         private static ObjRow MakeObjRow()
         {
             var r = new ObjRow();
-            float w = PanelW - 12;
-            r.bg = MenuKit.Box(misContent, "Obj", 0, 0, w, 42, Color.clear);
-            r.line = MenuKit.Box(r.bg.transform, "Line", 0, 41, w, 1, SS.RowLine);
-            r.caret = SS.W(r.bg.transform, "Caret", 11, S.Dim, 0, 0, 20, 42);
-            r.name = SS.L(r.bg.transform, "Name", 19, S.Body, 24, 0, w - 24 - 170, 42);
-            r.name.overflowMode = TextOverflowModes.Ellipsis;
-            r.name.enableWordWrapping = false;
-            r.state = SS.W(r.bg.transform, "State", 10, S.Dim, w - 170, 0, 100, 42, TextAlignmentOptions.MidlineRight, 0.12f);
-            r.pct = SS.L(r.bg.transform, "Pct", 19, S.White, w - 62, 0, 62, 42, TextAlignmentOptions.MidlineRight);
-            ObjRow rr = r;
+            r.bg = MenuKit.Box(panels[0], "Obj", 0, 0, InW, C.RowH, Color.clear);
+            r.line = MenuKit.Box(r.bg.transform, "Line", 0, C.RowH - 2f, InW, 2, S.Line);
+            r.caret = S.Label(r.bg.transform, "Caret", Fc.Wide, C.Label, S.Dim, 4, 0, 24, C.RowH);
+            r.name = HangarScreen.Cut(r.bg.transform, "Name", Fc.TextMedium, 28f, S.Body, 32, 0, InW - 32 - 266, C.RowH);
+            HangarScreen.ShrinkToFit(r.name, 18f);
+            r.state = S.Label(r.bg.transform, "State", Fc.Wide, C.Caption, S.Dim, InW - 90 - 170, 0, 170, C.RowH, 0.04f, TextAlignmentOptions.MidlineRight);
+            HangarScreen.ShrinkToFit(r.state, 15f);
+            r.pct = S.Label(r.bg.transform, "Pct", Fc.TextMedium, 28f, S.White, InW - 86, 0, 82, C.RowH, 0f, TextAlignmentOptions.MidlineRight);
             r.hit = MenuKit.Hit(r.bg, () =>
             {
-                if (rr.obj == null) return;
-                if (!closed.Remove(rr.obj)) closed.Add(rr.obj);
+                if (r.obj == null) return;
+                if (!closed.Remove(r.obj)) closed.Add(r.obj);
                 nextRefresh = 0f;
             });
             objRows.Add(r);
@@ -700,124 +634,85 @@ namespace NOWT.UI
         private static PosRow MakePosRow()
         {
             var r = new PosRow();
-            float w = PanelW - 12;
-            r.bg = MenuKit.Box(misContent, "Pos", 0, 0, w, 34, Color.clear);
-            var x = SS.L(r.bg.transform, "X", 15, S.White, 24, 0, 16, 34, TextAlignmentOptions.Center);
-            x.text = "x";
-            r.type = SS.L(r.bg.transform, "Type", 17, S.Body, 48, 0, w - 48 - 170, 34);
-            r.type.overflowMode = TextOverflowModes.Ellipsis;
-            r.grid = SS.W(r.bg.transform, "Grid", 10, S.Dim, w - 170, 0, 90, 34, TextAlignmentOptions.MidlineRight, 0.08f);
-            r.dist = SS.W(r.bg.transform, "Dist", 10, S.Dim, w - 70, 0, 70, 34, TextAlignmentOptions.MidlineRight, 0.08f);
-            PosRow rr = r;
-            r.hit = MenuKit.Hit(r.bg, () => SceneSingleton<DynamicMap>.i?.SetMapTarget(rr.pos)); // as the game's row does
+            r.bg = MenuKit.Box(panels[0], "Pos", 0, 0, InW, LineH, Color.clear);
+            r.type = HangarScreen.Cut(r.bg.transform, "Type", Fc.Text, 26f, S.Body, 48, 0, InW - 48 - 130, LineH);
+            r.grid = S.Label(r.bg.transform, "Grid", Fc.Text, 26f, S.Dim, InW - 124, 0, 120, LineH, 0f, TextAlignmentOptions.MidlineRight);
+            r.hit = MenuKit.Hit(r.bg, () => SceneSingleton<DynamicMap>.i?.SetMapTarget(r.pos)); // as the game's row does
             posRows.Add(r);
             return r;
         }
 
         private static void BuildFaction(RectTransform p)
         {
-            facName = SS.W(p, "Name", 15, S.White, 0, 0, PanelW - 160, 30);
-            facSide = SS.W(p, "Side", 11, S.Dim, PanelW - 160, 0, 160, 30, TextAlignmentOptions.MidlineRight, 0.18f);
-            string[] keys = { "FUNDS", "SCORE", "WARHEADS" };
-            float cw = (PanelW - 24) / 3f;
+            facHead = MenuKit.TL(tabBox, "Side", C.Pad, BodyY, InW, 100);
+            facName = S.Label(facHead, "Name", Fc.Wide, 22f, S.White, 0, 0, InW - 180, C.HeadingH, 0.04f);
+            HangarScreen.ShrinkToFit(facName, 16f);
+            facSide = Caption(facHead, "", InW - 170, 0, 170, C.HeadingH, TextAlignmentOptions.MidlineRight);
+            string[] names = { "FUNDS", "SCORE", "WARHEADS" };
+            const float cw = (InW - 2f * C.Pad) / 3f;
             for (int i = 0; i < 3; i++)
             {
-                float x = i * (cw + 12);
-                SS.W(p, "K", 11, S.Dim, x, 38, cw, 22, TextAlignmentOptions.MidlineLeft, 0.18f).text = keys[i];
-                facVals[i] = SS.L(p, "V", 22, S.White, x, 60, cw, 32);
-                MenuKit.Box(p, "Line", x, 96, cw, 1, SS.RowLine);
+                float x = i * (cw + C.Pad);
+                Caption(facHead, names[i], x, 48, cw, 32);
+                facVals[i] = S.Label(facHead, "V", Fc.TextBold, C.Reading, S.White, x, 78, cw, 48);
+                MenuKit.Box(facHead, "Line", x, 126, cw, 2, S.Line);
             }
             // the game's display picker, as chips
-            float cx = 0, cy = 110;
             for (int i = 0; i < Views.Length; i++)
             {
-                var s = MakeSeg(p, Views[i], 11);
-                float w = s.bg.rectTransform.sizeDelta.x;
-                if (cx + w > PanelW) { cx = 0; cy += 40; }
-                MenuKit.Move(s.bg.rectTransform, cx, cy, w, 32);
                 int idx = i;
-                s.hit.click = () => { view = idx; nextRefresh = 0f; };
-                viewChips.Add(s);
-                cx += w + 7;
+                viewChips.Add(HangarScreen.MakeBtn(facHead, "View", 0, 0, C.ChipH, Views[i], false, () => { view = idx; nextRefresh = 0f; },
+                    size: C.Caption, spacing: 0f, padding: 16f));
             }
-            float ly = cy + 46;
-            Image vp = MenuKit.Box(p, "List", 0, ly, PanelW, PanelH - ly, Color.clear);
-            vp.raycastTarget = true;
-            vp.gameObject.AddComponent<RectMask2D>();
-            facListContent = MenuKit.TL(vp.transform, "Rows", 0, 0, PanelW - 12, 10);
-            var sr = vp.gameObject.AddComponent<ScrollRect>();
-            sr.content = facListContent;
-            sr.viewport = vp.rectTransform;
-            sr.horizontal = false;
-            sr.movementType = ScrollRect.MovementType.Clamped;
-            sr.scrollSensitivity = 36f;
+            int at = 0;
+            float cy = 126f + C.Pad;
+            foreach (int n in PanelFit.Lines(viewChips.ConvertAll(b => b.rt.sizeDelta.x), C.TileGap, InW))
+            {
+                float cx = 0f;
+                for (int k = 0; k < n; k++, at++)
+                {
+                    float w = viewChips[at].rt.sizeDelta.x;
+                    MenuKit.Move(viewChips[at].rt, cx, cy, w, C.ChipH);
+                    cx += w + C.TileGap;
+                }
+                cy += C.ChipH + C.TileGap;
+            }
+            facHeadH = cy + C.TileGap;
         }
 
         private static void BuildMapOptions(RectTransform p)
         {
-            const float H = 44;
             for (int i = 0; i < MapOpts.Length; i++)
             {
-                float y = i * H;
-                SS.L(p, "Opt", 19, S.Body, 0, y, 240, H).text = MapOpts[i];
-                MenuKit.Box(p, "Line", 0, y + H - 1, PanelW, 1, SS.RowLine);
-                Seg on = MakeSeg(p, "ON", 10, 62), off = MakeSeg(p, "OFF", 10, 62);
-                MenuKit.Move(on.bg.rectTransform, PanelW - 62, y + 7, 62, 30);
-                MenuKit.Move(off.bg.rectTransform, PanelW - 62 - 6 - 62, y + 7, 62, 30);
                 int idx = i;
-                on.hit.click = () => SetOpt(idx, true);
-                off.hit.click = () => SetOpt(idx, false);
-                optSegs.Add((off, on));
+                var two = Options(p, i, MapOpts[i], new[] { "OFF", "ON" }, 100f, k => SetOpt(idx, k == 1));
+                optSegs.Add((two[0], two[1]));
             }
-            float ty = MapOpts.Length * H;
-            SS.L(p, "Tip", 19, S.Body, 0, ty, 140, H).text = "Tooltip";
-            MenuKit.Box(p, "Line", 0, ty + H - 1, PanelW, 1, SS.RowLine);
-            float x = PanelW;
-            for (int i = Tips.Length - 1; i >= 0; i--)
-            {
-                Seg s = MakeSeg(p, Tips[i], 10);
-                float w = s.bg.rectTransform.sizeDelta.x;
-                x -= w;
-                MenuKit.Move(s.bg.rectTransform, x, ty + 7, w, 30);
-                x -= 4;
-                int idx = i;
-                s.hit.click = () => { SceneSingleton<MapOptions>.i?.SetToolTipType(idx); nextRefresh = 0f; };
-                tipSegs.Insert(0, s);
-            }
-            float sy = ty + H;
-            SS.L(p, "Size", 19, S.Body, 0, sy, 140, H).text = "Icon size";
-            x = PanelW;
-            for (int i = 4; i >= 0; i--)
-            {
-                Seg s = MakeSeg(p, (i + 1).ToString(), 10, 40);
-                x -= 40;
-                MenuKit.Move(s.bg.rectTransform, x, sy + 7, 40, 30);
-                x -= 4;
-                int idx = i;
-                s.hit.click = () => { SceneSingleton<MapOptions>.i?.SetIconSize(idx); nextRefresh = 0f; };
-                sizeSegs.Insert(0, s);
-            }
+            tipSegs.AddRange(Options(p, MapOpts.Length, "Tooltip", Tips, 0f, k => SceneSingleton<MapOptions>.i?.SetToolTipType(k)));
+            sizeSegs.AddRange(Options(p, MapOpts.Length + 1, "Icon size", new[] { "1", "2", "3", "4", "5" }, 60f, k => SceneSingleton<MapOptions>.i?.SetIconSize(k)));
+            heights[3] = (MapOpts.Length + 2) * C.RowH;
         }
 
-        /// <summary>A small outline segment / chip with Michroma text; gold tube when on.</summary>
-        private static Seg MakeSeg(Transform p, string text, float size, float w = 0f)
+        /// <summary>One line of the map's options: its name, and its choices as buttons at the right. w 0: as wide as their text.</summary>
+        private static List<HangarScreen.SBtn> Options(RectTransform p, int line, string name, string[] choices, float w, Action<int> pick)
         {
-            var s = new Seg();
-            s.bg = SS.NBtn(p, "Seg " + text, 0, 0, 40, 30, out s.neon);
-            s.label = SS.W(s.bg.transform, "T", size, S.Body, 0, 0, 40, 30, TextAlignmentOptions.Center, 0.12f);
-            s.label.text = text;
-            if (w <= 0f) w = S.Width(s.label) + 24f;
-            s.bg.rectTransform.sizeDelta = new Vector2(w, 30);
-            s.label.rectTransform.sizeDelta = new Vector2(w, 30);
-            s.hit = MenuKit.Hit(s.bg, null);
-            return s;
-        }
-
-        private static void PaintSeg(Seg s, bool on)
-        {
-            SS.PaintNeon(s.bg, s.neon, on, s.hit.hover);
-            if (!on) s.neon.SetTube(S.Edge, S.Edge, 0f);
-            s.label.color = on ? S.Gold : s.hit.hover ? S.White : S.Body;
+            const float h = 44f;
+            float y = line * C.RowH, x = InW;
+            S.Label(p, "Opt", Fc.Text, 28f, S.Body, 0, y, 260, C.RowH).text = name;
+            MenuKit.Box(p, "Line", 0, y + C.RowH - 2f, InW, 2, S.Line);
+            var made = new List<HangarScreen.SBtn>();
+            for (int i = choices.Length - 1; i >= 0; i--)
+            {
+                int idx = i;
+                HangarScreen.SBtn b = HangarScreen.MakeBtn(p, "Choice", 0, 0, h, choices[i], false, () => { pick(idx); nextRefresh = 0f; },
+                    w, C.Caption, 0f, padding: 16f);
+                float bw = b.rt.sizeDelta.x;
+                x -= bw;
+                MenuKit.Move(b.rt, x, y + (C.RowH - 2f - h) / 2f, bw, h);
+                x -= C.TileGap;
+                made.Insert(0, b);
+            }
+            return made;
         }
 
         private static void SetOpt(int i, bool value)
@@ -855,8 +750,12 @@ namespace NOWT.UI
         {
             string mission = MissionManager.CurrentMission?.Name;
             Ui.SetText(crumb, MissionsScreen.Esc((string.IsNullOrEmpty(mission) ? "MISSION" : mission.ToUpperInvariant()) + " /"));
-            float cw = S.Width(crumb);
-            MenuKit.Move(crumbTitle.rectTransform, X0 + cw + 16, 22, 600, 50);
+            bool defeat = GameManager.gameResolution == GameResolution.Defeat;
+            Ui.SetText(crumbTitle, defeat ? "MISSION FAILED · NO SPAWN POINTS" : "SELECT AIRBASE");
+            crumbTitle.color = defeat ? S.Red : S.Gold;
+            float tw = S.Width(crumbTitle), cw = Mathf.Min(S.Width(crumb) + 2f, (W - ClockW) / 2f - C.Edge - 16f - tw);
+            crumb.rectTransform.sizeDelta = new Vector2(cw, C.Strip);
+            MenuKit.Move(crumbTitle.rectTransform, C.Edge + cw + 16f, 0, tw + 2f, C.Strip);
             var mm = NetworkSceneSingleton<MissionManager>.i;
             Ui.SetText(clock, mm != null ? UnitConverter.TimeOfDay(mm.MissionTime / 3600f, includeSeconds: true) : "");
 
@@ -866,8 +765,8 @@ namespace NOWT.UI
             while (headRight.childCount < 8)
             {
                 int i = headRight.childCount;
-                if (i % 2 == 0) SS.W(headRight, "K", 12, S.Dim, 0, 0, 10, 50, TextAlignmentOptions.MidlineLeft, 0.18f);
-                else SS.L(headRight, "V", 21, S.White, 0, 0, 10, 50);
+                if (i % 2 == 0) S.Label(headRight, "K", Fc.Wide, C.Caption, S.Dim, 0, 0, 10, C.Strip, 0.04f);
+                else S.Label(headRight, "V", Fc.TextBold, C.Reading, S.White, 0, 0, 10, C.Strip);
             }
             float x = HeadW;
             for (int i = 3; i >= 0; i--)
@@ -878,19 +777,17 @@ namespace NOWT.UI
                 Ui.SetText(vl, v[i]);
                 float vw = string.IsNullOrEmpty(v[i]) ? 0f : S.Width(vl);
                 x -= vw;
-                MenuKit.Move(vl.rectTransform, x, 0, vw + 2, 50);
-                x -= vw > 0f ? 10f : 0f;
+                MenuKit.Move(vl.rectTransform, x, 0, vw + 2, C.Strip);
+                x -= vw > 0f ? 12f : 0f;
                 float kw = S.Width(kl);
                 x -= kw;
-                MenuKit.Move(kl.rectTransform, x, 0, kw + 2, 50);
-                x -= 30f;
+                MenuKit.Move(kl.rectTransform, x, 0, kw + 2, C.Strip);
+                x -= 32f;
             }
 
-            bool defeat = GameManager.gameResolution == GameResolution.Defeat;
-            Ui.SetText(prompt, defeat ? "MISSION FAILED · NO SPAWN POINTS" : home == null ? "SELECT HOME AIRBASE" : "HOME AIRBASE SET");
-            prompt.color = defeat ? S.Red : S.Body;
-            Ui.SetText(listCount, bases.Count + (bases.Count == 1 ? " BASE" : " BASES"));
-            LayoutTabs();
+            Ui.SetText(listCount, bases.Count + (bases.Count == 1 ? " base" : " bases"));
+            string[] names = { "MISSION", Tag(hq), Tag(enemy), "MAP" };
+            for (int i = 0; i < 4; i++) Ui.SetText(tabs[i].label, names[i]);
         }
 
         private static void RefreshPanel(DynamicMap map)
@@ -898,36 +795,40 @@ namespace NOWT.UI
             if (tab == 0) RefreshMission(map);
             else if (tab == 1 || tab == 2) RefreshFaction(tab == 1 ? hq : enemy, tab == 1);
             else RefreshMapOptions();
+            FitPanel();
         }
 
         private static void RefreshMission(DynamicMap map)
         {
             var mm = NetworkSceneSingleton<MissionManager>.i;
             Mission mission = MissionManager.CurrentMission;
-            float w = PanelW - 12;
+            Ui.SetText(misName, MissionsScreen.Esc((mission?.Name ?? "").ToUpperInvariant()));
+            float y = Mathf.Max(36f, MenuKit.Height(misName, misName.text, InW));
+            misName.rectTransform.sizeDelta = new Vector2(InW, y);
+            misEsc.gameObject.SetActive(mm != null);
             if (mm != null)
             {
                 float e = mm.currentEscalation;
                 string level = e > mm.strategicThreshold ? "STRATEGIC" : e > mm.tacticalThreshold ? "TACTICAL" : "CONVENTIONAL";
                 Ui.SetText(misEsc, $"SCORE {e:F1} · {level} LEVEL");
+                MenuKit.Move(misEsc.rectTransform, 0, y, InW, 34);
+                y += 34f;
             }
-            Ui.SetText(misName, MissionsScreen.Esc((mission?.Name ?? "").ToUpperInvariant()));
-            float nameH = Mathf.Max(26f, MenuKit.Height(misName, misName.text, w));
-            MenuKit.Move(misName.rectTransform, 0, 32, w, nameH);
-            float y = 32 + nameH + 6;
+            y += C.TileGap;
             string desc = mission?.missionSettings?.description ?? "";
             Ui.SetText(misDesc, MissionsScreen.Esc(desc));
-            float dh = MenuKit.Height(misDesc, misDesc.text, w);
-            MenuKit.Move(misDesc.rectTransform, 0, y, w, dh);
-            y += dh + (dh > 0 ? 8 : 0);
+            float dh = MenuKit.Height(misDesc, misDesc.text, InW);
+            MenuKit.Move(misDesc.rectTransform, 0, y, InW, dh);
+            y += dh + (dh > 0f ? C.TileGap : 0f);
             var level2 = NetworkSceneSingleton<LevelInfo>.i;
             string time = level2 != null ? UnitConverter.TimeOfDay(level2.timeOfDay, includeSeconds: true) : "-";
             string dur = mm != null ? UnitConverter.TimeOfDay(mm.MissionTime / 3600f, includeSeconds: true) : "-";
-            Ui.SetText(misTime, $"<color=#8C9096><size=14>TIME</size></color>  {time}      <color=#8C9096><size=14>DURATION</size></color>  {dur}");
-            MenuKit.Move(misTime.rectTransform, 0, y, w, 30);
-            y += 42;
-            MenuKit.Move(misObjLbl.rectTransform, 0, y, 200, 26);
-            y += 30;
+            Ui.SetText(misTime, $"<color=#8C9096>Time</color> {time}     <color=#8C9096>Duration</color> {dur}");
+            MenuKit.Move(misTime.rectTransform, 0, y, InW, LineH);
+            y += LineH;
+            if (seenObjectives.Count > 0) y += C.TileGap;
+            MenuKit.Move(misObjLbl.rectTransform, 0, y, 300, C.HeadingH);
+            if (seenObjectives.Count > 0) y += C.HeadingH;
 
             // objectives: your side's visible ones with a position, kept once seen (completed ones stay, ticked)
             if (MissionPosition.TryGetActiveObjectives(hq, out List<Objective> active) && active != null)
@@ -948,18 +849,17 @@ namespace NOWT.UI
                 r.bg.gameObject.SetActive(true);
                 bool done = o.Status == ObjectiveStatus.Complete;
                 bool open = !done && !closed.Contains(o);
-                MenuKit.Move(r.bg.rectTransform, 0, y, w, 42);
+                MenuKit.Move(r.bg.rectTransform, 0, y, InW, C.RowH);
                 Ui.SetText(r.caret, done ? "" : open ? "-" : "+");
                 Ui.SetText(r.name, MissionsScreen.Esc(o.SavedObjective.DisplayName ?? ""));
-                Ui.SetText(r.state, done ? "COMPLETE" : o.Status.ToString().ToUpperInvariant());
+                Ui.SetText(r.state, done ? "COMPLETE" : Spaced(o.Status.ToString()).ToUpperInvariant());
                 Ui.SetText(r.pct, done ? "100%" : $"{100f * o.CompletePercent:F0}%");
                 Color c = done ? S.Good : S.White;
                 r.name.color = done ? S.Good : r.hit.hover ? S.White : S.Body;
                 r.state.color = done ? S.Good : S.Dim;
                 r.pct.color = c;
-                y += 42;
+                y += C.RowH;
                 if (!open) continue;
-                var seen = new HashSet<string>();
                 foreach (MissionPosition.PositionResult pr in posCache)
                 {
                     if (pr.Objective != o) continue;
@@ -969,18 +869,17 @@ namespace NOWT.UI
                     PosRow p = posRows[pi++];
                     p.pos = pr.Position;
                     p.bg.gameObject.SetActive(true);
-                    MenuKit.Move(p.bg.rectTransform, 0, y, w, 34);
-                    Ui.SetText(p.type, o.SavedObjective.ObjectiveTypeEnum.ToString());
+                    MenuKit.Move(p.bg.rectTransform, 0, y, InW, LineH);
+                    Ui.SetText(p.type, Spaced(o.SavedObjective.ObjectiveTypeEnum.ToString()));
                     Ui.SetText(p.grid, grid);
-                    Ui.SetText(p.dist, "-"); // the game shows the distance from your aircraft; on the spawn map there's none
                     p.type.color = p.hit.hover ? S.White : S.Body;
-                    y += 34;
+                    y += LineH;
                 }
             }
             for (int i = oi; i < objRows.Count; i++) { objRows[i].bg.gameObject.SetActive(false); objRows[i].obj = null; }
             for (int i = pi; i < posRows.Count; i++) posRows[i].bg.gameObject.SetActive(false);
             misObjLbl.gameObject.SetActive(seenObjectives.Count > 0);
-            misContent.sizeDelta = new Vector2(w, y + 8);
+            heights[0] = y;
         }
 
         private static void RefreshFaction(FactionHQ h, bool ours)
@@ -988,6 +887,9 @@ namespace NOWT.UI
             if (h == null)
             {
                 Ui.SetText(facName, "-");
+                Ui.SetText(facSide, "");
+                foreach (TextMeshProUGUI v in facVals) Ui.SetText(v, "-");
+                heights[1] = 0f;
                 return;
             }
             Ui.SetText(facName, MissionsScreen.Esc((h.faction?.factionName ?? Tag(h)).ToUpperInvariant()));
@@ -995,7 +897,7 @@ namespace NOWT.UI
             Ui.SetText(facVals[0], UnitConverter.ValueReading(h.factionFunds));
             Ui.SetText(facVals[1], h.factionScore.ToString("N1"));
             Ui.SetText(facVals[2], h.GetWarheadStockpile().ToString());
-            for (int i = 0; i < viewChips.Count; i++) PaintSeg(viewChips[i], i == view);
+            for (int i = 0; i < viewChips.Count; i++) C.PaintFilter(viewChips[i], i == view);
 
             var list = new List<(string k, string v, string v2)>();
             MissionStatsTracker st = h.missionStatsTracker;
@@ -1046,16 +948,16 @@ namespace NOWT.UI
                     }
                     break;
             }
-            float w = PanelW - 12, y = 0;
+            float y = 0f;
             for (int i = 0; i < list.Count; i++)
             {
                 if (i >= facRows.Count)
                 {
-                    var k = SS.L(facListContent, "K", 18, S.Body, 0, 0, w - 190, 36);
-                    k.overflowMode = TextOverflowModes.Ellipsis;
-                    var v = SS.L(facListContent, "V", 18, S.White, 0, 0, 100, 36, TextAlignmentOptions.MidlineRight);
-                    var v2 = SS.L(facListContent, "V2", 15, S.Dim, 0, 0, 90, 36, TextAlignmentOptions.MidlineRight);
-                    var line = MenuKit.Box(facListContent, "Line", 0, 0, w, 1, SS.RowLine);
+                    var k = HangarScreen.Cut(panels[1], "K", Fc.Text, 28f, S.Body, 0, 0, 100, LineH);
+                    HangarScreen.ShrinkToFit(k, 20f);
+                    var v = S.Label(panels[1], "V", Fc.TextMedium, 28f, S.White, 0, 0, 100, LineH, 0f, TextAlignmentOptions.MidlineRight);
+                    var v2 = S.Label(panels[1], "V2", Fc.Text, 24f, S.Dim, 0, 0, 100, LineH, 0f, TextAlignmentOptions.MidlineRight);
+                    var line = MenuKit.Box(panels[1], "Line", 0, 0, InW, 2, S.Line);
                     facRows.Add((k, v, v2, line));
                 }
                 var row = facRows[i];
@@ -1064,18 +966,20 @@ namespace NOWT.UI
                 Ui.SetText(row.v, list[i].v);
                 Ui.SetText(row.v2, list[i].v2);
                 bool two = !string.IsNullOrEmpty(list[i].v2);
-                MenuKit.Move(row.k.rectTransform, 0, y, w - (two ? 230 : 120), 36);
-                MenuKit.Move(row.v.rectTransform, two ? w - 230 : w - 110, y, 110, 36);
-                MenuKit.Move(row.v2.rectTransform, w - 110, y, 110, 36);
-                MenuKit.Move(row.line.rectTransform, 0, y + 35, w, 1);
-                y += 36;
+                const float vw = 180f, v2w = 220f;
+                float right = InW - 4f - (two ? v2w : 0f);
+                MenuKit.Move(row.k.rectTransform, 4, y, right - vw - 12f, LineH);
+                MenuKit.Move(row.v.rectTransform, right - vw, y, vw, LineH);
+                MenuKit.Move(row.v2.rectTransform, InW - 4f - v2w, y, v2w, LineH);
+                MenuKit.Move(row.line.rectTransform, 0, y + LineH - 2f, InW, 2);
+                y += LineH;
             }
             for (int i = list.Count; i < facRows.Count; i++)
             {
                 var row = facRows[i];
                 row.k.gameObject.SetActive(false); row.v.gameObject.SetActive(false); row.v2.gameObject.SetActive(false); row.line.gameObject.SetActive(false);
             }
-            facListContent.sizeDelta = new Vector2(w, y);
+            heights[1] = y;
         }
 
         private static void RefreshMapOptions()
@@ -1085,12 +989,12 @@ namespace NOWT.UI
             for (int i = 0; i < optSegs.Count; i++)
             {
                 bool on = OptValue(o, i);
-                PaintSeg(optSegs[i].on, on);
-                PaintSeg(optSegs[i].off, !on);
+                C.PaintFilter(optSegs[i].on, on);
+                C.PaintFilter(optSegs[i].off, !on);
             }
-            for (int i = 0; i < tipSegs.Count; i++) PaintSeg(tipSegs[i], (int)o.tooltipType == i);
+            for (int i = 0; i < tipSegs.Count; i++) C.PaintFilter(tipSegs[i], (int)o.tooltipType == i);
             int size = Mathf.Clamp(Mathf.RoundToInt((o.iconSize - 0.6f) / 0.2f), 0, 4);
-            for (int i = 0; i < sizeSegs.Count; i++) PaintSeg(sizeSegs[i], i == size);
+            for (int i = 0; i < sizeSegs.Count; i++) C.PaintFilter(sizeSegs[i], i == size);
         }
 
         /// <summary>The test range's air start on the map, beside the game's own airbase icons.</summary>
@@ -1123,42 +1027,38 @@ namespace NOWT.UI
                 BaseInfo b = bases[i];
                 if (!r.bg.gameObject.activeSelf) r.bg.gameObject.SetActive(true);
                 r.info = b;
-                MenuKit.Move(r.bg.rectTransform, 2, y, RowW, RowH);
+                MenuKit.Move(r.bg.rectTransform, 0, y, InW, RowH);
                 y += RowH;
                 bool picked = Picked(b);
                 Ui.SetText(r.grid, b.grid);
-                Ui.SetText(r.name, MissionsScreen.Esc(b.name.ToUpperInvariant()));
+                Ui.SetText(r.name, MissionsScreen.Esc(b.name));
                 Ui.SetText(r.status, Status(b.state));
-                r.neon.enabled = picked;
+                r.bar.enabled = picked;
                 r.line.enabled = !picked;
                 r.name.color = picked ? S.Gold : b.state != State.Ready ? S.Dim : r.hit.hover ? S.White : S.Body;
                 r.status.color = picked ? S.Gold : StatusColor(b.state);
-                r.neon.SetFill(picked && r.hit.hover ? MenuKit.A(S.Gold, 0.12f) : Color.clear);
+                r.bg.color = r.hit.hover ? S.Hover : picked ? S.Picked : Color.clear;
             }
             for (int i = bases.Count; i < rows.Count; i++)
                 if (rows[i].bg.gameObject.activeSelf) { rows[i].bg.gameObject.SetActive(false); rows[i].info = null; rows[i].hit.hover = false; }
-            rowContent.sizeDelta = new Vector2(LeftW - 32, y);
+            rowContent.sizeDelta = new Vector2(InW, y);
+            float view = PanelFit.Height(y, C.FootY - C.Edge - C.PanelY - ListTop - C.Gap);
+            C.MoveScroller(rowScroll, C.Pad, ListTop, InW, view);
+            leftBox.sizeDelta = new Vector2(ColW, ListTop + view + C.Gap);
 
             // the picked base
             BaseInfo sel = home != null ? bases.FirstOrDefault(Picked) : null;
-            Ui.SetText(detName, sel != null ? MissionsScreen.Esc(sel.name.ToUpperInvariant()) : "NO BASE PICKED");
-            detName.color = sel != null ? S.Gold : S.Dim;
-            Ui.SetText(detGrid, sel != null && sel.grid.Length > 0 ? "GRID " + sel.grid : "");
-            Ui.SetText(detStatus, sel != null ? Status(sel.state) : "");
-            detStatus.color = sel != null ? StatusColor(sel.state) : S.Dim;
-            for (int i = 0; i < 6; i++)
+            bool counts = sel != null && !sel.air;
+            for (int i = 0; counts && i < 6; i++)
             {
-                int n = sel != null && !sel.air ? sel.counts[i] : -1;
-                Ui.SetText(detVals[i], n < 0 ? "-" : n.ToString());
-                detVals[i].color = n > 0 ? S.White : S.Faint;
-                Ui.SetText(cardVals[i], n < 0 ? "-" : n.ToString());
+                int n = sel.counts[i];
+                Ui.SetText(cardVals[i], n.ToString());
                 cardVals[i].color = n > 0 ? S.White : S.Faint;
             }
-            Ui.SetText(mapGrid, sel != null ? sel.grid : "");
 
-            // ring and card follow the picked base's icon on the map
+            // ring and card follow the picked base's icon; with the icon off the map the card waits in the corner
             bool place = false;
-            if (sel != null && !sel.air && AirbaseIconsRef(map).TryGetValue(sel.airbase, out AirbaseMapIcon icon) && icon != null && icon.iconImage != null
+            if (counts && AirbaseIconsRef(map).TryGetValue(sel.airbase, out AirbaseMapIcon icon) && icon != null && icon.iconImage != null
                 && icon.isActiveAndEnabled)
             {
                 Vector2 screen = RectTransformUtility.WorldToScreenPoint(MapCamera(map), icon.iconImage.rectTransform.position);
@@ -1169,22 +1069,19 @@ namespace NOWT.UI
                     Vector2 c = local - mapOverlay.rect.center; // relative to the overlay's centre (the anchors)
                     ring.anchoredPosition = c;
                     float cw = card.sizeDelta.x, ch = card.sizeDelta.y;
-                    float cx = c.x + 62f, cy = c.y + ch / 2f;
-                    if (cx + cw > MapS / 2f - 10f) cx = c.x - 62f - cw;        // flip to the left near the right edge
-                    cy = Mathf.Clamp(cy, -MapS / 2f + ch + 10f, MapS / 2f - 10f);
+                    float cx = c.x + 124f, cy = c.y + ch / 2f;
+                    if (cx + cw > MapS / 2f - C.Pad) cx = c.x - 124f - cw; // flip to the left near the right edge
+                    cy = Mathf.Clamp(cy, -MapS / 2f + ch + C.Pad, MapS / 2f - C.Pad);
                     card.anchoredPosition = new Vector2(cx, cy);
                 }
             }
+            if (!place) card.anchoredPosition = new Vector2(-MapS / 2f + 60f, MapS / 2f - 60f);
             if (ring.gameObject.activeSelf != place) ring.gameObject.SetActive(place);
-            if (card.gameObject.activeSelf != place) card.gameObject.SetActive(place);
+            if (card.gameObject.activeSelf != counts) card.gameObject.SetActive(counts);
             DrawAirStart(map);
 
-            // tabs hover, the button
-            for (int i = 0; i < tabs.Count; i++)
-            {
-                tabs[i].label.color = i == tab ? S.Gold : tabs[i].hit.hover ? S.White : S.Dim;
-                if (tabs[i].under.enabled != (i == tab)) tabs[i].under.enabled = i == tab;
-            }
+            for (int i = 0; i < 4; i++) K.PaintTab(tabs[i], i == tab);
+            keys.Paint();
             HangarScreen.Paint(goBtn, CanGo);
             bool command = ModCompat.GroundControl.CommandMission;
             if (commandBtn.rt.gameObject.activeSelf != command) commandBtn.rt.gameObject.SetActive(command);

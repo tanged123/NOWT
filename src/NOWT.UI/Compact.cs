@@ -61,6 +61,7 @@ namespace NOWT.UI
         {
             /// <summary>Where it ends; boxes that reach further left stand over it (PanelFit.Bottom).</summary>
             public readonly float right;
+            public readonly RectTransform strip;
             /// <summary>A few words between the way back and the keys, if there is room for them.</summary>
             public readonly TextMeshProUGUI info;
             private readonly H.SBtn back;
@@ -79,7 +80,8 @@ namespace NOWT.UI
                 }
                 foreach ((string key, string what) in hints) x = S.KeyHint(t, x, FootY + 14f, key, what, out _, 40f, 19f) + 32f;
                 right = x;
-                MenuKit.CornerStrip(t, FootY, right).SetAsFirstSibling(); // under what stands on it
+                strip = MenuKit.CornerStrip(t, FootY, right);
+                strip.SetAsFirstSibling(); // under what stands on it
             }
 
             public void Paint() => H.Paint(back, true);
