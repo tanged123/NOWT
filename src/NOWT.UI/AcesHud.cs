@@ -63,6 +63,10 @@ namespace NOWT.UI
     ///   be), the squadron's name, and on the right the reading ("62%", "3/4 +1" = aces left, other squadrons).
     /// • Under it a thin outlined bar like the capacitor's: the threat, or with aces up one bar each, filled to its
     ///   health, eight to a row. An ace that is leaving is faded.
+    /// While an ace of either side is up, the line is split in two halves instead: ours on the left, theirs on the right,
+    /// each with its aces up and in all ("3/4") and its bars. With several squadrons on a side its label counts them
+    /// ("THEIR ACES x3") and each bar is one squadron, so the block keeps its size (<see cref="AcesWatch"/>). Only if NO Aces
+    /// High's squadrons can't be read does the hunting squadron show alone, as above.
     /// Around the big map (<see cref="MapHud"/>) the same block sits in the middle of the bottom edge, under the map.
     /// In the RTS command view (<see cref="CommandHud"/>) it sits under the top edge while a squadron hunts your side.
     /// Pulses while NO Aces High's gauge does (threat high, aces inbound).
@@ -76,6 +80,7 @@ namespace NOWT.UI
         private const float X = 1567, Margin = 10;        // the countermeasures line's column; its gap to the screen edge
         private const float LineH = 20, Size = 14, Pad = 6, Gap = 10;
         private const float BarTop = 24, BarH = 7, BarGap = 6, RowStep = 10;
+        private const float HalfW = (W - 12) / 2f;                  // one side's half of the line
         private const float Clear = 8;                              // between the block and the countermeasures line
 
         private static bool looked, ok;
@@ -158,22 +163,14 @@ namespace NOWT.UI
             catch { return false; }
         }
 
-        /// <summary>Readings from <see cref="AcesWatch"/>, for the command view: NO Aces High gives them only to someone in an aircraft.</summary>
-        internal static void Take(string name, List<(float health, bool left)> members)
-        {
-            aces.Clear();
-            aces.AddRange(members);
-            squadron = (name ?? "").ToUpperInvariant();
-            healthTime = Time.unscaledTime;
-        }
-
         // --- drawing ---
 
         private readonly RectTransform root;
         private readonly CanvasGroup group;
         private readonly HudB.Tag state;
         private readonly TextMeshProUGUI detail, reading;
-        private readonly List<(RectTransform slot, CanvasGroup group, RectTransform fill)> bars = new List<(RectTransform, CanvasGroup, RectTransform)>();
+        private readonly Half ours, theirs;
+        private readonly Bars bars;
         private readonly AcesDownCard down; // null around the big map
         private readonly bool onMap;
         private string shownText;
@@ -197,6 +194,9 @@ namespace NOWT.UI
             detail = Line("Detail", TextAlignmentOptions.MidlineLeft);
             detail.overflowMode = TextOverflowModes.Ellipsis;
             reading = Line("Reading", TextAlignmentOptions.MidlineRight);
+            bars = new Bars(root, W);
+            ours = new Half(root, 0);
+            theirs = new Half(root, W - HalfW);
             root.gameObject.SetActive(false);
             if (!onMap) down = new AcesDownCard(parent);
         }
@@ -218,11 +218,12 @@ namespace NOWT.UI
             bool on = Restyling;
             bool hasThreat = on && now - threat.Time < Stale;
             bool hasAces = on && now - healthTime < Stale && aces.Count > 0;
-            bool show = hasThreat || hasAces;
+            bool both = on && AcesWatch.Update();
+            bool show = hasThreat || hasAces || both;
             if (root.gameObject.activeSelf != show) { root.gameObject.SetActive(show); shownText = null; } // measured hidden, text can come out too narrow
             if (!show) { Room = 0f; return; }
 
-            int count = hasAces ? aces.Count : 1;
+            int count = both ? Mathf.Max(AcesWatch.Ours.Bars.Count, AcesWatch.Theirs.Bars.Count) : hasAces ? aces.Count : 1;
             float height = BarTop + (ForeignHudMath.AcesRows(count) - 1) * RowStep + BarH;
             root.sizeDelta = new Vector2(W, height);
             float scale = Mathf.Clamp(space / (Margin + height), 0.5f, 1f);
@@ -231,22 +232,26 @@ namespace NOWT.UI
             Room = height + Clear;
             Top = (Margin + height) * scale;
 
-            Text(hasThreat ? threat.Text : HealthText(), hasAces || (hasThreat && threat.Pulse));
+            if (state.Rect.gameObject.activeSelf == both)
+            {
+                state.Rect.gameObject.SetActive(!both);
+                detail.gameObject.SetActive(!both);
+                reading.gameObject.SetActive(!both);
+                bars.Root.gameObject.SetActive(!both);
+                ours.Root.gameObject.SetActive(both);
+                theirs.Root.gameObject.SetActive(both);
+                shownText = null;
+            }
             group.alpha = hasThreat && threat.Pulse ? 0.75f + 0.25f * Mathf.Sin(now * 6f) : 1f;
 
-            while (bars.Count < count) bars.Add(MakeBar());
-            for (int i = 0; i < bars.Count; i++)
+            if (both)
             {
-                (RectTransform slot, CanvasGroup g, RectTransform fill) = bars[i];
-                bool use = i < count;
-                if (slot.gameObject.activeSelf != use) slot.gameObject.SetActive(use);
-                if (!use) continue;
-                ForeignHudMath.AcesBar(i, count, W, BarGap, out int row, out float x, out float w);
-                HudB.At(slot, x, BarTop + row * RowStep, w, BarH);
-                (float health, bool left) = hasAces ? aces[i] : (threat.Fill, false);
-                fill.sizeDelta = new Vector2((w - 4f) * Mathf.Clamp01(health), BarH - 4f);
-                g.alpha = left ? 0.4f : 1f;
+                ours.Show(AcesWatch.Ours, false);
+                theirs.Show(AcesWatch.Theirs, AcesWatch.HasSide && AcesWatch.Theirs.Up > 0);
+                return;
             }
+            Text(hasThreat ? threat.Text : HealthText(), hasAces || (hasThreat && threat.Pulse));
+            bars.Show(hasAces ? aces : null, threat.Fill);
         }
 
         /// <summary>The line when only the health bars show (NO Aces High's threat gauge is off): its name and the aces left.</summary>
@@ -272,12 +277,74 @@ namespace NOWT.UI
             HudB.At(detail.rectTransform, left, 0, Mathf.Max(0f, W - left - right), LineH);
         }
 
-        private (RectTransform, CanvasGroup, RectTransform) MakeBar()
+        /// <summary>One side's half of the line: its label, its aces and its bars.</summary>
+        private sealed class Half
         {
-            RectTransform slot = HudB.Box(root, "Bar", 0, 0, W, BarH);
-            Ui.Border(slot, HudB.Ink, 1f);
-            Image fill = HudB.Fill(slot, "Fill", 2, 2, 0, BarH - 4);
-            return (slot, slot.gameObject.AddComponent<CanvasGroup>(), fill.rectTransform);
+            public readonly RectTransform Root;
+            private readonly HudB.Tag label;
+            private readonly TextMeshProUGUI reading;
+            private readonly Bars bars;
+
+            public Half(Transform parent, float x)
+            {
+                Root = HudB.Box(parent, "Side", x, 0, HalfW, BarTop + BarH);
+                label = new HudB.Tag(Root, "Label", Size, TextAlignmentOptions.Midline);
+                HudB.At(label.Rect, 0, 0, 10, LineH);
+                reading = HudB.LabelAt(Root, "Reading", Size, 0, 0, HalfW, TextAlignmentOptions.MidlineRight);
+                reading.rectTransform.sizeDelta = new Vector2(HalfW, LineH);
+                reading.enableWordWrapping = false;
+                bars = new Bars(Root, HalfW);
+                Root.gameObject.SetActive(false);
+            }
+
+            public void Show(AcesWatch.Side side, bool alert)
+            {
+                label.Set(side.Label, alert, side.Up == 0, Pad);
+                Ui.SetText(reading, side.Reading);
+                reading.color = side.Up > 0 ? HudB.Ink : HudB.InkDim;
+                bars.Show(side.Bars.Count > 0 ? side.Bars : null, 0f);
+            }
+        }
+
+        /// <summary>Outlined bars side by side, eight to a row.</summary>
+        private sealed class Bars
+        {
+            public readonly RectTransform Root;
+            private readonly float width;
+            private readonly List<(RectTransform slot, CanvasGroup group, RectTransform fill)> bars = new List<(RectTransform, CanvasGroup, RectTransform)>();
+
+            public Bars(Transform parent, float width)
+            {
+                this.width = width;
+                Root = HudB.Box(parent, "Bars", 0, BarTop, width, BarH);
+            }
+
+            /// <summary>One bar for each entry; without any, a single bar filled to alone.</summary>
+            public void Show(List<(float health, bool left)> entries, float alone)
+            {
+                int count = entries?.Count ?? 1;
+                while (bars.Count < count) bars.Add(Make());
+                for (int i = 0; i < bars.Count; i++)
+                {
+                    (RectTransform slot, CanvasGroup g, RectTransform fill) = bars[i];
+                    bool use = i < count;
+                    if (slot.gameObject.activeSelf != use) slot.gameObject.SetActive(use);
+                    if (!use) continue;
+                    ForeignHudMath.AcesBar(i, count, width, BarGap, out int row, out float x, out float w);
+                    HudB.At(slot, x, row * RowStep, w, BarH);
+                    (float health, bool left) = entries != null ? entries[i] : (alone, false);
+                    fill.sizeDelta = new Vector2((w - 4f) * Mathf.Clamp01(health), BarH - 4f);
+                    g.alpha = left ? 0.4f : 1f;
+                }
+            }
+
+            private (RectTransform, CanvasGroup, RectTransform) Make()
+            {
+                RectTransform slot = HudB.Box(Root, "Bar", 0, 0, width, BarH);
+                Ui.Border(slot, HudB.Ink, 1f);
+                Image fill = HudB.Fill(slot, "Fill", 2, 2, 0, BarH - 4);
+                return (slot, slot.gameObject.AddComponent<CanvasGroup>(), fill.rectTransform);
+            }
         }
     }
 }

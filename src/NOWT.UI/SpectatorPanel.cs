@@ -53,6 +53,7 @@ namespace NOWT.UI
         private static Image sideBar, footRule;
         private static TextMeshProUGUI name, kind, killCount, tags, squad, incoming, gunNote;
         private static SpectatorDiagram diagram;
+        private static AcesLine acesLine;
         private static Cell speed, altitude, load, small, smallB, wide, wideB;
         private static Cell[] cells;
         private static readonly List<(TextMeshProUGUI name, TextMeshProUGUI count)> gunRows = new List<(TextMeshProUGUI, TextMeshProUGUI)>();
@@ -130,6 +131,7 @@ namespace NOWT.UI
                 if (watched != unit || !layer.gameObject.activeSelf || commanding != before || several != wasSeveral || stores != wasStores) Start(watched);
                 if (commanding)
                 {
+                    acesLine.Hide(); // Theater Command shows them in its top strip
                     controls.Update();
                     Stand();
                     if (Time.unscaledTime < nextRead) return;
@@ -141,6 +143,7 @@ namespace NOWT.UI
                 if (hints == null || ownAircraft != hintsOwnAircraft || acesAbout != hintsAces) BuildHints(ownAircraft);
                 if (!ownAircraft) Keys();
                 Place();
+                acesLine.Update(W * band.localScale.x, Bottom + H * band.localScale.x);
                 if (Time.unscaledTime < nextRead) return;
                 nextRead = Time.unscaledTime + Every;
                 Read();
@@ -176,7 +179,7 @@ namespace NOWT.UI
             prepared = true;
             long begin = System.Diagnostics.Stopwatch.GetTimestamp();
             foreach (Type t in new[] { typeof(SpectatorPanel), typeof(SpectatorDiagram), typeof(SpectatorRing), typeof(SpectatorGraph), typeof(SpectatorGlyph),
-                typeof(SpectatorShapes), typeof(SpectatorRadars), typeof(SpectatorBoat), typeof(SpectatorAces), typeof(SpectatorOrders), typeof(SpectatorText), typeof(RingMarks), typeof(Trace), typeof(TopView),
+                typeof(SpectatorShapes), typeof(SpectatorRadars), typeof(SpectatorBoat), typeof(SpectatorAces), typeof(AcesLine), typeof(AcesWatch), typeof(SpectatorOrders), typeof(SpectatorText), typeof(RingMarks), typeof(Trace), typeof(TopView),
                 typeof(CommandControls), typeof(CommandBridge), typeof(CommandRow), typeof(CommandLayout) })
                 Compile(t);
             SpectatorBoat.Look();
@@ -347,6 +350,7 @@ namespace NOWT.UI
             band.sizeDelta = new Vector2(W, H);
             panel = SS.NBox(band, "Panel", 0, 0, W, H, out _, 20f).rectTransform;
 
+            acesLine = new AcesLine(layer);
             diagram = new SpectatorDiagram(panel, 8, 2, 212);
             incoming = S.Label(panel, "Incoming", Fc.TextMedium, 15, Ui.HudAlert, 4, 210, X0 - 12, 22, 0f, TextAlignmentOptions.Center);
             sideBar = MenuKit.Box(panel, "Side", X0, 18, 5, 28, Color.white);

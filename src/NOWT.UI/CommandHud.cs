@@ -42,7 +42,6 @@ namespace NOWT.UI
                 bool show = Visible && Room.FitsAces;
                 if (root != null && root.activeSelf != show) root.SetActive(show);
                 if (!Visible) return;
-                if (aces != null) AcesWatch.Update();
                 if (!show) { AcesDownCard.Hold(); return; } // the card waits until the large map closes
                 if (aces != null)
                 {

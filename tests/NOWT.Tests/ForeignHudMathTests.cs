@@ -12,6 +12,15 @@ namespace NOWT.Tests
             Assert.Equal(0.04f + 36.8f / 1080f, ForeignHudMath.AcesHealthTop(0.04f, 0.8f, 1), 5);
         }
 
+        [Theory]
+        [InlineData(0, "OURS")]
+        [InlineData(1, "OURS")]
+        [InlineData(3, "OURS x3")]
+        public void AcesLabel_CountsSeveralSquadrons(int squadrons, string expected)
+        {
+            Assert.Equal(expected, ForeignHudMath.AcesLabel("OURS", squadrons));
+        }
+
         [Fact]
         public void AcesHealthTop_GrowsPerRow()
         {
