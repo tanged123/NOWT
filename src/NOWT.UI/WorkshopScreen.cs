@@ -10,14 +10,16 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
-using F = NOWT.UI.SortieKit.Face;
+using static NOWT.UI.Compact;
+using Fc = NOWT.UI.SortieKit.Face;
+using H = NOWT.UI.HangarScreen;
 using S = NOWT.UI.SortieKit;
-using SS = NOWT.UI.SettingsScreen;
 
 namespace NOWT.UI
 {
     /// <summary>
-    /// Steam Workshop browser over the menu world, in the neon Sortie look (design canvas "NOWT Screens", artboard Workshop).
+    /// Steam Workshop browser over the menu world: the list at the left with what it shows and its order beside it, the
+    /// picked item at the right (sizes: Compact).
     /// Every Steam call is the game's own SteamWorkshop: the same query (tag, Trending 30 days / Top / New, search,
     /// 50 per page), subscribe + download, unsubscribe, Update All, Steam page, local files. Upload (and Update on the
     /// player's own items) opens the game's own Workshop window over the world with its upload panel.
@@ -123,14 +125,14 @@ namespace NOWT.UI
             {
                 needQuery = false;
                 items.Clear();
-                status = "STEAM ISN'T RUNNING · THE WORKSHOP NEEDS STEAM";
+                status = "Steam isn't running, and the Workshop needs it.";
                 Relayout();
                 return;
             }
             // the game's limit: 5 queries in 30 seconds
             float now = Time.unscaledTime;
             recentQueries.RemoveAll(t => now - t > 30f);
-            if (recentQueries.Count >= 5) { status = "TOO MANY SEARCHES · ONE MOMENT"; return; }
+            if (recentQueries.Count >= 5) { status = "Too many searches. One moment."; return; }
             recentQueries.Add(now);
             needQuery = false;
             if (!updateAllKnown)
@@ -158,257 +160,159 @@ namespace NOWT.UI
             items.Clear();
             items.AddRange(results);
             morePages = more;
-            if (err != null) { status = "COULDN'T REACH THE WORKSHOP · PRESS REFRESH"; Plugin.Log.LogWarning($"Workshop: query failed: {err}"); }
-            else if (items.Count == 0) status = text.Length > 0 ? "NOTHING FOUND FOR THAT SEARCH" : "NOTHING HERE YET";
+            if (err != null) { status = "Couldn't reach the Workshop. Press REFRESH."; Plugin.Log.LogWarning($"Workshop: query failed: {err}"); }
+            else if (items.Count == 0) status = text.Length > 0 ? "Nothing found for that search." : "Nothing here yet.";
             CountSubscribed(false); // the query refreshed the game's subscribed list
             if (selected == null || !items.Contains(selected)) Select(items.FirstOrDefault());
             Relayout();
             gridContent.anchoredPosition = Vector2.zero;
         }
 
-        // ---------- build (NOWT Screens canvas, artboard Workshop; board px x 1.4 on this 1920x1080 canvas) ----------
+        // ---------- build ----------
 
-        private class NavBtn { public Image bg; public Neon neon; public TextMeshProUGUI label, note; public Hit hit; }
-        private class Card { public Image bg, img, badge; public Neon neon; public TextMeshProUGUI caps, title, owner; public Hit hit; public SteamWorkshopItem item; public int ticket; }
+        private class Row { public Image bg, bar, line, img; public TextMeshProUGUI title, owner, sub; public Hit hit; public SteamWorkshopItem item; public int ticket; }
 
-        private static readonly List<NavBtn> kindBtns = new List<NavBtn>(), orderBtns = new List<NavBtn>();
-        private static readonly List<Card> cards = new List<Card>();
-        private static HangarScreen.SBtn refreshB, updateAllB, openPageB, prevB, nextB, steamPageB, localB, updateB, backB, uploadB, subB, unsubB;
+        private const float PanelW = 1120f, RailW = 316f, RailIn = RailW - 2f * Pad, ListX = RailW + Pad, ListW = PanelW - ListX - Pad;
+        private const float TopY = Pad + ButtonH + Gap, HeadH = 44f, RowsY = TopY + HeadH + Gap, EmptyH = 200f;
+        private const float PicW = 142f, PicH = 80f, RowPad = 8f, TextX = 18f + PicW + 16f, TextW = ListW - TextX - 12f, OwnerH = 36f, SubW = 140f;
+        private const float DetailW = 800f, DetailIn = DetailW - 2f * Pad, ImgH = 404f, ProgressH = 44f;
+
+        private static readonly List<RailRow> kindRows = new List<RailRow>(), orderRows = new List<RailRow>();
+        private static readonly List<Row> rows = new List<Row>();
+        private static H.SBtn refreshB, updateAllB, openPageB, prevB, nextB, steamPageB, localB, updateB, uploadB, subB, unsubB;
         private static TMP_InputField search;
-        private static TextMeshProUGUI status1, gridTitle, gridNote, statusText, selTitle, selBy, selOwner, selTags, selDesc, progressLbl, progressPct, notice, imgNote;
-        private static RectTransform gridContent, gridViewport, descContent, progressRow, progressFill, detail, hints, noticeRt;
+        private static TextMeshProUGUI head, listNote, statusText, selTitle, selBy, selTags, selDesc, progressLbl, progressPct;
+        private static RectTransform listBox, rule, gridContent, descContent, progressRow, progressFill, detail;
         private static Image selImg, descLine;
-        private static ScrollRect descScroll;
+        private static ScrollRect listScroll, descScroll;
         private static AspectRatioFitter selFit;
-        private static float noticeUntil, hintW;
-
-        private const float X0 = 80, Top = 112, Bot = 952, ListH = Bot - Top, GW = 300;
-        private const float GridX = 414, Pad = 30, VpX = 16, CardGap = 14, PicH = 104, CardH = 2 + PicH + 10 + 46 + 4 + 22 + 10;
-        private const float BtnY = ListH - 42 - 40;
-        // a wider screen gives a quarter of its extra width to the details, the rest to more cards in a row
-        private static float DetW => 560 + Mathf.Min(240f, MenuKit.Extra * 0.25f);
-        private static float DetX => MenuKit.Right - DetW;
-        private static float ImgH => Mathf.Round((DetW - 44) * 274f / 516f);
-        private static float GridW => DetX - 34 - GridX;
-        private static float VpW => GridW - 32;
-        private static int Cols => WideLayout.Columns(VpW - 18, 185f, CardGap, 4);
-        private static float CardW => (VpW - 18 - (Cols - 1) * CardGap) / Cols;
+        private static KeyStrip keys;
+        private static float railBottom, noticeUntil;
+        private static string headText = "", notice = "";
 
         private static void Build()
         {
-            root = MenuKit.Canvas("NOWT.WorkshopScreen", 121);
+            root = MenuKit.Canvas("NOWT.WorkshopScreen", 121, Scale);
             Transform t = root.transform;
             MenuKit.Clicks(t); // the world stays clear behind the boxes
-            MenuKit.Strips(t, 86, 966);
-
-            // header: MENU / WORKSHOP, the Steam line on the right, the lit rule
-            var crumb = SS.W(t, "Crumb", 13, S.Dim, X0, 22, 400, 50);
-            crumb.text = "MENU /";
-            SS.W(t, "Title", 13, S.Gold, X0 + S.Width(crumb) + 16, 22, 600, 50).text = "WORKSHOP";
-            status1 = SS.W(t, "Status", 12, S.Dim, MenuKit.Right - 800, 22, 800, 50, TextAlignmentOptions.MidlineRight, 0.18f);
-            NeonRule.Add(t, X0, 84, MenuKit.Right - X0);
-
-            BuildNav(t);
-
-            // your items
-            Transform mine = SS.NBox(t, "Mine", X0, Bot - 162, GW, 162, out _).transform;
-            SS.W(mine, "Lbl", 11, S.Dim, 20, 12, 260, 28, TextAlignmentOptions.MidlineLeft, 0.18f).text = "YOUR ITEMS";
-            string web = S.Has(F.Wide, "↗") ? " ↗" : "";
-            updateAllB = HangarScreen.MakeBtn(mine, "UpdateAll", 20, 50, 40, "UPDATE ALL", false, UpdateAll, w: GW - 40, size: 11f);
-            openPageB = HangarScreen.MakeBtn(mine, "OpenWorkshop", 20, 102, 40, "OPEN WORKSHOP" + web, false,
-                () => { if (SteamReady()) SteamWorkshop.OpenWorkshopPage(); }, w: GW - 40, size: 11f);
-
-            BuildGrid(t);
+            head = Head(t, "MENU /", "WORKSHOP");
+            BuildList(t);
             BuildDetail(t);
-
-            // footer: ‹ MAIN MENU, the notice and ESC BACK in the middle, UPLOAD and SUBSCRIBE › on the right
-            backB = HangarScreen.MakeBtn(t, "Back", X0, 980, 56, "‹ MAIN MENU", false, Close, size: 15f, shape: HangarScreen.Shape.Back);
-            subB = HangarScreen.MakeBtn(t, "Subscribe", 0, 980, 56, "SUBSCRIBE ›", true, ToggleSubscribe, size: 15f, shape: HangarScreen.Shape.Next);
-            unsubB = HangarScreen.MakeBtn(t, "Unsubscribe", 0, 980, 56, "UNSUBSCRIBE", false, ToggleSubscribe, size: 15f);
-            uploadB = HangarScreen.MakeBtn(t, "Upload", 0, 980, 56, "UPLOAD", false, () => OpenGamePopup(null), size: 15f);
-            hints = MenuKit.TL(t, "Hints", 0, 980, 10, 56);
-            hintW = MissionsScreen.KeyHint(hints, 0, "ESC", "BACK");
-            notice = SS.W(t, "Notice", 12, S.Gold, 0, 980, 10, 56, TextAlignmentOptions.MidlineRight, 0.12f);
-            noticeRt = notice.rectTransform;
-            PlaceHints();
-
+            keys = new KeyStrip(t, "‹ MAIN MENU", Close);
+            subB = GoButton(t, "Subscribe", "SUBSCRIBE ›", true, ToggleSubscribe);
+            unsubB = GoButton(t, "Unsubscribe", "UNSUBSCRIBE", false, ToggleSubscribe);
+            uploadB = GoButton(t, "Upload", "UPLOAD", false, () => OpenGamePopup(null));
             Plugin.Log.LogInfo("Workshop screen built.");
         }
 
-        /// <summary>The notice and ESC BACK as one group, centred on the screen.</summary>
-        private static void PlaceHints()
+        /// <summary>A button's text with the arrow that says it opens a page elsewhere, if the font has one.</summary>
+        private static string Web(string text) => S.Has(Fc.Wide, "↗") ? text + " ↗" : text;
+
+        private static void BuildList(Transform t)
         {
-            bool say = notice.gameObject.activeSelf && !string.IsNullOrEmpty(notice.text); // null until first set
-            float nw = say ? S.Width(notice) : 0f;
-            float total = nw + (say ? 26f : 0f) + hintW;
-            float x = 960f - total / 2f;
-            MenuKit.Move(noticeRt, x, 980, nw + 4, 56);
-            MenuKit.Move(hints, x + total - hintW, 980, hintW, 56);
-        }
-
-        private static void BuildNav(Transform t)
-        {
-            float y = 50, h = 50 + 2 * 50 + 14 + 36 + 3 * 50 + 8 + SS.Cut;
-            Transform box = SS.NBox(t, "Show", X0, Top, GW, h, out _, SS.Cut).transform;
-            SS.W(box, "Lbl", 11, S.Dim, 32, 12, 240, 32, TextAlignmentOptions.MidlineLeft, 0.18f).text = "SHOW";
-            string[] kinds = { "Missions", "Aircraft liveries" };
-            for (int i = 0; i < kinds.Length; i++, y += 50)
-            {
-                int idx = i;
-                kindBtns.Add(MakeNav(box, y, kinds[i], "", () => { if (kind != idx) { kind = idx; page = 1; selected = null; needQuery = true; } }));
-            }
-            y += 14;
-            SS.W(box, "Lbl", 11, S.Dim, 32, y, 240, 32, TextAlignmentOptions.MidlineLeft, 0.18f).text = "ORDER";
-            y += 36;
-            string[,] orders = { { "Trending", "30 DAYS" }, { "Top", "ALL TIME" }, { "New", "" } };
-            for (int i = 0; i < 3; i++, y += 50)
-            {
-                int idx = i;
-                orderBtns.Add(MakeNav(box, y, orders[i, 0], orders[i, 1], () => { if ((int)order != idx) { order = (OrderBy)idx; page = 1; needQuery = true; } }));
-            }
-        }
-
-        private static NavBtn MakeNav(Transform box, float y, string text, string note, Action click)
-        {
-            var b = new NavBtn();
-            b.bg = MenuKit.Box(box, "Nav", 16, y, GW - 32, 44, Color.clear);
-            b.neon = Neon.Add(b.bg.transform, true, behind: true); // gold tube round the picked one
-            b.neon.enabled = false;
-            b.label = SS.L(b.bg.transform, "Label", 21, S.Body, 16, 0, 190, 44);
-            b.label.text = text;
-            b.note = SS.W(b.bg.transform, "Note", 10, S.Dim, GW - 32 - 16 - 120, 0, 120, 44, TextAlignmentOptions.MidlineRight, 0.12f);
-            b.note.text = note;
-            b.hit = MenuKit.Hit(b.bg, click);
-            return b;
-        }
-
-        private static void BuildGrid(Transform t)
-        {
-            Transform p = SS.NBox(t, "Grid", GridX, Top, GridW, ListH, out _, SS.Cut).transform;
-            gridTitle = SS.W(p, "Title", 17, S.White, Pad, 16, 400, 44);
-            gridNote = SS.W(p, "Note", 11, S.Dim, GridW - Pad - 400, 16, 400, 44, TextAlignmentOptions.MidlineRight, 0.18f);
-
-            refreshB = HangarScreen.MakeBtn(p, "Refresh", 0, 74, 38, "REFRESH", false, () => { needQuery = true; }, size: 11f);
-            refreshB.padL = refreshB.padR = 14f;
-            HangarScreen.Relabel(refreshB, "REFRESH ");
-            float rw = HangarScreen.Relabel(refreshB, "REFRESH");
-            MenuKit.Move(refreshB.rt, GridW - Pad - rw, 74, rw, 38);
-
-            search = MenuKit.Field(p, Pad, 74, GridW - 2 * Pad - rw - 12, 38, "Search the Workshop");
-            search.pointSize = 19;
-            Ui.Fill((RectTransform)search.textViewport, 40, 4, 14, 4);
-            LineMark.Lens(search.transform, 21f, 19f, 18f, S.Dim);
-            SS.NeonField(search);
+            listBox = Panel(t, "List", Edge, PanelY, PanelW, 200f);
+            refreshB = H.MakeBtn(listBox, "Refresh", 0, Pad, ButtonH, "REFRESH", false, () => { needQuery = true; }, size: Compact.Caption, spacing: 0.04f);
+            float rw = refreshB.rt.sizeDelta.x;
+            MenuKit.Move(refreshB.rt, PanelW - Pad - rw, Pad, rw, ButtonH);
+            search = H.SearchField(listBox, "Search", Pad, Pad, PanelW - 2f * Pad - rw - Gap, ButtonH, "Search the Workshop", 28f, clear: true);
             search.onValueChanged.AddListener(s => { query = s ?? ""; searchAt = Time.unscaledTime + 1f; }); // the game's 1 s search delay
             search.onSubmit.AddListener(s => { query = s ?? ""; searchAt = -1f; page = 1; needQuery = true; });
+            rule = MenuKit.Box(listBox, "Rule", RailW, TopY, 2f, 10f, S.Line).rectTransform;
 
-            Image vp = MenuKit.Box(p, "Viewport", VpX, 130, VpW, ListH - 130 - 48, Color.clear);
-            vp.raycastTarget = true;
-            vp.gameObject.AddComponent<RectMask2D>();
-            gridViewport = vp.rectTransform;
-            gridContent = MenuKit.TL(vp.transform, "Cards", 0, 0, VpW, 0);
-            var sr = vp.gameObject.AddComponent<ScrollRect>();
-            sr.content = gridContent;
-            sr.viewport = gridViewport;
-            sr.horizontal = false;
-            sr.movementType = ScrollRect.MovementType.Clamped;
-            sr.scrollSensitivity = 60f;
-            statusText = SS.W(vp.transform, "Status", 13, S.Dim, 20, 80, VpW - 40, 40, TextAlignmentOptions.Center, 0.12f);
-            prevB = HangarScreen.MakeBtn(gridContent, "Prev", 6, 0, 40, "‹ PREVIOUS PAGE", false, () => { if (page > 1 && !querying) { page--; needQuery = true; } }, size: 11f);
-            nextB = HangarScreen.MakeBtn(gridContent, "Next", 0, 0, 40, "NEXT PAGE ›", false, () => { if (morePages && !querying) { page++; needQuery = true; } }, size: 11f);
+            float y = TopY;
+            void Column(string caption, List<RailRow> into, string[] names, Action<int> pick)
+            {
+                Caps(listBox, caption, Pad, y, RailIn);
+                y += HeadingH;
+                for (int i = 0; i < names.Length; i++, y += RailRow.Height)
+                {
+                    int idx = i;
+                    var row = new RailRow(listBox, "Nav", RailW, () => pick(idx));
+                    row.rt.anchoredPosition = new Vector2(row.rt.anchoredPosition.x, -y);
+                    row.name.text = names[i];
+                    into.Add(row);
+                }
+                y += Gap;
+            }
+            Column("SHOW", kindRows, new[] { "Missions", "Aircraft liveries" }, i => { if (kind != i) { kind = i; page = 1; selected = null; needQuery = true; } });
+            Column("ORDER", orderRows, new[] { "Trending, 30 days", "Top, all time", "New" }, i => { if ((int)order != i) { order = (OrderBy)i; page = 1; needQuery = true; } });
+            Caps(listBox, "YOUR ITEMS", Pad, y, RailIn);
+            y += HeadingH;
+            updateAllB = FixedButton(listBox, "UpdateAll", Pad, RailIn, "UPDATE ALL", UpdateAll);
+            updateAllB.rt.anchoredPosition = new Vector2(Pad, -y);
+            y += ButtonH + TileGap;
+            openPageB = FixedButton(listBox, "OpenWorkshop", Pad, RailIn, Web("OPEN WORKSHOP"), () => { if (SteamReady()) SteamWorkshop.OpenWorkshopPage(); });
+            openPageB.rt.anchoredPosition = new Vector2(Pad, -y);
+            railBottom = y + ButtonH;
+
+            listNote = S.Label(listBox, "Note", Fc.Text, 28f, S.Body, ListX, TopY, ListW, HeadH);
+            listScroll = Scroller(listBox, "Rows", ListX, RowsY, ListW, 100f, out gridContent);
+            statusText = S.Label(listBox, "Status", Fc.Text, Reading, S.Body, ListX, RowsY, ListW, 10f, 0f, TextAlignmentOptions.TopLeft);
+            prevB = H.MakeBtn(gridContent, "Prev", 0, 0, ButtonH, "‹ PREVIOUS PAGE", false, () => { if (page > 1 && !querying) { page--; needQuery = true; } }, size: Compact.Caption, spacing: 0.04f);
+            nextB = H.MakeBtn(gridContent, "Next", 0, 0, ButtonH, "NEXT PAGE ›", false, () => { if (morePages && !querying) { page++; needQuery = true; } }, size: Compact.Caption, spacing: 0.04f);
         }
 
-
-        private static Card MakeCard()
+        private static Image Picture(Transform p, float x, float y, float w, float h, out RectTransform clip)
         {
-            var c = new Card();
-            c.bg = MenuKit.Box(gridContent, "Card", 0, 0, CardW, CardH, Color.clear);
-            c.neon = Neon.Add(c.bg.transform, false, behind: true);
-            c.neon.SetFill(S.Inset);
-            Image pic = MenuKit.Box(c.bg.transform, "Pic", 2, 2, CardW - 4, PicH, S.Strip);
-            pic.gameObject.AddComponent<RectMask2D>();
-            c.caps = SS.W(pic.transform, "Caps", 9, MenuKit.A(S.White, 0.25f), 8, PicH - 24, CardW - 20, 20, TextAlignmentOptions.MidlineLeft, 0.1f);
-            c.caps.overflowMode = TextOverflowModes.Ellipsis;
-            c.img = Ui.Image(pic.transform, "Img", Color.white);
-            c.img.raycastTarget = false;
-            RectTransform rt = c.img.rectTransform;
+            Image back = MenuKit.Box(p, "Picture", x, y, w, h, S.Inset);
+            back.gameObject.AddComponent<RectMask2D>();
+            clip = back.rectTransform;
+            Image img = Ui.Image(clip, "Preview", Color.white);
+            img.raycastTarget = false;
+            RectTransform rt = img.rectTransform;
             rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
-            var fit = c.img.gameObject.AddComponent<AspectRatioFitter>();
+            rt.anchoredPosition = Vector2.zero;
+            var fit = img.gameObject.AddComponent<AspectRatioFitter>();
             fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
             fit.aspectRatio = 16f / 9f;
-            c.badge = MenuKit.Box(pic.transform, "Sub", 7, 7, 80, 18, S.Gold);
-            var bl = SS.W(c.badge.transform, "T", 8, S.Black, 0, 0, 80, 18, TextAlignmentOptions.Center, 0.12f);
-            bl.text = "SUBSCRIBED";
-            float bw = S.Width(bl) + 12;
-            c.badge.rectTransform.sizeDelta = bl.rectTransform.sizeDelta = new Vector2(bw, 18);
-            c.title = SS.P(c.bg.transform, "Title", 19, S.Body, 12, 2 + PicH + 10, CardW - 24, 46);
-            c.title.lineSpacing = -20f;
-            c.title.overflowMode = TextOverflowModes.Ellipsis;
-            c.title.maxVisibleLines = 2;
-            c.owner = SS.L(c.bg.transform, "Owner", 16, S.Dim, 12, 2 + PicH + 10 + 46 + 4, CardW - 24, 22);
-            c.owner.overflowMode = TextOverflowModes.Ellipsis;
-            c.owner.enableWordWrapping = false;
-            Card cc = c;
-            c.hit = MenuKit.Hit(c.bg, () => Select(cc.item));
-            cards.Add(c);
-            return c;
+            return img;
+        }
+
+        private static void MakeRow()
+        {
+            var r = new Row();
+            r.bg = MenuKit.Box(gridContent, "Row", 0, 0, ListW, 10f, Color.clear);
+            Transform t = r.bg.transform;
+            r.bar = MenuKit.Box(t, "Bar", 0, 0, 6f, 10f, S.Gold); // beside the picked item
+            r.line = MenuKit.Box(t, "Line", 0, 0, ListW, 2f, S.Line);
+            r.img = Picture(t, 18f, RowPad, PicW, PicH, out _);
+            r.title = S.Label(t, "Title", Fc.Text, 28f, S.White, TextX, RowPad, TextW, 10f, 0f, TextAlignmentOptions.TopLeft);
+            r.owner = H.Cut(t, "Owner", Fc.Text, 26f, S.Dim, TextX, 0, TextW - SubW - Gap, OwnerH);
+            H.ShrinkToFit(r.owner, 18f);
+            r.sub = S.Label(t, "Subscribed", Fc.Text, 24f, S.Gold, ListW - 12f - SubW, 0, SubW, OwnerH, 0f, TextAlignmentOptions.MidlineRight);
+            r.sub.text = "Subscribed";
+            r.hit = MenuKit.Hit(r.bg, () => Select(r.item));
+            rows.Add(r);
         }
 
         private static void BuildDetail(Transform t)
         {
-            detail = (RectTransform)SS.NBox(t, "Detail", DetX, Top, DetW, ListH, out _, SS.Cut).transform;
+            detail = Panel(t, "Detail", ScreenW - Edge - DetailW, PanelY, DetailW, 200f);
+            selImg = Picture(detail, Pad, Pad, DetailIn, ImgH, out RectTransform clip);
+            selFit = selImg.GetComponent<AspectRatioFitter>();
+            TextMeshProUGUI none = S.Label(clip, "Note", Fc.Wide, 28f, MenuKit.A(S.White, 0.12f), 0, 0, DetailIn, ImgH, 0.04f, TextAlignmentOptions.Center);
+            none.text = "NO PREVIEW";
+            none.transform.SetAsFirstSibling();
 
-            // the preview picture on a display: green tube, scanlines and the sweep over it
-            Image img = SS.NBox(detail, "Picture", 22, 22, DetW - 44, ImgH, out _, fill: S.Inset);
-            RectTransform pic = MenuKit.TL(img.transform, "Clip", 0, 0, DetW - 44, ImgH);
-            pic.gameObject.AddComponent<RectMask2D>();
-            imgNote = SS.W(pic, "Note", 14, MenuKit.A(S.White, 0.12f), 0, 0, DetW - 44, ImgH, TextAlignmentOptions.Center, 0.16f);
-            imgNote.text = "NO PREVIEW";
-            selImg = Ui.Image(pic, "Preview", Color.white);
-            selImg.raycastTarget = false;
-            RectTransform prt = selImg.rectTransform;
-            prt.anchorMin = prt.anchorMax = prt.pivot = new Vector2(0.5f, 0.5f);
-            prt.anchoredPosition = Vector2.zero;
-            selFit = selImg.gameObject.AddComponent<AspectRatioFitter>();
-            selFit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
-            selFit.aspectRatio = 16f / 9f;
+            selTitle = S.Label(detail, "Name", Fc.Wide, 26f, S.Gold, Pad, 0, DetailIn, 40f, 0.04f, TextAlignmentOptions.TopLeft);
+            selBy = H.Cut(detail, "By", Fc.Text, 28f, S.White, Pad, 0, DetailIn, FactH);
+            H.ShrinkToFit(selBy, 20f);
+            selTags = S.Label(detail, "Tags", Fc.Text, 26f, S.Dim, Pad, 0, DetailIn, 40f, 0f, TextAlignmentOptions.TopLeft);
+            descLine = MenuKit.Box(detail, "Line", Pad, 0, DetailIn, 2f, S.Line);
+            descScroll = Scroller(detail, "Description", Pad, 0, DetailIn, 200f, out descContent);
+            selDesc = S.Label(descContent, "Desc", Fc.Text, 28f, S.Body, 0, 0, DetailIn, 10f, 0f, TextAlignmentOptions.TopLeft);
 
-            selTitle = SS.W(detail, "Name", 18, S.Gold, 22, 0, DetW - 44, 30);
-            selTitle.enableWordWrapping = true;
-            selTitle.lineSpacing = 10f;
-            selBy = SS.W(detail, "By", 11, S.Dim, 22, 0, 40, 30, TextAlignmentOptions.MidlineLeft, 0.18f);
-            selBy.text = "BY";
-            selOwner = SS.L(detail, "Owner", 21, S.White, 22, 0, 260, 30);
-            selOwner.overflowMode = TextOverflowModes.Ellipsis;
-            selOwner.enableWordWrapping = false;
-            selTags = SS.W(detail, "Tags", 11, S.Dim, 22, 0, DetW - 44, 30, TextAlignmentOptions.MidlineRight, 0.12f);
-            selTags.overflowMode = TextOverflowModes.Ellipsis;
-            descLine = MenuKit.Box(detail, "Line", 22, 0, DetW - 44, 1, SS.RowLine);
-
-            descScroll = HangarScreen.Scroller(detail, "DescViewport", 22, 0, DetW - 44, 200, out descContent);
-            selDesc = SS.P(descContent, "Desc", 19, S.Body, 0, 0, DetW - 78, 10);
-
-            // download progress: gold caps, the percent on the right, a thin bar
-            progressRow = MenuKit.TL(detail, "Progress", 22, BtnY - 20 - 34, DetW - 44, 34);
-            progressLbl = SS.W(progressRow, "L", 11, S.Gold, 0, 0, 300, 24, TextAlignmentOptions.MidlineLeft, 0.18f);
+            progressRow = MenuKit.TL(detail, "Progress", Pad, 0, DetailIn, ProgressH);
+            progressLbl = S.Label(progressRow, "L", Fc.Wide, Compact.Caption, S.Gold, 0, 0, 400f, 34f, 0.04f);
             progressLbl.text = "DOWNLOADING";
-            progressPct = SS.L(progressRow, "P", 18, S.White, DetW - 44 - 120, 0, 120, 24, TextAlignmentOptions.MidlineRight);
-            MenuKit.Box(progressRow, "Track", 0, 31, DetW - 44, 3, S.Line);
-            progressFill = MenuKit.Box(progressRow, "Fill", 0, 31, 0, 3, S.Gold).rectTransform;
+            progressPct = S.Label(progressRow, "P", Fc.Text, 28f, S.White, DetailIn - 140f, 0, 140f, 34f, 0f, TextAlignmentOptions.MidlineRight);
+            MenuKit.Box(progressRow, "Track", 0, 38f, DetailIn, 6f, S.Line);
+            progressFill = MenuKit.Box(progressRow, "Fill", 0, 38f, 0, 6f, S.Gold).rectTransform;
 
-            string web = S.Has(F.Wide, "↗") ? " ↗" : "";
-            steamPageB = HangarScreen.MakeBtn(detail, "SteamPage", 22, BtnY, 40, "STEAM PAGE" + web, false,
-                () => { if (selected != null && SteamReady()) selected.OpenSteamPage(); }, size: 11f);
-            localB = HangarScreen.MakeBtn(detail, "Local", 0, BtnY, 40, "LOCAL FILES", false,
-                () => { if (selected != null && !string.IsNullOrEmpty(selected.ContentPath)) selected.OpenLocalContent(); }, size: 11f);
-            updateB = HangarScreen.MakeBtn(detail, "Update", 0, BtnY, 40, "UPDATE", false, () => { if (selected != null) OpenGamePopup(selected); }, size: 11f);
-            foreach (var b in new[] { steamPageB, localB, updateB })
-            {
-                b.padL = b.padR = 16f;
-                string s = b.label.text;
-                HangarScreen.Relabel(b, s + " ");
-                HangarScreen.Relabel(b, s);
-            }
+            H.SBtn Small(string name, string text, Action click) => H.MakeBtn(detail, name, Pad, 0, ButtonH, text, false, click, size: Compact.Caption, spacing: 0.04f);
+            steamPageB = Small("SteamPage", Web("STEAM PAGE"), () => { if (selected != null && SteamReady()) selected.OpenSteamPage(); });
+            localB = Small("Local", "LOCAL FILES", () => { if (selected != null && !string.IsNullOrEmpty(selected.ContentPath)) selected.OpenLocalContent(); });
+            updateB = Small("Update", "UPDATE", () => { if (selected != null) OpenGamePopup(selected); });
         }
 
         // ---------- layout ----------
@@ -416,46 +320,56 @@ namespace NOWT.UI
         private static void Relayout()
         {
             if (root == null) return;
-            Ui.SetText(gridTitle, kind == 0 ? "MISSIONS" : "AIRCRAFT LIVERIES");
-            string ord = order == OrderBy.Trend30Days ? "TRENDING · 30 DAYS" : order == OrderBy.TopAllTime ? "TOP · ALL TIME" : "NEWEST FIRST";
-            Ui.SetText(gridNote, querying ? "LOADING…" : $"{ord}  ·  PAGE {page}");
-            Ui.SetText(status1, !SteamReady() ? "STEAM WORKSHOP  ·  STEAM ISN'T RUNNING"
-                : subscribedCount >= 0 ? $"STEAM WORKSHOP  ·  {subscribedCount} SUBSCRIBED" : "STEAM WORKSHOP");
+            string ord = order == OrderBy.Trend30Days ? "Trending" : order == OrderBy.TopAllTime ? "Top of all time" : "Newest first";
+            Ui.SetText(listNote, querying ? "Loading…" : $"{ord} · page {page}");
+            headText = !SteamReady() ? "Steam isn't running" : subscribedCount >= 0 ? $"Steam Workshop · {subscribedCount} subscribed" : "Steam Workshop";
 
-            while (cards.Count < items.Count) MakeCard();
-            int cols = Cols;
-            for (int i = 0; i < cards.Count; i++)
+            while (rows.Count < items.Count) MakeRow();
+            float y = 0f;
+            for (int i = 0; i < rows.Count; i++)
             {
-                Card c = cards[i];
+                Row r = rows[i];
                 bool use = i < items.Count;
-                if (c.bg.gameObject.activeSelf != use) c.bg.gameObject.SetActive(use);
-                if (!use) { c.item = null; continue; }
+                if (r.bg.gameObject.activeSelf != use) r.bg.gameObject.SetActive(use);
+                if (!use) { r.item = null; continue; }
                 SteamWorkshopItem it = items[i];
-                MenuKit.Move(c.bg.rectTransform, 6 + (i % cols) * (CardW + CardGap), 6 + (i / cols) * (CardH + CardGap), CardW, CardH);
-                if (c.item != it)
-                {
-                    c.item = it;
-                    Ui.SetText(c.caps, MissionsScreen.Esc((it.Name ?? "").ToUpperInvariant()));
-                    Ui.SetText(c.title, MissionsScreen.Esc(it.Name ?? ""));
-                    c.img.gameObject.SetActive(false);
-                    LoadImage(c, it).Forget();
-                }
+                float owner = Lines(r.title, MissionsScreen.Esc(it.Name ?? ""), TextX, RowPad, TextW);
+                r.owner.rectTransform.anchoredPosition = new Vector2(TextX, -owner);
+                r.sub.rectTransform.anchoredPosition = new Vector2(ListW - 12f - SubW, -owner);
+                float h = Mathf.Max(PicH, owner + OwnerH - RowPad) + 2f * RowPad;
+                MenuKit.Move(r.bg.rectTransform, 0, y, ListW, h);
+                r.bar.rectTransform.sizeDelta = new Vector2(6f, h);
+                r.line.rectTransform.anchoredPosition = new Vector2(0, -(h - 2f));
+                y += h;
+                if (r.item == it) continue;
+                r.item = it;
+                r.img.gameObject.SetActive(false);
+                LoadImage(r, it).Forget();
             }
-            int rows = (items.Count + Cols - 1) / Cols;
-            float y = 6 + rows * (CardH + CardGap) + 6;
             bool pager = items.Count > 0 && (page > 1 || morePages);
             prevB.rt.gameObject.SetActive(pager);
             nextB.rt.gameObject.SetActive(pager);
-            MenuKit.Move(prevB.rt, 6, y, prevB.rt.sizeDelta.x, 40);
-            float nw = nextB.rt.sizeDelta.x;
-            MenuKit.Move(nextB.rt, VpW - 12 - nw, y, nw, 40);
-            gridContent.sizeDelta = new Vector2(VpW, y + (pager ? 40 + 12 : 0));
+            if (pager)
+            {
+                float nw = nextB.rt.sizeDelta.x;
+                MenuKit.Move(prevB.rt, 0, y + Gap, prevB.rt.sizeDelta.x, ButtonH);
+                MenuKit.Move(nextB.rt, ListW - nw, y + Gap, nw, ButtonH);
+                y += Gap + ButtonH;
+            }
+            gridContent.sizeDelta = new Vector2(ListW, y);
 
-            statusText.gameObject.SetActive(status != null && items.Count == 0);
-            if (status != null) Ui.SetText(statusText, status);
+            // as tall as the longer of the two, down to the strip at most: then the list scrolls
+            bool say = status != null && items.Count == 0;
+            statusText.gameObject.SetActive(say);
+            if (say) Lines(statusText, status, ListX, RowsY + 8f, ListW);
+            float view = PanelFit.Height(y, Mathf.Min(PanelMost, FootY - Edge - PanelY) - RowsY - Pad);
+            MoveScroller(listScroll, ListX, RowsY, ListW, view);
+            float bottom = Mathf.Max(railBottom, RowsY + (say ? EmptyH : view));
+            listBox.sizeDelta = new Vector2(PanelW, bottom + Pad);
+            rule.sizeDelta = new Vector2(2f, bottom - TopY);
         }
 
-        private static async UniTaskVoid LoadImage(Card c, SteamWorkshopItem it)
+        private static async UniTaskVoid LoadImage(Row c, SteamWorkshopItem it)
         {
             int ticket = ++c.ticket;
             if (string.IsNullOrEmpty(it.PreviewURL)) return;
@@ -465,7 +379,6 @@ namespace NOWT.UI
             c.img.sprite = s;
             c.img.GetComponent<AspectRatioFitter>().aspectRatio = s.rect.height > 0 ? s.rect.width / s.rect.height : 16f / 9f;
             c.img.gameObject.SetActive(true);
-            c.img.transform.SetSiblingIndex(1); // over the caption, under the scanlines and the badge
         }
 
         private static CancellationTokenSource selCancel;
@@ -478,40 +391,21 @@ namespace NOWT.UI
             selImg.gameObject.SetActive(false);
             if (it == null)
             {
-                Ui.SetText(selTitle, "");
-                Ui.SetText(selOwner, "");
-                Ui.SetText(selTags, "");
                 selDesc.text = "";
                 return;
             }
-            float w = DetW - 44;
-            float y = 22 + ImgH + 20;
-            string name = MissionsScreen.Esc((it.Name ?? "").ToUpperInvariant());
-            Ui.SetText(selTitle, name);
-            float nh = Mathf.Max(30f, MenuKit.Height(selTitle, name, w));
-            MenuKit.Move(selTitle.rectTransform, 22, y, w, nh);
-            y += nh + 8;
-
-            // BY owner on the left, the item's own Workshop tags on the right
-            MenuKit.Move(selBy.rectTransform, 22, y, 40, 30);
-            float bw = S.Width(selBy) + 10;
-            MenuKit.Move(selOwner.rectTransform, 22 + bw, y, 240, 30);
-            var tags = (it.Tags ?? Array.Empty<string>()).Where(s => !string.IsNullOrWhiteSpace(s)).Take(4).Select(s => s.ToUpperInvariant());
-            Ui.SetText(selTags, MissionsScreen.Esc(string.Join("  ·  ", tags)));
-            MenuKit.Move(selTags.rectTransform, 22 + bw + 250, y, w - bw - 250, 30);
-            y += 30 + 14;
-            MenuKit.Move(descLine.rectTransform, 22, y, w, 1);
-            y += 14;
-            descTop = y;
+            var tags = (it.Tags ?? Array.Empty<string>()).Where(s => !string.IsNullOrWhiteSpace(s));
+            float y = Lines(selTitle, MissionsScreen.Esc((it.Name ?? "").ToUpperInvariant()), Pad, Pad + ImgH + Gap, DetailIn);
+            selBy.rectTransform.anchoredPosition = new Vector2(Pad, -y);
+            y = Lines(selTags, MissionsScreen.Esc(string.Join(" · ", tags)), Pad, y + FactH, DetailIn) + Gap;
+            descLine.rectTransform.anchoredPosition = new Vector2(Pad, -y);
+            descTop = y + 2f + Gap;
 
             string desc = BbCode.Replace(it.Description ?? "", "").Replace("\r", "").Trim();
             selDesc.color = desc.Length > 0 ? S.Body : S.Dim;
-            selDesc.text = desc.Length > 0 ? MissionsScreen.Esc(desc) : "No description.";
-            float dw = DetW - 78, h = MenuKit.Height(selDesc, selDesc.text, dw) + 8;
-            MenuKit.Move(selDesc.rectTransform, 0, 0, dw, h);
-            descContent.sizeDelta = new Vector2(dw, h);
+            descContent.sizeDelta = new Vector2(DetailIn, Lines(selDesc, desc.Length > 0 ? MissionsScreen.Esc(desc) : "No description.", 0, 0, DetailIn));
             descContent.anchoredPosition = Vector2.zero;
-            descForDl = !descForDl; // force the viewport to be placed again
+            placed = false;
 
             if (!string.IsNullOrEmpty(it.PreviewURL))
             {
@@ -520,8 +414,25 @@ namespace NOWT.UI
             }
         }
 
-        private static float descTop = 400f;
-        private static bool descForDl;
+        private static float descTop;           // where the description starts
+        private static bool placed, placedForDl; // the panel's lower part, with or without a download
+
+        /// <summary>The description, the download under it and the buttons: the panel is as tall as they need, then the description scrolls.</summary>
+        private static void PlaceDetail(bool downloads)
+        {
+            if (placed && placedForDl == downloads) return;
+            placed = true;
+            placedForDl = downloads;
+            float under = Gap + (downloads ? ProgressH + Gap : 0f) + ButtonH + Pad;
+            float view = PanelFit.Height(descContent.sizeDelta.y, Mathf.Min(PanelMost, GoY - Edge - PanelY) - descTop - under);
+            MoveScroller(descScroll, Pad, descTop, DetailIn, view);
+            float y = descTop + view + Gap;
+            progressRow.gameObject.SetActive(downloads);
+            progressRow.anchoredPosition = new Vector2(Pad, -y);
+            if (downloads) y += ProgressH + Gap;
+            foreach (H.SBtn b in new[] { steamPageB, localB, updateB }) b.rt.anchoredPosition = new Vector2(b.rt.anchoredPosition.x, -y);
+            detail.sizeDelta = new Vector2(DetailW, y + ButtonH + Pad);
+        }
 
         private static async UniTaskVoid LoadSelImage(SteamWorkshopItem it, CancellationToken token)
         {
@@ -531,7 +442,6 @@ namespace NOWT.UI
             selImg.sprite = s;
             selFit.aspectRatio = s.rect.height > 0 ? s.rect.width / s.rect.height : 16f / 9f;
             selImg.gameObject.SetActive(true);
-            selImg.transform.SetSiblingIndex(1); // over the note, under the scanlines
         }
 
         // ---------- actions ----------
@@ -553,20 +463,20 @@ namespace NOWT.UI
                     if (it.Subscribed)
                     {
                         await Steam().Unsubscribe(it);
-                        Say("UNSUBSCRIBED · " + it.Name);
+                        Say("Unsubscribed: " + it.Name);
                     }
                     else
                     {
                         downloading = new Progress();
                         downloadingItem = it;
                         await Steam().DownloadItem(it, downloading);
-                        Say("SUBSCRIBED · " + it.Name + (kind == 0 ? " · IN MISSIONS › WORKSHOP" : ""));
+                        Say("Subscribed: " + it.Name + (kind == 0 ? ". It is in Missions, under Workshop." : ""));
                     }
                 }
                 catch (Exception e)
                 {
                     Plugin.Log.LogWarning($"Workshop: {(it.Subscribed ? "unsubscribe" : "subscribe")} failed: {e.Message}");
-                    Say("STEAM DIDN'T ACCEPT THAT · TRY AGAIN");
+                    Say("Steam didn't accept that. Try again.");
                 }
                 finally
                 {
@@ -588,7 +498,7 @@ namespace NOWT.UI
                     await SteamWorkshop.UpdateAllSubscribedItems();
                     await UniTask.Delay(500);
                     updateAllNeeded = SteamWorkshop.AnyNeedUpdates();
-                    Say("SUBSCRIBED ITEMS UPDATED");
+                    Say("Subscribed items updated.");
                 }
                 catch (Exception e) { Plugin.Log.LogWarning($"Workshop: update all failed: {e.Message}"); }
                 finally { updatingAll = false; }
@@ -597,11 +507,8 @@ namespace NOWT.UI
 
         private static void Say(string s)
         {
-            if (notice == null) return;
-            Ui.SetText(notice, MissionsScreen.Esc(s.ToUpperInvariant()));
+            notice = s;
             noticeUntil = Time.unscaledTime + 4f;
-            notice.gameObject.SetActive(true);
-            PlaceHints();
         }
 
         // ---------- the game's own Workshop window, for Upload and Update ----------
@@ -614,13 +521,13 @@ namespace NOWT.UI
         private static void OpenGamePopup(SteamWorkshopItem updateItem)
         {
             GameObject prefab = MainMenuScreen.WorkshopPrefab;
-            if (prefab == null || !SteamReady()) { Say("THE GAME'S UPLOAD WINDOW ISN'T AVAILABLE"); return; }
+            if (prefab == null || !SteamReady()) { Say("The game's upload window isn't available."); return; }
             if (updateItem != null)
             {
                 string error = null;
                 if (!updateItem.TryGetModType(out ModType mt) || !mt.TryGetLocalItem(updateItem, out var _, out error))
                 {
-                    Say("CAN'T UPDATE · " + (error ?? "UNKNOWN TYPE"));
+                    Say("Can't update: " + (error ?? "unknown type"));
                     return;
                 }
             }
@@ -669,98 +576,79 @@ namespace NOWT.UI
             }
         }
 
-        private static bool lastQuerying, lastDl, placedForDl;
+        private static bool lastQuerying;
 
         private static void Paint()
         {
-            for (int i = 0; i < kindBtns.Count; i++) PaintNav(kindBtns[i], i == kind);
-            for (int i = 0; i < orderBtns.Count; i++) PaintNav(orderBtns[i], (int)order == i);
+            for (int i = 0; i < kindRows.Count; i++) kindRows[i].Paint(i == kind);
+            for (int i = 0; i < orderRows.Count; i++) orderRows[i].Paint((int)order == i);
+            bool say = Time.unscaledTime < noticeUntil;
+            Ui.SetText(head, say ? MissionsScreen.Esc(notice) : headText);
+            head.color = say ? S.Gold : S.Dim;
 
-            HangarScreen.Paint(refreshB, !querying);
-            HangarScreen.Relabel(updateAllB, updatingAll ? "UPDATING…" : updateAllNeeded ? "UPDATE ALL" : "ALL UP TO DATE");
-            updateAllB.rt.sizeDelta = new Vector2(GW - 40, 40);
-            updateAllB.label.rectTransform.sizeDelta = new Vector2(GW - 40, 40);
-            HangarScreen.Paint(updateAllB, updateAllNeeded && !updatingAll);
-            HangarScreen.Paint(openPageB, true);
-            HangarScreen.Paint(prevB, page > 1 && !querying);
-            HangarScreen.Paint(nextB, morePages && !querying);
+            H.Paint(refreshB, !querying);
+            Ui.SetText(updateAllB.label, updatingAll ? "UPDATING…" : updateAllNeeded ? "UPDATE ALL" : "ALL UP TO DATE");
+            H.Paint(updateAllB, updateAllNeeded && !updatingAll);
+            H.Paint(openPageB, true);
+            H.Paint(prevB, page > 1 && !querying);
+            H.Paint(nextB, morePages && !querying);
 
-            foreach (Card c in cards)
+            foreach (Row r in rows)
             {
-                if (c.item == null) continue;
-                bool on = c.item == selected;
-                if (on) c.neon.SetGold(true);
-                else
-                {
-                    Color tube = Neon.Faint(c.hit.hover ? 0.55f : 0.22f);
-                    c.neon.SetTube(tube, tube, 0f);
-                }
-                c.title.color = on ? S.Gold : c.hit.hover ? S.White : S.Body;
-                if (c.badge.gameObject.activeSelf != c.item.Subscribed) c.badge.gameObject.SetActive(c.item.Subscribed);
-                Ui.SetText(c.owner, MissionsScreen.Esc(c.item.OwnerName ?? ""));
+                if (r.item == null) continue;
+                bool on = r.item == selected;
+                r.bg.color = on ? S.Picked : r.hit.hover ? S.Hover : Color.clear;
+                r.bar.enabled = on;
+                r.title.color = on ? S.Gold : S.White;
+                r.sub.enabled = r.item.Subscribed;
+                Ui.SetText(r.owner, MissionsScreen.Esc(r.item.OwnerName ?? "")); // Steam tells it later
             }
 
             bool has = selected != null;
             if (detail.gameObject.activeSelf != has) detail.gameObject.SetActive(has);
             bool sub = has && selected.Subscribed;
-            bool dl = has && downloading != null && downloadingItem == selected;
-            if (has)
-            {
-                Ui.SetText(selOwner, MissionsScreen.Esc(selected.OwnerName ?? ""));
-                if (progressRow.gameObject.activeSelf != dl) progressRow.gameObject.SetActive(dl);
-                if (dl)
-                {
-                    float v = Mathf.Clamp01(float.IsNaN(downloading.value) ? 0f : downloading.value);
-                    progressFill.sizeDelta = new Vector2((DetW - 44) * v, 3);
-                    Ui.SetText(progressPct, $"{Mathf.RoundToInt(v * 100)}%");
-                }
-                // the description runs down to the progress row while downloading, else to the buttons
-                if (dl != lastDl || placedForDl != descForDl)
-                {
-                    lastDl = dl;
-                    placedForDl = descForDl;
-                    float bottom = dl ? BtnY - 20 - 34 - 14 : BtnY - 18;
-                    HangarScreen.MoveScroller(descScroll, 22, descTop, DetW - 44, Mathf.Max(40f, bottom - descTop));
-                }
+            if (has) PaintDetail(sub);
 
-                bool local = sub && !string.IsNullOrEmpty(selected.ContentPath);
-                bool owner = false;
-                try { owner = SteamReady() && selected.IsOwner(); } catch { }
-                if (localB.rt.gameObject.activeSelf != local) localB.rt.gameObject.SetActive(local);
-                if (updateB.rt.gameObject.activeSelf != owner) updateB.rt.gameObject.SetActive(owner);
-                float bx = 22 + steamPageB.rt.sizeDelta.x + 12;
-                if (local) { MenuKit.Move(localB.rt, bx, BtnY, localB.rt.sizeDelta.x, 40); bx += localB.rt.sizeDelta.x + 12; }
-                if (owner) MenuKit.Move(updateB.rt, bx, BtnY, updateB.rt.sizeDelta.x, 40);
-                HangarScreen.Paint(steamPageB, true);
-                HangarScreen.Paint(localB, true);
-                HangarScreen.Paint(updateB, gamePopup == null);
-            }
-
-            // footer right: SUBSCRIBE › (gold) or UNSUBSCRIBE, UPLOAD left of it
-            bool showSub = !has || !sub || (busy && downloadingItem == selected);
+            // SUBSCRIBE › (gold) or UNSUBSCRIBE, UPLOAD left of it
+            bool downloads = busy && downloadingItem == selected, showSub = !has || !sub || downloads;
             if (subB.rt.gameObject.activeSelf != showSub) subB.rt.gameObject.SetActive(showSub);
             if (unsubB.rt.gameObject.activeSelf == showSub) unsubB.rt.gameObject.SetActive(!showSub);
-            HangarScreen.SBtn right = showSub ? subB : unsubB;
-            HangarScreen.Relabel(subB, busy && downloadingItem == selected ? "DOWNLOADING…" : "SUBSCRIBE ›");
-            HangarScreen.Paint(subB, has && !busy && SteamReady());
-            HangarScreen.Paint(unsubB, has && !busy);
-            float rw = right.rt.sizeDelta.x;
-            MenuKit.Move(right.rt, MenuKit.Right - rw, 980, rw, 56);
-            float uw = uploadB.rt.sizeDelta.x;
-            MenuKit.Move(uploadB.rt, MenuKit.Right - rw - 16 - uw, 980, uw, 56);
-            HangarScreen.Paint(uploadB, gamePopup == null && SteamReady());
-            HangarScreen.Paint(backB, true);
+            H.Relabel(subB, downloads ? "DOWNLOADING…" : "SUBSCRIBE ›");
+            H.Paint(subB, has && !busy && SteamReady());
+            H.Paint(unsubB, has && !busy);
+            H.Paint(uploadB, gamePopup == null && SteamReady());
+            PlaceGo(subB, unsubB, uploadB);
+            keys.Paint();
 
             if (querying != lastQuerying) { lastQuerying = querying; Relayout(); }
-            bool say = Time.unscaledTime < noticeUntil;
-            if (notice.gameObject.activeSelf != say) { notice.gameObject.SetActive(say); PlaceHints(); }
         }
 
-        private static void PaintNav(NavBtn b, bool on)
+        private static void PaintDetail(bool subscribed)
         {
-            if (b.neon.enabled != on) b.neon.enabled = on;
-            b.bg.color = !on && b.hit.hover ? MenuKit.A(S.White, 0.05f) : Color.clear;
-            b.label.color = on ? S.Gold : b.hit.hover ? S.White : S.Body;
+            Ui.SetText(selBy, string.IsNullOrEmpty(selected.OwnerName) ? "" : "By " + MissionsScreen.Esc(selected.OwnerName));
+            bool downloads = downloading != null && downloadingItem == selected;
+            PlaceDetail(downloads);
+            if (downloads)
+            {
+                float v = Mathf.Clamp01(float.IsNaN(downloading.value) ? 0f : downloading.value);
+                progressFill.sizeDelta = new Vector2(DetailIn * v, 6f);
+                Ui.SetText(progressPct, $"{Mathf.RoundToInt(v * 100)}%");
+            }
+
+            bool local = subscribed && !string.IsNullOrEmpty(selected.ContentPath), owner = false;
+            try { owner = SteamReady() && selected.IsOwner(); } catch { }
+            if (localB.rt.gameObject.activeSelf != local) localB.rt.gameObject.SetActive(local);
+            if (updateB.rt.gameObject.activeSelf != owner) updateB.rt.gameObject.SetActive(owner);
+            float x = Pad;
+            foreach (H.SBtn b in new[] { steamPageB, localB, updateB })
+            {
+                if (!b.rt.gameObject.activeSelf) continue;
+                b.rt.anchoredPosition = new Vector2(x, b.rt.anchoredPosition.y);
+                x += b.rt.sizeDelta.x + Gap;
+            }
+            H.Paint(steamPageB, true);
+            H.Paint(localB, true);
+            H.Paint(updateB, gamePopup == null);
         }
     }
 }

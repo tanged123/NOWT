@@ -106,19 +106,10 @@ namespace NOWT.UI
             dConflict = S.Label(dConflictBox, "Text", Fc.Text, 28f, S.White, Pad, 46f, DetailIn - 2f * Pad, 10f, 0f, TextAlignmentOptions.TopLeft);
             dConflict.enableWordWrapping = true;
             const float inner = DetailIn - 2f * Pad, keepW = 200f;
-            dUnbind = Fixed(dConflictBox, "Unbind", Pad, inner - keepW - TileGap, "UNBIND", UnbindOther);
-            dKeep = Fixed(dConflictBox, "Keep", Pad + inner - keepW, keepW, "KEEP BOTH", KeepBoth);
-            dClear = Fixed(detail, "Clear", Pad, CapW, "CLEAR KEYS", () => ChangeSelected(BindModel.Clear));
-            dDefault = Fixed(detail, "Default", Pad + CapW + TileGap, CapW, "DEFAULT", () => ChangeSelected(BindModel.ResetRow));
-        }
-
-        /// <summary>A button of a set width, whose word shrinks to fit it.</summary>
-        private static HangarScreen.SBtn Fixed(Transform p, string name, float x, float w, string text, Action click)
-        {
-            HangarScreen.SBtn b = H.MakeBtn(p, name, x, 0, ButtonH, text, false, click, w: w, size: Compact.Caption, spacing: 0.02f);
-            MenuKit.Move(b.label.rectTransform, 12f, 0, w - 24f, ButtonH);
-            H.ShrinkToFit(b.label, 11f);
-            return b;
+            dUnbind = FixedButton(dConflictBox, "Unbind", Pad, inner - keepW - TileGap, "UNBIND", UnbindOther);
+            dKeep = FixedButton(dConflictBox, "Keep", Pad + inner - keepW, keepW, "KEEP BOTH", KeepBoth);
+            dClear = FixedButton(detail, "Clear", Pad, CapW, "CLEAR KEYS", () => ChangeSelected(BindModel.Clear));
+            dDefault = FixedButton(detail, "Default", Pad + CapW + TileGap, CapW, "DEFAULT", () => ChangeSelected(BindModel.ResetRow));
         }
 
         private static void ChangeSelected(Action<BindRow> change)
@@ -265,13 +256,13 @@ namespace NOWT.UI
             detail.gameObject.SetActive(r != null);
             if (r == null) return;
             float y = Pad;
-            y = Paragraph(dTitle, r.Label.ToUpperInvariant(), Pad, y, DetailIn) + 4f;
+            y = Lines(dTitle, r.Label.ToUpperInvariant(), Pad, y, DetailIn) + 4f;
             string note = r.Group + ". " + (r.Hold ? "Hold the key. " : "") + CtxNote(r.Ctx);
             if (r.SharesWith != null) note += $" Shares {r.SharesWith.Label} on purpose: holding it gives full throttle and afterburner.";
             note += r.Mod != null ? $" Set by {r.Mod}; saved in its cfg file." : r.IsNowt ? " Set by NOWT; saved in its cfg file." : " Saved in the game's own bindings.";
             if (r.IsNowt) note += " One key.";
             note += $" Default: {BindModel.DefaultText(r)}.";
-            y = Paragraph(dNote, note, Pad, y, DetailIn) + Gap;
+            y = Lines(dNote, note, Pad, y, DetailIn) + Gap;
 
             bool listening = KeyCapture.Active && listeningBind.row == r;
             dListen.gameObject.SetActive(listening);
@@ -291,7 +282,7 @@ namespace NOWT.UI
                 BindRow other = BindModel.Clashes(r, cs)[0];
                 bool gameVsNowt = ((r.IsOurs && !other.IsNowt) || (other.IsOurs && !r.IsNowt)) && BindFixer.Frees(cs.Key);
                 BindRow gameRow = r.IsNowt ? other : r;
-                float by = Paragraph(dConflict, $"{cs.Text} also does {other.Label} ({other.Group}). " +
+                float by = Lines(dConflict, $"{cs.Text} also does {other.Label} ({other.Group}). " +
                     (gameVsNowt ? $"While flying NOWT takes the key and the game's {gameRow.Label} is off." : "Pressing it does both."), Pad, 46f, DetailIn - 2f * Pad) + Gap;
                 dUnbind.label.text = "UNBIND " + other.Label.ToUpperInvariant();
                 dUnbind.rt.anchoredPosition = new Vector2(dUnbind.rt.anchoredPosition.x, -by);
@@ -303,15 +294,6 @@ namespace NOWT.UI
             dClear.rt.anchoredPosition = new Vector2(dClear.rt.anchoredPosition.x, -y);
             dDefault.rt.anchoredPosition = new Vector2(dDefault.rt.anchoredPosition.x, -y);
             detail.sizeDelta = new Vector2(DetailW, y + ButtonH + Pad);
-        }
-
-        /// <summary>Text over as many lines as it takes; returns its bottom.</summary>
-        private static float Paragraph(TextMeshProUGUI t, string text, float x, float y, float w)
-        {
-            t.text = text;
-            float h = Mathf.Ceil(MenuKit.Height(t, text, w));
-            MenuKit.Move(t.rectTransform, x, y, w, h);
-            return y + h;
         }
 
         private static string CtxNote(string ctx)

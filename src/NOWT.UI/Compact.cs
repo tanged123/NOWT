@@ -41,6 +41,60 @@ namespace NOWT.UI
             return rt;
         }
 
+        /// <summary>The strip at the top: where the page is, and a few words at the right, which are returned.</summary>
+        public static TextMeshProUGUI Head(Transform t, string where, string page)
+        {
+            MenuKit.HeadStrip(t, Strip);
+            TextMeshProUGUI crumb = S.Label(t, "Crumb", Fc.Wide, Label, S.Dim, Edge, 0, 900, Strip, 0.04f);
+            crumb.text = where;
+            S.Label(t, "Title", Fc.Wide, Label, S.Gold, Edge + S.Width(crumb) + 16f, 0, 900, Strip, 0.04f).text = page;
+            return S.Label(t, "Status", Fc.Text, 26f, S.Dim, ScreenW - Edge - 2400f, 0, 2400f, Strip, 0f, TextAlignmentOptions.MidlineRight);
+        }
+
+        /// <summary>A small heading in Michroma, over a group in a column.</summary>
+        public static TextMeshProUGUI Caps(Transform p, string text, float x, float y, float w)
+        {
+            TextMeshProUGUI l = S.Label(p, "Lbl", Fc.Wide, Caption, S.Dim, x, y, w, HeadingH, 0.04f);
+            l.text = text;
+            return l;
+        }
+
+        /// <summary>A button of a set width, whose word shrinks to fit it.</summary>
+        public static H.SBtn FixedButton(Transform p, string name, float x, float w, string text, Action click)
+        {
+            H.SBtn b = H.MakeBtn(p, name, x, 0, ButtonH, text, false, click, w: w, size: Caption, spacing: 0.02f);
+            MenuKit.Move(b.label.rectTransform, 12f, 0, w - 24f, ButtonH);
+            H.ShrinkToFit(b.label, 11f);
+            return b;
+        }
+
+        /// <summary>Text over as many lines as it takes; returns its bottom.</summary>
+        public static float Lines(TextMeshProUGUI t, string text, float x, float y, float w)
+        {
+            t.enableWordWrapping = true;
+            Ui.SetText(t, text);
+            float h = string.IsNullOrEmpty(text) ? 0f : Mathf.Ceil(MenuKit.Height(t, text, w));
+            MenuKit.Move(t.rectTransform, x, y, w, h);
+            return y + h;
+        }
+
+        /// <summary>Buttons in the bottom right corner, the one that goes on first; the hidden ones take no room.</summary>
+        public static void PlaceGo(params H.SBtn[] fromTheRight)
+        {
+            float x = ScreenW - Edge;
+            foreach (H.SBtn b in fromTheRight)
+            {
+                if (!b.rt.gameObject.activeSelf) continue;
+                x -= b.rt.sizeDelta.x;
+                MenuKit.Move(b.rt, x, GoY, b.rt.sizeDelta.x, GoH);
+                x -= Gap;
+            }
+        }
+
+        /// <summary>A button for the bottom right corner.</summary>
+        public static H.SBtn GoButton(Transform t, string name, string text, bool gold, Action click) =>
+            H.MakeBtn(t, name, 0, GoY, GoH, text, gold, click, size: 22f, spacing: 0.04f);
+
         private const float BarW = 8f;
 
         /// <summary>A scroll area whose bar stands in the panel's margin, right of it.</summary>
