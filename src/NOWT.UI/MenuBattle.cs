@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
+using NuclearOption.Networking;
 using NuclearOption.SavedMission;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -256,7 +257,7 @@ namespace NOWT.UI
         public static void Tick()
         {
             if (!Running) return;
-            if (!Ready && patience.RanOut(Time.unscaledDeltaTime, MapThere()))
+            if (!Ready && patience.RanOut(Time.unscaledDeltaTime, MapThere() || !NetworkManagerNuclearOption.IsLoadingScene)) // a load that ended without a map won't bring one
             {
                 Fail(current != null ? "its ships didn't all get to their places" : MapThere() ? "the mission didn't start" : "the map didn't load");
                 return;

@@ -101,12 +101,13 @@ namespace NOWT.UI
 
         public static void LateUpdate()
         {
-            if (failed) return;
+            if (failed) { StopOnceLoaded(); return; }
             try { Tick(); }
             catch (Exception e)
             {
                 failed = true;
                 NowtCore.MenuWorld = false;
+                if (phase != Phase.Idle) stopDue = true; // out of the half-made world, to the game's own menu
                 Plugin.Log.LogError($"Main menu world error, turning it off for this session: {e}");
             }
         }
@@ -129,7 +130,9 @@ namespace NOWT.UI
                     return;
 
                 case Phase.Starting:
-                    if (!inMainMenu && GameManager.gameState == GameState.SinglePlayer && SceneSingleton<CameraStateManager>.i != null)
+                    MenuWorldLoad.Step step = LoadStep(inMainMenu);
+                    if (step == MenuWorldLoad.Step.TakenOver) { GiveWay(); return; }
+                    if (step == MenuWorldLoad.Step.Up)
                     {
                         phase = Phase.InWorld;
                         inWorldSince = Time.unscaledTime;
@@ -143,15 +146,22 @@ namespace NOWT.UI
                         try { MusicManager.i?.PlayMenuMusic(); } catch { /* not important */ }
                         return;
                     }
-                    if (inMainMenu && Time.unscaledTime - startedAt > 5f && !NetworkActive())
+                    if (step == MenuWorldLoad.Step.NotStarted)
                     {
                         Plugin.Log.LogWarning("Main menu world: host did not start, showing the game's main menu");
+                        stopDue = true; // it may be half up
+                        StopOnceLoaded();
                         Fallback();
                     }
                     return;
 
                 case Phase.InWorld:
                     if (inMainMenu) { phase = Phase.Idle; MenuBattle.Forget(); return; } // host stopped some other way
+                    if (LoadStep(false) != MenuWorldLoad.Step.Up) // another scene opened over the world
+                    {
+                        if (!NetworkManagerNuclearOption.IsLoadingScene) GiveWay();
+                        return;
+                    }
                     HideGameUi();
                     ListOtherUi();
                     MenuBattle.Tick();
@@ -160,9 +170,35 @@ namespace NOWT.UI
                     return;
 
                 case Phase.Leaving:
-                    if (inMainMenu && !NetworkActive()) { phase = Phase.Idle; NowtCore.MenuWorld = false; MenuBattle.Forget(); }
+                    StopOnceLoaded();
+                    if (inMainMenu && !NetworkActive()) { phase = Phase.Idle; NowtCore.MenuWorld = false; MenuBattle.Forget(); return; }
+                    if (!NetworkManagerNuclearOption.IsLoadingScene && (stopping += Mathf.Min(Time.unscaledDeltaTime, 0.1f)) > MenuWorldLoad.ForStop)
+                    {
+                        stopping = 0f;
+                        Plugin.Log.LogWarning("Main menu world: the host did not stop, opening the game's main menu");
+                        MenuBattle.Forget();
+                        pending = Dest.None;
+                        Fallback();
+                        if (!inMainMenu) SceneManager.LoadScene(GameScenes.MainMenu);
+                    }
                     return;
             }
+        }
+
+        private static MenuWorldLoad.Step LoadStep(bool inMainMenu) => MenuWorldLoad.Next(inMainMenu,
+            GameManager.gameState == GameState.SinglePlayer && SceneSingleton<CameraStateManager>.i != null,
+            NetworkManagerNuclearOption.IsLoadingScene, Time.unscaledTime - startedAt);
+
+        /// <summary>
+        /// Something opened another scene while the world loaded. Out through the main menu, as with any pick, and on to the
+        /// menu that was opened; without this the curtain would stay up for ever.
+        /// </summary>
+        private static void GiveWay()
+        {
+            string scene = SceneManager.GetActiveScene().path;
+            Plugin.Log.LogWarning($"Main menu world: '{scene}' opened while it loaded.");
+            LeaveFor(scene == GameScenes.MissionsMenu ? Dest.Missions
+                : scene == GameScenes.MultiplayerMenu ? Dest.Multiplayer : Dest.Classic);
         }
 
         /// <summary>The game's main menu scene has finished its own start (preloads, Steam, game setup).</summary>
@@ -267,13 +303,32 @@ namespace NOWT.UI
 
         private static void Leave(Dest dest)
         {
-            if (phase != Phase.InWorld) return;
+            if (phase == Phase.InWorld) LeaveFor(dest);
+        }
+
+        private static void LeaveFor(Dest dest)
+        {
             Plugin.Log.LogInfo($"Main menu world: leaving for {dest}");
             pending = dest;
             loadingDest = dest;
             phase = Phase.Leaving;
             if (settings != null) UnityEngine.Object.Destroy(settings);
-            NetworkManagerNuclearOption.i.Stop(setDisconnectReason: true); // no "Disconnected" notice on the menu
+            stopDue = true;
+            stopping = 0f;
+            StopOnceLoaded();
+        }
+
+        private static bool stopDue; // the host still has to be stopped
+        private static float stopping; // s since then with nothing loading
+
+        /// <summary>
+        /// Stops the host, but never during a map load: the game can't cancel one and would go on loading into the main menu.
+        /// </summary>
+        private static void StopOnceLoaded()
+        {
+            if (!stopDue || NetworkManagerNuclearOption.IsLoadingScene) return;
+            stopDue = false;
+            if (NetworkActive()) NetworkManagerNuclearOption.i.Stop(setDisconnectReason: true); // no "Disconnected" notice on the menu
         }
 
         /// <summary>Back on the game's main menu after leaving: do what was picked with the game's own MainMenu.</summary>
@@ -283,6 +338,21 @@ namespace NOWT.UI
             pending = Dest.None;
             var menu = UnityEngine.Object.FindObjectOfType<MainMenu>();
             if (menu == null) return;
+            ownPick = true;
+            try { Run(d, menu); }
+            finally { ownPick = false; }
+        }
+
+        private static bool ownPick; // RunPending is opening the menu
+
+        /// <summary>
+        /// The game's menu buttons do nothing under the curtain. It takes the mouse, but the game keeps its Missions button
+        /// selected, so Enter, Space or a controller button would open the missions menu in the middle of the world's load.
+        /// </summary>
+        internal static bool RefusesPicks => !ownPick && (stopDue || WantsCurtain);
+
+        private static void Run(Dest d, MainMenu menu)
+        {
             switch (d)
             {
                 case Dest.Missions: menu.SelectMissions(); break;
@@ -471,6 +541,25 @@ namespace NOWT.UI
             if (GUI.Button(new Rect(x, y, w, h), "Classic Menu", button)) Leave(Dest.Classic); y += h + gap;
             if (GUI.Button(new Rect(x, y, w, h), "Quit", button)) Application.Quit();
             GUI.matrix = m;
+        }
+    }
+
+    /// <summary>The game's own menu entries are off while the curtain hides them.</summary>
+    [HarmonyPatch]
+    internal static class MainMenuPickPatch
+    {
+        private static System.Collections.Generic.IEnumerable<System.Reflection.MethodBase> TargetMethods() => new[]
+        {
+            nameof(MainMenu.SelectMissions), nameof(MainMenu.SelectMultiplayer), nameof(MainMenu.SelectEncyclopedia),
+            nameof(MainMenu.SelectMissionEditor), nameof(MainMenu.SelectSettings), nameof(MainMenu.SelectWorkshop),
+            nameof(MainMenu.QuitGame)
+        }.Select(name => (System.Reflection.MethodBase)AccessTools.Method(typeof(MainMenu), name)).Where(m => m != null);
+
+        private static bool Prefix(System.Reflection.MethodBase __originalMethod)
+        {
+            if (!MainMenuWorld.RefusesPicks) return true;
+            Plugin.Log.LogInfo($"Main menu world: {__originalMethod.Name} ignored, the menu is still loading.");
+            return false;
         }
     }
 
