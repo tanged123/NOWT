@@ -70,6 +70,37 @@ namespace NOWT.Tests
         }
 
         [Fact]
+        public void The_bar_grows_for_a_long_name_but_not_without_end()
+        {
+            float head = CommandShape.Head(480f, 0f, 90f, 220f, 330f);
+            Assert.Equal(CommandShape.HeadX + 480f, head);
+            CommandShape s = CommandShape.One(new[] { 104f, 108f }, 0, 0f, 0f, head: head);
+            Assert.True(s.HeadEnd - CommandShape.X0 >= head);
+            Assert.Equal(CommandShape.Head(2000f, 0f, 0f, 0f, 0f), CommandShape.Head(5000f, 0f, 0f, 0f, 0f));
+        }
+
+        [Fact]
+        public void The_name_has_its_room_beside_the_weapons_too()
+        {
+            CommandShape s = CommandShape.One(new[] { 104f }, 3, 250f, 0f, head: 500f);
+            Assert.True(s.HeadEnd - CommandShape.X0 >= 500f);
+            Assert.Equal(s.Right, s.GunX + 250f, 3);
+        }
+
+        [Fact]
+        public void Two_texts_of_a_line_keep_apart() =>
+            Assert.Equal(CommandShape.HeadX + 100f + CommandShape.HeadGap + 200f, CommandShape.Head(150f, 0f, 100f, 200f, 0f));
+
+        [Fact]
+        public void An_aces_squadron_stands_between_the_type_and_the_readings()
+        {
+            CommandShape plain = CommandShape.One(new[] { 104f }, 0, 0f, 0f), ace = CommandShape.One(new[] { 104f }, 0, 0f, 0f, ace: true);
+            Assert.Equal(CommandShape.RowY, plain.ReadY);
+            Assert.True(ace.ReadY >= CommandShape.AceY + CommandShape.AceH);
+            Assert.Equal(ace.ReadY - plain.ReadY, ace.H - plain.H, 3);
+        }
+
+        [Fact]
         public void A_foot_without_orders_needs_no_room() => Assert.Equal(0f, CommandShape.Foot(0, 0f));
     }
 }

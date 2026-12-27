@@ -89,13 +89,13 @@ namespace NOWT
             return seconds > 300f ? "" : seconds < 10f ? $"{seconds.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)} s" : $"{(int)Math.Round(seconds)} s";
         }
 
-        /// <summary>An ace's line: "ACE, VERMILION TEAM, TIER 3, 2 OF 4 LEFT". Leaves out what isn't known.</summary>
+        /// <summary>An ace's line: "Ace, Vermilion Team, tier 3, 2 of 4 left". Leaves out what isn't known.</summary>
         public static string Ace(string squadron, int tier, int left, int total)
         {
-            string s = "ACE";
-            if (!string.IsNullOrEmpty(squadron)) s += $", {squadron.ToUpperInvariant()}";
-            if (tier > 0) s += $", TIER {tier}";
-            if (total > 1) s += $", {left} OF {total} LEFT";
+            string s = "Ace";
+            if (!string.IsNullOrEmpty(squadron)) s += $", {squadron}";
+            if (tier > 0) s += $", tier {tier}";
+            if (total > 1) s += $", {left} of {total} left";
             return s;
         }
 
