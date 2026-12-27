@@ -46,6 +46,7 @@ namespace NOWT.UI
         private const double SlowFrame = 5; // ms, worth a line in the log
         private static int slowTold;
         private static bool failed, veiled, prepared;
+        private static UnitDefinition warming; // a small model drawn ahead, so that the first one followed doesn't pay for what is slow only once
         private static float nextFind, nextRead, nextScan;
 
         private static RectTransform layer, band, panel, foot, hints, gunRule;
@@ -108,6 +109,11 @@ namespace NOWT.UI
                 Unit watched = commanding ? Selected() : on && game != null ? Watched() : null;
                 if (watched == null)
                 {
+                    if (warming != null)
+                    {
+                        SpectatorShapes.Shape s = SpectatorShapes.Of(warming);
+                        if (s == null || s.View != null || s.Failed) warming = null;
+                    }
                     Hide();
                     CommandBridge.Drawn(commanding && !HudCanvas.Hidden, default); // its own bar mustn't flash up when a unit is selected
                     return;
@@ -157,7 +163,7 @@ namespace NOWT.UI
             prepared = true;
             long begin = System.Diagnostics.Stopwatch.GetTimestamp();
             foreach (Type t in new[] { typeof(SpectatorPanel), typeof(SpectatorDiagram), typeof(SpectatorRing), typeof(SpectatorGraph), typeof(SpectatorGlyph),
-                typeof(SpectatorShapes), typeof(SpectatorRadars), typeof(SpectatorBoat), typeof(SpectatorAces), typeof(SpectatorOrders), typeof(SpectatorText), typeof(Trace), typeof(TopView),
+                typeof(SpectatorShapes), typeof(SpectatorRadars), typeof(SpectatorBoat), typeof(SpectatorAces), typeof(SpectatorOrders), typeof(SpectatorText), typeof(RingMarks), typeof(Trace), typeof(TopView),
                 typeof(CommandControls), typeof(CommandBridge), typeof(CommandRow), typeof(CommandLayout) })
                 Compile(t);
             SpectatorBoat.Look();
@@ -165,6 +171,7 @@ namespace NOWT.UI
             SpectatorOrders.Look();
             CommandBridge.Look();
             _ = ModCompat.ModpackBalance.HasTags;
+            warming = Encyclopedia.i != null ? Encyclopedia.i.missiles.Find(m => m != null && m.unitPrefab != null) : null;
             Build();
             layer.GetComponent<CanvasGroup>().alpha = 0f;
             layer.gameObject.SetActive(true);
