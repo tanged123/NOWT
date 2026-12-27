@@ -172,7 +172,8 @@ their condition. With NO Aces High an ace is gold, with its
 name in the squadron ("Ochre II"), pilot, squadron and tier; the kill feed and Overwatch's labels call it the same. In a Theater Command match the band
 shows the unit's order, price and what a builder is working on, once that mod's version reports them.
 In that mod's command view the same band stands for the units you select, with a version of the mod that takes part. It is
-smaller there, only as large as what the unit has to show, without the graphs and with its type under its call sign. Its
+smaller there, only as large as what the unit has to show, without the graphs and with its type under its call sign, and an ace's squadron
+under that. Its
 orders are where the keys were, with a slider for the height aircraft are sent to, and a weapon that can be fired by hand
 has a **FIRE** button. Several units show as one card per type, and a click on a card keeps only that type. A building shows
 its stocks, upgrades and repairs. The band moves aside for the mod's windows. With **Spectator Panel** off, or an older

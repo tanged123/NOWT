@@ -51,7 +51,7 @@ namespace NOWT.UI
 
         private static RectTransform layer, band, panel, foot, hints, gunRule;
         private static Image sideBar, footRule;
-        private static TextMeshProUGUI name, kind, killCount, tags, incoming, gunNote;
+        private static TextMeshProUGUI name, kind, killCount, tags, squad, incoming, gunNote;
         private static SpectatorDiagram diagram;
         private static Cell speed, altitude, load, small, smallB, wide, wideB;
         private static Cell[] cells;
@@ -62,6 +62,7 @@ namespace NOWT.UI
         private static readonly SpectatorBoat boat = new SpectatorBoat();
         private static bool dives, aims; // aims: its target and orders are shown
         private static bool climbs, pulls; // the second and third reading are its height and its G
+        private const float TagsW = 720f, BesideMax = 170f; // the most the tags may take, and what a longer order gets beside the name
         private static float x0 = X0, headEnd = HeadEnd;
         private static ShipAI shipAI;
         private static bool hintsOwnAircraft, hintsAces, acesAbout, open, ace;
@@ -354,8 +355,10 @@ namespace NOWT.UI
             kind = HangarScreen.Cut(panel, "Type", Fc.TextMedium, 17, S.Body, CommandShape.X0, 35, 200, 22);
             killCount = HangarScreen.Cut(panel, "Kills", Fc.Wide, 11, Ui.HudInk, X0, 14, 100, 36);
             killCount.characterSpacing = 8f;
-            tags = HangarScreen.Cut(panel, "Tags", Fc.Wide, 11, S.Dim, HeadEnd - 560, 14, 560, 36, TextAlignmentOptions.MidlineRight);
+            tags = HangarScreen.Cut(panel, "Tags", Fc.Wide, 11, S.Dim, HeadEnd - TagsW, 14, TagsW, 36, TextAlignmentOptions.MidlineRight);
             tags.characterSpacing = 8f;
+
+            squad = HangarScreen.Cut(panel, "Squadron", Fc.TextMedium, 15, S.Gold, CommandShape.X0 + CommandShape.HeadX, CommandShape.AceY, 200, CommandShape.AceH);
 
             speed = MakeCell(panel, "SPEED", X0, RowA, 155, new Trace(Samples, 30f));
             altitude = MakeCell(panel, "ALTITUDE", 408, RowA, 155, new Trace(Samples, 100f));
@@ -465,6 +468,7 @@ namespace NOWT.UI
         private static void LayWatch(bool details)
         {
             shape = null;
+            squad.gameObject.SetActive(false);
             bool twoLines = AceUnits.NameOf(unit) != null; // its type goes under an ace's own name
             kind.gameObject.SetActive(twoLines);
             x0 = X0;
@@ -511,18 +515,23 @@ namespace NOWT.UI
             {
                 foreach ((Cell c, float w) in new[] { (speed, 104f), (altitude, 108f), (load, 90f), (small, 84f), (smallB, FlaresWidth()), (wide, 230f) })
                     if (c.Used) { shown.Add(c); widths.Add(w); }
-                shape = CommandShape.One(widths, guns, GunsWidth(), foot, laidLines);
+                ReadPrice();
+                WriteWho();
+                float beside = killCount.text.Length > 0 ? Mathf.Min(BesideMax, S.Width(killCount)) : 0f; // an order's words change: no need to fit them all
+                shape = CommandShape.One(widths, guns, GunsWidth(), foot, laidLines,
+                    CommandShape.Head(S.Width(name) + 2f, beside, S.Width(kind) + 2f, S.Width(tags) + 2f, squad.text.Length > 0 ? S.Width(squad) + 2f : 0f), squad.text.Length > 0);
             }
             x0 = CommandShape.X0;
             headEnd = shape.HeadEnd;
             footY = shape.FootY;
             diagram.Place(8, 3, CommandShape.Ring);
             MenuKit.Move(incoming.rectTransform, 2, 150, CommandShape.X0 - 8, 22);
-            MenuKit.Move(sideBar.rectTransform, x0, 11, 5, several || laidStore ? 28 : 44);
+            MenuKit.Move(sideBar.rectTransform, x0, 11, 5, several || laidStore ? 28 : squad.text.Length > 0 && !several ? 64 : 44);
             bool oneLine = several || laidStore; // a building has its own name, and its stocks begin where the second line would be
             LayHead(oneLine ? 10 : 6, oneLine ? 10 : 35, oneLine ? 30 : 22);
-            for (int i = 0; i < shown.Count; i++) Put(shown[i], shape.CellX(i), CommandShape.RowY, shape.CellW(i));
+            for (int i = 0; i < shown.Count; i++) Put(shown[i], shape.CellX(i), shape.ReadY, shape.CellW(i));
             kind.gameObject.SetActive(!oneLine);
+            squad.gameObject.SetActive(!oneLine);
             LayGuns(shape.GunX, shape.Right - FireRoom(), CommandShape.GunY, footY - 24);
             controls.Lay(shape);
             Resize();
@@ -559,7 +568,7 @@ namespace NOWT.UI
             name.rectTransform.sizeDelta = new Vector2(name.rectTransform.sizeDelta.x, commanding ? 30 : 36);
             killCount.rectTransform.anchoredPosition = new Vector2(killCount.rectTransform.anchoredPosition.x, -nameY);
             killCount.rectTransform.sizeDelta = new Vector2(killCount.rectTransform.sizeDelta.x, commanding ? 30 : 36);
-            MenuKit.Move(tags.rectTransform, headEnd - 560, tagsY, 560, tagsH);
+            MenuKit.Move(tags.rectTransform, headEnd - TagsW, tagsY, TagsW, tagsH);
         }
 
         private static void LayGuns(float x, float countEnd, float top, float ruleH)
@@ -624,9 +633,17 @@ namespace NOWT.UI
         /// <summary>Its name, kills and tags; read again now and then, as an ace's squadron and the kills change.</summary>
         private static void ReadWho()
         {
+            WriteWho();
+            PlaceWho();
+        }
+
+        /// <summary>The words of the lines above the readings. In the command view the bar takes its width from them.</summary>
+        private static void WriteWho()
+        {
             FactionHQ hq = unit.NetworkHQ;
             bool known = GameManager.GetLocalHQ(out FactionHQ mine) && mine != null && hq != null;
             ace = SpectatorAces.Read(unit as Aircraft, out string squadron, out string pilot);
+            Ui.SetText(squad, commanding && !several ? squadron : "");
             if (!ace) pilot = unit is Aircraft ac && ac.Player != null ? ac.Player.GetDisplayName(PlayerNameContext.Other) : "";
             sideBar.color = ace ? S.Gold : hq == null ? S.Faint : !known ? S.White : hq == mine ? Ui.HudInk : Ui.HudHostile;
             string called = several ? $"{selected.Count} units" : AceUnits.NameOf(unit) ?? (commanding ? CommandBridge.NameOf(unit) : null) ?? unit.unitName ?? "";
@@ -634,23 +651,31 @@ namespace NOWT.UI
             name.color = ace ? S.Gold : S.White;
             int n = SpectatorKills.Of(unit);
             string beside = commanding ? Head("status") : "";
+            // of somebody else's unit it says whose it is and how it looks: that takes the side's place in the tags
+            string seen = commanding && !open && !several ? beside : "";
+            if (seen.Length > 0) beside = "";
             if (several) n = 0;
             Ui.SetText(killCount, beside.Length > 0 ? beside.ToUpperInvariant() : n > 0 ? $"KILLS {n}" : "");
             killCount.color = beside.Length > 0 ? several ? S.Body : S.Gold : ace ? S.Gold : Ui.HudInk;
-            Ui.SetText(tags, Tags(hq, known, mine, squadron));
+            Ui.SetText(tags, Tags(hq, known, mine, commanding ? "" : squadron, seen));
+            Ui.SetText(kind, kind.gameObject.activeSelf || commanding ? called.Contains(unit.unitName ?? "") ? "" : unit.unitName : "");
+        }
+
+        private static void PlaceWho()
+        {
             // an ace's tags are long: the name gives way, then is cut
             float kills = killCount.text.Length > 0 ? S.Width(killCount) + 24f : 0f;
-            float tagsW = Mathf.Min(560f, S.Width(tags)) + 24f;
+            float tagsW = Mathf.Min(TagsW, S.Width(tags)) + 24f;
             if (kind.gameObject.activeSelf)
             {
                 // its type goes under a call sign, with the price at the other end of that line
-                string type = unit.unitName ?? "";
-                Ui.SetText(kind, called.Contains(type) ? "" : type);
                 kind.rectTransform.sizeDelta = new Vector2(Mathf.Max(60f, headEnd - x0 - 18f - tagsW), 22);
                 kind.rectTransform.anchoredPosition = new Vector2(x0 + 18, -35);
                 tagsW = 0f;
             }
-            float space = headEnd - tagsW - kills - (x0 + 18);
+            if (squad.gameObject.activeSelf) squad.rectTransform.sizeDelta = new Vector2(headEnd - x0 - CommandShape.HeadX, CommandShape.AceH);
+            // a long order is cut before the name is
+            float space = headEnd - tagsW - (commanding ? Mathf.Min(kills, BesideMax + 24f) : kills) - (x0 + 18);
             float width = Mathf.Min(S.Width(name) + 2f, Mathf.Max(120f, space));
             if (Mathf.Abs(name.rectTransform.sizeDelta.x - width) > 0.5f) name.rectTransform.sizeDelta = new Vector2(width, name.rectTransform.sizeDelta.y);
             float at = x0 + 18 + width + 24;
@@ -667,19 +692,20 @@ namespace NOWT.UI
         }
 
         /// <summary>"ACE, BLACK MERIDIAN, TIER 3   ELITE   ENEMY": what sets this one apart, its side last.</summary>
-        private static string Tags(FactionHQ hq, bool known, FactionHQ mine, string squadron)
+        private static string Tags(FactionHQ hq, bool known, FactionHQ mine, string squadron, string seen)
         {
             var parts = new List<string>();
             if (commanding && Head("note") is string note && note.Length > 0) parts.Add(note.ToUpperInvariant());
             if (several) return string.Join("    ", parts);
-            if (ace) parts.Add(Coloured(squadron, S.Gold));
-            else if (unit is Aircraft ac)
+            if (ace && squadron.Length > 0) parts.Add(Coloured(squadron.ToUpperInvariant(), S.Gold));
+            else if (!ace && unit is Aircraft ac)
             {
                 AircraftTags t = ModCompat.ModpackBalance.TagsOf(ac.definition != null ? ac.definition.jsonKey : null);
                 if (t.Tier >= 0) parts.Add(AircraftTags.TierLabels[t.Tier]);
             }
             if (price > 0f) parts.Add(UnitConverter.ValueReading(price).ToUpperInvariant());
-            if (hq == null || hq.faction == null) parts.Add("NEUTRAL");
+            if (seen.Length > 0) parts.Add(hq == null || hq.faction == null ? seen.ToUpperInvariant() : Coloured(seen.ToUpperInvariant(), Ui.HudHostile));
+            else if (hq == null || hq.faction == null) parts.Add("NEUTRAL");
             else if (commanding && open) { } // only what is yours takes orders
             else if (known) parts.Add(Coloured(hq == mine ? "FRIENDLY" : "ENEMY", hq == mine ? Ui.HudInk : Ui.HudHostile));
             // an ace's line is long: the short name then
@@ -772,7 +798,7 @@ namespace NOWT.UI
             {
                 nextScan = Time.unscaledTime + ScanEvery;
                 Scan(gone);
-                if (!SpectatorOrders.Read(unit, out order, out work, out price)) { order = work = ""; price = 0f; }
+                ReadPrice();
                 ReadWho();
                 ReadWeapons(gone);
             }
@@ -790,6 +816,11 @@ namespace NOWT.UI
 
             Ui.SetText(incoming, missiles > 0 ? SpectatorText.Incoming(missiles, UnitConverter.DistanceReading(nearest)) : "");
             incoming.color = Ui.HudAlert;
+        }
+
+        private static void ReadPrice()
+        {
+            if (!SpectatorOrders.Read(unit, out order, out work, out price)) { order = work = ""; price = 0f; }
         }
 
         private static void ReadFlight(bool gone, float condition, bool sample)

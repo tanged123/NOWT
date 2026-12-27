@@ -21,6 +21,11 @@ namespace NOWT
         /// <summary>What a line of the middle needs: a stock with its three buttons, or a few words and what can be done about them.</summary>
         public const float LineW = 688f;
 
+        public const float HeadX = 18f, HeadGap = 24f;                 // from the first column to the name; between two texts of a line
+        public const float AceY = 57f, AceH = 20f;                     // an ace's squadron, on a line of its own below the type
+
+        /// <summary>The most a name may widen the bar to; what is longer than that is cut.</summary>
+        private const float HeadMax = 640f;
         private const float Low = 122f, Narrow = 420f, GunGap = 28f, CardMin = 200f, CardMax = 224f, ButtonsW = 548f;
 
         /// <summary>The bar's width, and the height above its row of orders.</summary>
@@ -28,6 +33,8 @@ namespace NOWT
         public float FootY { get; private set; } = Low;
         /// <summary>Where the readings end; the name and what is beside it end there too.</summary>
         public float HeadEnd { get; private set; }
+        /// <summary>Where the readings begin: lower under an ace, whose squadron has a line above them.</summary>
+        public float ReadY { get; private set; } = RowY;
         /// <summary>The weapons' column; 0 without one.</summary>
         public float GunX { get; private set; }
         public float Right => W - Pad;
@@ -48,19 +55,20 @@ namespace NOWT
 
         public float CellW(int i) => cells[i];
 
-        /// <summary>One unit. readings: how wide each wants to be. guns: rows of weapons, gunsW their width. foot: see <see cref="Foot"/>. lines: it has lines of its own below the readings.</summary>
-        public static CommandShape One(IReadOnlyList<float> readings, int guns, float gunsW, float foot, bool lines = false)
+        /// <summary>One unit. readings: how wide each wants to be. guns: rows of weapons, gunsW their width. foot: see <see cref="Foot"/>. lines: it has lines of its own below the readings. head: see <see cref="Head"/>. ace: its squadron stands above the readings.</summary>
+        public static CommandShape One(IReadOnlyList<float> readings, int guns, float gunsW, float foot, bool lines = false, float head = 0f, bool ace = false)
         {
             var s = new CommandShape { cells = new List<float>(readings).ToArray() };
             float wants = -Gap;
             foreach (float w in s.cells) wants += w + Gap;
             float side = guns > 0 ? GunGap + gunsW : 0f;
-            float inner = Math.Max(Math.Max(wants + side, foot), lines ? LineW : Narrow);
+            float inner = Math.Max(Math.Max(Math.Max(wants, head) + side, foot), lines ? LineW : Narrow);
             if (s.cells.Length > 1) s.cells[s.cells.Length - 1] += inner - side - wants;
             s.Close(inner);
             s.HeadEnd = s.Right - side;
             if (guns > 0) s.GunX = s.HeadEnd + GunGap;
-            s.FootY = Math.Max(Low, guns > 0 ? GunY + guns * GunRow + 4f : 0f);
+            if (ace) s.ReadY += AceH;
+            s.FootY = Math.Max(Low + s.ReadY - RowY, guns > 0 ? GunY + guns * GunRow + 4f : 0f);
             return s;
         }
 
@@ -84,6 +92,15 @@ namespace NOWT
             s.Close(Math.Max(StoreX - X0 + (stocks ? LineW : ButtonsW), foot));
             return s;
         }
+
+        /// <summary>
+        /// The width the lines above the readings need so that none runs into another: the name with what is beside it, the
+        /// type with its tags at the other end, an ace's squadron. 0 for a text that isn't there.
+        /// </summary>
+        public static float Head(float name, float beside, float type, float tags, float squadron) =>
+            Math.Min(HeadMax, HeadX + Math.Max(Math.Max(Line(name, beside), Line(type, tags)), squadron));
+
+        private static float Line(float left, float right) => left + right + (left > 0f && right > 0f ? HeadGap : 0f);
 
         private void Close(float inner)
         {
