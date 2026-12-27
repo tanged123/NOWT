@@ -6,7 +6,7 @@ namespace NOWT
     internal class CoreSettings
     {
         public ConfigEntry<bool> AllowInMultiplayer, DeferToUiPlus, FixBindConflicts, LimitHudWidth, GroundControlIntegration, AcesHighIntegration, OverwatchIntegration, AceCombatReloadsIntegration,
-            MouseFlightModule, LockOverhaulModule;
+            MouseFlightModule;
         public ConfigEntry<float> HudScale, MaxHudAspect;
 
         public CoreSettings(ConfigFile cfg)
@@ -55,9 +55,6 @@ namespace NOWT
                 "NOWT-MouseFlight: mouse aim, the wheel throttle and afterburner key, hold-to-zoom, free look and the crosshair. " +
                 "Off: the module does nothing and the game's own controls work as unmodded (for flight sticks). " +
                 "Changes apply straight away in menus, or once you leave your aircraft. No restart needed.");
-            LockOverhaulModule = cfg.Bind(mo, "Lock Overhaul", true,
-                "NOWT-LockOverhaul: missiles need a lock before they fire, flares and ground cover, and the radar lock warning. " +
-                "Off: the game's own missile firing. Changes apply straight away in menus, or once you leave your aircraft. No restart needed.");
         }
     }
 }

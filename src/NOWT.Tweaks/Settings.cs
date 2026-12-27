@@ -10,7 +10,7 @@ namespace NOWT.Tweaks
         public ConfigEntry<float> MapDragSpeed;
         public ConfigEntry<bool> CameraMouseFallback;
         public ConfigEntry<float> CameraMouseSpeed;
-        public ConfigEntry<bool> LockRules, OneLock, SkipEmptyWeapons, BlockFireAfterResume, HoldToUnlock;
+        public ConfigEntry<bool> RadarLockWarning, LockRules, OneLock, SkipEmptyWeapons, BlockFireAfterResume, HoldToUnlock;
         public ConfigEntry<KeyCode> MultiLockKey, DefensiveTargetKey;
         public ConfigEntry<float> HoldToUnlockTime, DoubleTapTime;
         public ConfigEntry<bool> DoubleTapLock, CounterWeapon;
@@ -62,6 +62,8 @@ namespace NOWT.Tweaks
                 "For controllers: a double tap of the lock button (the game's 'Select' bind) does the same as the Defensive Target Key while a missile is coming at you. With no missile coming, the taps lock as normal.");
             DoubleTapTime = cfg.Bind(w, "Double Tap Time", 0.3f,
                 new ConfigDescription("Most seconds between the two taps of a double tap.", new AcceptableValueRange<float>(0.15f, 0.6f)));
+            RadarLockWarning = cfg.Bind(w, "Radar Lock Warning", true,
+                "Show enemy radar missile locks on you on the missile radar (NOWT-UI): a pulsing orange strobe toward each plane that has you locked. Off while CNO-EVIL is active (it handles radar).");
 
             const string p = "3. Pilot";
             GEffectsInEveryView = cfg.Bind(p, "G Effects In Every View", true,

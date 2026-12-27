@@ -9,7 +9,7 @@ namespace NOWT
     /// <summary>
     /// What one module needs to know about another. Each module fills in the parts it owns when it loads;
     /// the defaults are what holds while that module isn't installed. Nothing here needs the other module's
-    /// DLL, so any combination of NOWT-UI, NOWT-MouseFlight, NOWT-Tweaks and NOWT-LockOverhaul works.
+    /// DLL, so any combination of NOWT-UI, NOWT-MouseFlight and NOWT-Tweaks works.
     /// </summary>
     internal static class Bridge
     {
@@ -27,25 +27,10 @@ namespace NOWT
         /// <summary>True while the crosshair's nose marker is on screen (the gun pip then needs no cross of its own).</summary>
         public static Func<bool> NoseMarkerShown = () => false;
 
-        // --- From NOWT-LockOverhaul ---
-
-        /// <summary>Enemy units that have a radar missile locked on this aircraft right now (none without the lock overhaul).</summary>
-        public static Func<Aircraft, IList<Unit>> RadarLocksOnMe = _ => Array.Empty<Unit>();
-
-        /// <summary>
-        /// True while the lock overhaul changes the target list for one launch (only the target the missile goes to,
-        /// or none for a wasted shot), puts the selection back right after, or makes a salvo's locked targets the selection. NOWT-Tweaks' lock rules must leave
-        /// those changes alone: they are not new locks and must not trim a multi-lock selection.
-        /// </summary>
-        public static bool TemporaryTargetChange;
-
-        /// <summary>
-        /// Call after picking a new selection for the player (e.g. NOWT-Tweaks' defensive target): drops the lock
-        /// overhaul's pending put-back of the selection from just before a launch, so the new pick stays.
-        /// </summary>
-        public static Action KeepPlayerSelection = () => { };
-
         // --- From NOWT-Tweaks ---
+
+        /// <summary>Enemy units that have a radar missile locked on this aircraft right now.</summary>
+        public static Func<Aircraft, IList<Unit>> RadarLocksOnMe = _ => Array.Empty<Unit>();
 
         /// <summary>True while this aircraft's flares and ECM fire together (the HUD then marks both as selected).</summary>
         public static Func<Aircraft, bool> BothCountermeasures = _ => false;

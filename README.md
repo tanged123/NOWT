@@ -178,43 +178,11 @@ and the band names the key for the map, where you pick a base and go back to the
 While you spectate without a side, the full-screen map has a header with the mission, the clock and **JOIN A SIDE**.
 **Spectator Panel** in `nowt.ui.cfg` turns both off.
 
-### Missile locks (NOWT-LockOverhaul)
-Air-to-air heat-seeking and radar missiles need a lock before they fire. Everything else fires the game's way:
-surface-attack missiles (unless **Surface Missile Locks** is on), datalink and other special seekers, seekers added
-by mods, and any weapon named in **Game Firing For** (names are in `LogOutput.log` on lines starting `Weapon '`).
-Delete `NOWT.LockOverhaul.dll` to keep the game's own firing for everything.
-
-| Control | Action |
-|---|---|
-| Fire | Start a lock on a target inside the seeker circle (heat: the target you selected, else the one nearest the nose; radar: only the target you selected) |
-| Fire again once locked | Launch (the lock stays for the next missile) |
-| Hold 1 | Narrow the seeker circle to pick one plane out of a crowd |
-| Lock Toggle Key (unset by default) | Turn the lock sequence on or off in flight; off is the game's own select-and-fire |
-
-**Several targets:** select them the game's way (lock button, T or the minimap), then press Fire. Every selected
-target inside the seeker circle gets its own lock circle. Once locks finish, one press of Fire launches a missile at
-every locked target (**Salvo Fire**; off = one missile per press, at each locked target in turn). Selected targets
-that come into the circle later start locking on your next press.
-
-Firing at a heat lock you hadn't selected leaves your selection as it was. Turn on **Select Target On Fire** to
-select the target you fired at instead.
-
-**Seeker circle and lock time:** the big circle is **Seeker Circle Angle** (8 degrees from the nose to its edge;
-radar missiles use **Radar Circle Angle**, 12). Holding **1** shrinks it to **Narrow Circle Angle** (2.5). A target
-must stay inside for **Lock Time** (0.5 s, longer when it flies low against the ground). Set **Lock Time** to 0 for
-the game's instant feel: one press locks what is in the circle and fires.
-
-**Turning the lock sequence off:** set **Enabled** to off in `nowt.lockoverhaul.cfg` (or the NOWT settings page,
-Mods tab), or give **Lock Toggle Key** a key and press it in flight. With it off, every missile fires the game's
-way. **Multi-Target Locks** off goes back to one lock at a time.
-
-Flares throw a heat lock off for a moment (firing then wastes the missile), low targets are harder to lock, and
-enemy radar locks on you show on the missile radar.
-
+### Missile radar
 The missile radar at the top right is also the radar warning receiver. Each radar sweeping you shows as a strobe on
 the rim toward it plus a label: an aircraft's type code (FS-12), SAM, RDR or EW for ground radars, SHP for ships. The
 label sits on a ring by how dangerous that radar is right now, not by its range: outer ring, it is sweeping you; middle,
-it has you targeted or locked; inner, it is guiding a missile at you. The radar guiding the most urgent radar missile
+it has you targeted or its radar missile locked on you (**Radar Lock Warning** in `nowt.tweaks.cfg`); inner, it is guiding a missile at you. The radar guiding the most urgent radar missile
 also gets dashed beam lines through you, 90 degrees to it. Under the scope, four lights: SEEN (a radar has detected
 you), TGT (one targets or locks you), MSL (a missile is coming) and HI / LO (the most urgent threat is well above or
 below you). Heat-seeking (IR) missiles are amber, with a pulsing amber arc on the rim toward each one, so they never
