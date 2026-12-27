@@ -86,7 +86,10 @@ namespace NOWT.UI
         }
 
         /// <summary>One line to plain capitals; null if empty.</summary>
-        internal static string Format(string line, out bool warn)
+        internal static string Format(string line, out bool warn) => Plain(line, out warn)?.ToUpperInvariant();
+
+        /// <summary>One line without its tags, in its own letters; null if empty.</summary>
+        internal static string Plain(string line, out bool warn)
         {
             string raw = line.Trim();
             string plain = AnyTag.Replace(raw, "").Trim();
@@ -99,7 +102,7 @@ namespace NOWT.UI
 
             Match cap = Captured.Match(plain);
             if (cap.Success) plain = cap.Groups[1].Value + " captured by " + cap.Groups[2].Value;
-            return plain.ToUpperInvariant();
+            return plain;
         }
 
         // ---------- drawing ----------
