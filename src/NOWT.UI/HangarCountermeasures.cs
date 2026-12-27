@@ -79,6 +79,7 @@ namespace NOWT.UI
             liveryHit = MenuKit.Hit(lv, () => SelectSlot(0));
             Caption(liveryPart, "LIVERY", CardIn, 8);
             liveryName = Cut(liveryPart, "Name", Fc.Text, C.Reading, S.White, CardIn, 30, CardW - 2f * CardIn - 30f, 44);
+            ShrinkToFit(liveryName, 22f);
             ShrinkToFit(liveryName, 21f);
             LineMark.Chevron(liveryPart, CardW - CardIn - 8f, LiveryH / 2f, S.Dim, false, 1.3f);
         }
@@ -113,7 +114,7 @@ namespace NOWT.UI
                 // CNO-EVIL sets the flare and chaff sliders' max to the aircraft's whole budget.
                 CmRow budgetRow = cmRows[CmFlareRow].rt.gameObject.activeSelf ? cmRows[CmFlareRow] : cmRows[1];
                 int budget = budgetRow.slider != null ? Mathf.RoundToInt(budgetRow.slider.maxValue) : 0;
-                Ui.SetText(cmFree, $"{Mathf.Max(0, budget - total)} left");
+                Ui.SetText(cmFree, $"{Mathf.Max(0, budget - total)} of {budget} left");
             }
 
             float ly = cm ? CmHeadH + shown * (CmRowH + CmRowGap) : 0f;

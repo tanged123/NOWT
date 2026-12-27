@@ -9,15 +9,18 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using static NOWT.UI.Compact;
+using Fc = NOWT.UI.SortieKit.Face;
+using H = NOWT.UI.HangarScreen;
 using S = NOWT.UI.SortieKit;
-using SS = NOWT.UI.SettingsScreen;
 
 namespace NOWT.UI
 {
     /// <summary>
     /// The last step of hosting a game, over the Missions screen: name, players, who can join, password. The game's own
     /// "create lobby" window does the hosting: it is filled in unseen and its Host button's method is called, so the
-    /// lobby is made exactly as the game makes it.
+    /// lobby is made exactly as the game makes it. Sizes: <see cref="Compact"/>; it stands in the middle, between that
+    /// screen's two panels.
     /// </summary>
     internal static class HostDialog
     {
@@ -85,7 +88,11 @@ namespace NOWT.UI
 
         // ---------- build ----------
 
-        private const float W = 760, H = 560, Pad = 40, InW = W - 2 * Pad;
+        private const float W = 920f, InW = W - 2f * Pad, FieldH = 56f;
+        private const float NameY = 124f, PlayersY = NameY + HeadingH + FieldH + Gap, SlideY = PlayersY + HeadingH, NoteY = SlideY + ButtonH;
+        private const float AccessY = NoteY + 36f + Gap, PasswordY = AccessY + HeadingH + ButtonH + Gap;
+        private const float ButtonsY = PasswordY + HeadingH + FieldH + Edge, BoxH = ButtonsY + GoH + Pad;
+        private const float ThumbW = 14f;
 
         private class Chip { public Image bg; public Neon neon; public TextMeshProUGUI label; public Hit hit; }
 
@@ -95,7 +102,7 @@ namespace NOWT.UI
         private static Image fill, thumb;
         private static Hit slide;
         private static readonly List<Chip> chips = new List<Chip>();
-        private static HangarScreen.SBtn cancelB, hostB;
+        private static H.SBtn cancelB, hostB;
         private static readonly string[] AccessNames = { "Everyone", "Friends only", "Invited only" }; // the game's order
 
         // kept until the game is closed, so hosting again needs no typing
@@ -104,62 +111,58 @@ namespace NOWT.UI
 
         private static void Build()
         {
-            root = MenuKit.Canvas("NOWT.HostGame", 126);
+            root = MenuKit.Canvas("NOWT.HostGame", 126, Scale);
             Image block = Ui.Image(root.transform, "Block", Color.clear); // only the dialog can be clicked
             Ui.Fill(block.rectTransform);
             block.raycastTarget = true;
-            Transform b = SS.NBox(root.transform, "Box", Mathf.Round((MenuKit.Wide - W) / 2f), (1080 - H) / 2f, W, H, out _, SS.Cut).transform;
+            RectTransform b = Panel(root.transform, "Box", Mathf.Round((ScreenW - W) / 2f), (ScreenH - BoxH) / 2f, W, BoxH);
 
-            SS.W(b, "Title", 17, S.White, Pad, 26, InW, 36).text = "HOST A GAME";
-            missionName = SS.L(b, "Mission", 22, S.Gold, Pad, 62, InW, 32);
-            missionName.overflowMode = TextOverflowModes.Ellipsis;
-            missionName.enableWordWrapping = false;
+            S.Label(b, "Title", Fc.Wide, 24f, S.White, Pad, Pad, InW, 44f, 0.04f).text = "HOST A GAME";
+            missionName = H.Cut(b, "Mission", Fc.TextMedium, 32f, S.Gold, Pad, Pad + 46f, InW, 44f);
+            H.ShrinkToFit(missionName, 22f);
 
-            void Head(string text, float y) => SS.W(b, "Head", 10, S.Dim, Pad, y, InW, 24, TextAlignmentOptions.MidlineLeft, 0.18f).text = text;
-            TMP_InputField Field(float y, string hint, int most)
-            {
-                TMP_InputField f = MenuKit.Field(b, Pad, y, InW, 42, hint);
-                f.pointSize = 20;
-                f.characterLimit = most;
-                Ui.Fill((RectTransform)f.textViewport, 14, 4, 14, 4);
-                SS.NeonField(f);
-                return f;
-            }
-
-            Head("NAME", 108);
-            nameField = Field(134, "Name in the server list", LobbyInstance.MAX_LOBBY_NAME_LENGTH);
+            Caps(b, "NAME", Pad, NameY, InW);
+            nameField = Field(b, NameY + HeadingH, "Name in the server list", LobbyInstance.MAX_LOBBY_NAME_LENGTH);
             nameField.onValueChanged.AddListener(s => { if (!filling) ownName = string.IsNullOrWhiteSpace(s) ? null : s; });
 
-            Head("PLAYERS", 194);
-            playersValue = SS.L(b, "Players", 21, S.White, Pad, 190, InW, 32, TextAlignmentOptions.MidlineRight);
-            Image hit = MenuKit.Box(b, "Slide", Pad, 218, InW, 34, Color.clear);
+            Caps(b, "PLAYERS", Pad, PlayersY, InW);
+            playersValue = S.Label(b, "Players", Fc.TextMedium, 32f, S.White, Pad + InW - 200f, PlayersY, 200f, HeadingH, 0f, TextAlignmentOptions.MidlineRight);
+            Image hit = MenuKit.Box(b, "Slide", Pad, SlideY, InW, ButtonH, Color.clear);
             track = hit.rectTransform;
-            MenuKit.Box(hit.transform, "Track", 0, 16, InW, 3, S.Edge);
-            fill = MenuKit.Box(hit.transform, "Fill", 0, 15, 0, 5, S.Gold);
-            thumb = MenuKit.Box(hit.transform, "Thumb", 0, 10, 14, 14, S.Gold);
+            MenuKit.Box(track, "Track", 0, ButtonH / 2f - 2f, InW, 4f, S.Edge);
+            fill = MenuKit.Box(track, "Fill", 0, ButtonH / 2f - 3f, 0, 6f, S.Gold);
+            thumb = MenuKit.Box(track, "Thumb", 0, ButtonH / 2f - 14f, ThumbW, 28f, S.Gold);
             slide = MenuKit.Hit(hit, null);
             slide.drag = Drag;
-            note = SS.P(b, "Note", 16, S.Dim, Pad, 254, InW, 24);
+            note = S.Label(b, "Note", Fc.Text, 26f, S.Red, Pad, NoteY, InW, 36f);
 
-            Head("WHO CAN JOIN", 290);
-            float w = (InW - 2 * 10f) / 3f;
+            Caps(b, "WHO CAN JOIN", Pad, AccessY, InW);
+            float w = (InW - 2f * TileGap) / 3f;
             for (int i = 0; i < AccessNames.Length; i++)
             {
                 int n = i;
                 var c = new Chip();
-                c.bg = SS.NBtn(b, "Access", Pad + i * (w + 10f), 318, w, 40, out c.neon);
-                c.label = SS.L(c.bg.transform, "T", 19, S.Body, 0, 0, w, 40, TextAlignmentOptions.Center);
+                c.bg = MenuKit.Box(b, "Access", Pad + i * (w + TileGap), AccessY + HeadingH, w, ButtonH, Color.clear);
+                c.neon = Neon.Add(c.bg.transform, behind: true);
+                c.label = S.Label(c.bg.transform, "T", Fc.Text, 28f, S.Body, 0, 0, w, ButtonH, 0f, TextAlignmentOptions.Center);
                 c.label.text = AccessNames[i];
                 c.hit = MenuKit.Hit(c.bg, () => { if (!creating) access = n; });
                 chips.Add(c);
             }
 
-            Head("PASSWORD", 376);
-            passwordField = Field(402, "None", 64);
+            Caps(b, "PASSWORD", Pad, PasswordY, InW);
+            passwordField = Field(b, PasswordY + HeadingH, "None", 64);
 
-            cancelB = HangarScreen.MakeBtn(b, "Cancel", Pad, H - 84, 52, "CANCEL", false, Close, size: 14f);
-            hostB = HangarScreen.MakeBtn(b, "Host", 0, H - 84, 52, "HOST ›", true, Host, size: 14f, shape: HangarScreen.Shape.Next);
+            cancelB = H.MakeBtn(b, "Cancel", Pad, ButtonsY, GoH, "CANCEL", false, Close, size: Label, spacing: 0.04f);
+            hostB = H.MakeBtn(b, "Host", 0, ButtonsY, GoH, "HOST ›", true, Host, size: Label, spacing: 0.04f, shape: H.Shape.Next);
             Plugin.Log.LogInfo("Host a game dialog built.");
+        }
+
+        private static TMP_InputField Field(Transform b, float y, string hint, int most)
+        {
+            TMP_InputField f = H.SearchField(b, "Field", Pad, y, InW, FieldH, hint, 28f, magnifier: false);
+            f.characterLimit = most;
+            return f;
         }
 
         private static bool filling;
@@ -228,13 +231,12 @@ namespace NOWT.UI
         {
             Slider s = GamePlayers(modal);
             float at = Mathf.InverseLerp(s.minValue, s.maxValue, players);
-            fill.rectTransform.sizeDelta = new Vector2(InW * at, 5);
-            thumb.rectTransform.anchoredPosition = new Vector2((InW - 14f) * at, -10f);
+            fill.rectTransform.sizeDelta = new Vector2(InW * at, 6f);
+            thumb.rectTransform.anchoredPosition = new Vector2((InW - ThumbW) * at, thumb.rectTransform.anchoredPosition.y);
             thumb.color = slide.hover ? Neon.GoldCore : S.Gold;
             Ui.SetText(playersValue, players.ToString());
             bool many = players > list.TooManyPlayerLimit;
             Ui.SetText(note, many ? $"The game advises {list.TooManyPlayerLimit} players or fewer." : "");
-            note.color = S.Red;
             for (int i = 0; i < chips.Count; i++)
             {
                 Chip c = chips[i];
@@ -243,10 +245,10 @@ namespace NOWT.UI
                 c.neon.SetFill(c.hit.hover ? MenuKit.A(on ? S.Gold : S.White, on ? 0.14f : 0.07f) : Color.clear);
                 c.label.color = on ? S.Gold : c.hit.hover ? S.White : S.Body;
             }
-            float w = HangarScreen.Relabel(hostB, creating ? "CREATING…" : "HOST ›");
-            MenuKit.Move(hostB.rt, W - Pad - w, H - 84, w, 52);
-            HangarScreen.Paint(cancelB, !creating);
-            HangarScreen.Paint(hostB, !creating);
+            float w = H.Relabel(hostB, creating ? "CREATING…" : "HOST ›");
+            MenuKit.Move(hostB.rt, W - Pad - w, ButtonsY, w, GoH);
+            H.Paint(cancelB, !creating);
+            H.Paint(hostB, !creating);
         }
     }
 }
