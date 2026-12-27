@@ -58,6 +58,15 @@ namespace NOWT
         /// <summary>A jet that has left a deck is watched for this long (s); one still flying then has made it.</summary>
         public const float ClimbOut = 20f;
 
+        /// <summary>A jet just off a deck is helped to climb until it is this high (m).</summary>
+        public const float SafeHeight = 150f;
+
+        /// <summary>
+        /// Fuel for a jet launched from a deck, as a share of full: enough for this fight. Its pilot turns back to land
+        /// below <paramref name="lowFuel"/>, so it needs a good deal more than that.
+        /// </summary>
+        public static float DeckFuel(float lowFuel) => Math.Min(Math.Max(lowFuel + 0.25f, 0.5f), 1f);
+
         /// <summary>A jet lost from below this height (m) while climbing out fell into the sea. Decks are about 20 m up.</summary>
         private const float DeckHeight = 30f;
 

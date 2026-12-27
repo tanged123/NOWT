@@ -48,8 +48,8 @@ namespace NOWT.UI
         /// <summary>A jet still on deck after this long (s) is stuck: it goes, and its type isn't launched again.</summary>
         private const float StuckAfter = 60f;
 
-        /// <summary>Fuel in the jets launched from a deck, as a share of full: enough for this fight, and a heavy jet drops into the sea past the bow.</summary>
-        private const float DeckFuel = 0.35f;
+        /// <summary>Jets of one type lost on one ship's deck before that ship stops launching them.</summary>
+        private const int MostDeckLosses = 2;
 
         /// <summary>Missiles left in a ship's launchers, as a share of a full load: a salvo now and then, not two hundred at once.</summary>
         private const float FewMissiles = 0.1f;
@@ -128,6 +128,7 @@ namespace NOWT.UI
         private static readonly RangePicker picker = new RangePicker(new System.Random()); // kept, so a menu visit doesn't repeat the last
         private static readonly Queue<Unit> toClear = new Queue<Unit>();
         private static readonly List<Launch> launches = new List<Launch>();
+        private static readonly Dictionary<string, int> deckLosses = new Dictionary<string, int>(); // by DeckKey
         private static readonly HashSet<string> grounded = new HashSet<string>(); // types that got stuck on a deck or fell into the sea
         private static readonly HashSet<Rigidbody> pushed = new HashSet<Rigidbody>();
         private static readonly HashSet<Unit> rationed = new HashSet<Unit>();
@@ -281,7 +282,7 @@ namespace NOWT.UI
                     HoldFire(current);
                     if (berths.Count > 0) return;
                 }
-                foreach (Launch l in launches) if (Up(l.plane)) Push(l.plane); // every frame, for a smooth run
+                foreach (Launch l in launches) if (Up(l.plane)) Push(l); // every frame, for a smooth run
                 if (now < nextTick) return;
                 nextTick = now + TickEvery;
                 if (current.shownAt < 0f) current.shownAt = now;
@@ -578,7 +579,8 @@ namespace NOWT.UI
         private static List<TestRange.Opponent> DeckTypes(Ship carrier)
         {
             List<AircraftDefinition> has = carrier.GetAirbase().GetAvailableAircraft();
-            return Fighters.Where(o => has.Contains(o.def) && !grounded.Contains(o.plane.key)).ToList();
+            return Fighters.Where(o => has.Contains(o.def) && !grounded.Contains(o.plane.key)
+                && (!deckLosses.TryGetValue(DeckKey(o.def, carrier), out int lost) || lost < MostDeckLosses)).ToList();
         }
 
         private static bool Launches(Side s)
@@ -608,7 +610,7 @@ namespace NOWT.UI
             try
             {
                 Loadout load = TestRange.LoadoutFor(d, s.hq, out float fuel, out _, noBigBursts: true);
-                if (!deck.TrySpawnAircraft(null, d, new LiveryKey(d.aircraftParameters.GetRandomLiveryForFaction(s.hq.faction)), load, null, Mathf.Min(fuel, DeckFuel)).Allowed) return;
+                if (!deck.TrySpawnAircraft(null, d, new LiveryKey(d.aircraftParameters.GetRandomLiveryForFaction(s.hq.faction)), load, null, Mathf.Min(fuel, MenuBattlePlan.DeckFuel(d.aircraftParameters.lowFuelThreshold))).Allowed) return;
                 s.launched++;
                 s.nextLaunch = now + LaunchEvery;
             }
@@ -642,6 +644,7 @@ namespace NOWT.UI
                 }
                 if (l.from == null || !Up(l.plane))
                 {
+                    if (Up(l.from)) LostOnDeck(l);
                     if (l.plane != null) TestRange.Remove(l.plane); // no wreck on the deck for the next one to run into
                     launches.RemoveAt(i);
                     continue;
@@ -666,19 +669,36 @@ namespace NOWT.UI
             }
         }
 
+        private static string DeckKey(AircraftDefinition d, Ship ship) => d.jsonKey + " on " + ship.definition.jsonKey;
+
+        /// <summary>Some jets never get along with some decks: their pilots eject on the catapult, one after the other.</summary>
+        private static void LostOnDeck(Launch l)
+        {
+            string key = DeckKey(l.type, l.from);
+            deckLosses.TryGetValue(key, out int lost);
+            deckLosses[key] = ++lost;
+            Plugin.Log.LogInfo($"Main menu battle: {l.type.unitName} was lost on the {l.from.definition.unitName}'s deck{(lost >= MostDeckLosses ? ", no more of those there" : "")}");
+        }
+
         /// <summary>
         /// Helps a jet along its take-off run and over the bow, like a catapult. Left to themselves about half of them, the
         /// game's own KR-67 included, are in the sea three seconds after the bow. The ramp turns the nose up, and
         /// from the game's code both the pilot, who still aims along the deck, and the fly-by-wire, which wants no turning,
         /// answer with down elevator. It builds up, and past the bow it is a dive. So it is taken out for as long as the
-        /// nose is low, and past the bow the nose is kept up.
+        /// nose is low, and past the bow the nose is kept up. That goes on for a while after the take-off is over for the
+        /// game (75 m up), because some turn for a target or for home at once, and don't have the height for it.
         /// </summary>
-        private static void Push(Aircraft a)
+        private static void Push(Launch l)
         {
+            Aircraft a = l.plane;
             Pilot pilot = a.pilots != null && a.pilots.Length > 0 ? a.pilots[0] : null;
             AircraftParameters par = a.definition.aircraftParameters;
-            if (a.rb == null || pilot == null || pilot.AITakeoffState == null || pilot.currentState != pilot.AITakeoffState || par.verticalLanding) return;
-            if (a.GetInputs().throttle < 0.9f) return; // still lining up
+            if (a.rb == null || pilot == null || pilot.AITakeoffState == null || par.verticalLanding) return;
+            if (pilot.currentState == pilot.AITakeoffState)
+            {
+                if (a.GetInputs().throttle < 0.9f) return; // still lining up
+            }
+            else if (!l.Off || a.transform.position.y - Datum.LocalSeaY > MenuBattlePlan.SafeHeight) return;
             Vector3 v = a.rb.linearVelocity;
             bool onDeck = a.radarAlt < 3f;
             (float ahead, float up) = MenuBattlePlan.LaunchPush(v.magnitude, par.takeoffSpeed, v.y, onDeck);
