@@ -198,11 +198,12 @@ namespace NOWT.UI
         private class Chip { public Image bg; public Neon neon; public TextMeshProUGUI label; public Hit hit; public Func<bool> on; }
         private class Fact { public TextMeshProUGUI value; }
 
-        private const float X0 = 80, Top = 112, Bot = 952, BoxH = Bot - Top, Pad = 30, VpX = 16, RowH = 48, ColGap = 20;
+        // the strips and the corner's buttons are the other menus' (Compact); this page stays wide, as there is no world behind it
+        private const float X0 = Compact.Edge * Compact.Scale, Top = Compact.PanelY * Compact.Scale, Bot = (Compact.GoY - Compact.Gap) * Compact.Scale - 6f, BoxH = Bot - Top, Pad = 30, VpX = 16, RowH = 48, ColGap = 20;
         private const float MapW = 170, PlayersW = 90, TimeW = 80, PingW = 80;
         private static float DetW => 480 + Mathf.Min(240f, MenuKit.Extra * 0.25f);
-        private static float DetX => MenuKit.Right - DetW;
-        private static float ListW => DetX - 24 - X0;
+        private static float DetX => MenuKit.Wide - X0 - DetW;
+        private static float ListW => DetX - X0 - X0;
         private static float VpW => ListW - 2 * VpX;
         private static float RowW => VpW - 12;
         private static float ImgH => Mathf.Round((DetW - 44) * 9f / 16f);
@@ -226,7 +227,8 @@ namespace NOWT.UI
         private static Image preview;
         private static AspectRatioFitter previewFit;
         private static GameObject lockBox;
-        private static HangarScreen.SBtn backB, hostB, joinB, refreshB, clearB, workshopB;
+        private static Compact.KeyStrip keys;
+        private static HangarScreen.SBtn hostB, joinB, refreshB, clearB, workshopB;
         private static string up, down;
 
         private static void Build()
@@ -235,34 +237,22 @@ namespace NOWT.UI
             Transform t = root.transform;
             Backdrop(t);
             MenuKit.Clicks(t);
-            MenuKit.Strips(t, 86, 966);
             bool arrows = S.Has(F.Wide, "↑↓");
             up = arrows ? " ↑" : " +";
             down = arrows ? " ↓" : " -";
 
-            var crumb = SS.W(t, "Crumb", 13, S.Dim, X0, 22, 400, 50);
-            crumb.text = "MENU /";
-            SS.W(t, "Title", 13, S.Gold, X0 + S.Width(crumb) + 16, 22, 600, 50).text = "MULTIPLAYER";
-            status = SS.W(t, "Status", 12, S.Dim, MenuKit.Right - 800, 22, 800, 50, TextAlignmentOptions.MidlineRight, 0.18f);
-            NeonRule.Add(t, X0, 84, MenuKit.Right - X0);
-
             BuildList(t);
             BuildDetail(t);
 
-            backB = HangarScreen.MakeBtn(t, "Back", X0, 980, 56, "‹ MAIN MENU", false, ToMenu, size: 15f, shape: HangarScreen.Shape.Back);
-            joinB = HangarScreen.MakeBtn(t, "Join", 0, 980, 56, "JOIN ›", true, Join, size: 15f, shape: HangarScreen.Shape.Next);
-            float jw = joinB.rt.sizeDelta.x;
-            MenuKit.Move(joinB.rt, MenuKit.Right - jw, 980, jw, 56);
-            hostB = HangarScreen.MakeBtn(t, "Host", 0, 980, 56, "HOST A GAME", false, Host, size: 15f);
-            float hw = hostB.rt.sizeDelta.x;
-            MenuKit.Move(hostB.rt, MenuKit.Right - jw - 16 - hw, 980, hw, 56);
-            RectTransform hints = MenuKit.TL(t, "Hints", 0, 980, 10, 56);
-            float hx = 0;
-            foreach (var (key, what) in new[] { (arrows ? "↑ ↓" : "UP DOWN", "SELECT"), ("ENTER", "JOIN"), ("R", "REFRESH"), ("H", "HOST"), ("ESC", "BACK") })
-                hx = MissionsScreen.KeyHint(hints, hx, key, what) + 26;
-            hx -= 26;
-            float left = X0 + backB.rt.sizeDelta.x, right = MenuKit.Right - jw - 16 - hw;
-            MenuKit.Move(hints, (left + right - hx) / 2f, 980, hx, 56);
+            // laid out at the scale of the other menus
+            RectTransform frame = MenuKit.TL(t, "Strips", 0, 0, Compact.ScreenW, Compact.ScreenH);
+            frame.localScale = new Vector3(Compact.Scale, Compact.Scale, 1f);
+            status = Compact.Head(frame, "MENU /", "MULTIPLAYER");
+            keys = new Compact.KeyStrip(frame, "‹ MAIN MENU", ToMenu,
+                (arrows ? "↑ ↓" : "UP DOWN", "SELECT"), ("ENTER", "JOIN"), ("R", "REFRESH"), ("H", "HOST"), ("ESC", "BACK"));
+            joinB = Compact.GoButton(frame, "Join", "JOIN ›", true, Join);
+            hostB = Compact.GoButton(frame, "Host", "HOST A GAME", false, Host);
+            Compact.PlaceGo(joinB, hostB);
             Plugin.Log.LogInfo("Server browser built.");
         }
 
@@ -378,6 +368,7 @@ namespace NOWT.UI
                 var c = SS.L(r.bg.transform, name, size, S.Body, x, 0, w, RowH, right ? TextAlignmentOptions.MidlineRight : TextAlignmentOptions.MidlineLeft);
                 c.enableWordWrapping = false;
                 c.overflowMode = TextOverflowModes.Ellipsis;
+                HangarScreen.ShrinkToFit(c, 14f); // a long name gets smaller before it is cut
                 return c;
             }
             r.name = Cell("Name", 21, 18, NameW);
@@ -410,11 +401,12 @@ namespace NOWT.UI
             previewFit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
 
             float y = 22 + ImgH + 14;
-            selName = SS.L(d, "Name", 25, S.Gold, 22, y, w, 34);
-            selName.enableWordWrapping = false;
+            selName = SS.L(d, "Name", 25, S.Gold, 22, y, w, NameH);
+            selName.enableWordWrapping = true; // two lines, smaller, before it is cut
             selName.overflowMode = TextOverflowModes.Ellipsis;
-            selTags = SS.W(d, "Tags", 10, S.Dim, 22, y + 34, w, 24, TextAlignmentOptions.MidlineLeft, 0.12f);
-            y += 66;
+            HangarScreen.ShrinkToFit(selName, 15f);
+            selTags = SS.W(d, "Tags", 10, S.Dim, 22, y + NameH, w, 24, TextAlignmentOptions.MidlineLeft, 0.12f);
+            y += NameH + 32;
             string[] names = { "MAP", "PLAYERS", "PING", "RUNNING FOR" };
             float colW = (w - 28) / 2f;
             for (int i = 0; i < names.Length; i++)
@@ -433,6 +425,8 @@ namespace NOWT.UI
             MenuKit.Move(workshopB.rt, DetW - 22 - ww, y, ww, 36);
             selMission = SS.W(d, "Mission", 13, S.White, 22, y, w - ww - 12, 36);
             selMission.overflowMode = TextOverflowModes.Ellipsis;
+            selMission.enableWordWrapping = true;
+            HangarScreen.ShrinkToFit(selMission, 9f);
             y += 44;
 
             Image dvp = MenuKit.Box(d, "DescViewport", 22, y, w, BoxH - y - 30, Color.clear);
@@ -460,7 +454,7 @@ namespace NOWT.UI
             password.onSubmit.AddListener(_ => Join());
         }
 
-        private const float LockH = 72;
+        private const float LockH = 72, NameH = 56;
 
         // ---------- the picked server ----------
 
@@ -637,7 +631,7 @@ namespace NOWT.UI
         private static void Paint()
         {
             bool searching = Searching(list);
-            Ui.SetText(status, searching ? "LOOKING FOR SERVERS" : $"{servers.Count} SERVER{(servers.Count == 1 ? "" : "S")}  ·  {playing} PLAYING");
+            Ui.SetText(status, searching ? "Looking for servers…" : $"{servers.Count} server{(servers.Count == 1 ? "" : "s")} · {playing} playing");
             Ui.SetText(count, filter.Active ? $"{shown.Count} OF {servers.Count}" : "");
 
             foreach (Chip c in chips)
@@ -672,7 +666,7 @@ namespace NOWT.UI
             Button refresh = RefreshButton(list);
             HangarScreen.Paint(refreshB, refresh != null && refresh.interactable);
             HangarScreen.Paint(clearB, true);
-            HangarScreen.Paint(backB, MenuButton(list) != null && MenuButton(list).interactable);
+            keys.Paint();
             HangarScreen.Paint(hostB, true);
             HangarScreen.Paint(joinB, CanJoin);
         }
