@@ -84,7 +84,7 @@ namespace NOWT.UI
 
         // ---------- build ----------
 
-        private const float PanelW = 1120f, PicW = 84f;
+        private const float PanelW = 1120f, PicW = 132f;
 
         private static RailPanel panel;
         private static H.SBtn settingsB, ownB, switchB;
