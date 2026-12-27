@@ -97,6 +97,22 @@ namespace NOWT.UI
             catch { }
         }
 
+        /// <summary>
+        /// For small sentences over any view: no glow, a dark edge outside the letters and a soft shadow behind them.
+        /// Call it last: the shadow copies the label's look.
+        /// </summary>
+        public static void Shadowed(TextMeshProUGUI t)
+        {
+            Material m = t.fontMaterial; // the label's own instance
+            if (m.HasProperty(ShaderUtilities.ID_GlowColor))
+            {
+                m.DisableKeyword(ShaderUtilities.Keyword_Glow);
+                m.SetFloat(ShaderUtilities.ID_GlowOuter, 0f);
+            }
+            Ui.OutlineOutside(t);
+            Ui.DropShadow(t);
+        }
+
         /// <summary>Solid green rect (lines, ticks, fills).</summary>
         public static Image Fill(Transform parent, string name, float x, float y, float w, float h, Color? c = null)
         {

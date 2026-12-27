@@ -232,6 +232,9 @@ namespace NOWT.UI
             veiled = on;
         }
 
+        /// <summary>You have an aircraft and look at it, not at somebody else's.</summary>
+        internal static bool Flying => OwnAircraft() && Watched() == null;
+
         private static bool OwnAircraft() => GameManager.GetLocalAircraft(out Aircraft own) && !own.disabled;
 
         /// <summary>The unit to show, or null: your own aircraft has the flight HUD, and menus and the map come first.</summary>
