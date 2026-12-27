@@ -1,0 +1,39 @@
+namespace NOWT
+{
+    /// <summary>
+    /// What the main menu's world does next while the game loads it (game-free, unit tested). The game can't cancel a map
+    /// load: when another scene opens meanwhile, it goes on loading into that scene. So whatever interrupts a load has to
+    /// wait for its end before the host is stopped.
+    /// </summary>
+    internal static class MenuWorldLoad
+    {
+        internal enum Step
+        {
+            /// <summary>Nothing to decide yet.</summary>
+            Wait,
+            /// <summary>The world is there.</summary>
+            Up,
+            /// <summary>The load is over and another scene is open: stop the host and go where that scene leads.</summary>
+            TakenOver,
+            /// <summary>Nothing loads any more and the main menu is still open: stay on the game's own menu.</summary>
+            NotStarted
+        }
+
+        /// <summary>Longest wait (s) on the main menu while nothing loads.</summary>
+        public const float ForHost = 5f;
+
+        /// <summary>Longest wait (s, a frame counts at most 0.1) for the main menu after the host was told to stop, while nothing loads.</summary>
+        public const float ForStop = 10f;
+
+        /// <param name="inMainMenu">The game's main menu scene is still the open one.</param>
+        /// <param name="worldThere">The mission's scene is up, with its camera.</param>
+        /// <param name="loading">The game is loading a scene or map.</param>
+        /// <param name="waited">Seconds since the start.</param>
+        public static Step Next(bool inMainMenu, bool worldThere, bool loading, float waited)
+        {
+            if (inMainMenu) return waited > ForHost && !loading ? Step.NotStarted : Step.Wait;
+            if (worldThere) return Step.Up;
+            return loading ? Step.Wait : Step.TakenOver;
+        }
+    }
+}

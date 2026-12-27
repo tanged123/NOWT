@@ -73,6 +73,7 @@
     <Compile Include="../../src/NOWT.Core/Ui/CargoBay.cs" Link="Linked/CargoBay.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/MenuBattlePlan.cs" Link="Linked/MenuBattlePlan.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/MenuPatience.cs" Link="Linked/MenuPatience.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/MenuWorldLoad.cs" Link="Linked/MenuWorldLoad.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/ImpactCamMath.cs" Link="Linked/ImpactCamMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/DamageCall.cs" Link="Linked/DamageCall.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/OverlayRules.cs" Link="Linked/OverlayRules.cs" />
