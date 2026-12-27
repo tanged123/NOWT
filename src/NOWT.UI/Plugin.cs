@@ -20,6 +20,7 @@ namespace NOWT.UI
     [BepInDependency(ModCompat.GroundControl.TheaterCommandGuid, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("jp.nuclearoption.mercatorvtol", BepInDependency.DependencyFlags.SoftDependency)] // MercatorTankerHint
     [BepInDependency(WsoVoice.Guid, BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency(StoryVoice.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nowt.ui";
@@ -40,6 +41,7 @@ namespace NOWT.UI
             Cfg.CarrySpectatorKeys(upd);
             upd.Finish();
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
+            StoryVoice.Connect();
 
             Bridge.HudVisible = () => HudRoot.Visible;
             Bridge.HeliNoseShown = () => HudRoot.Visible && HeliHud.Active;
