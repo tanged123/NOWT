@@ -135,13 +135,36 @@ namespace NOWT.UI
                 ready.Clear();
                 encounters.Clear();
             }
-            else
+            else Forget(encounter);
+            Join(encounter);
+        }
+
+        /// <summary>
+        /// Lets go of squadrons that are gone, and of this one if given. Their entries leave the mod's list as well: it
+        /// only clears that when a squadron comes for the player's own aircraft.
+        /// </summary>
+        private static void Forget(object encounter = null)
+        {
+            bool Dropped(object e) => ReferenceEquals(e, encounter) || (bool)ended.GetValue(e);
+            encounters.RemoveAll(Dropped);
+            foreach (KeyValuePair<VoicePack.Line, object> r in ready.Where(r => Dropped(entryEncounter.GetValue(r.Value))).ToList())
             {
-                bool Dropped(object e) => ReferenceEquals(e, encounter) || (bool)ended.GetValue(e);
-                encounters.RemoveAll(Dropped);
-                foreach (VoicePack.Line line in ready.Where(r => Dropped(entryEncounter.GetValue(r.Value))).Select(r => r.Key).ToList())
-                    ready.Remove(line);
+                ready.Remove(r.Key);
+                entries.Remove(r.Value);
             }
+        }
+
+        /// <summary>
+        /// A squadron says something to the player's side. The mod gets recordings ready only for one that comes for the
+        /// player's own aircraft, but others talk too: those sent after another aircraft of the side, as in an RTS match
+        /// with nobody in a cockpit. This has theirs loaded with their first words, usually the controller's
+        /// announcement, whose recordings are there since the mission started.
+        /// </summary>
+        internal static void Speaks(object encounter, object audience)
+        {
+            if (entryEncounter == null || encounter == null || encounters.Contains(encounter) || (bool)ended.GetValue(encounter)) return;
+            if (!GameManager.GetLocalHQ(out FactionHQ ours) || !ReferenceEquals(audience, ours)) return;
+            Forget();
             Join(encounter);
         }
 
@@ -261,6 +284,31 @@ namespace NOWT.UI
         private static MethodBase TargetMethod() => target;
 
         private static void Postfix(object[] __args) => AcesVoices.Join(__args[0]);
+    }
+
+    /// <summary>A line goes out on the radio: <see cref="AcesVoices"/> makes sure of the squadron's recordings.</summary>
+    [HarmonyPatch]
+    internal static class AcesVoicesSpeaks
+    {
+        private static MethodBase target;
+        private static FieldInfo encounter, audience;
+
+        private static bool Prepare()
+        {
+            if (target != null) return true;
+            Type line = LoadedTypes.Find("NOAcesHigh.RadioTransmission"); // since 1.7
+            if (line == null || !AcesVoices.Available) return false;
+            encounter = AccessTools.Field(line, "Enc");
+            audience = AccessTools.Field(line, "Audience");
+            MethodBase send = AccessTools.Method("NOAcesHigh.Chatter:Send");
+            if (send != null && encounter != null && audience != null) target = send;
+            else Plugin.Log.LogWarning("NO Aces High's squadrons are heard only when they come for your own aircraft (renamed in an update?).");
+            return target != null;
+        }
+
+        private static MethodBase TargetMethod() => target;
+
+        private static void Prefix(object[] __args) => AcesVoices.Speaks(encounter.GetValue(__args[0]), audience.GetValue(__args[0]));
     }
 
     /// <summary>

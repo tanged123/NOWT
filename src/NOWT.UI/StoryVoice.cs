@@ -23,6 +23,7 @@ namespace NOWT.UI
         {
             Type radio = LoadedTypes.Find("RadioDirector.Radio");
             if (radio == null) return;
+            MapReports.Connect(radio);
             MethodInfo talks = AccessTools.PropertyGetter(radio, "Talking");
             FieldInfo caption = AccessTools.Field(radio, "Caption"), blocked = AccessTools.Field(radio, "Blocked");
             if (talks?.ReturnType != typeof(bool) || caption?.FieldType != typeof(Action<string, string, bool, float>)

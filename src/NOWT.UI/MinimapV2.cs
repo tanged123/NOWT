@@ -49,6 +49,7 @@ namespace NOWT.UI
         private readonly List<UnitView> views = new List<UnitView>();
         private readonly List<Image> bases = new List<Image>(), runways = new List<Image>();
         private readonly List<ObjView> objectives = new List<ObjView>();
+        private readonly List<Image> reports = new List<Image>(); // rings around what the radio reports
         private readonly List<RectTransform> brackets = new List<RectTransform>();
         private readonly MinimapMissiles missiles;
 
@@ -122,6 +123,13 @@ namespace NOWT.UI
             Ui.Fill(missileLines);
             for (int i = 0; i < MaxIcons; i++) views.Add(MakeView(area));
             for (int i = 0; i < 4; i++) brackets.Add(MakeBracket(area));
+            for (int i = 0; i < 4; i++)
+            {
+                Image report = Ui.Image(area, "Report", HudB.Ink);
+                report.sprite = MissileRadar.ThinRing(24f, 2f);
+                Ui.Place(report.rectTransform, new Vector2(0, 1), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(24, 24));
+                reports.Add(report);
+            }
             for (int i = 0; i < 4; i++) objectives.Add(MakeObjective(area));
             RectTransform missileIcons = Ui.Rect("MissileIcons", area); // over the units and objectives
             Ui.Fill(missileIcons);
@@ -262,6 +270,7 @@ namespace NOWT.UI
             Units(ac, me, mpp, hdg);
             Airbases(me, mpp, hdg);
             Objectives(ac, me, mpp, hdg);
+            Reports(me, mpp, hdg);
             if (Plugin.Cfg.MinimapMissiles.Value) missiles.Update(ac, me, mpp, hdg);
             else missiles.Hide();
         }
@@ -408,6 +417,24 @@ namespace NOWT.UI
                 if (views[i].Rt.gameObject.activeSelf) views[i].Rt.gameObject.SetActive(false);
             for (int i = lockUsed; i < brackets.Count; i++)
                 if (brackets[i].gameObject.activeSelf) brackets[i].gameObject.SetActive(false);
+        }
+
+        /// <summary>A ring around each place the radio talks about, at the edge if it is off the map (see <see cref="MapReports"/>).</summary>
+        private void Reports(Vector3 me, float mpp, float hdg)
+        {
+            int used = 0;
+            foreach ((Vector3 place, float alpha, string _) in MapReports.Current())
+            {
+                if (used == reports.Count) break;
+                Vector2 p = ToMap(place, me, mpp, hdg);
+                if (!Inside(p, 0f)) p = MapMid + (p - MapMid).normalized * (Radius - 12f);
+                Image ring = reports[used++];
+                if (!ring.gameObject.activeSelf) ring.gameObject.SetActive(true);
+                ring.rectTransform.anchoredPosition = p;
+                ring.color = HudB.WithAlpha(HudB.Ink, alpha);
+            }
+            for (int i = used; i < reports.Count; i++)
+                if (reports[i].gameObject.activeSelf) reports[i].gameObject.SetActive(false);
         }
 
         /// <summary>Where the map shows a unit: your side's at its real position, others where your side tracks them.</summary>
