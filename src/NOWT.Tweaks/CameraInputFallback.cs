@@ -109,6 +109,17 @@ namespace NOWT.Tweaks
             if (!logged) { logged = true; Plugin.Log.LogInfo("Camera: 'Pan View'/'Tilt View' have no mouse bind; turning the camera from the mouse directly."); }
         }
 
+        /// <summary>
+        /// The game's "invert" view setting turns left and right around in its free and controlled cameras, where every other
+        /// view turns up and down around. Both axes the other way undoes the one and does the other.
+        /// </summary>
+        public static void Upright(string actionName, ref float result)
+        {
+            if (result == 0f || !PlayerSettings.viewInvertPitch || (actionName != "Pan View" && actionName != "Tilt View")) return;
+            if (ModCompat.GroundControl.CommanderActive || Current(out _) != Cam.PerFrame) return;
+            result = -result;
+        }
+
         public static void Button(string actionName, ref bool result)
         {
             if (actionName != "Free Look") return;
@@ -122,6 +133,7 @@ namespace NOWT.Tweaks
         private static void Postfix(string actionName, ref float __result)
         {
             if (__result == 0f) CameraInputFallback.Axis(actionName, ref __result);
+            CameraInputFallback.Upright(actionName, ref __result);
         }
     }
 

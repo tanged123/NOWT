@@ -10,6 +10,8 @@ namespace NOWT.Tweaks
         public ConfigEntry<float> MapDragSpeed;
         public ConfigEntry<bool> CameraMouseFallback;
         public ConfigEntry<float> CameraMouseSpeed;
+        public ConfigEntry<bool> KeepWatchedUnit;
+        public ConfigEntry<KeyCode> LetGoKey;
         public ConfigEntry<bool> RadarLockWarning, LockRules, OneLock, SkipEmptyWeapons, BlockFireAfterResume, HoldToUnlock;
         public ConfigEntry<KeyCode> MultiLockKey, DefensiveTargetKey;
         public ConfigEntry<float> HoldToUnlockTime, DoubleTapTime;
@@ -38,6 +40,10 @@ namespace NOWT.Tweaks
                 "Free, controlled, orbit and flyby cameras: turn with the mouse even if the game's 'Pan View' / 'Tilt View' binds have no mouse axis. Only acts while those binds have nothing on the mouse.");
             CameraMouseSpeed = cfg.Bind(g, "Camera Mouse Speed", 1f,
                 new ConfigDescription("How fast those cameras turn with the fallback.", new AcceptableValueRange<float>(0.1f, 5f)));
+            KeepWatchedUnit = cfg.Bind(g, "Keep Watched Unit", true,
+                "While you watch another unit and have no aircraft yourself, the movement keys take the camera around it: left and right circle, up and down raise and lower, forward and back go closer and farther off. Off: they drop to the free camera, as in the game.");
+            LetGoKey = cfg.Bind(g, "Let Go Key", KeyCode.Space,
+                "With Keep Watched Unit on: lets go of the unit and leaves you in the free camera. Does nothing while you have an aircraft. None = no key.");
 
             const string w = "2. Weapons";
             LockRules = cfg.Bind(w, "Lock Rules", true,

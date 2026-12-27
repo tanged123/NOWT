@@ -687,7 +687,8 @@ namespace NOWT.UI
             hintsAces = acesAbout;
             if (hints != null) UnityEngine.Object.Destroy(hints.gameObject);
             hints = MenuKit.TL(foot, "Hints", X0, 0, W - X0 - Pad, 56);
-            string next = KeyCapture.Name(Plugin.Cfg.SpectateNextKey.Value), previous = KeyCapture.Name(Plugin.Cfg.SpectatePreviousKey.Value);
+            string next = KeyCapture.Name(Plugin.Cfg.SpectateNextKey.Value), previous = KeyCapture.Name(Plugin.Cfg.SpectatePreviousKey.Value),
+                letGo = KeyCapture.Name(Bridge.LetGoKey());
             float x = 0f;
             if (!ownAircraft)
             {
@@ -695,6 +696,7 @@ namespace NOWT.UI
                 Hint(next, "NEXT AIRCRAFT", ref x);
                 if (acesAbout && next.Length > 0) Hint($"SHIFT + {next}", "NEXT ACE", ref x);
                 Hint(GameKey("Change Spectate Faction"), "NEAREST ENEMY", ref x);
+                Hint(letGo, "LET GO", ref x);
             }
             Hint(GameKey("Cycle Look At"), "HOLD: SEE ITS TARGET", ref x);
             Hint(GameKey("Map"), ownAircraft ? "MAP" : "MAP AND HANGAR", ref x);

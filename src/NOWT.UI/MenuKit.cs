@@ -231,6 +231,7 @@ namespace NOWT.UI
         public Action click;
         public Action<PointerEventData> rightClick;
         public Action<PointerEventData> drag; // also called on pointer down
+        public bool eitherButton; // the right button drags too (things that turn, as the game's cameras do)
         public void OnPointerEnter(PointerEventData e) => hover = true;
         public void OnPointerExit(PointerEventData e) => hover = false;
         public void OnPointerClick(PointerEventData e) 
@@ -238,8 +239,9 @@ namespace NOWT.UI
             if (e.button == PointerEventData.InputButton.Left) click?.Invoke();
             else if (e.button == PointerEventData.InputButton.Right) rightClick?.Invoke(e);
         }
-        public void OnPointerDown(PointerEventData e) { if (e.button == PointerEventData.InputButton.Left) drag?.Invoke(e); }
-        public void OnDrag(PointerEventData e) { if (e.button == PointerEventData.InputButton.Left) drag?.Invoke(e); }
+        public void OnPointerDown(PointerEventData e) { if (Drags(e)) drag?.Invoke(e); }
+        public void OnDrag(PointerEventData e) { if (Drags(e)) drag?.Invoke(e); }
+        private bool Drags(PointerEventData e) => e.button == PointerEventData.InputButton.Left || (eitherButton && e.button == PointerEventData.InputButton.Right);
         private void OnDisable() => hover = false;
     }
 }
