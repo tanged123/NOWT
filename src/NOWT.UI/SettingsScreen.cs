@@ -707,7 +707,7 @@ namespace NOWT.UI
 
             // header
             headBack = MenuKit.Box(t, "HeadBack", 80, 44, 44, 44, S.BoxBg);
-            Chevron(headBack.transform, 22, 22, true, S.White, 1f);
+            LineMark.Chevron(headBack.transform, 22, 22, S.White, true, 1f);
             headBackHit = MenuKit.Hit(headBack, Back);
             headBack.gameObject.SetActive(false); // the boards have none: the footer's back button and Esc
             crumb = W(t, "Crumb", 13, S.Dim, 80, 30, 400, 50);
@@ -728,8 +728,7 @@ namespace NOWT.UI
             }
             search = MenuKit.Field(deviceTabs, MenuKit.Right - 440, 6, 360, 40, "Find an action or key");
             NeonField(search);
-            var lens = MenuKit.TL(search.transform, "Lens", 12, 12, 16, 16);
-            MenuKit.Label(lens, "o", 18, S.Dim, 0, 0, 16, 16, TextAlignmentOptions.Center);
+            LineMark.Lens(search.transform, 20, 20, 18f, S.Dim);
             search.onValueChanged.AddListener(s => { query = s ?? ""; layoutDirty = true; });
 
             controlsPage = MenuKit.TL(t, "ControlsPage", 0, 0, MenuKit.Wide, 1080);
@@ -781,28 +780,10 @@ namespace NOWT.UI
 
         private static string Spaced(string s, float em) => $"<cspace={em}em>{s}</cspace>";
 
-        /// <summary>A chevron (two bars) centred at (cx, cy) in the parent's top-left space, 6x12 at scale 1.</summary>
-        private static void Chevron(Transform parent, float cx, float cy, bool left, Color c, float scale)
-        {
-            RectTransform box = MenuKit.TL(parent, "Chevron", cx - 8 * scale, cy - 8 * scale, 16 * scale, 16 * scale);
-            for (int i = 0; i < 2; i++)
-            {
-                Image bar = Ui.Image(box, "bar", c);
-                bar.raycastTarget = false;
-                RectTransform rt = bar.rectTransform;
-                rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
-                rt.sizeDelta = new Vector2(8.5f * scale, 2.4f * scale);
-                bool top = i == 0;
-                rt.anchoredPosition = new Vector2(0, (top ? 3f : -3f) * scale);
-                float ang = (left == top) ? 45f : -45f;
-                rt.localRotation = Quaternion.Euler(0, 0, ang);
-            }
-        }
-
         private static void SetChevronColor(Transform parent, Color c)
         {
             foreach (Transform ch in parent)
-                if (ch.name == "Chevron") foreach (Image i in ch.GetComponentsInChildren<Image>()) i.color = c;
+                if (ch.TryGetComponent(out LineMark mark)) mark.color = c;
         }
 
         // ----- Controls page -----
@@ -975,12 +956,12 @@ namespace NOWT.UI
             // select
             r.select = MenuKit.TL(r.rt, "Select", CX, 0, 300, 44);
             r.selPrev = NBtn(r.select, "Prev", 2, 4, 36, 36, out r.selPrevN, true);
-            Chevron(r.selPrev.transform, 18, 18, true, S.Gold, 0.8f);
+            LineMark.Chevron(r.selPrev.transform, 18, 18, S.Gold, true, 0.8f);
             r.selMid = MenuKit.Box(r.select, "Mid", 44, 0, 212, 44, Color.clear);
             r.selText = L(r.selMid.transform, "Text", 21, S.White, 0, 0, 212, 44, TextAlignmentOptions.Center);
             r.selText.enableAutoSizing = true; r.selText.fontSizeMin = 13; r.selText.fontSizeMax = 21;
             r.selNext = NBtn(r.select, "Next", 262, 4, 36, 36, out r.selNextN, true);
-            Chevron(r.selNext.transform, 18, 18, false, S.Gold, 0.8f);
+            LineMark.Chevron(r.selNext.transform, 18, 18, S.Gold, false, 0.8f);
             r.prevHit = MenuKit.Hit(r.selPrev, () => Cycle(r, -1));
             r.nextHit = MenuKit.Hit(r.selNext, () => Cycle(r, 1));
             r.midHit = MenuKit.Hit(r.selMid, () => Cycle(r, 1));

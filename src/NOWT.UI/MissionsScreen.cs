@@ -350,7 +350,8 @@ namespace NOWT.UI
 
             search = MenuKit.Field(p, Pad, 74, 280, 38, "Search");
             search.pointSize = 19;
-            Ui.Fill((RectTransform)search.textViewport, 14, 4, 14, 4);
+            Ui.Fill((RectTransform)search.textViewport, 40, 4, 14, 4);
+            LineMark.Lens(search.transform, 21f, 19f, 18f, S.Dim);
             SS.NeonField(search);
             search.onValueChanged.AddListener(s => { query = s ?? ""; dirty = true; });
 
@@ -991,24 +992,6 @@ namespace NOWT.UI
             if (f == null) return false;
             foreach (char c in chars) if (!f.HasCharacter(c, true)) return false;
             return true;
-        }
-
-        /// <summary>A chevron of two bars centred at (cx, cy) in the parent's top-left space.</summary>
-        internal static RectTransform Chevron(Transform parent, float cx, float cy, Color c, bool left, float scale = 1f)
-        {
-            RectTransform box = MenuKit.TL(parent, "Chevron", cx - 8 * scale, cy - 8 * scale, 16 * scale, 16 * scale);
-            for (int i = 0; i < 2; i++)
-            {
-                Image bar = Ui.Image(box, "bar", c);
-                bar.raycastTarget = false;
-                RectTransform rt = bar.rectTransform;
-                rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
-                rt.sizeDelta = new Vector2(8.5f * scale, 2.6f * scale);
-                bool top = i == 0;
-                rt.anchoredPosition = new Vector2(0, (top ? 3f : -3f) * scale);
-                rt.localRotation = Quaternion.Euler(0, 0, (left == top) ? 45f : -45f);
-            }
-            return box;
         }
     }
 }

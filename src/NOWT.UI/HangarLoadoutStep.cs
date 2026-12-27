@@ -123,19 +123,7 @@ namespace NOWT.UI
             field.raycastTarget = true;
             Neon.Add(field.transform, behind: true).SetFill(S.Inset);
             float left = magnifier ? 48f : 20f, right = clear ? 48f : 16f;
-            if (magnifier)
-            {
-                // ring from four bars plus a handle
-                float my = (h - 18f) / 2f;
-                RectTransform mag = MenuKit.TL(field.transform, "Magnifier", 16, my, 18, 18);
-                MenuKit.Box(mag, "T", 4, 0, 8, 2, S.Dim);
-                MenuKit.Box(mag, "B", 4, 12, 8, 2, S.Dim);
-                MenuKit.Box(mag, "L", 0, 4, 2, 8, S.Dim);
-                MenuKit.Box(mag, "R", 14, 4, 2, 8, S.Dim);
-                Image handle = MenuKit.Box(mag, "Handle", 13, 13, 7, 2.4f, S.Dim);
-                handle.rectTransform.pivot = new Vector2(0, 0.5f);
-                handle.rectTransform.localEulerAngles = new Vector3(0, 0, -45f);
-            }
+            if (magnifier) LineMark.Lens(field.transform, 26f, h / 2f, 26f, S.Dim);
             RectTransform area = Ui.Rect("Text Area", field.transform);
             Ui.Fill(area, left, 2, right, 2);
             area.gameObject.AddComponent<RectMask2D>();
@@ -155,15 +143,9 @@ namespace NOWT.UI
             f.lineType = TMP_InputField.LineType.SingleLine;
             if (clear)
             {
-                // ✕ from two bars, shown while there's text
+                // shown while there's text
                 Image hit = MenuKit.Box(field.transform, "Clear", w - 44, (h - 36f) / 2f, 36, 36, Color.clear);
-                for (int k = 0; k < 2; k++)
-                {
-                    Image bar = Ui.Image(hit.rectTransform, "Bar", S.Dim);
-                    bar.raycastTarget = false;
-                    Ui.Place(bar.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(18f, 2.4f));
-                    bar.rectTransform.localEulerAngles = new Vector3(0, 0, k == 0 ? 45f : -45f);
-                }
+                LineMark.Cross(hit.transform, 18f, 18f, 16f, S.Dim);
                 MenuKit.Hit(hit, () => f.text = "");
                 f.onValueChanged.AddListener(s => hit.gameObject.SetActive(!string.IsNullOrEmpty(s)));
                 hit.gameObject.SetActive(false);

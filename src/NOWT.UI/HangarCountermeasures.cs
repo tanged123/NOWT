@@ -80,7 +80,7 @@ namespace NOWT.UI
             Caption(liveryPart, "LIVERY", CardIn, 8);
             liveryName = Cut(liveryPart, "Name", Fc.Text, C.Reading, S.White, CardIn, 30, CardW - 2f * CardIn - 30f, 44);
             ShrinkToFit(liveryName, 21f);
-            MissionsScreen.Chevron(liveryPart, CardW - CardIn - 8f, LiveryH / 2f, S.Dim, false, 1.3f);
+            LineMark.Chevron(liveryPart, CardW - CardIn - 8f, LiveryH / 2f, S.Dim, false, 1.3f);
         }
 
         /// <summary>Updates the box from CNO-EVIL's sliders and the livery. Returns its height (it's placed by DrawLoadout).</summary>
