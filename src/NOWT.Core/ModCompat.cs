@@ -1042,8 +1042,8 @@ namespace NOWT
                 if (!looked)
                 {
                     looked = true;
-                    vortex = Ask<Func<AircraftDefinition, Player, bool>>("Japensou.NuclearOption.VortexConventional.Fs20VariantAvailability", "Selectable");
-                    ifrit = Ask<Func<AircraftDefinition, bool>>("Japensou.NuclearOption.Kr67Family.IfritVariants", "Visible");
+                    vortex = AskFamily<Func<AircraftDefinition, Player, bool>>("VortexConventional.Fs20VariantAvailability", "Selectable");
+                    ifrit = AskFamily<Func<AircraftDefinition, bool>>("Kr67Family.IfritVariants", "Visible");
                 }
                 try
                 {
@@ -1058,6 +1058,10 @@ namespace NOWT
                     return true;
                 }
             }
+
+            /// <summary>The two mods' code moved from Japensou to JpT with Vortex 0.8.2 and Ifrit 0.1.15.</summary>
+            private static T AskFamily<T>(string type, string method) where T : Delegate =>
+                Ask<T>("JpT.NuclearOption." + type, method) ?? Ask<T>("Japensou.NuclearOption." + type, method);
         }
 
         /// <summary>Another mod's static method as a delegate, or null if it isn't there or takes something else.</summary>
