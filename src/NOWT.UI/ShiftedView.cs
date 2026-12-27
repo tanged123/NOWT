@@ -29,9 +29,11 @@ namespace NOWT.UI
             float halfW = 0.01f, halfH = 0.01f;
             if (unit != null && unit.definition != null)
             {
-                Vector3 pos = unit.transform.position, eye = camera.transform.position;
+                // zoomed in, the picture keeps the size it has from the game's distance: the wheel must not be undone here
+                Vector3 pos = ViewZoom.Focus(unit), eye = camera.transform.position;
+                float closer = ViewZoom.Closer;
                 UnitDefinition d = unit.definition;
-                ViewFraming.Need(d.length, d.width, d.height, Vector3.Distance(eye, pos), eye.y - pos.y, out halfW, out halfH);
+                ViewFraming.Need(d.length, d.width, d.height, Vector3.Distance(eye, pos) / closer, (eye.y - pos.y) / closer, out halfW, out halfH);
                 Vector3 p = camera.WorldToViewportPoint(pos);
                 if (p.z > 0f) at = new Vector2(HangarOrbit.Shift(p.x * 2f - 1f), HangarOrbit.Shift(p.y * 2f - 1f));
             }

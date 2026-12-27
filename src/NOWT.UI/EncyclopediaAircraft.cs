@@ -148,7 +148,7 @@ namespace NOWT.UI
             Transform t = root.transform;
             BuildPylonMarks(t); // under the boxes
             frame = new Frame(t, Leave, GoToCategory,
-                (ArrowKeys, "PREVIOUS / NEXT"), ("TAB", "FACTS / LOADOUT"), ("HOLD RIGHT MOUSE", "LOOK AROUND"));
+                (ArrowKeys, "PREVIOUS / NEXT"), ("TAB", "FACTS / LOADOUT"), ("HOLD RIGHT MOUSE", "LOOK AROUND"), ("WHEEL", "ZOOM"));
 
             BuildRoster((RectTransform)t);
             BuildCard(t);

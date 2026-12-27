@@ -35,7 +35,7 @@ namespace NOWT.UI
             var aircraft = F<Aircraft>(menu, "previewAircraft");
             if (cam == null) return;
             // the cargo bay's view is aimed at the bay: that one is only moved
-            if (F<Transform>(csm.selectionState, "overrideView") != null) aircraft = null;
+            if (F<Transform>(csm.selectionState, "overrideView") != null) { aircraft = null; ViewZoom.Release(); }
 
             // the layout is centred on the canvas, which is larger if the resolution changed since it was built
             Vector2 canvasSize = ((RectTransform)root.transform).rect.size;

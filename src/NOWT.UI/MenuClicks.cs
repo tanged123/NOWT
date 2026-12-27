@@ -71,6 +71,17 @@ namespace NOWT.UI
             return false;
         }
 
+        /// <summary>Nothing of a menu, ours or the game's, is at this point: only the world behind it.</summary>
+        internal static bool OverWorld(Vector2 at)
+        {
+            EventSystem es = EventSystem.current;
+            if (es == null) return false;
+            hits.Clear();
+            es.RaycastAll(new PointerEventData(es) { position = at }, hits);
+            foreach (RaycastResult h in hits) if (h.gameObject != null && !IsLayer(h.gameObject)) return false;
+            return !Covered(at);
+        }
+
         private static bool IsLayer(GameObject go)
         {
             foreach (Image l in layers) if (l != null && l.gameObject == go) return true;
