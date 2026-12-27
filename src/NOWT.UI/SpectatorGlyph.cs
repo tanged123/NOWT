@@ -157,13 +157,13 @@ namespace NOWT.UI
             if (root != null) root.SetActive(false);
         }
 
-        public void Paint(bool gone)
+        public void Paint(bool gone, bool known = true)
         {
             Set(outline, gone ? Ui.HudAlert : Ui.HudInk);
             foreach (Piece p in pieces)
             {
                 if (!p.Lost && !ReferenceEquals(p.Part, null) && (p.Part == null || p.Part.IsDetached())) p.Lost = true;
-                float left = p.Lost || gone ? TopView.Lost : ReferenceEquals(p.Part, null) ? 1f
+                float left = gone || (p.Lost && known) ? TopView.Lost : !known || ReferenceEquals(p.Part, null) ? 1f
                     : Mathf.Clamp01((p.Part.hitPoints - p.RedAt) / Mathf.Max(1f, 100f - p.RedAt)); // as the game's own diagram
                 TopView.Tint(left, out byte r, out byte g, out byte b, out byte opacity);
                 Set(p.Picture, new Color32(r, g, b, opacity));

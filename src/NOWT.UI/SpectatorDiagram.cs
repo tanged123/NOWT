@@ -75,14 +75,14 @@ namespace NOWT.UI
 
         /// <summary>
         /// threats: bearings of the missiles, from the nose. hull: what is left of a unit that is one single part with a
-        /// strength of its own (0 to 1), or NaN.
+        /// strength of its own (0 to 1), or NaN. known: false draws it whole, for a unit whose damage can't be seen.
         /// </summary>
-        public void Update(bool gone, float hull, List<float> threats, List<SpectatorRadars.Mark> radars)
+        public void Update(bool gone, float hull, List<float> threats, List<SpectatorRadars.Mark> radars, bool known = true)
         {
             ring.Set(threats, radars);
             Name(radars);
             Show();
-            if (glyph != null) { glyph.Paint(gone); return; }
+            if (glyph != null) { glyph.Paint(gone, known); return; }
 
             if (parts == null)
             {

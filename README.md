@@ -167,6 +167,11 @@ with their last half minute, target and what it is doing, and for your own side 
 weapons, fuel and flares. Submarines show their depth, the state of the hull, flooding and what the crew is up to. Missiles show their motor, time to impact and who fired them; ships, vehicles and buildings
 their condition. With NO Aces High an ace is gold, with squadron, tier and pilot. In a Theater Command match the band
 shows the unit's order, price and what a builder is working on, once that mod's version reports them.
+In that mod's command view the same band stands for the units you select, with a version of the mod that takes part: its
+orders are where the keys were, with a slider for the height aircraft are sent to, and a weapon that can be fired by hand
+has a **FIRE** button. Several units show as one card per type, and a click on a card keeps only that type. A building shows
+its stocks, upgrades and repairs. The band moves aside for the mod's windows. With **Spectator Panel** off, or an older
+version, the mod shows its own bar.
 After you are shot down, Home and End step through the other aircraft of the watched side, with Shift through the aces,
 and the band names the key for the map, where you pick a base and go back to the hangar.
 While you spectate without a side, the full-screen map has a header with the mission, the clock and **JOIN A SIDE**.

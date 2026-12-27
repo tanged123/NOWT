@@ -21,16 +21,19 @@ namespace NOWT.UI
     /// what fits them. Takes the place of the game's row of boxes along the bottom (UnitDebug), which keeps running
     /// unseen: the G figure is read from it. Two keys step through the aircraft of the watched side, with Shift through
     /// the aces of every side. After an error the game's boxes return.
+    ///
+    /// In the command view of an RTS match the same band shows the units selected there, with orders in place of the keys
+    /// (<see cref="CommandControls"/>, over <see cref="CommandBridge"/>).
     /// </summary>
     internal static class SpectatorPanel
     {
         private const float W = 1484, H = 236, Pad = 20, Bottom = 14;
-        private const float X0 = 228, HeadEnd = 1164, WideX = 874, WideNear = 734, GunX = 1196, GunW = 268; // the columns
+        private const float X0 = 228, HeadEnd = 1164, WideX = 874, WideNear = 734, GunX = 1196, GunW = 268, Shift = 60; // the columns; how far the weapons reach left to make room for FIRE
         private const float RowA = 60, RowB = 120, HintY = 180;
         private const float WarnW = 720, WarnH = 38, WarnGap = 12;
         private const float GunRow = 26;
         private const int GunRows = 6;
-        private const float Every = 0.1f, ScanEvery = 0.25f, SampleEvery = 0.5f; // seconds between two reads; two looks for missiles; two points of a graph
+        private const float Every = 0.1f, ScanEvery = 0.25f, SampleEvery = 0.5f, OrdersEvery = 0.2f; // seconds between two reads; two looks for missiles; two points of a graph; two looks at the orders
         private const int Samples = 60;
 
         private static readonly AccessTools.FieldRef<UnitDebug, GameObject> GameMain = AccessTools.FieldRefAccess<UnitDebug, GameObject>("mainPanel");
@@ -45,7 +48,7 @@ namespace NOWT.UI
         private static bool failed, veiled, prepared;
         private static float nextFind, nextRead, nextScan;
 
-        private static RectTransform layer, band, hintsRoot, hints, warn;
+        private static RectTransform layer, band, panel, foot, hints, warn, gunRule;
         private static Image sideBar;
         private static TextMeshProUGUI name, killCount, tags, warnText, gunNote;
         private static Neon warnNeon;
@@ -57,7 +60,8 @@ namespace NOWT.UI
         private static Unit unit;
         private static Turret turret;
         private static readonly SpectatorBoat boat = new SpectatorBoat();
-        private static bool dives;
+        private static bool dives, aims; // aims: its target and orders are shown
+        private static float headEnd = HeadEnd, gunX = GunX;
         private static ShipAI shipAI;
         private static bool hintsOwnAircraft, hintsAces, acesAbout, open, ace;
         private static readonly List<float> threats = new List<float>();
@@ -68,6 +72,15 @@ namespace NOWT.UI
         private static float nearest, nearestFrom, nextSample;
         private static string order = "", work = "";
         private static float price;
+
+        // the command view
+        private static CommandControls controls;
+        private static readonly List<Unit> selected = new List<Unit>();
+        private static readonly List<CommandRow> rows = new List<CommandRow>();
+        private static Rect room;
+        private static bool commanding, several, stores; // stores: a building without weapons, which has its stocks in the middle
+        private static bool wasSeveral, wasStores;
+        private static float extra, nextOrders; // how much higher the panel is than usual
 
         /// <summary>One figure: its name, its value, and where it helps a bar or a graph under it.</summary>
         private sealed class Cell
@@ -91,10 +104,27 @@ namespace NOWT.UI
                 Find();
                 if (veiled != on) Veil(on);
                 if (on && game != null && !prepared) { Prepare(); return; }
-                Unit watched = on && game != null ? Watched() : null;
-                if (watched == null) { Hide(); return; }
+                bool before = commanding;
+                commanding = on && game != null && ModCompat.GroundControl.CommanderActive && CommandBridge.Works;
+                Unit watched = commanding ? Selected() : on && game != null ? Watched() : null;
+                if (watched == null)
+                {
+                    Hide();
+                    CommandBridge.Drawn(commanding && !HudCanvas.Hidden, default); // its own bar mustn't flash up when a unit is selected
+                    return;
+                }
                 bool ownAircraft = OwnAircraft();
-                if (watched != unit || !layer.gameObject.activeSelf) Start(watched);
+                if (watched != unit || !layer.gameObject.activeSelf || commanding != before || several != wasSeveral || stores != wasStores) Start(watched);
+                if (commanding)
+                {
+                    controls.Update();
+                    Stand();
+                    if (Time.unscaledTime < nextRead) return;
+                    nextRead = Time.unscaledTime + Every;
+                    Read();
+                    return;
+                }
+                CommandBridge.Drawn(false, default);
                 if (hints == null || ownAircraft != hintsOwnAircraft || acesAbout != hintsAces) BuildHints(ownAircraft);
                 if (!ownAircraft) Keys();
                 Place();
@@ -106,7 +136,7 @@ namespace NOWT.UI
             {
                 failed = true;
                 Plugin.Log.LogError($"Spectator panel error, using the game's own from now on: {e}");
-                try { Hide(); Veil(false); } catch { /* the scene is going away */ }
+                try { Hide(); Veil(false); CommandBridge.Drawn(false, default); } catch { /* the scene is going away */ }
             }
             finally
             {
@@ -128,11 +158,13 @@ namespace NOWT.UI
             prepared = true;
             long begin = System.Diagnostics.Stopwatch.GetTimestamp();
             foreach (Type t in new[] { typeof(SpectatorPanel), typeof(SpectatorDiagram), typeof(SpectatorRing), typeof(SpectatorGraph), typeof(SpectatorGlyph),
-                typeof(SpectatorShapes), typeof(SpectatorRadars), typeof(SpectatorBoat), typeof(SpectatorAces), typeof(SpectatorOrders), typeof(SpectatorText), typeof(Trace), typeof(TopView) })
+                typeof(SpectatorShapes), typeof(SpectatorRadars), typeof(SpectatorBoat), typeof(SpectatorAces), typeof(SpectatorOrders), typeof(SpectatorText), typeof(Trace), typeof(TopView),
+                typeof(CommandControls), typeof(CommandBridge), typeof(CommandRow), typeof(CommandLayout) })
                 Compile(t);
             SpectatorBoat.Look();
             SpectatorAces.Look();
             SpectatorOrders.Look();
+            CommandBridge.Look();
             _ = ModCompat.ModpackBalance.HasTags;
             Build();
             layer.GetComponent<CanvasGroup>().alpha = 0f;
@@ -195,6 +227,25 @@ namespace NOWT.UI
             return cam.followingUnit;
         }
 
+        /// <summary>
+        /// The unit that leads what is selected in the command view, or null. Read a few times a second, and at once after
+        /// a click; while nothing is selected every frame, which costs next to nothing.
+        /// </summary>
+        private static Unit Selected()
+        {
+            if (HudCanvas.Hidden || GameplayUI.GameIsPaused || MenuClicks.MenuOpen) return null;
+            if (unit != null && unit == Lead() && Time.unscaledTime < nextOrders && !controls.Changed && !Input.GetMouseButtonUp(0)) return unit;
+            nextOrders = Time.unscaledTime + OrdersEvery;
+            controls.Changed = false;
+            if (!CommandBridge.Read(selected, rows, out room)) { selected.Clear(); return null; }
+            several = selected.Count > 1;
+            stores = !several && Lead() is Building && !rows.Exists(r => r.Kind == CommandKind.Weapon);
+            if (Lead() == unit) ShowOrders();
+            return Lead();
+        }
+
+        private static Unit Lead() => selected.Count > 0 ? selected[0] : null;
+
         private static void Hide()
         {
             unit = null;
@@ -216,6 +267,39 @@ namespace NOWT.UI
             if (band.localScale.x != fit) band.localScale = new Vector3(fit, fit, 1f);
         }
 
+        /// <summary>In the command view: where there is room beside its windows, and telling it what is covered.</summary>
+        private static void Stand()
+        {
+            float unitsPerPixel = HudCanvas.Rect.rect.height / Screen.height;
+            CommandLayout.Fit(room.xMin * unitsPerPixel, room.xMax * unitsPerPixel, HudCanvas.Rect.rect.width, W, Bottom, out float aside, out float fit);
+            var at = new Vector2(aside, (Screen.height - room.yMax) * unitsPerPixel + Bottom);
+            if (layer.offsetMin.y != 0f) layer.offsetMin = Vector2.zero;
+            if (band.anchoredPosition != at) band.anchoredPosition = at;
+            if (band.localScale.x != fit) band.localScale = new Vector3(fit, fit, 1f);
+
+            float over = controls.MoreHeight > 0f ? controls.MoreHeight + WarnGap : 0f, warned = warn.gameObject.activeSelf ? WarnH + WarnGap : 0f;
+            float top = -(WarnH + WarnGap); // the panel's top edge from the band's
+            var warnAt = new Vector2((W - WarnW) / 2f, top + over + WarnGap + WarnH);
+            if (warn.anchoredPosition != warnAt) warn.anchoredPosition = warnAt;
+            controls.Place(X0, top + over, W, top + over + warned + WarnGap + CommandControls.TipHeight);
+            CommandBridge.Drawn(true, Covered());
+        }
+
+        private static readonly Vector3[] corners = new Vector3[4];
+
+        /// <summary>The bar and the panel over it, in screen pixels, y down.</summary>
+        private static Rect Covered()
+        {
+            panel.GetWorldCorners(corners); // bottom left, top left, top right, bottom right; pixels on an overlay canvas
+            float left = corners[0].x, bottom = corners[0].y, right = corners[2].x, high = corners[2].y;
+            if (controls.MoreHeight > 0f)
+            {
+                controls.MoreBox.GetWorldCorners(corners);
+                high = Mathf.Max(high, corners[2].y);
+            }
+            return Rect.MinMaxRect(Mathf.Floor(left), Mathf.Floor(Screen.height - high), Mathf.Ceil(right), Mathf.Ceil(Screen.height - bottom));
+        }
+
         // ---------- building ----------
 
         private static void Build()
@@ -226,7 +310,7 @@ namespace NOWT.UI
             band.anchorMin = band.anchorMax = band.pivot = new Vector2(0.5f, 0f);
             band.anchoredPosition = new Vector2(0f, Bottom);
             band.sizeDelta = new Vector2(W, H + WarnGap + WarnH);
-            RectTransform panel = SS.NBox(band, "Panel", 0, WarnH + WarnGap, W, H, out _, 20f).rectTransform;
+            panel = SS.NBox(band, "Panel", 0, WarnH + WarnGap, W, H, out _, 20f).rectTransform;
 
             diagram = new SpectatorDiagram(panel, 8, 12, 212);
             sideBar = MenuKit.Box(panel, "Side", X0, 18, 5, 28, Color.white);
@@ -245,7 +329,7 @@ namespace NOWT.UI
             wideB = MakeCell(panel, "DOING", WideX, RowB, HeadEnd - WideX);
             cells = new[] { speed, altitude, load, small, smallB, wide, wideB };
 
-            MenuKit.Box(panel, "WeaponsRule", HeadEnd + 14, 18, 1, HintY - 32, SS.RowLine);
+            gunRule = MenuKit.Box(panel, "WeaponsRule", HeadEnd + 14, 18, 1, HintY - 32, SS.RowLine).rectTransform;
             gunNote = SS.W(panel, "WeaponsNote", 10, S.Faint, GunX, 14, GunW, 28, TextAlignmentOptions.MidlineLeft, 0.08f);
             for (int i = 0; i < GunRows; i++)
             {
@@ -253,11 +337,13 @@ namespace NOWT.UI
                 gunRows.Add((HangarScreen.Cut(panel, "Weapon", Fc.TextMedium, 17, S.Body, GunX, y, GunW - 96, GunRow),
                     S.Label(panel, "Count", Fc.TextMedium, 17, S.White, GunX + GunW - 92, y, 92, GunRow, 0f, TextAlignmentOptions.MidlineRight)));
             }
-            MenuKit.Box(panel, "Rule", X0, HintY - 1, W - X0 - Pad, 1, SS.RowLine);
-            hintsRoot = panel;
+            // the lowest row stays at the bottom when the panel grows
+            foot = Ui.Place(Ui.Rect("Foot", panel), Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(W, H - HintY));
+            MenuKit.Box(foot, "Rule", X0, -1, W - X0 - Pad, 1, SS.RowLine);
 
             warn = SS.NBox(band, "Missiles", (W - WarnW) / 2f, 0, WarnW, WarnH, out warnNeon).rectTransform;
             warnText = SS.W(warn, "Text", 14, S.White, 0, 0, WarnW, WarnH, TextAlignmentOptions.Center, 0.1f);
+            controls = new CommandControls(band, panel, foot, X0, W - Pad);
         }
 
         private static Cell MakeCell(RectTransform panel, string caption, float x, float y, float w, Trace trace = null)
@@ -293,30 +379,77 @@ namespace NOWT.UI
 
             GameManager.GetLocalFaction(out Faction mine);
             open = mine == null || (unit.NetworkHQ != null && unit.NetworkHQ.faction == mine);
+            wasSeveral = several = commanding && several;
+            wasStores = stores = commanding && stores;
+            bool known = !commanding || open; // the command view tells about an enemy only what a pilot could see
 
             bool flies = unit is Aircraft || unit is Missile, building = unit is Building;
             dives = boat.Watch(unit);
             bool details = (flies || dives) && open;
             foreach (Cell c in cells) { c.Trace?.Clear(); c.Bar.gameObject.SetActive(false); }
-            Use(speed, !building, "SPEED");
-            Use(altitude, true, dives ? "DEPTH" : flies || unit is PilotDismounted ? "ALTITUDE" : "CONDITION");
+            Use(speed, !building && !several, "SPEED");
+            Use(altitude, !several && (known || flies || dives), dives ? "DEPTH" : flies || unit is PilotDismounted ? "ALTITUDE" : "CONDITION");
             altitude.Graph.gameObject.SetActive(flies || dives || unit is PilotDismounted);
-            Use(load, flies || dives, dives ? "CONDITION" : "LOAD");
+            bool rounds = commanding && known && !flies && !dives && rows.Exists(r => r.Kind == CommandKind.Weapon);
+            Use(load, !several && known && (flies || dives || rounds), dives ? "CONDITION" : rounds ? "AMMO" : "LOAD");
             load.Graph.gameObject.SetActive(flies && !dives);
+            details = details && !several;
             Use(small, details, dives ? "FLOODING" : unit is Missile ? "MOTOR" : "FUEL");
             Use(smallB, details && !dives, unit is Missile ? "IMPACT IN" : "FLARES");
-            Use(wide, unit is Aircraft || unit is Missile || turret != null, "TARGET");
-            Use(wideB, unit is Aircraft || unit is Missile || shipAI != null, unit is Missile ? "LAUNCHED BY" : "DOING");
+            aims = known && !several && !stores;
+            Use(wide, aims && (unit is Aircraft || unit is Missile || turret != null), "TARGET");
+            Use(wideB, aims && (unit is Aircraft || unit is Missile || shipAI != null), unit is Missile ? "LAUNCHED BY" : "DOING");
+            MenuKit.Move(altitude.Root, stores ? X0 : 408, RowA, altitude.Width, 60);
+            gunX = GunX - (commanding ? Shift : 0f);
+            headEnd = several || stores ? W - Pad : HeadEnd - (commanding ? Shift : 0f);
+            tags.rectTransform.anchoredPosition = new Vector2(headEnd - 560, -14);
+            gunRule.gameObject.SetActive(!several && !stores);
+            gunRule.anchoredPosition = new Vector2(headEnd + 14, -18);
+            gunNote.rectTransform.anchoredPosition = new Vector2(gunX, -14);
+            float countEnd = GunX + GunW - (commanding ? CommandControls.FireRoom : 0f);
+            foreach ((TextMeshProUGUI gun, TextMeshProUGUI count) in gunRows)
+            {
+                gun.rectTransform.anchoredPosition = new Vector2(gunX, gun.rectTransform.anchoredPosition.y);
+                gun.rectTransform.sizeDelta = new Vector2(countEnd - gunX - (commanding ? 88f : 96f), GunRow);
+                count.rectTransform.anchoredPosition = new Vector2(countEnd - 92, count.rectTransform.anchoredPosition.y);
+            }
             foreach (Cell c in new[] { wide, wideB })
             {
                 float x = details ? WideX : WideNear;
-                c.Width = HeadEnd - x;
+                if (commanding && details) x -= 20f;
+                c.Width = headEnd - x;
                 MenuKit.Move(c.Root, x, c == wide ? RowA : RowB, c.Width, 60);
                 c.Value.rectTransform.sizeDelta = new Vector2(c.Width, 30);
                 c.Bar.sizeDelta = new Vector2(c.Width, 4);
             }
+            if (hints != null) hints.gameObject.SetActive(!commanding);
+            if (commanding) ShowOrders();
+            else
+            {
+                controls.Hide();
+                Grow(0f);
+                band.anchoredPosition = new Vector2(0f, Bottom);
+                warn.anchoredPosition = new Vector2((W - WarnW) / 2f, 0f);
+            }
 
             ReadWho();
+        }
+
+        /// <summary>What the command view adds: orders, FIRE, cards, stocks. The panel grows for what finds no room beside the readings.</summary>
+        private static void ShowOrders()
+        {
+            float x = stores ? 408f : X0, y = stores || several ? RowA : HintY + 2f;
+            float height = unit is Aircraft a && !several ? a.GlobalPosition().y : float.NaN;
+            int lines = controls.Show(rows, x, y, W - Pad - x, GunX + GunW, 14f, GunRow, GunRows, height);
+            Grow(lines > 0 ? Mathf.Max(0f, y + lines * CommandControls.LineH + 6f - HintY) : 0f);
+        }
+
+        private static void Grow(float by)
+        {
+            if (by == extra) return;
+            extra = by;
+            band.sizeDelta = new Vector2(W, H + WarnGap + WarnH + by);
+            panel.sizeDelta = new Vector2(W, H + by);
         }
 
         private static void Use(Cell c, bool used, string caption)
@@ -334,25 +467,37 @@ namespace NOWT.UI
             ace = SpectatorAces.Read(unit as Aircraft, out string squadron, out string pilot);
             if (!ace) pilot = unit is Aircraft ac && ac.Player != null ? ac.Player.GetDisplayName(PlayerNameContext.Other) : "";
             sideBar.color = ace ? S.Gold : hq == null ? S.Faint : !known ? S.White : hq == mine ? Ui.HudInk : Ui.HudHostile;
-            string called = unit.unitName ?? "";
-            Ui.SetText(name, string.IsNullOrEmpty(pilot) || called.Contains(pilot) ? called : $"{called}  {pilot}");
+            string called = several ? $"{selected.Count} units" : (commanding ? CommandBridge.NameOf(unit) : null) ?? unit.unitName ?? "";
+            Ui.SetText(name, several || string.IsNullOrEmpty(pilot) || called.Contains(pilot) ? called : $"{called}  {pilot}");
             name.color = ace ? S.Gold : S.White;
             int n = SpectatorKills.Of(unit);
-            Ui.SetText(killCount, n > 0 ? $"KILLS {n}" : "");
-            killCount.color = ace ? S.Gold : Ui.HudInk;
+            string beside = commanding ? Head("status") : "";
+            if (several) n = 0;
+            Ui.SetText(killCount, beside.Length > 0 ? beside.ToUpperInvariant() : n > 0 ? $"KILLS {n}" : "");
+            killCount.color = beside.Length > 0 ? several ? S.Body : S.Gold : ace ? S.Gold : Ui.HudInk;
             Ui.SetText(tags, Tags(hq, known, mine, squadron));
             // an ace's tags are long: the name gives way, then is cut
-            float kills = n > 0 ? S.Width(killCount) + 24f : 0f;
-            float room = HeadEnd - Mathf.Min(560f, S.Width(tags)) - 24f - kills - (X0 + 18);
-            float width = Mathf.Min(S.Width(name) + 2f, Mathf.Max(120f, room));
+            float kills = killCount.text.Length > 0 ? S.Width(killCount) + 24f : 0f;
+            float space = headEnd - Mathf.Min(560f, S.Width(tags)) - 24f - kills - (X0 + 18);
+            float width = Mathf.Min(S.Width(name) + 2f, Mathf.Max(120f, space));
             if (Mathf.Abs(name.rectTransform.sizeDelta.x - width) > 0.5f) name.rectTransform.sizeDelta = new Vector2(width, 36);
             killCount.rectTransform.anchoredPosition = new Vector2(X0 + 18 + width + 24, killCount.rectTransform.anchoredPosition.y);
+        }
+
+        /// <summary>One of the RTS mod's words about the selection that go beside its name; empty without.</summary>
+        private static string Head(string key)
+        {
+            foreach (CommandRow r in rows)
+                if (r.Key == key && CommandControls.IsHead(r)) return r.Text;
+            return "";
         }
 
         /// <summary>"ACE, BLACK MERIDIAN, TIER 3   ELITE   ENEMY": what sets this one apart, its side last.</summary>
         private static string Tags(FactionHQ hq, bool known, FactionHQ mine, string squadron)
         {
             var parts = new List<string>();
+            if (commanding && Head("note") is string note && note.Length > 0) parts.Add(note.ToUpperInvariant());
+            if (several) return string.Join("    ", parts);
             if (ace) parts.Add(Coloured(squadron, S.Gold));
             else if (unit is Aircraft ac)
             {
@@ -361,6 +506,7 @@ namespace NOWT.UI
             }
             if (price > 0f) parts.Add(UnitConverter.ValueReading(price).ToUpperInvariant());
             if (hq == null || hq.faction == null) parts.Add("NEUTRAL");
+            else if (commanding && open) { } // only what is yours takes orders
             else if (known) parts.Add(Coloured(hq == mine ? "FRIENDLY" : "ENEMY", hq == mine ? Ui.HudInk : Ui.HudHostile));
             // an ace's line is long: the short name then
             else parts.Add(((ace ? hq.faction.factionTag : hq.faction.factionExtendedName) ?? hq.faction.factionName ?? "").ToUpperInvariant());
@@ -374,7 +520,7 @@ namespace NOWT.UI
             hintsOwnAircraft = ownAircraft;
             hintsAces = acesAbout;
             if (hints != null) UnityEngine.Object.Destroy(hints.gameObject);
-            hints = MenuKit.TL(hintsRoot, "Hints", X0, HintY, W - X0 - Pad, 56);
+            hints = MenuKit.TL(foot, "Hints", X0, 0, W - X0 - Pad, 56);
             string next = KeyCapture.Name(Plugin.Cfg.SpectateNextKey.Value), previous = KeyCapture.Name(Plugin.Cfg.SpectatePreviousKey.Value);
             float x = 0f;
             if (!ownAircraft)
@@ -390,7 +536,7 @@ namespace NOWT.UI
             x -= 26f;
             float scale = Mathf.Min(0.78f, (W - X0 - Pad) / x);
             hints.localScale = new Vector3(scale, scale, 1f);
-            hints.anchoredPosition = new Vector2(X0, -(HintY + (H - HintY - 56f * scale) / 2f));
+            hints.anchoredPosition = new Vector2(X0, -(H - HintY - 56f * scale) / 2f);
         }
 
         private static void Hint(string key, string what, ref float x)
@@ -459,11 +605,12 @@ namespace NOWT.UI
 
             if (dives) boat.Read();
             float hull = dives ? boat.Hull : float.NaN, condition = float.IsNaN(hull) ? Condition() : hull;
+            bool known = !commanding || open;
             radars.Read(guides);
-            diagram.Update(gone, hull, threats, radars.Marks);
+            diagram.Update(gone, known ? hull : 1f, threats, radars.Marks, known);
             ReadFlight(gone, condition, sample);
             if (small.Used) ReadStores();
-            ReadAims(gone);
+            if (aims) ReadAims(gone);
 
             bool warned = missiles > 0;
             if (warn.gameObject.activeSelf != warned) warn.gameObject.SetActive(warned);
@@ -484,11 +631,18 @@ namespace NOWT.UI
                 Set(altitude, UnitConverter.AltitudeReading(dives ? boat.Depth : unit.radarAlt), S.White);
                 if (sample) Graph(altitude, height); // over the ground it jumps with every hill
             }
-            else ShowCondition(altitude, gone, condition);
+            else if (altitude.Used) ShowCondition(altitude, gone, condition);
             if (!load.Used) return;
             if (dives) { ShowCondition(load, gone, condition); return; }
-            TMP_Text g = GameG(game);
-            string text = g != null ? g.text : "";
+            if (!load.Graph.gameObject.activeSelf)
+            {
+                float left = gone ? 0f : Mathf.Max(0f, CommandRow.Ammunition(rows));
+                Set(load, $"{Mathf.RoundToInt(left * 100f)}%", left < 0.15f ? S.Red : S.White);
+                Bar(load, left, left < 0.15f ? S.Red : S.Gold);
+                return;
+            }
+            TMP_Text g = GameG(game); // follows the camera, which may be elsewhere in the command view
+            string text = commanding && unit is Aircraft a ? $"{a.gForce:F1}g" : commanding ? "" : g != null ? g.text : "";
             Set(load, text, S.White);
             if (sample && float.TryParse(text.TrimEnd('g', ' '), out float pull)) Graph(load, pull);
         }
@@ -551,7 +705,8 @@ namespace NOWT.UI
         private static void ReadAims(bool gone)
         {
             // While a key turns the camera to another unit, that one is named in the target's place.
-            bool looking = SceneSingleton<CameraStateManager>.i.orbitState.TryGetLookAtUnit(out Unit target);
+            Unit target = null;
+            bool looking = !commanding && SceneSingleton<CameraStateManager>.i.orbitState.TryGetLookAtUnit(out target);
             if (!looking) target = gone ? null : Target();
             Ui.SetText(wide.Caption, looking ? "LOOKING AT" : "TARGET");
             Set(wide, target == null ? "None" : $"{target.unitName}, {UnitConverter.DistanceReading(Vector3.Distance(target.transform.position, unit.transform.position))}",
@@ -671,12 +826,48 @@ namespace NOWT.UI
             acesAbout = aces;
         }
 
+        /// <summary>The weapons as the RTS mod lists them, so that each has its FIRE button beside it.</summary>
+        private static void ReadCommandWeapons(bool gone)
+        {
+            int n = 0, i = 0;
+            if (!several && !gone)
+                foreach (CommandRow r in rows) if (r.Kind == CommandKind.Weapon) n++;
+            Ui.SetText(gunNote, n > 0 || several || stores ? "" : open || gone ? "NO WEAPONS" : "WEAPONS NOT KNOWN");
+            int shown = CommandLayout.Shown(n, GunRows);
+            foreach (CommandRow r in rows)
+            {
+                if (r.Kind != CommandKind.Weapon || i >= shown) continue;
+                Gun(i, r.Label, $"{Mathf.RoundToInt(r.Value)}/{Mathf.RoundToInt(r.Max)}", r.Value > 0f);
+                i++;
+            }
+            if (shown < n) Gun(i++, $"and {n - shown} more", "", false);
+            for (; i < GunRows; i++)
+            {
+                gunRows[i].name.gameObject.SetActive(false);
+                gunRows[i].count.gameObject.SetActive(false);
+            }
+        }
+
+        private static void Gun(int row, string what, string rounds, bool left)
+        {
+            gunRows[row].name.gameObject.SetActive(true);
+            gunRows[row].count.gameObject.SetActive(true);
+            Ui.SetText(gunRows[row].name, what);
+            Ui.SetText(gunRows[row].count, rounds);
+            gunRows[row].count.color = left ? S.White : S.Faint;
+        }
+
         private static readonly List<WeaponInfo> infos = new List<WeaponInfo>();
 
         /// <summary>The weapons left, one row a kind. Your own side's only, or everyone's when you are on no side.</summary>
         private static void ReadWeapons(bool gone)
         {
             infos.Clear();
+            if (commanding)
+            {
+                ReadCommandWeapons(gone);
+                return;
+            }
             if (!gone && open)
                 foreach (WeaponStation w in unit.weaponStations)
                     if (w != null && w.WeaponInfo != null && !infos.Contains(w.WeaponInfo)) infos.Add(w.WeaponInfo);
