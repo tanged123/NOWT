@@ -35,6 +35,16 @@ namespace NOWT.Tests
         }
 
         [Fact]
+        public void A_point_of_the_ground_has_its_place_in_the_picture()
+        {
+            var v = new TopView(-4f, 4f, -4f, 4f);
+            Assert.Equal((0.5f, 0.5f), v.Place(0f, 0f));
+            (float x, float y) = v.Place(2f, 2f); // to the right and to the front
+            Assert.Equal(0.75f, x, 0.01f);
+            Assert.Equal(0.25f, y, 0.01f);
+        }
+
+        [Fact]
         public void The_highest_part_is_seen() => Assert.Equal(0, Two(-1f).PartAt(384, 128));
 
         [Fact]

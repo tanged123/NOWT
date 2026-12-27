@@ -69,6 +69,7 @@ namespace NOWT.UI
             Hooks.OnLateUpdate("Spawn screen", 110, SpawnScreen.LateUpdate);
             Hooks.OnLateUpdate("Hangar screen", 115, HangarScreen.LateUpdate);
             Hooks.OnLateUpdate("Cargo panel", 115, CargoPicker.LateUpdate); // opened by the RTS mode
+            Hooks.OnLateUpdate("Weapon picker", 115, LoadoutPicker.LateUpdate); // opened by the RTS mode
             Hooks.OnLateUpdate("Faction screen", 116, FactionScreen.LateUpdate);
             Hooks.OnLateUpdate("Pause menu", 117, PauseScreen.LateUpdate);
             Hooks.OnLateUpdate("Test range screen", 118, TestRangeScreen.LateUpdate); // over the pause menu
