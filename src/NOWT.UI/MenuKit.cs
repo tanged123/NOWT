@@ -141,6 +141,15 @@ namespace NOWT.UI
             return img.rectTransform;
         }
 
+        /// <summary>A footer strip only as wide as what is on it, in the bottom left corner.</summary>
+        public static RectTransform CornerStrip(Transform parent, float y, float w)
+        {
+            Image img = Box(parent, "CornerStrip", -Far, y, Far + w, Far, SortieKit.Black);
+            Box(img.transform, "Line", 0, 0, Far + w, 2f, Neon.Line);
+            Box(img.transform, "Side", Far + w - 2f, 0, 2f, Far, Neon.Line);
+            return img.rectTransform;
+        }
+
         /// <summary>Moves a footer strip's top edge.</summary>
         public static void MoveFootStrip(RectTransform strip, float y) => strip.anchoredPosition = new Vector2(-Far, -y);
 

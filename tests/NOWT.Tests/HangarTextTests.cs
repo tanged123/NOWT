@@ -25,5 +25,14 @@ namespace NOWT.Tests
         {
             Assert.Equal("", HangarText.SharedEnding(a, b));
         }
+
+        [Theory]
+        [InlineData("Inner Wing Pylons", "Inner wing pylons")]
+        [InlineData("INNER WING PYLONS", "Inner wing pylons")]
+        [InlineData("Wing Pylons (HSAB)", "Wing pylons (HSAB)")]
+        [InlineData("Tail Turret (B-52H)", "Tail turret (B-52H)")]
+        [InlineData("", "")]
+        [InlineData(null, "")]
+        public void Sentence_KeepsNamesInCapitals(string name, string expected) => Assert.Equal(expected, HangarText.Sentence(name));
     }
 }

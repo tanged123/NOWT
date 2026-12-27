@@ -56,41 +56,5 @@ namespace NOWT.Tests
             Assert.Equal(AircraftTags.NationCodes.Length, new System.Collections.Generic.HashSet<string>(AircraftTags.NationCodes).Count);
             for (int i = 0; i < AircraftTags.Tiers.Length; i++) Assert.InRange(AircraftTags.LitFor(i), 1, AircraftTags.Bars);
         }
-
-        [Fact]
-        public void Filter_AnyWithinARow_BothRowsTogether()
-        {
-            var f = new TagFilter();
-            Assert.True(f.Passes(default)); // nothing chosen
-            f.ToggleTier(T("Elite", "").Tier);
-            f.ToggleTier(T("Ace", "").Tier);
-            Assert.True(f.Passes(T("Ace", "US")));
-            Assert.False(f.Passes(T("Fodder", "US")));
-            Assert.False(f.Passes(default)); // an aircraft without a tier is in none
-            f.ToggleNation(T("", "Russia").Nation);
-            Assert.False(f.Passes(T("Ace", "US")));
-            Assert.True(f.Passes(T("Ace", "Russia")));
-            f.ToggleTier(T("Ace", "").Tier); // off again
-            Assert.False(f.Passes(T("Ace", "Russia")));
-            f.Clear();
-            Assert.False(f.Any);
-            Assert.True(f.Passes(T("Fodder", "China")));
-        }
-
-        [Fact]
-        public void Filter_RanksGoWithTheNations()
-        {
-            var f = new TagFilter();
-            f.ToggleRank(3);
-            f.ToggleRank(4);
-            Assert.True(f.Any);
-            Assert.True(f.Passes(T("Elite", "US"), 4));
-            Assert.False(f.Passes(T("Elite", "US"), 5));
-            f.ToggleNation(T("", "Russia").Nation);
-            Assert.False(f.Passes(T("Elite", "US"), 4));
-            f.Clear();
-            Assert.False(f.HasRank(3));
-            Assert.True(f.Passes(T("Elite", "US"), 5));
-        }
     }
 }

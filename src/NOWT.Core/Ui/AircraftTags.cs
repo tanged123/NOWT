@@ -28,6 +28,7 @@ namespace NOWT
         public int Tier => tier - 1;
         public int Nation => nation - 1;
         public int LitBars => tier;
+        public string NationName => nation > 0 ? Nations[nation - 1] : "";
         public string NationCode => nation > 0 ? NationCodes[nation - 1] : "";
 
         public static int LitFor(int tier) => tier + 1;
@@ -41,28 +42,5 @@ namespace NOWT
             if (info.Length > 2) t.nation = Array.IndexOf(Nations, info[2]) + 1;
             return t;
         }
-    }
-
-    /// <summary>
-    /// What the filter buttons over the aircraft lists let through: ranks and nations in the hangar, tiers and nations in
-    /// the encyclopedia. Within one kind any chosen one will do; an aircraft has to pass every kind. None chosen lets
-    /// everything through.
-    /// </summary>
-    internal sealed class TagFilter
-    {
-        private readonly HashSet<int> ranks = new HashSet<int>(), tiers = new HashSet<int>(), nations = new HashSet<int>();
-
-        public bool Any => ranks.Count + tiers.Count + nations.Count > 0;
-        public bool HasRank(int rank) => ranks.Contains(rank);
-        public bool HasTier(int tier) => tiers.Contains(tier);
-        public bool HasNation(int nation) => nations.Contains(nation);
-        public void ToggleRank(int rank) { if (!ranks.Remove(rank)) ranks.Add(rank); }
-        public void ToggleTier(int tier) { if (!tiers.Remove(tier)) tiers.Add(tier); }
-        public void ToggleNation(int nation) { if (!nations.Remove(nation)) nations.Add(nation); }
-        public void Clear() { ranks.Clear(); tiers.Clear(); nations.Clear(); }
-
-        /// <param name="rank">The rank's place in the list (AircraftRanks.Group); only matters where ranks can be chosen.</param>
-        public bool Passes(AircraftTags t, int rank = -1) =>
-            (ranks.Count == 0 || ranks.Contains(rank)) && (tiers.Count == 0 || tiers.Contains(t.Tier)) && (nations.Count == 0 || nations.Contains(t.Nation));
     }
 }

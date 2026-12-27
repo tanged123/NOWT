@@ -194,8 +194,8 @@ KaceyTronic RWR's scope, redrawn in NOWT's style.
 
 ## Screen shapes (ultrawide, 16:10, 4:3)
 
-The menus (hangar, spawn map, settings, missions, Workshop and the rest) reach the sides of a wider screen too: the
-hangar fits more aircraft in a row. They take the width when the game starts, so restart it after changing the
+The menus (hangar, spawn map, settings, missions, Workshop and the rest) reach the sides of a wider screen too, and
+their panels keep their size there, so the aircraft gets the extra room. They take the width when the game starts, so restart it after changing the
 resolution.
 
 A message of the game's that comes up under one of these menus (the requisition queue, no free hangar, a friend's
@@ -215,24 +215,27 @@ In `nowt.core.cfg` (or the NOWT settings page, "HUD Layout"):
 
 ## Aircraft list (hangar)
 
-Aircraft are listed by the rank they need, lowest first; your own rank's number is gold, and ranks you haven't reached
-have a padlock. Aircraft you can't have now, for lack of rank and money or because this base doesn't offer them, are
-faint. Before its rank an aircraft shows its price in place of the stock, blue if you have the money: buying needs no
-rank. Variants of one aircraft share a tile (×3 means three of them), under the lowest rank among them; pick it and the
-others stand in a strip beside the aircraft. Those with the same letters and number, like the F-16M and F-16XL, find each
-other whichever mod they come from. Buttons over the list filter it by role, by rank and, with Modpack Balance 1.9 or
-later, by nation. In `nowt.ui.cfg`:
+The list is the encyclopedia's (see below): the search and every filter stay in view beside it, by role, rank, nation,
+rebalanced and modded. Within a role aircraft stand by the rank they need, lowest first; the button over the list sorts
+them by price or name instead. Your own rank is gold, and one you haven't reached is dim, like aircraft you can't have
+now, for lack of rank and money or because this base doesn't offer them. The blue number is the base's stock; before its
+rank an aircraft shows its price instead, because buying needs no rank. A gold badge says how many you have. Variants of
+one aircraft share a line (×3 means three of them); pick it and the others open under it. Those with the same letters and
+number, like the F-16M and F-16XL, find each other whichever mod they come from. In `nowt.ui.cfg`:
 
 | Setting | What it does |
 |---|---|
 | Aircraft Groups | Moves aircraft to another role, for the filters here and the groups in the encyclopedia: `KR-44 = Attack`. |
-| Aircraft Families | Adds a relative with another designation, or gives one a tile of its own: `Su-35 = Su-33, F-16XL = none`. |
+| Aircraft Families | Adds a relative with another designation, or gives one a line of its own: `Su-35 = Su-33, F-16XL = none`. |
 
-Under the list are your saved loadouts and ready-made ones, named by their job (*Air to air*, *Strike*, *Anti-ship* and so
+In the bar under the aircraft are your saved loadouts and ready-made ones, named by their job (*Air to air*, *Strike*, *Anti-ship* and so
 on). With Modpack Balance 1.31 or later every armed aircraft has some and comes loaded for what it does best, until you
 change its weapons yourself. Loadouts with cargo or troops bring them along. Vehicles come out of the base's supply, so a base
 without a depot leaves them out. **FLY NOW** beside **NEXT** takes off with what hangs on the aircraft, without the other two
-steps.
+steps. **ABOUT** opens the description, and **H** hides the panels.
+
+Step 2 lists the weapons of one station: a button for each type of weapon with how many there are, and a search through
+all of them. What the pointer is on shows at the right.
 
 A variant that the FS-20 Vortex or KR-67 Ifrit mod's settings switch off isn't listed.
 
@@ -257,7 +260,16 @@ In flight the rearmost unit still leaves first, so look at the bay drawing again
 The mouse wheel over the model brings the camera closer, on every page and in most hangars; over a list it scrolls. The next
 model starts at the usual distance again.
 
-Aircraft have a page of their own: the list is grouped by role, filters by role, tier and nation, and searches names, mods and authors.
+The pages leave most of the screen to the model: a narrow list on the left, the name in one line below, and the facts on the
+right, each only as tall as its content. **ABOUT** opens the description, and **H** hides the panels and brings them back,
+as in the main menu.
+
+Every page has the same list. The search and all filters stay in view beside it, one click each: the groups with how many
+each has, and for aircraft also class, nation, rebalanced and modded only. One that would find nothing is grey. With
+nothing chosen the groups are folded, except the one you are in; choose a group to see only that one. The search looks
+through every group. What is chosen stands over the list, with a ✕ to drop it, and stays until you quit the game.
+
+Aircraft have a page of their own: the list is grouped by role, and the search also finds a nation, a mod or an author.
 **Facts** shows the figures and, with Modpack Balance 1.11 or later, the mod an aircraft comes from and what was
 rebalanced and why. **Loadout** hangs real weapons on the aircraft: pick a station, then a weapon. Nothing is short of
 stock there, but what fits where is the same as in the hangar. Loadouts saved here appear in the hangar's list and the

@@ -36,35 +36,4 @@ namespace NOWT
         /// <summary>Reads { mod, author, ai use, why, note, price before, rank before, rcs before }; null is an unknown aircraft.</summary>
         public static AircraftFacts Read(string[] facts) => new AircraftFacts { read = facts };
     }
-
-    /// <summary>
-    /// What the encyclopedia's aircraft list lets through: a search over everything, or with nothing typed the chosen
-    /// group, tiers and nations, and only rebalanced or only modded aircraft.
-    /// </summary>
-    internal sealed class ShowcaseFilter
-    {
-        public string query = "";
-        public int group = -1; // -1 for all
-        public bool rebalanced, modded;
-        public readonly TagFilter tags = new TagFilter();
-
-        public bool Searching => query.Length > 0;
-        public bool Any => group >= 0 || rebalanced || modded || tags.Any;
-
-        public void Clear()
-        {
-            group = -1;
-            rebalanced = modded = false;
-            tags.Clear();
-        }
-
-        public bool Passes(int inGroup, AircraftTags tag, AircraftFacts facts, string code, string name)
-        {
-            if (Searching) return Has(code) || Has(name) || Has(facts.Mod) || Has(facts.Author);
-            return (group < 0 || group == inGroup) && tags.Passes(tag)
-                && (!rebalanced || facts.Rebalanced) && (!modded || facts.Modded);
-        }
-
-        private bool Has(string s) => s != null && s.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
-    }
 }

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 
 namespace NOWT
@@ -15,17 +14,6 @@ namespace NOWT
 
         /// <summary>The list's group for a rank; one past the last joins the last.</summary>
         public static int Group(int rank) => Math.Max(0, Math.Min(Count - 1, rank));
-
-        /// <summary>
-        /// Which variant a family is listed by: the first that needs the lowest rank. The family stands under that rank,
-        /// so a reached heading means that something under each of its tiles can be had.
-        /// </summary>
-        public static int Lowest(IReadOnlyList<int> ranks)
-        {
-            int at = 0;
-            for (int i = 1; i < ranks.Count; i++) if (ranks[i] < ranks[at]) at = i;
-            return at;
-        }
 
         /// <summary>
         /// Whether the player could fly it now: this base has it, and they own one, have the rank to requisition one, or

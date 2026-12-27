@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using C = NOWT.UI.Compact;
 using Fc = NOWT.UI.SortieKit.Face;
 using S = NOWT.UI.SortieKit;
 
@@ -20,10 +21,11 @@ namespace NOWT.UI
     /// </summary>
     internal static partial class HangarScreen
     {
-        private const float CargoW = TypeW + InGap + WListW, CargoH = 1240f, CargoPad = 20f, CargoFootH = 104f;
-        private const float CargoBodyY = 76f, BayAreaW = 250f, CargoRowH = 48f, CargoSecH = 40f;
+        private const float CargoW = 960f, CargoH = C.PanelMost, CargoPad = 20f, CargoFootH = C.ButtonH + 40f;
+        private const float CargoBodyY = 76f, BayAreaW = 250f, CargoRowH = 52f, CargoSecH = 40f;
+        private const float BayName = 18f, BayNameMin = 14f; // unit codes on the bay floor
         private const int LoadedRows = 6; // more kinds than this scroll
-        private const float SlotCargoW = 92f, SlotCargoH = 40f;
+        private const float SlotCargoW = 92f, SlotCargoH = 38f;
         private const float CargoRX = CargoPad + BayAreaW + 20f, CargoRW = CargoW - CargoRX - CargoPad;
         private const string CourierOverlay = "CourierOverlay"; // the name the Courier mod gives its organizer
         private static readonly Color CargoRed = S.Red;
@@ -75,8 +77,8 @@ namespace NOWT.UI
         /// <summary>A LOAD / EDIT button on the pylon card, right of the mount name, and the unit count in its strip.</summary>
         private static void MakeSlotCargo(Slot s)
         {
-            s.cargo = MakeBtn(s.rt, "Cargo", 0, 0, SlotCargoH, "LOAD", true, () => OpenCargo(s), SlotCargoW, 14f, 0.1f);
-            s.units = S.Label(s.rt, "Units", Fc.Wide, 13, S.Dim, 0, 3, 110, CardStripH - 2, 0.1f, TextAlignmentOptions.MidlineRight);
+            s.cargo = MakeBtn(s.rt, "Cargo", 0, 0, SlotCargoH, "LOAD", true, () => OpenCargo(s), SlotCargoW, 17f, 0.02f);
+            s.units = S.Label(s.rt, "Units", Fc.Wide, 15, S.Dim, 0, 3, 116, CardStripH - 2, 0.1f, TextAlignmentOptions.MidlineRight);
             s.cargo.rt.gameObject.SetActive(false);
             s.units.gameObject.SetActive(false);
         }
@@ -89,7 +91,7 @@ namespace NOWT.UI
             int n = cargo ? CargoUnits(s.sel) : 0;
             bool showUnits = n > 0;
             if (s.units.gameObject.activeSelf != showUnits) s.units.gameObject.SetActive(showUnits);
-            float right = HpW - CardCutX;
+            float right = CardW - 6f;
             if (!cargo) return right;
             if (showUnits)
             {
@@ -143,7 +145,7 @@ namespace NOWT.UI
             WeaponSelector sel = s.sel;
             if (sel == null || !HasCargo(sel)) return;
             int idx = slots.IndexOf(s);
-            if (selSlot != idx) { selSlot = idx; selType = null; }
+            if (selSlot != idx) { selSlot = idx; selType = null; weaponSearch.text = ""; }
             if (FindOpenCargo(out WeaponSelector cur, out _))
             {
                 Toggle(cur);
@@ -308,8 +310,7 @@ namespace NOWT.UI
             if (cargoRoot.gameObject.activeSelf != open) cargoRoot.gameObject.SetActive(open);
             cargoSel = sel; cargoUi = ui;
             if (!open) return;
-            // it takes the place of the type menu and the weapon list
-            if (typeBox.gameObject.activeSelf) typeBox.gameObject.SetActive(false);
+            // it takes the place of the weapon list
             if (listBox.gameObject.activeSelf) listBox.gameObject.SetActive(false);
             UnitCargo uc = ui.GetUnitCargo();
             if (uc == null) return;
@@ -382,9 +383,10 @@ namespace NOWT.UI
                     bool lit = hoverLoaded >= 0 && hoverLoaded < loadedDefs.Count && units[n] == loadedDefs[hoverLoaded];
                     img.color = lit ? MenuKit.A(S.Gold, 0.55f) : MenuKit.A(S.Blue, 0.32f);
                     TextMeshProUGUI label = bayLabels[n];
-                    bool fits = r.height * scale >= 24f && r.width * scale >= 44f;
+                    Ui.SetText(label, Short(units[n]));
+                    // a name too long for its box is left out: pointing at the unit's row in LOADED lights the box up
+                    bool fits = r.height * scale >= 24f && S.Width(label) * BayNameMin / BayName <= r.width * scale - 6f;
                     if (label.gameObject.activeSelf != fits) label.gameObject.SetActive(fits);
-                    if (fits) Ui.SetText(label, Short(units[n]));
                 }
             }
             for (int i = n; i < bayRects.Count; i++)
@@ -397,7 +399,13 @@ namespace NOWT.UI
         /// </summary>
         private static bool HasPrice(UnitDefinition d) => d.jsonKey != null && d.jsonKey.StartsWith("MissilePallet_", System.StringComparison.Ordinal);
 
-        private static string Short(UnitDefinition d) => string.IsNullOrEmpty(d.code) ? d.unitName : d.code;
+        /// <summary>The unit's code without what stands in brackets behind it ("MPQ-62 (MIM-23)").</summary>
+        private static string Short(UnitDefinition d)
+        {
+            string s = string.IsNullOrEmpty(d.code) ? d.unitName : d.code;
+            int bracket = s.IndexOf(" (", StringComparison.Ordinal);
+            return bracket > 0 ? s.Substring(0, bracket) : s;
+        }
 
         private static void DrawLoaded(int total)
         {
@@ -472,13 +480,13 @@ namespace NOWT.UI
 
         private static void BuildCargo(Transform t)
         {
-            cargoRoot = SBox(t, "CargoEditor", S2RightX, BodyY, CargoW, CargoH);
-            cargoRoot.GetComponent<Image>().raycastTarget = true;
+            cargoRoot = C.Panel(t, "CargoEditor", WListX, C.PanelY, CargoW, CargoH);
 
             // head
-            cargoTitle = S.Label(cargoRoot, "Title", Fc.Wide, 16, S.Gold, CargoPad, 16, 460, 28, 0.18f);
+            cargoTitle = S.Label(cargoRoot, "Title", Fc.Wide, C.Label, S.Gold, CargoPad, 14, 560, 32, 0.04f);
             cargoTitle.overflowMode = TextOverflowModes.Ellipsis;
-            cargoWeight = S.Label(cargoRoot, "Weight", Fc.TextBold, 26, S.White, CargoW - CargoPad - 320, 14, 320, 32, 0f, TextAlignmentOptions.MidlineRight);
+            ShrinkToFit(cargoTitle, 16f);
+            cargoWeight = S.Label(cargoRoot, "Weight", Fc.TextBold, C.Reading, S.White, CargoW - CargoPad - 320, 14, 320, 32, 0f, TextAlignmentOptions.MidlineRight);
             cargoWeight.richText = true;
             MenuKit.Box(cargoRoot, "MassTrack", CargoPad, 56, CargoW - 2f * CargoPad, 4, S.Line);
             massFill = MenuKit.Box(cargoRoot, "MassFill", CargoPad, 56, 0, 4, S.Gold);
@@ -487,36 +495,36 @@ namespace NOWT.UI
             const float bodyH = CargoH - CargoBodyY - CargoFootH;
             Image area = MenuKit.Box(cargoRoot, "Bay", CargoPad, CargoBodyY, BayAreaW, bodyH, S.Inset);
             bayArea = area.rectTransform;
-            Lbl(bayArea, "BAY", 0, 10, BayAreaW, TextAlignmentOptions.Center);
+            Caption(bayArea, "BAY", 0, 10, BayAreaW, TextAlignmentOptions.Center);
             Image floor = Ui.Image(bayArea, "Floor", MenuKit.A(S.White, 0.05f));
             floor.raycastTarget = false;
             bayBounds = floor.rectTransform;
             Vector2 top = new Vector2(0.5f, 1);
             Ui.Place(bayBounds, top, top, Vector2.zero, new Vector2(100, 100));
             S.Outline(bayBounds, S.Edge);
-            bayDims = S.Label(bayArea, "Dims", Fc.Text, 22, S.Dim, 0, bodyH - 36, BayAreaW, 28, 0f, TextAlignmentOptions.Center);
+            bayDims = S.Label(bayArea, "Dims", Fc.Text, 25, S.Dim, 0, bodyH - 36, BayAreaW, 28, 0f, TextAlignmentOptions.Center);
 
             // right: loaded, then what can be added
             float y = CargoBodyY;
             loadedCount = Section(cargoRoot, "LOADED", y);
             y += CargoSecH;
             loadedRows = MenuKit.TL(cargoRoot, "LoadedRows", CargoRX, y, CargoRW, LoadedRows * CargoRowH);
-            loadedEmpty = S.Label(loadedRows, "Empty", Fc.Text, 24, S.Dim, 12, 0, CargoRW - 24, CargoRowH);
+            loadedEmpty = S.Label(loadedRows, "Empty", Fc.Text, 28, S.Dim, 12, 0, CargoRW - 24, CargoRowH);
             loadedEmpty.text = "Nothing loaded. Pick units below.";
             y += LoadedRows * CargoRowH + 16f;
             addCount = Section(cargoRoot, "ADD", y);
             y += CargoSecH;
             addRows = MenuKit.TL(cargoRoot, "AddRows", CargoRX, y, CargoRW, CargoBodyY + bodyH - y);
             addRows.gameObject.AddComponent<RectMask2D>();
-            addEmpty = S.Label(addRows, "Empty", Fc.Text, 24, S.Dim, 12, 8, CargoRW - 24, 70, 0f, TextAlignmentOptions.TopLeft);
+            addEmpty = S.Label(addRows, "Empty", Fc.Text, 28, S.Dim, 12, 8, CargoRW - 24, 90, 0f, TextAlignmentOptions.TopLeft);
             addEmpty.enableWordWrapping = true;
             addEmpty.text = "Nothing else fits, or this base has no vehicle depot.";
 
             // foot
-            const float fh = 64f, fy = CargoH - 20f - fh;
-            arrangeBtn = MakeBtn(cargoRoot, "Arrange", CargoPad, fy, fh, "ARRANGE", false, ArrangeCargo, BayAreaW, 18f);
-            clearBtn = MakeBtn(cargoRoot, "Clear", CargoRX, fy, fh, "CLEAR ALL", false, ClearAll, size: 18f);
-            doneBtn = MakeBtn(cargoRoot, "Done", 0, fy, fh, "DONE", true, CloseCargo, 180f, 18f);
+            const float fh = C.ButtonH, fy = CargoH - CargoPad - fh;
+            arrangeBtn = MakeBtn(cargoRoot, "Arrange", CargoPad, fy, fh, "ARRANGE", false, ArrangeCargo, BayAreaW, C.Label, 0.04f);
+            clearBtn = MakeBtn(cargoRoot, "Clear", CargoRX, fy, fh, "CLEAR ALL", false, ClearAll, size: C.Label, spacing: 0.04f, padding: 24f);
+            doneBtn = MakeBtn(cargoRoot, "Done", 0, fy, fh, "DONE", true, CloseCargo, 180f, C.Label, 0.04f);
             MenuKit.Move(doneBtn.rt, CargoW - CargoPad - 180f, fy, 180f, fh);
             cargoRoot.gameObject.SetActive(false);
         }
@@ -524,9 +532,9 @@ namespace NOWT.UI
         /// <summary>A heading over one of the lists: label, count at the right, a rule under them.</summary>
         private static TextMeshProUGUI Section(Transform parent, string label, float y)
         {
-            Lbl(parent, label, CargoRX + 12, y + 4, 200);
+            Caption(parent, label, CargoRX + 12, y + 4, 200);
             NeonRule.Add(parent, CargoRX, y + CargoSecH - 6, CargoRW);
-            return S.Label(parent, label + "Count", Fc.Wide, 16, S.Dim, CargoRX + CargoRW - 112, y + 4, 100, 24, 0.1f, TextAlignmentOptions.MidlineRight);
+            return S.Label(parent, label + "Count", Fc.Wide, C.Caption, S.Dim, CargoRX + CargoRW - 112, y + 4, 100, 24, 0.1f, TextAlignmentOptions.MidlineRight);
         }
 
         private static void MakeBayRect(int i)
@@ -535,9 +543,9 @@ namespace NOWT.UI
             img.raycastTarget = false;
             Ui.Place(img.rectTransform, Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(10, 10));
             S.Outline(img.rectTransform, MenuKit.A(S.Blue, 0.8f));
-            var label = S.Label(img.rectTransform, "Name", Fc.Text, 18, S.White, 0, 0, 10, 10, 0f, TextAlignmentOptions.Center);
+            var label = S.Label(img.rectTransform, "Name", Fc.Text, BayName, S.White, 0, 0, 10, 10, 0f, TextAlignmentOptions.Center);
             Ui.Fill(label.rectTransform, 2, 0, 2, 0);
-            ShrinkToFit(label, 11f);
+            ShrinkToFit(label, BayNameMin);
             bayRects.Add(img);
             bayLabels.Add(label);
         }
@@ -554,11 +562,11 @@ namespace NOWT.UI
         private static CargoRow MakeLoadedRow(int r)
         {
             CargoRow row = Row(loadedRows, "Loaded", r);
-            row.name = Cut(row.rt, "Name", Fc.Text, 26, S.White, 12, 0, CargoRW - 12 - 240, CargoRowH);
-            ShrinkToFit(row.name, 17f);
-            row.extra = S.Label(row.rt, "Count", Fc.TextBold, 26, S.Gold, CargoRW - 232, 0, 50, CargoRowH, 0f, TextAlignmentOptions.MidlineRight);
-            row.mass = Cut(row.rt, "Mass", Fc.Text, 24, S.Dim, CargoRW - 176, 0, 116, CargoRowH, TextAlignmentOptions.MidlineRight);
-            row.minus = MakeBtn(row.rt, "Remove", CargoRW - 48, 6, 36, "-", false, () => RemoveOne(row.index), 36f, 20f, 0f);
+            row.name = Cut(row.rt, "Name", Fc.Text, C.Reading, S.White, 12, 0, CargoRW - 12 - 272, CargoRowH);
+            ShrinkToFit(row.name, 20f);
+            row.extra = S.Label(row.rt, "Count", Fc.TextBold, C.Reading, S.Gold, CargoRW - 262, 0, 58, CargoRowH, 0f, TextAlignmentOptions.MidlineRight);
+            row.mass = Cut(row.rt, "Mass", Fc.Text, 28, S.Dim, CargoRW - 196, 0, 134, CargoRowH, TextAlignmentOptions.MidlineRight);
+            row.minus = MakeBtn(row.rt, "Remove", CargoRW - 50, 6, 40, "-", false, () => RemoveOne(row.index), 40f, 20f, 0f);
             return row;
         }
 
@@ -566,13 +574,15 @@ namespace NOWT.UI
         {
             CargoRow row = Row(addRows, "Add", r);
             row.hit.click = () => AddUnit(row.index);
-            // columns from the right: mass, supply, AIRDROP; the name gets the rest and shrinks to fit
-            row.name = Cut(row.rt, "Name", Fc.Text, 26, S.White, 12, 0, CargoRW - 12 - 306, CargoRowH);
-            ShrinkToFit(row.name, 17f);
-            row.chip = MenuKit.Box(row.rt, "Airdrop", CargoRW - 298, 11, 94, CargoRowH - 22, MenuKit.A(S.Blue, 0.2f));
-            S.Label(row.chip.rectTransform, "T", Fc.Wide, 11, S.Blue, 0, 0, 94, CargoRowH - 22, 0.06f, TextAlignmentOptions.Center).text = "AIRDROP";
-            row.extra = S.Label(row.rt, "Supply", Fc.Text, 20, S.Dim, CargoRW - 200, 0, 78, CargoRowH, 0f, TextAlignmentOptions.MidlineRight);
-            row.mass = Cut(row.rt, "Mass", Fc.Text, 24, S.Dim, CargoRW - 118, 0, 106, CargoRowH, TextAlignmentOptions.MidlineRight);
+            // Columns from the right: mass, supply, AIRDROP. The name gets the rest and shrinks to fit: at its smallest
+            // it holds the pack's longest, "HLT Hypersonic Nuclear Missile Launcher".
+            const float massX = CargoRW - 12f - 98f, supplyX = massX - 6f - 100f, chipW = 100f, chipX = supplyX - 6f - chipW;
+            row.name = Cut(row.rt, "Name", Fc.Text, C.Reading, S.White, 12, 0, chipX - 8f - 12f, CargoRowH);
+            ShrinkToFit(row.name, C.Caption);
+            row.chip = MenuKit.Box(row.rt, "Airdrop", chipX, 11, chipW, CargoRowH - 22, MenuKit.A(S.Blue, 0.2f));
+            S.Label(row.chip.rectTransform, "T", Fc.Wide, 13, S.Blue, 0, 0, chipW, CargoRowH - 22, 0.06f, TextAlignmentOptions.Center).text = "AIRDROP";
+            row.extra = S.Label(row.rt, "Supply", Fc.Text, 24, S.Dim, supplyX, 0, 100, CargoRowH, 0f, TextAlignmentOptions.MidlineRight);
+            row.mass = Cut(row.rt, "Mass", Fc.Text, 26, S.Dim, massX, 0, 98, CargoRowH, TextAlignmentOptions.MidlineRight);
             return row;
         }
     }

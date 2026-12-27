@@ -1,11 +1,5 @@
 using System.Collections.Generic;
-using TMPro;
-using UnityEngine;
-using UnityEngine.UI;
-using Fc = NOWT.UI.SortieKit.Face;
-using H = NOWT.UI.HangarScreen;
 using static NOWT.UI.EncyclopediaKit;
-using S = NOWT.UI.SortieKit;
 
 namespace NOWT.UI
 {
@@ -26,20 +20,17 @@ namespace NOWT.UI
             string Change(string before, string now) => FactSheet.Change(before, now);
             string rank = d.aircraftParameters.rankRequired.ToString();
 
-            var figures = new List<(string, string)>
-            {
-                ("Price", Change(f.PriceBefore is float p ? UnitConverter.ValueReading(p) : null, UnitConverter.ValueReading(d.value))),
-                ("Radar signature", Change(f.RcsBefore?.ToString("0.####"), d.radarSize.ToString("0.####"))),
-                ("Rank", Change(f.RankBefore?.ToString("0"), rank)),
-                ("Empty weight", EncyclopediaScreen.GameText("emptyWeight")),
-                ("Top speed", UnitConverter.SpeedReading(d.aircraftInfo.maxSpeed / 3.6f)),
-                ("Length", UnitConverter.DimensionReading(d.length)),
-                ("Stall speed", UnitConverter.SpeedReading(d.aircraftInfo.stallSpeed / 3.6f)),
-                ("Width", UnitConverter.DimensionReading(d.width)),
-                ("Turn", d.aircraftInfo.maneuverability.ToString("0.0") + " g"),
-                ("Height", UnitConverter.DimensionReading(d.height)),
-            };
-            float y = sheet.Figures(figures, 8f);
+            float y = 0f;
+            void Figure(string key, string value) => y = sheet.Rich(key, value, y);
+            Figure("Price", Change(f.PriceBefore is float p ? UnitConverter.ValueReading(p) : null, UnitConverter.ValueReading(d.value)));
+            Figure("Rank", Change(f.RankBefore?.ToString("0"), rank));
+            y = sheet.Row("Class", ClassOf(c.tags), y);
+            Figure("Top speed", UnitConverter.SpeedReading(d.aircraftInfo.maxSpeed / 3.6f));
+            Figure("Stall speed", UnitConverter.SpeedReading(d.aircraftInfo.stallSpeed / 3.6f));
+            Figure("Turn", d.aircraftInfo.maneuverability.ToString("0.0") + " g");
+            Figure("Radar signature", Change(f.RcsBefore?.ToString("0.####"), d.radarSize.ToString("0.####")));
+            Figure("Empty weight", EncyclopediaScreen.GameText("emptyWeight"));
+            Figure("Size", FactSheet.Size(d));
 
             if (f.Known)
             {
@@ -63,28 +54,22 @@ namespace NOWT.UI
             HardpointSet[] sets = shown != null && shown.weaponManager != null ? shown.weaponManager.hardpointSets : null;
             if (sets != null && sets.Length > 0)
             {
-                y = sheet.Section("WHAT IT CARRIES", y) + 4f;
-                float w = (FactW - 8f) / 2f;
-                for (int i = 0; i <= sets.Length; i++)
+                y = sheet.Section("WHAT IT CARRIES", y);
+                foreach (HardpointSet set in sets)
                 {
-                    float x = i % 2 * (w + 8f), top = y + i / 2 * 58f;
-                    if (i == sets.Length)
-                    {
-                        H.SBtn go = H.MakeBtn(sheet.content, "Fit", x, top, 50, "FIT WEAPONS", true, () => SetTab(true), w, 15f, 0.1f);
-                        H.Paint(go, true);
-                        break;
-                    }
-                    int count = AircraftFitting.WeaponsFor(sets[i]).Count;
-                    RectTransform box = H.SBox(sheet.content, "Station", x, top, w, 50);
-                    TextMeshProUGUI n = S.Label(box, "N", Fc.Text, 19, S.Dim, w - 134, 0, 120, 50, 0f, TextAlignmentOptions.MidlineRight);
-                    n.text = count == 1 ? "1 weapon" : count + " weapons";
-                    TextMeshProUGUI name = H.Cut(box, "Name", Fc.Text, 22, S.White, 14, 0, w - 34 - S.Width(n), 50);
-                    H.ShrinkToFit(name, 15f);
-                    name.text = MissionsScreen.Esc(sets[i].name ?? "");
+                    int count = AircraftFitting.WeaponsFor(set).Count;
+                    y = sheet.Row(set.name ?? "", count == 1 ? "1 weapon" : count + " weapons", y);
                 }
-                y += (sets.Length + 2) / 2 * 58f;
             }
             sheet.Finish(y);
+        }
+
+        /// <summary>"Elite, Russia"; only what is known.</summary>
+        private static string ClassOf(AircraftTags tags)
+        {
+            string tier = tags.Tier >= 0 ? AircraftTags.TierLabels[tags.Tier] : "", nation = tags.Nation >= 0 ? AircraftTags.Nations[tags.Nation] : "";
+            if (tier.Length > 0) tier = tier.Substring(0, 1) + tier.Substring(1).ToLowerInvariant();
+            return tier.Length > 0 && nation.Length > 0 ? $"{tier}, {nation}" : tier + nation;
         }
     }
 }

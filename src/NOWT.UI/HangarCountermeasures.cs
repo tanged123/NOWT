@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using C = NOWT.UI.Compact;
 using Fc = NOWT.UI.SortieKit.Face;
 using S = NOWT.UI.SortieKit;
 
@@ -20,7 +21,7 @@ namespace NOWT.UI
     {
         private static readonly string[] CmRowNames = { "CnoEvil_FlareSelector", "CnoEvil_ChaffSelector", "CnoEvil_DecoySelector" };
         private static readonly string[] CmNames = { "Flares", "Chaff", "Decoys" };
-        private const float CmHeadH = 60f, CmRowH = 92f, CmRowGap = 12f, CmBtnS = 52f, CmValW = 64f, LiveryH = 108f;
+        private const float CmHeadH = 44f, CmRowH = 78f, CmRowGap = 6f, CmBtnS = 42f, CmValW = 60f, LiveryH = 78f;
         private const int CmFlareRow = 0, CmDecoyRow = 2;
 
         private class CmRow
@@ -34,56 +35,52 @@ namespace NOWT.UI
         }
 
         private static RectTransform cmBox, cmHead, liveryPart;
-        private static TextMeshProUGUI cmFree, liveryName, liveryChev;
+        private static TextMeshProUGUI cmFree, liveryName;
         private static Hit liveryHit;
         private static readonly CmRow[] cmRows = new CmRow[3];
         private static AircraftSelectionMenu cmFoundFor;
         private static float cmNextLook;
 
         /// <summary>
-        /// The box under the pylon cards: COUNTERMEASURES (CNO-EVIL's Flares / Chaff / Decoys, one under the other,
-        /// each − count + with a slider) and, joined to its bottom, the LIVERY button that opens the livery list.
-        /// Without CNO-EVIL only the livery part shows.
+        /// The end of the stations' panel: COUNTERMEASURES (CNO-EVIL's Flares / Chaff / Decoys, one under the other, each
+        /// − count + with a slider), then LIVERY, which opens the livery list. Without CNO-EVIL only the livery.
         /// </summary>
         private static void BuildCountermeasures(Transform p)
         {
-            cmBox = SBox(p, "Countermeasures", Pad, BodyY, HpW, 300);
-            cmHead = MenuKit.TL(cmBox, "Head", 0, 0, HpW, CmHeadH);
-            // the label, then "N free of M" in the room left after it (smaller text when it's tight)
-            var head = Lbl(cmHead, "COUNTERMEASURES", 24, 18);
-            float fx = 24f + S.Width(head) + 16f;
-            cmFree = S.Label(cmHead, "Free", Fc.Text, 22, S.Dim, fx, 12, HpW - 24f - fx, 36, 0f, TextAlignmentOptions.MidlineRight);
-            cmFree.enableAutoSizing = true;
-            cmFree.fontSizeMin = 14f;
-            cmFree.fontSizeMax = 22f;
-            float rw = HpW - 48f;
+            cmBox = MenuKit.TL(p, "Countermeasures", CardX, 0, CardW, 300);
+            MenuKit.Box(cmBox, "Rule", 0, 0, CardW, 2, S.Line);
+            cmHead = MenuKit.TL(cmBox, "Head", 0, 0, CardW, CmHeadH);
+            // the label, then "N left" in the room left after it (smaller text when it's tight)
+            TextMeshProUGUI head = Caption(cmHead, "COUNTERMEASURES", CardIn, 14);
+            float fx = CardIn + S.Width(head) + 16f;
+            cmFree = S.Label(cmHead, "Free", Fc.Text, 25, S.Dim, fx, 8, CardW - CardIn - fx, 36, 0f, TextAlignmentOptions.MidlineRight);
+            ShrinkToFit(cmFree, 17f);
+            const float rw = CardW - 2f * CardIn, mid = (CmBtnS - 20f) / 2f, bar = (CmBtnS - 3f) / 2f;
 
             for (int i = 0; i < cmRows.Length; i++)
             {
                 int row = i;
-                var r = new CmRow { rt = MenuKit.TL(cmBox, CmNames[i], 24, CmHeadH, rw, CmRowH) };
-                r.name = S.Label(r.rt, "Name", Fc.Text, 26, S.Body, 0, 0, rw - 200, CmBtnS);
-                float px = rw - CmBtnS, vx = px - 8f - CmValW, mx = vx - 8f - CmBtnS;
+                var r = new CmRow { rt = MenuKit.TL(cmBox, CmNames[i], CardIn, CmHeadH, rw, CmRowH) };
+                r.name = S.Label(r.rt, "Name", Fc.Text, C.Reading, S.Body, 0, 0, rw - 170, CmBtnS);
+                float px = rw - CmBtnS, vx = px - 4f - CmValW, mx = vx - 4f - CmBtnS;
                 r.minus = MakeBtn(r.rt, "Less", mx, 0, CmBtnS, "", true, () => StepCountermeasure(row, -1), CmBtnS);
-                MenuKit.Box(r.minus.rt, "Bar", 16, 24.5f, 20, 3, S.Gold);
+                MenuKit.Box(r.minus.rt, "Bar", mid, bar, 20, 3, S.Gold);
                 r.plus = MakeBtn(r.rt, "More", px, 0, CmBtnS, "", true, () => StepCountermeasure(row, 1), CmBtnS);
-                MenuKit.Box(r.plus.rt, "Bar", 16, 24.5f, 20, 3, S.Gold);
-                MenuKit.Box(r.plus.rt, "Stem", 24.5f, 16, 3, 20, S.Gold);
-                r.value = S.Label(r.rt, "Value", Fc.TextBold, 32, S.White, vx, 0, CmValW, CmBtnS, 0f, TextAlignmentOptions.Center);
-                r.track = MakeSlider(r.rt, "Slider", 0, 56, rw, t => SetCountermeasure(row, t));
+                MenuKit.Box(r.plus.rt, "Bar", mid, bar, 20, 3, S.Gold);
+                MenuKit.Box(r.plus.rt, "Stem", bar, mid, 3, 20, S.Gold);
+                r.value = S.Label(r.rt, "Value", Fc.TextBold, C.Reading, S.White, vx, 0, CmValW, CmBtnS, 0f, TextAlignmentOptions.Center);
+                r.track = MakeSlider(r.rt, "Slider", 0, 42, rw, t => SetCountermeasure(row, t));
                 cmRows[i] = r;
             }
 
-            // livery: a slightly darker band at the bottom of the same box, almost blending into it
-            Image lv = MenuKit.Box(cmBox, "Livery", 2, 0, HpW - 4, LiveryH - 2, S.Inset);
+            // livery: the last line of the stations' panel
+            Image lv = MenuKit.Box(cmBox, "Livery", 0, 0, CardW, LiveryH, Color.clear);
             liveryPart = lv.rectTransform;
-            MenuKit.Box(liveryPart, "Line", 0, 0, HpW - 4, 2, Neon.Faint(0.18f));
-            Lbl(liveryPart, "LIVERY", 22, 16);
-            Image btn = MenuKit.Box(liveryPart, "Choose", 22, 46, HpW - 48, 46, Color.clear);
-            liveryHit = MenuKit.Hit(btn, () => SelectSlot(0));
-            liveryName = Cut(btn.transform, "Name", Fc.Text, 28, S.White, 0, 0, HpW - 96, 46);
-            liveryChev = S.Label(btn.transform, "Chev", Fc.Text, 30, S.Dim, HpW - 84, 0, 36, 46, 0f, TextAlignmentOptions.Center);
-            liveryChev.text = "›";
+            liveryHit = MenuKit.Hit(lv, () => SelectSlot(0));
+            Caption(liveryPart, "LIVERY", CardIn, 8);
+            liveryName = Cut(liveryPart, "Name", Fc.Text, C.Reading, S.White, CardIn, 30, CardW - 2f * CardIn - 30f, 44);
+            ShrinkToFit(liveryName, 21f);
+            MissionsScreen.Chevron(liveryPart, CardW - CardIn - 8f, LiveryH / 2f, S.Dim, false, 1.3f);
         }
 
         /// <summary>Updates the box from CNO-EVIL's sliders and the livery. Returns its height (it's placed by DrawLoadout).</summary>
@@ -97,7 +94,7 @@ namespace NOWT.UI
                 bool on = found && r.src != null && r.src.activeSelf && r.slider != null;
                 if (r.rt.gameObject.activeSelf != on) r.rt.gameObject.SetActive(on);
                 if (!on) continue;
-                r.rt.anchoredPosition = new Vector2(24f, -(CmHeadH + shown * (CmRowH + CmRowGap)));
+                r.rt.anchoredPosition = new Vector2(CardIn, -(CmHeadH + shown * (CmRowH + CmRowGap)));
                 shown++;
 
                 Slider s = r.slider;
@@ -116,19 +113,18 @@ namespace NOWT.UI
                 // CNO-EVIL sets the flare and chaff sliders' max to the aircraft's whole budget.
                 CmRow budgetRow = cmRows[CmFlareRow].rt.gameObject.activeSelf ? cmRows[CmFlareRow] : cmRows[1];
                 int budget = budgetRow.slider != null ? Mathf.RoundToInt(budgetRow.slider.maxValue) : 0;
-                Ui.SetText(cmFree, $"{Mathf.Max(0, budget - total)} free of {budget}");
+                Ui.SetText(cmFree, $"{Mathf.Max(0, budget - total)} left");
             }
 
-            float ly = cm ? CmHeadH + shown * CmRowH + (shown - 1) * CmRowGap + 20f : 2f;
-            liveryPart.anchoredPosition = new Vector2(2f, -ly);
-            liveryPart.sizeDelta = new Vector2(HpW - 4f, LiveryH - 2f - (cm ? 0f : 2f));
-            float h = ly + LiveryH - 2f;
-            cmBox.sizeDelta = new Vector2(HpW, h);
+            float ly = cm ? CmHeadH + shown * (CmRowH + CmRowGap) : 0f;
+            liveryPart.anchoredPosition = new Vector2(0f, -ly);
+            float h = ly + LiveryH;
+            cmBox.sizeDelta = new Vector2(CardW, h);
 
             bool open = selSlot == 0;
             Ui.SetText(liveryName, livery.valueText);
             liveryName.color = open ? S.Gold : livery.usable ? S.White : S.Faint;
-            liveryChev.color = open ? S.Gold : liveryHit.hover && livery.usable ? S.White : S.Dim;
+            liveryPart.GetComponent<Image>().color = liveryHit.hover && livery.usable && !open ? MenuKit.A(S.White, 0.07f) : Color.clear;
             return h;
         }
 

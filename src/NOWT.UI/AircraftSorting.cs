@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace NOWT.UI
@@ -48,6 +50,40 @@ namespace NOWT.UI
                 foreach (string b in bad) Plugin.Log.LogWarning($"Aircraft Families: can't read \"{b}\"; write it as \"Su-35 = Su-33\" or \"F-16XL = none\".");
             }
             return AircraftFamilies.Of(def.code, def.unitName, ownFamilies);
+        }
+
+        /// <summary>The headings of an aircraft list, in the groups' order.</summary>
+        public static readonly string[] GroupNames = Enumerable.Range(0, AircraftGroups.Count).Select(g => ((AircraftGroup)g).ToString().ToUpperInvariant()).ToArray();
+
+        /// <summary>
+        /// Gives a list's entries their family and group, and puts each family's original first. A family stands where its
+        /// original does; the others keep the order they came in, by price as the game sorts them.
+        /// </summary>
+        public static void SetFamilies<T>(List<T> entries, Func<T, AircraftDefinition> aircraft) where T : ListEntry
+        {
+            var families = new List<List<T>>();
+            var named = new Dictionary<string, List<T>>();
+            foreach (T e in entries)
+            {
+                string name = FamilyOf(aircraft(e));
+                if (name == null || !named.TryGetValue(name, out List<T> f))
+                {
+                    families.Add(f = new List<T>());
+                    if (name != null) named[name] = f;
+                }
+                e.family = name;
+                f.Add(e);
+            }
+            entries.Clear();
+            foreach (List<T> f in families)
+            {
+                int at = f[0].family != null ? AircraftFamilies.Lead(f[0].family, f.ConvertAll(e => aircraft(e).code)) : 0;
+                T lead = f[at];
+                f.RemoveAt(at);
+                f.Insert(0, lead);
+                foreach (T e in f) e.group = (int)GroupOf(aircraft(lead));
+                entries.AddRange(f);
+            }
         }
 
         private static void ReadOwnGroups()
