@@ -9,7 +9,8 @@ namespace NOWT.UI
 {
     /// <summary>
     /// The damage picture a pilot has of their own aircraft (the game's StatusDisplay: an outline, and a filled picture
-    /// for each part), for an aircraft the spectator watches. Every aircraft brings one, modded ones too. The outline
+    /// for each part), for an aircraft the spectator watches. One that still carries the picture of the aircraft it was copied from
+    /// has none of its own, so its real shape is drawn instead. The outline
     /// takes the HUD's colour and each hurt part the colour of its condition. Made once per kind of aircraft; after that
     /// switching to it costs next to nothing.
     /// </summary>
@@ -68,6 +69,8 @@ namespace NOWT.UI
         {
             GameObject model = kind.aircraftParameters != null ? kind.aircraftParameters.StatusDisplay : null;
             if (model == null || model.GetComponent<StatusDisplay>() == null) return "no diagram";
+            string owner = Owner(kind);
+            if (owner != null) return $"it carries the {owner}'s";
 
             // Copied while switched off, so none of its scripts start: they belong to the pilot's own HUD.
             RectTransform off = Ui.Rect("Glyph", holder);
@@ -92,6 +95,26 @@ namespace NOWT.UI
 
             Fit((RectTransform)copy.transform, off, size);
             return null;
+        }
+
+        /// <summary>The name of the aircraft whose picture this one carries; null when it is its own.</summary>
+        private static string Owner(AircraftDefinition kind)
+        {
+            List<AircraftDefinition> all = Encyclopedia.i.aircraft;
+            int which = all.IndexOf(kind);
+            if (which < 0) return null;
+            var pictures = new List<object>(all.Count);
+            var modded = new List<bool>(all.Count);
+            foreach (AircraftDefinition a in all)
+            {
+                GameObject model = a != null && a.aircraftParameters != null ? a.aircraftParameters.StatusDisplay : null;
+                StatusDisplay display = model != null ? model.GetComponent<StatusDisplay>() : null;
+                Image back = display != null ? BackgroundRef(display) : null;
+                pictures.Add(back != null && back.sprite != null ? back.sprite : null);
+                modded.Add(a == null || RangePicker.IsModded(a.jsonKey));
+            }
+            int owner = BorrowedPictures.OwnerOf(which, pictures, modded);
+            return owner < 0 ? null : all[owner].unitName;
         }
 
         /// <summary>Scales and moves the copy so that its outline fills the square, whatever size and place the aircraft gave it.</summary>

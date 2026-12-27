@@ -30,6 +30,42 @@ namespace NOWT
             }
         }
 
+        /// <summary>
+        /// What a submarine is doing, from its crew's state in the Submarine Pack or in Undertow. Empty for a state it
+        /// doesn't know. submerge: the crew wants to be under water. holed: it has a leak, which never closes.
+        /// </summary>
+        public static string Boat(string state, bool submerge, bool holed, float depth, bool sinking)
+        {
+            if (sinking) return "Sinking";
+            bool up = depth < 1f;
+            // Submarine Fixes brings a leaking boat up without a state of its own
+            if (holed && !submerge && state != "SurfaceStrike" && state != "Evade") return up ? "Pumping out water" : "Surfacing to pump";
+            switch (state)
+            {
+                case "Patrol":
+                case "TransitPatrol": return "Patrolling";
+                case "Loiter": return "Out of weapons"; // the pack's crews only wait when nothing is left to fire
+                case "TorpedoAttack": return "Torpedo attack";
+                case "SurfaceStrike": return up ? "Firing missiles" : "Surfacing to attack";
+                case "Evade":
+                case "EvadeTorpedo": return "Evading";
+                case "SnorkelCharge": return "Charging batteries";
+                case "StalkEngage": return "Stalking a target";
+                case "FloodSurvival": return "Fighting a flood";
+                case "HuntSearch": return "Searching";
+                case "VlfCommsSync": return "Receiving orders";
+                case "LandAttackVls": return "Attacking land";
+                case "StrategicStrike": return "Strategic strike";
+                default: return "";
+            }
+        }
+
+        /// <summary>Whether a Submarine Pack crew in this state is after a target; it keeps the last one in mind afterwards.</summary>
+        public static bool BoatAttacks(string state) => state == "TorpedoAttack" || state == "SurfaceStrike";
+
+        /// <summary>How much water is in a submarine (0 to 1): "Dry", "35%".</summary>
+        public static string Flooding(float share) => share < 0.005f ? "Dry" : $"{(int)Math.Round(Math.Min(1f, share) * 100f)}%";
+
         /// <summary>A unit's condition, from what is left of its parts (0 to 1). Full only when nothing is missing.</summary>
         public static string Condition(float left, bool gone) =>
             gone ? "Destroyed" : $"{(int)Math.Floor(Math.Max(0f, Math.Min(1f, left)) * 100f + 0.001f)}%";

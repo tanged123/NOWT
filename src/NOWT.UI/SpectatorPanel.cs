@@ -53,6 +53,8 @@ namespace NOWT.UI
 
         private static Unit unit;
         private static Turret turret;
+        private static readonly SpectatorBoat boat = new SpectatorBoat();
+        private static bool dives;
         private static ShipAI shipAI;
         private static bool hintsOwnAircraft, hintsAces, acesAbout, open, ace;
         private static readonly List<float> threats = new List<float>();
@@ -249,15 +251,17 @@ namespace NOWT.UI
             GameManager.GetLocalFaction(out Faction mine);
             open = mine == null || (unit.NetworkHQ != null && unit.NetworkHQ.faction == mine);
 
-            bool flies = unit is Aircraft || unit is Missile, building = unit is Building, details = flies && open;
+            bool flies = unit is Aircraft || unit is Missile, building = unit is Building;
+            dives = boat.Watch(unit);
+            bool details = (flies || dives) && open;
             foreach (Cell c in cells) { c.Trace?.Clear(); c.Bar.gameObject.SetActive(false); }
             Use(speed, !building, "SPEED");
-            Use(altitude, true, flies || unit is PilotDismounted ? "ALTITUDE" : "CONDITION");
-            altitude.Graph.gameObject.SetActive(flies || unit is PilotDismounted);
-            Use(load, flies, "LOAD");
-            load.Graph.gameObject.SetActive(flies);
-            Use(small, details, unit is Missile ? "MOTOR" : "FUEL");
-            Use(smallB, details, unit is Missile ? "IMPACT IN" : "FLARES");
+            Use(altitude, true, dives ? "DEPTH" : flies || unit is PilotDismounted ? "ALTITUDE" : "CONDITION");
+            altitude.Graph.gameObject.SetActive(flies || dives || unit is PilotDismounted);
+            Use(load, flies || dives, dives ? "CONDITION" : "LOAD");
+            load.Graph.gameObject.SetActive(flies && !dives);
+            Use(small, details, dives ? "FLOODING" : unit is Missile ? "MOTOR" : "FUEL");
+            Use(smallB, details && !dives, unit is Missile ? "IMPACT IN" : "FLARES");
             Use(wide, unit is Aircraft || unit is Missile || turret != null, "TARGET");
             Use(wideB, unit is Aircraft || unit is Missile || shipAI != null, unit is Missile ? "LAUNCHED BY" : "DOING");
             foreach (Cell c in new[] { wide, wideB })
@@ -410,9 +414,10 @@ namespace NOWT.UI
             bool sample = Time.unscaledTime >= nextSample;
             if (sample) nextSample = Time.unscaledTime + SampleEvery;
 
-            float condition = Condition();
+            if (dives) boat.Read();
+            float hull = dives ? boat.Hull : float.NaN, condition = float.IsNaN(hull) ? Condition() : hull;
             radars.Read(guides);
-            diagram.Update(gone, threats, radars.Marks);
+            diagram.Update(gone, hull, threats, radars.Marks);
             ReadFlight(gone, condition, sample);
             if (small.Used) ReadStores();
             ReadAims(gone);
@@ -433,25 +438,35 @@ namespace NOWT.UI
             if (sample) Graph(speed, unit.speed);
             if (altitude.Graph.gameObject.activeSelf)
             {
-                Set(altitude, UnitConverter.AltitudeReading(unit.radarAlt));
+                Set(altitude, UnitConverter.AltitudeReading(dives ? boat.Depth : unit.radarAlt), S.White);
                 if (sample) Graph(altitude, height); // over the ground it jumps with every hill
             }
-            else
-            {
-                Color c = gone || condition < 0.35f ? S.Red : S.White;
-                Set(altitude, SpectatorText.Condition(condition, gone), c);
-                Bar(altitude, gone ? 0f : condition, condition < 0.35f ? S.Red : Ui.HudInk);
-            }
+            else ShowCondition(altitude, gone, condition);
             if (!load.Used) return;
+            if (dives) { ShowCondition(load, gone, condition); return; }
             TMP_Text g = GameG(game);
             string text = g != null ? g.text : "";
-            Set(load, text);
+            Set(load, text, S.White);
             if (sample && float.TryParse(text.TrimEnd('g', ' '), out float pull)) Graph(load, pull);
         }
 
-        /// <summary>An aircraft's fuel and flares; a missile's motor and the time to its target.</summary>
+        private static void ShowCondition(Cell cell, bool gone, float condition)
+        {
+            bool bad = gone || condition < 0.35f;
+            Set(cell, SpectatorText.Condition(condition, gone), bad ? S.Red : S.White);
+            Bar(cell, gone ? 0f : condition, bad ? S.Red : Ui.HudInk);
+        }
+
+        /// <summary>An aircraft's fuel and flares; the water in a submarine; a missile's motor and the time to its target.</summary>
         private static void ReadStores()
         {
+            if (dives)
+            {
+                bool wet = boat.Flooded >= 0.005f;
+                Set(small, SpectatorText.Flooding(boat.Flooded), wet ? S.Red : S.White);
+                Bar(small, boat.Flooded, S.Red);
+                return;
+            }
             if (unit is Missile m)
             {
                 bool burns = m.EngineOn();
@@ -513,7 +528,7 @@ namespace NOWT.UI
             else if (ordered && !gone) Set(wideB, order, S.White);
             else
             {
-                string doing = gone ? "Destroyed" : SpectatorText.Doing(State());
+                string doing = gone ? "Destroyed" : dives && boat.Doing.Length > 0 ? boat.Doing : SpectatorText.Doing(State());
                 Set(wideB, doing.Length > 0 ? doing : "Unknown", gone ? S.Red : doing.Length > 0 ? S.White : S.Dim);
             }
             if (done >= 0f) Bar(wideB, done, S.Gold);
@@ -562,6 +577,7 @@ namespace NOWT.UI
         private static Unit Target()
         {
             if (unit is Missile m) return UnitRegistry.TryGetUnit(m.targetID, out Unit t) ? t : null;
+            if (dives && boat.Target != null) return boat.Target;
             if (unit is Aircraft a)
             {
                 List<Unit> list = a.weaponManager != null ? a.weaponManager.GetTargetList() : null;

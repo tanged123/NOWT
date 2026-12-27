@@ -78,6 +78,28 @@ namespace NOWT.Tests
             Assert.Equal(expected, SpectatorText.Ace(squadron, tier, left, total));
 
         [Theory]
+        [InlineData("Patrol", true, false, 52f, "Patrolling")]
+        [InlineData("Patrol", true, true, 52f, "Patrolling")]           // a leak never closes, but the pumps keep up
+        [InlineData("Patrol", false, true, 30f, "Surfacing to pump")]
+        [InlineData("Loiter", false, true, 0f, "Pumping out water")]
+        [InlineData("SurfaceStrike", false, true, 30f, "Surfacing to attack")]
+        [InlineData("SurfaceStrike", false, false, 0f, "Firing missiles")]
+        [InlineData("Evade", true, true, 70f, "Evading")]
+        [InlineData("HuntSearch", true, false, 80f, "Searching")]       // Undertow's
+        [InlineData("SomethingNew", true, false, 80f, "")]
+        public void What_a_submarine_is_doing(string state, bool submerge, bool holed, float depth, string expected)
+        {
+            Assert.Equal(expected, SpectatorText.Boat(state, submerge, holed, depth, sinking: false));
+            Assert.Equal("Sinking", SpectatorText.Boat(state, submerge, holed, depth, sinking: true));
+        }
+
+        [Theory]
+        [InlineData(0f, "Dry")]
+        [InlineData(0.352f, "35%")]
+        [InlineData(1.2f, "100%")]
+        public void Water_in_a_submarine(float share, string expected) => Assert.Equal(expected, SpectatorText.Flooding(share));
+
+        [Theory]
         [InlineData("Fuel Exchange 60%", "Fuel Exchange", 0.6f)]
         [InlineData("Radar: 100%", "Radar", 1f)]
         [InlineData("Waiting for funds", "Waiting for funds", -1f)]
