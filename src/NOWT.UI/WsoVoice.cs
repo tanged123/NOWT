@@ -67,11 +67,11 @@ namespace NOWT.UI
             if (words != null) RadioCaptions.Add("WSO", words, false, clip.length + 1f);
         }
 
-        /// <summary>Every frame: the line drops under an ace who starts talking over it, and comes back after.</summary>
+        /// <summary>Every frame: the line drops under an ace or a story that starts over it, and comes back after.</summary>
         internal static void LateUpdate()
         {
             if (!Talking || !source) return;
-            float want = AceVoice.Talking ? loud * RadioText.UnderAces : loud;
+            float want = LeadVoice.Talking ? loud * RadioText.UnderAces : loud;
             if (source.volume != want) source.volume = Mathf.MoveTowards(source.volume, want, loud * 6f * Time.unscaledDeltaTime);
         }
 
@@ -108,7 +108,7 @@ namespace NOWT.UI
     }
 
     /// <summary>
-    /// The WSO starts no line while one of NO Aces High's voices has the radio (<see cref="AceVoice"/>). To WSO Yappinator
+    /// The WSO starts no line while an ace or a mission's story has the radio (<see cref="LeadVoice"/>). To WSO Yappinator
     /// it is a line that didn't come up: whatever still calls for one tries again.
     /// </summary>
     [HarmonyPatch]
@@ -120,10 +120,10 @@ namespace NOWT.UI
         {
             if (target != null) return true;
             Type director = AccessTools.TypeByName("WSOYappinator.VoicelineDirector");
-            if (director == null || LoadedTypes.Find("NOAcesHigh.VoiceLines") == null) return false;
+            if (director == null || !LeadVoice.Present) return false;
             MethodInfo play = AccessTools.Method(director, "TryPlay");
             if (play != null && play.ReturnType == typeof(bool)) target = play;
-            else Plugin.Log.LogWarning("The WSO can't wait for NO Aces High's voices (renamed in an update?).");
+            else Plugin.Log.LogWarning("The WSO can't wait for the aces and the missions' stories (renamed in an update?).");
             return target != null;
         }
 
@@ -131,7 +131,7 @@ namespace NOWT.UI
 
         private static bool Prefix(ref bool __result)
         {
-            if (!AceVoice.Talking) return true;
+            if (!LeadVoice.Talking) return true;
             __result = false;
             return false;
         }
