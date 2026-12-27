@@ -30,11 +30,11 @@ namespace NOWT.Tests
         }
 
         [Fact]
-        public void Two_kinds_get_a_line_each() => Assert.Equal("SAM\nSHP x2", Assert.Single(Names(("SAM", 10f), ("SHP", 12f), ("SHP", 5f))).Text);
+        public void Two_kinds_are_both_named() => Assert.Equal("SAM SHP x2", Assert.Single(Names(("SAM", 10f), ("SHP", 12f), ("SHP", 5f))).Text);
 
         [Fact]
         public void More_kinds_are_only_counted() =>
-            Assert.Equal("SAM\n+3", Assert.Single(Names(("SAM", 10f), ("SHP", 12f), ("GND", 5f), ("SHP", 8f))).Text);
+            Assert.Equal("SAM +3", Assert.Single(Names(("SAM", 10f), ("SHP", 12f), ("GND", 5f), ("SHP", 8f))).Text);
 
         [Fact]
         public void It_joins_across_the_nose() => Assert.Equal("GND x2", Assert.Single(Names(("GND", 355f), ("GND", -350f))).Text);
@@ -54,8 +54,45 @@ namespace NOWT.Tests
         [InlineData(100f, 1f)]
         public void A_missile_is_more_urgent_the_nearer_it_is(float distance, float expected) => Assert.Equal(expected, RingMarks.Urgency(distance), 3);
 
+        private static List<RingMarks.Name> Placed(float radius, params (string label, float bearing)[] radars)
+        {
+            List<RingMarks.Name> names = Names(radars);
+            RingMarks.Place(names, radius);
+            return names;
+        }
+
         [Fact]
-        public void A_wide_name_stands_further_in_at_the_side_than_at_the_top() =>
-            Assert.True(RingMarks.Inset("SHP x2", 1f, 0f) > RingMarks.Inset("SHP x2", 0f, 1f));
+        public void Two_lines_only_at_the_sides()
+        {
+            Assert.Equal("SAM SHP", Assert.Single(Names(("SAM", 180f), ("SHP", 175f))).Text);
+            Assert.Equal("SAM\nSHP", Assert.Single(Names(("SAM", 90f), ("SHP", 95f))).Text);
+        }
+
+        [Theory]
+        [InlineData(64f)]
+        [InlineData(92f)]
+        public void No_name_lies_over_another_or_over_the_ring(float radius)
+        {
+            for (int turn = 0; turn < 360; turn += 5)
+            {
+                var radars = Enumerable.Range(0, 24).Select(i => (i % 3 == 0 ? "AH-64" : i % 3 == 1 ? "SHP" : "S-400", (float)(turn + i * 47 % 360))).ToArray();
+                List<RingMarks.Name> n = Placed(radius, radars);
+                Assert.Equal(24, n.Sum(x => x.Radars));
+                Assert.All(n, x => Assert.True(System.Math.Sqrt(x.X * x.X + x.Y * x.Y) < radius));
+                for (int i = 0; i < n.Count; i++)
+                    for (int j = i + 1; j < n.Count; j++) Assert.False(n[i].Overlaps(n[j]));
+            }
+        }
+
+        [Fact]
+        public void On_a_small_ring_close_names_become_one_at_the_more_dangerous_place()
+        {
+            var two = new[] { ("AH-64", 165f), ("S-400", 197f) };
+            RingMarks.Name n = Assert.Single(Placed(64f, two));
+            Assert.Equal("AH-64 S-400", n.Text);
+            Assert.Equal(165f, n.Bearing);
+            Assert.Equal(0, n.First);
+            Assert.Equal(2, Placed(200f, two).Count);
+        }
     }
 }
