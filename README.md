@@ -201,6 +201,9 @@ resolution.
 The pause menu is one narrow column on the left, so the mission stays in view: the menu's entries, and under them the
 score of both sides with their players. In multiplayer, right-click a player for their profile, mute, block and kick.
 
+The Missions page keeps the sea battle in view too: the list with its search, groups and tags on the left, sorted as the
+game lists it or by name, and the picked mission's picture, facts and description on the right.
+
 On the airbase map the game's map is as tall as the screen allows. Your side's bases are listed on the left; the mission,
 both sides' figures and the map's options are tabs on the right. The picked base's hangars are counted beside it on the map.
 
