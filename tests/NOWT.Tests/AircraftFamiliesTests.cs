@@ -16,6 +16,7 @@ namespace NOWT.Tests
         [InlineData("E/F-20G", "E/F-20G", "FS-20")]
         [InlineData("FQ-20A", "FQ-20A", "FS-20")]
         [InlineData("KC-75T", "KC-75T Mercator", "C-75")]
+        [InlineData("B-75", "B-75 Mercator", "C-75")]
         [InlineData("BG-280", "BG-280 Bastion", "JFD-28")]
         [InlineData("T/A-30", "T/A-30 Compass", "T/A-30")]
         [InlineData("YAL1", "YAL-1 Airborne Laser", "YAL-1")]
