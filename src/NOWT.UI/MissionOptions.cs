@@ -139,6 +139,12 @@ namespace NOWT.UI
         {
             Switch(Access, "Closed to players", f => f.preventJoin, (f, v) => f.preventJoin = v);
             Switch(Access, "No vehicle donations", f => f.preventDonation, (f, v) => f.preventDonation = v);
+            if (FactionArsenals.Fit(Mission))
+                Add(Access, new MissionOption
+                {
+                    Label = "Faction arsenals", Toggle = true, Text = OnOff,
+                    Get = _ => FactionArsenals.On(Mission) ? 1f : 0f, Set = (_, v) => FactionArsenals.Turn(Mission, v > 0.5f),
+                });
 
             Money(Funds, "Starting balance", 10000, f => f.startingBalance, (f, v) => f.startingBalance = v);
             Money(Funds, "Player regular income", 100, f => f.regularIncome, (f, v) => f.regularIncome = v);
