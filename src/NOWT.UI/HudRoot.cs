@@ -20,6 +20,7 @@ namespace NOWT.UI
         private static ThrottleBar throttle;
         private static HeadingTape headingTape;
         private static WeaponsPanel weapons;
+        private static DroneRows drones;
         private static MinimapFrame minimap;
         private static ImpactCams impactCam;
         private static RectTransform impactLayer; // its own layer: it stays up in every view but the cinematic one
@@ -84,6 +85,7 @@ namespace NOWT.UI
                 { long t0 = UiPerf.Mark(); flightData.Update(ac); UiPerf.Add("flightData", t0); }
                 { long t0 = UiPerf.Mark(); funds.Update(missileRadar.HeaderLeft); UiPerf.Add("funds", t0); }
                 { long t0 = UiPerf.Mark(); weapons.Update(ac); UiPerf.Add("weapons", t0); }
+                { long t0 = UiPerf.Mark(); drones.Update(); UiPerf.Add("drones", t0); }
                 { long t0 = UiPerf.Mark(); capacitor.Update(ac); UiPerf.Add("capacitor", t0); }
                 { long t0 = UiPerf.Mark(); gadgets.Update(ac); UiPerf.Add("gadgets", t0); }
                 { long t0 = UiPerf.Mark(); refuel.Update(ac); UiPerf.Add("refuel", t0); }
@@ -191,6 +193,7 @@ namespace NOWT.UI
             bottomDock = Dock(t, "BottomDock");
             headingTape = new HeadingTape(bottomDock);
             weapons = new WeaponsPanel(bottomDock);
+            drones = new DroneRows(bottomDock);
             capacitor = new CapacitorCard(bottomDock);
             damage = new StatusDisplayMover(bottomDock);
             glyph = new MovingGlyph();
