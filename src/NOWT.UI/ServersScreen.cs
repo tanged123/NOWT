@@ -193,15 +193,21 @@ namespace NOWT.UI
 
         // ---------- build ----------
 
-        private class Row { public Image bg, line; public Neon neon; public TextMeshProUGUI name, tags, mission, map, players, time, ping; public Hit hit; public Server server; }
+        private class Row { public Plate bg; public TextMeshProUGUI name, tags, mission, map, players, time, ping; public Hit hit; public Server server; }
         private class Head { public ServerSort by; public TextMeshProUGUI label; public Hit hit; public string text; }
-        private class Chip { public Image bg; public Neon neon; public TextMeshProUGUI label; public Hit hit; public Func<bool> on; }
+        private class Chip { public Plate bg; public TextMeshProUGUI label; public Hit hit; public Func<bool> on; }
         private class Fact { public TextMeshProUGUI value; }
 
         // the strips and the corner's buttons are the other menus' (Compact); this page stays wide, as there is no world behind it
-        private const float X0 = Compact.Edge * Compact.Scale, Top = Compact.PanelY * Compact.Scale, Bot = (Compact.GoY - Compact.Gap) * Compact.Scale - 6f, BoxH = Bot - Top, Pad = 30, VpX = 16, RowH = 48, ColGap = 20;
-        private const float MapW = 170, PlayersW = 90, TimeW = 80, PingW = 80;
-        private static float DetW => 480 + Mathf.Min(240f, MenuKit.Extra * 0.25f);
+        private const float X0 = Compact.Edge * Compact.Scale, Top = Compact.PanelY * Compact.Scale, Bot = (Compact.GoY - Compact.Gap) * Compact.Scale - 6f, BoxH = Bot - Top, Pad = 30, VpX = 16, RowH = 48;
+        // on a narrow screen (4:3, 16:10) the short columns move together, so that the name keeps its room
+        private static bool Narrow => MenuKit.Wide < 1800f;
+        private static float ColGap => Narrow ? 14 : 20;
+        private static float MapW => Narrow ? 116 : 170;
+        private static float PlayersW => Narrow ? 72 : 90;
+        private static float TimeW => Narrow ? 58 : 80;
+        private static float PingW => Narrow ? 68 : 80;
+        private static float DetW => Narrow ? 400 : 480 + Mathf.Min(240f, MenuKit.Extra * 0.25f);
         private static float DetX => MenuKit.Wide - X0 - DetW;
         private static float ListW => DetX - X0 - X0;
         private static float VpW => ListW - 2 * VpX;
@@ -237,7 +243,7 @@ namespace NOWT.UI
             Transform t = root.transform;
             Backdrop(t);
             MenuKit.Clicks(t);
-            bool arrows = S.Has(F.Wide, "↑↓");
+            bool arrows = S.Has(F.TextMedium, "↑↓");
             up = arrows ? " ↑" : " +";
             down = arrows ? " ↓" : " -";
 
@@ -247,11 +253,11 @@ namespace NOWT.UI
             // laid out at the scale of the other menus
             RectTransform frame = MenuKit.TL(t, "Strips", 0, 0, Compact.ScreenW, Compact.ScreenH);
             frame.localScale = new Vector3(Compact.Scale, Compact.Scale, 1f);
-            status = Compact.Head(frame, "MENU /", "MULTIPLAYER");
-            keys = new Compact.KeyStrip(frame, "‹ MAIN MENU", ToMenu,
-                (arrows ? "↑ ↓" : "UP DOWN", "SELECT"), ("ENTER", "JOIN"), ("R", "REFRESH"), ("H", "HOST"), ("ESC", "BACK"));
-            joinB = Compact.GoButton(frame, "Join", "JOIN ›", true, Join);
-            hostB = Compact.GoButton(frame, "Host", "HOST A GAME", false, Host);
+            status = Compact.Head(frame, "Menu /", "Multiplayer");
+            keys = new Compact.KeyStrip(frame, "Main menu", ToMenu,
+                (arrows ? "↑ ↓" : "Up Down", "Select"), ("Enter", "Join"), ("R", "Refresh"), ("H", "Host"), ("Esc", "Back"));
+            joinB = Compact.GoButton(frame, "Join", "JOIN", true, Join);
+            hostB = Compact.GoButton(frame, "Host", "Host a game", false, Host);
             Compact.PlaceGo(joinB, hostB);
             Plugin.Log.LogInfo("Server browser built.");
         }
@@ -267,25 +273,25 @@ namespace NOWT.UI
 
         private static void BuildList(Transform t)
         {
-            Transform p = SS.NBox(t, "List", X0, Top, ListW, BoxH, out _, SS.Cut).transform;
-            SS.W(p, "Title", 17, S.White, Pad, 16, 300, 44).text = "SERVERS";
-            refreshB = HangarScreen.MakeBtn(p, "Refresh", 0, 18, 40, "REFRESH", false, Refresh, size: 11f);
+            Transform p = SS.NBox(t, "List", X0, Top, ListW, BoxH).transform;
+            SS.W(p, "Title", 22, S.White, Pad, 16, 300, 44).text = "Servers";
+            refreshB = HangarScreen.MakeBtn(p, "Refresh", 0, 18, 40, "Refresh", false, Refresh, size: 18f, padding: 18f);
             float rw = refreshB.rt.sizeDelta.x;
             MenuKit.Move(refreshB.rt, ListW - Pad - rw, 18, rw, 40);
-            count = SS.W(p, "Count", 11, S.Dim, ListW - Pad - rw - 20 - 400, 16, 400, 44, TextAlignmentOptions.MidlineRight, 0.18f);
+            count = SS.L(p, "Count", 17, S.Dim, ListW - Pad - rw - 20 - 400, 16, 400, 44, TextAlignmentOptions.MidlineRight);
 
             search = MenuKit.Field(p, Pad, 74, 220, 36, "Search");
             search.pointSize = 19;
             Ui.Fill((RectTransform)search.textViewport, 40, 4, 14, 4);
             LineMark.Lens(search.transform, 21f, 18f, 18f, S.Dim);
-            SS.NeonField(search);
+            SS.FieldLook(search);
             search.onValueChanged.AddListener(s => { filter.Search = s ?? ""; dirty = true; });
 
             float x = Pad + 220 + 16, y = 76;
             void Add(string text, Func<bool> on, Action click)
             {
                 var c = new Chip { on = on };
-                c.bg = SS.NBtn(p, "Chip", 0, 0, 40, 32, out c.neon);
+                c.bg = SS.NBtn(p, "Chip", 0, 0, 40, 32);
                 c.label = SS.L(c.bg.transform, "T", 17, S.Body, 12, 0, 40, 32);
                 c.label.enableWordWrapping = false;
                 c.label.text = text;
@@ -318,7 +324,7 @@ namespace NOWT.UI
             {
                 var h = new Head { by = by, text = text };
                 Image hit = MenuKit.Box(p, "Head", rowX + cx, hy, w, 34, Color.clear);
-                h.label = SS.W(hit.transform, "T", 10, S.Dim, 0, 0, w, 34, right ? TextAlignmentOptions.MidlineRight : TextAlignmentOptions.MidlineLeft, 0.1f);
+                h.label = SS.W(hit.transform, "T", 16, S.Dim, 0, 0, w, 34, right ? TextAlignmentOptions.MidlineRight : TextAlignmentOptions.MidlineLeft);
                 h.hit = MenuKit.Hit(hit, () =>
                 {
                     ascending = sort == by ? !ascending : ServerListMath.StartsAscending(by);
@@ -327,13 +333,12 @@ namespace NOWT.UI
                 });
                 heads.Add(h);
             }
-            Column(ServerSort.Name, "NAME", 18, NameW, false);
-            Column(ServerSort.Mission, "MISSION", MissionX, MissionW, false);
-            Column(ServerSort.Map, "MAP", MapX, MapW, false);
-            Column(ServerSort.Players, "PLAYERS", PlayersX - 20, PlayersW + 20, true);
-            Column(ServerSort.Time, "TIME", TimeX, TimeW, true);
-            Column(ServerSort.Ping, "PING", PingX, PingW, true);
-            MenuKit.Box(p, "HeadLine", rowX, hy + 35, RowW, 1, SS.RowLine);
+            Column(ServerSort.Name, "Name", 18, NameW, false);
+            Column(ServerSort.Mission, "Mission", MissionX, MissionW, false);
+            Column(ServerSort.Map, "Map", MapX, MapW, false);
+            Column(ServerSort.Players, "Players", PlayersX - 20, PlayersW + 20, true);
+            Column(ServerSort.Time, "Time", TimeX, TimeW, true);
+            Column(ServerSort.Ping, "Ping", PingX, PingW, true);
 
             float vy = hy + 38;
             Image vp = MenuKit.Box(p, "Viewport", VpX, vy, VpW, BoxH - vy - 24, Color.clear);
@@ -348,10 +353,10 @@ namespace NOWT.UI
             scroll.movementType = ScrollRect.MovementType.Clamped;
             scroll.scrollSensitivity = RowH;
 
-            emptyTitle = SS.W(vp.transform, "EmptyTitle", 14, S.Body, 40, 80, VpW - 80, 40, TextAlignmentOptions.Center);
+            emptyTitle = SS.W(vp.transform, "EmptyTitle", 22, S.Body, 40, 80, VpW - 80, 40, TextAlignmentOptions.Center);
             emptyText = SS.P(vp.transform, "EmptyText", 18, S.Dim, 120, 128, VpW - 240, 60);
             emptyText.alignment = TextAlignmentOptions.Top;
-            clearB = HangarScreen.MakeBtn(vp.transform, "Clear", 0, 200, 40, "CLEAR FILTERS", false, ClearFilters, size: 11f);
+            clearB = HangarScreen.MakeBtn(vp.transform, "Clear", 0, 200, 40, "Clear filters", false, ClearFilters, size: 18f, padding: 18f);
             float cw = clearB.rt.sizeDelta.x;
             MenuKit.Move(clearB.rt, (VpW - cw) / 2f, 200, cw, 40);
         }
@@ -359,10 +364,7 @@ namespace NOWT.UI
         private static Row MakeRow()
         {
             var r = new Row();
-            r.bg = MenuKit.Box(content, "Row", 6, 0, RowW, RowH, Color.clear);
-            r.neon = Neon.Add(r.bg.transform, true, behind: true);
-            r.neon.enabled = false;
-            r.line = MenuKit.Box(r.bg.transform, "Line", 0, RowH - 1, RowW, 1, SS.RowLine);
+            r.bg = SS.NBox(content, "Row", 6, 0, RowW, RowH, Color.clear);
             TextMeshProUGUI Cell(string name, float size, float x, float w, bool right = false)
             {
                 var c = SS.L(r.bg.transform, name, size, S.Body, x, 0, w, RowH, right ? TextAlignmentOptions.MidlineRight : TextAlignmentOptions.MidlineLeft);
@@ -372,7 +374,7 @@ namespace NOWT.UI
                 return c;
             }
             r.name = Cell("Name", 21, 18, NameW);
-            r.tags = SS.W(r.bg.transform, "Tags", 9, S.Dim, 18, 0, NameW, RowH, TextAlignmentOptions.MidlineRight, 0.08f);
+            r.tags = SS.L(r.bg.transform, "Tags", 15, S.Dim, 18, 0, NameW, RowH, TextAlignmentOptions.MidlineRight);
             r.mission = Cell("Mission", 19, MissionX, MissionW);
             r.map = Cell("Map", 19, MapX, MapW);
             r.players = Cell("Players", 19, PlayersX, PlayersW, true);
@@ -385,12 +387,12 @@ namespace NOWT.UI
 
         private static void BuildDetail(Transform t)
         {
-            Transform d = SS.NBox(t, "Detail", DetX, Top, DetW, BoxH, out _, SS.Cut).transform;
+            Transform d = SS.NBox(t, "Detail", DetX, Top, DetW, BoxH).transform;
             float w = DetW - 44;
-            Image img = SS.NBox(d, "Picture", 22, 22, w, ImgH, out _, fill: S.Inset);
+            Image img = SS.NBox(d, "Picture", 22, 22, w, ImgH, S.Inset);
             RectTransform pic = MenuKit.TL(img.transform, "Clip", 0, 0, w, ImgH);
             pic.gameObject.AddComponent<RectMask2D>();
-            imgNote = SS.W(pic, "Map", 26, MenuKit.A(S.White, 0.08f), 0, 0, w, ImgH, TextAlignmentOptions.Center);
+            imgNote = SS.W(pic, "Map", 32, S.Faint, 0, 0, w, ImgH, TextAlignmentOptions.Center);
             imgNote.enableWordWrapping = true;
             preview = Ui.Image(pic, "Preview", Color.white);
             preview.raycastTarget = false;
@@ -401,32 +403,31 @@ namespace NOWT.UI
             previewFit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
 
             float y = 22 + ImgH + 14;
-            selName = SS.L(d, "Name", 25, S.Gold, 22, y, w, NameH);
+            selName = SS.L(d, "Name", 24, S.White, 22, y, w, NameH);
             selName.enableWordWrapping = true; // two lines, smaller, before it is cut
             selName.overflowMode = TextOverflowModes.Ellipsis;
             HangarScreen.ShrinkToFit(selName, 15f);
-            selTags = SS.W(d, "Tags", 10, S.Dim, 22, y + NameH, w, 24, TextAlignmentOptions.MidlineLeft, 0.12f);
+            selTags = SS.L(d, "Tags", 16, S.Dim, 22, y + NameH, w, 26);
             y += NameH + 32;
-            string[] names = { "MAP", "PLAYERS", "PING", "RUNNING FOR" };
+            string[] names = { "Map", "Players", "Ping", "Running for" };
             float colW = (w - 28) / 2f;
             for (int i = 0; i < names.Length; i++)
             {
                 float fx = 22 + (i % 2) * (colW + 28), fy = y + (i / 2) * 62;
-                SS.W(d, "FactK", 10, S.Dim, fx, fy + 4, colW, 20, TextAlignmentOptions.MidlineLeft, 0.18f).text = names[i];
+                SS.L(d, "FactK", 15, S.Dim, fx, fy + 2, colW, 22).text = names[i];
                 var v = SS.L(d, "FactV", 21, S.White, fx, fy + 24, colW, 32);
                 v.enableWordWrapping = false;
                 v.overflowMode = TextOverflowModes.Ellipsis;
-                MenuKit.Box(d, "FactLine", fx, fy + 60, colW, 1, SS.RowLine);
                 facts[names[i]] = new Fact { value = v };
             }
             y += 2 * 62 + 12;
-            workshopB = HangarScreen.MakeBtn(d, "Workshop", 0, y, 36, "WORKSHOP PAGE", false, OpenWorkshop, size: 10f);
+            workshopB = HangarScreen.MakeBtn(d, "Workshop", 0, y, 36, "Workshop page", false, OpenWorkshop, size: 17f, padding: 16f);
             float ww = workshopB.rt.sizeDelta.x;
             MenuKit.Move(workshopB.rt, DetW - 22 - ww, y, ww, 36);
-            selMission = SS.W(d, "Mission", 13, S.White, 22, y, w - ww - 12, 36);
+            selMission = SS.W(d, "Mission", 20, S.White, 22, y, w - ww - 12, 36);
             selMission.overflowMode = TextOverflowModes.Ellipsis;
             selMission.enableWordWrapping = true;
-            HangarScreen.ShrinkToFit(selMission, 9f);
+            HangarScreen.ShrinkToFit(selMission, 14f);
             y += 44;
 
             Image dvp = MenuKit.Box(d, "DescViewport", 22, y, w, BoxH - y - 30, Color.clear);
@@ -444,12 +445,12 @@ namespace NOWT.UI
 
             RectTransform lb = MenuKit.TL(d, "Lock", 22, BoxH - LockH - 22, w, LockH);
             lockBox = lb.gameObject;
-            lockNote = SS.W(lb, "Note", 10, S.Dim, 0, 0, w, 26, TextAlignmentOptions.MidlineLeft, 0.12f);
-            lockNote.text = "THIS SERVER NEEDS A PASSWORD";
-            password = MenuKit.Field(lb, 0, 30, w - SS.Cut, 38, "Password");
+            lockNote = SS.L(lb, "Note", 16, S.Dim, 0, 0, w, 26);
+            lockNote.text = "This server needs a password";
+            password = MenuKit.Field(lb, 0, 30, w, 38, "Password");
             password.pointSize = 19;
             Ui.Fill((RectTransform)password.textViewport, 14, 4, 14, 4);
-            SS.NeonField(password);
+            SS.FieldLook(password);
             password.contentType = TMP_InputField.ContentType.Password;
             password.onSubmit.AddListener(_ => Join());
         }
@@ -631,22 +632,20 @@ namespace NOWT.UI
         private static void Paint()
         {
             bool searching = Searching(list);
-            Ui.SetText(status, searching ? "Looking for servers…" : $"{servers.Count} server{(servers.Count == 1 ? "" : "s")} · {playing} playing");
-            Ui.SetText(count, filter.Active ? $"{shown.Count} OF {servers.Count}" : "");
+            Ui.SetText(status, searching ? "Looking for servers…" : $"{servers.Count} server{(servers.Count == 1 ? "" : "s")}, {playing} playing");
+            Ui.SetText(count, filter.Active ? $"{shown.Count} of {servers.Count}" : "");
 
             foreach (Chip c in chips)
             {
                 bool on = c.on();
-                if (on) c.neon.SetGold(true);
-                else c.neon.SetTube(S.Edge, S.Edge, 0f);
-                c.neon.SetFill(c.hit.hover ? MenuKit.A(on ? S.Gold : S.White, on ? 0.14f : 0.07f) : Color.clear);
-                c.label.color = on ? S.Gold : c.hit.hover ? S.White : S.Body;
+                SS.PaintPlate(c.bg, on, c.hit.hover);
+                c.label.color = on || c.hit.hover ? S.White : S.Body;
             }
             foreach (Head h in heads)
             {
                 bool on = h.by == sort;
                 Ui.SetText(h.label, on ? h.text + (ascending ? up : down) : h.text);
-                h.label.color = on ? S.Gold : h.hit.hover ? S.White : S.Dim;
+                h.label.color = on ? S.White : h.hit.hover ? S.White : S.Dim;
             }
 
             PaintRows();
@@ -655,11 +654,11 @@ namespace NOWT.UI
             emptyTitle.gameObject.SetActive(empty);
             emptyText.gameObject.SetActive(empty);
             bool filtered = empty && servers.Count > 0;
-            clearB.bg.gameObject.SetActive(filtered);
+            clearB.rt.gameObject.SetActive(filtered);
             if (empty)
             {
-                Ui.SetText(emptyTitle, filtered ? "NO MATCHING SERVERS" : searching ? "LOOKING FOR SERVERS" : "NO SERVERS FOUND");
-                Ui.SetText(emptyText, filtered ? $"{servers.Count} server{(servers.Count == 1 ? " is" : "s are")} hidden by the search or the filters." : searching ? "" : "Press REFRESH to look again, or host a game yourself.");
+                Ui.SetText(emptyTitle, filtered ? "No matching servers" : searching ? "Looking for servers" : "No servers found");
+                Ui.SetText(emptyText, filtered ? $"{servers.Count} server{(servers.Count == 1 ? " is" : "s are")} hidden by the search or the filters." : searching ? "" : "Press Refresh to look again, or host a game yourself.");
             }
 
             PaintDetail();
@@ -699,10 +698,9 @@ namespace NOWT.UI
                 Ui.SetText(r.time, ServerListMath.RunningFor(e.Started, now));
                 Ui.SetText(r.ping, ServerListMath.PingText(e.Ping));
                 bool on = r.server == picked;
-                if (r.neon.enabled != on) r.neon.enabled = on;
-                r.bg.color = !on && r.hit.hover ? MenuKit.A(S.White, 0.04f) : Color.clear;
-                r.line.color = on ? Color.clear : SS.RowLine;
-                r.name.color = on ? S.Gold : r.hit.hover ? S.White : S.Body;
+                r.bg.SetPicked(on);
+                r.bg.SetFill(r.hit.hover ? S.Hover : Color.clear);
+                r.name.color = on || r.hit.hover ? S.White : S.Body;
                 r.players.color = e.Full ? S.Red : e.Players > 0 ? S.White : S.Dim;
                 r.ping.color = PingColor(e.Ping);
             }
@@ -713,30 +711,30 @@ namespace NOWT.UI
         private static string Tags(ServerEntry e, bool all)
         {
             var t = new List<string>();
-            if (all) t.Add(e.Dedicated ? "DEDICATED SERVER" : "PLAYER HOSTED");
-            if (all && e.Mode != ServerMode.Any) t.Add(e.Mode == ServerMode.Pvp ? "PVP" : "PVE");
-            if (e.Modded) t.Add("MODDED");
-            if (e.Locked) t.Add("PASSWORD");
-            return string.Join("  ·  ", t);
+            if (all) t.Add(e.Dedicated ? "Dedicated server" : "Player hosted");
+            if (all && e.Mode != ServerMode.Any) t.Add(e.Mode == ServerMode.Pvp ? "PvP" : "PvE");
+            if (e.Modded) t.Add("Modded");
+            if (e.Locked) t.Add("Password");
+            return string.Join(", ", t);
         }
 
         private static void PaintDetail()
         {
             ServerEntry e = picked?.entry;
             Ui.SetText(selName, e == null ? "No server picked" : e.Name);
-            selName.color = e == null ? S.Dim : S.Gold;
+            selName.color = e == null ? S.Dim : S.White;
             Ui.SetText(selTags, e == null ? "" : Tags(e, true));
-            Ui.SetText(imgNote, e == null ? "" : e.Map.ToUpperInvariant());
-            Ui.SetText(facts["MAP"].value, e == null || e.Map.Length == 0 ? "—" : e.Map);
-            Ui.SetText(facts["PLAYERS"].value, e == null ? "—" : ServerListMath.PlayersText(e) + (e.Full ? "  full" : ""));
-            facts["PLAYERS"].value.color = e != null && e.Full ? S.Red : S.White;
-            Ui.SetText(facts["PING"].value, e?.Ping == null ? "—" : ServerListMath.PingText(e.Ping));
+            Ui.SetText(imgNote, e == null ? "" : e.Map);
+            Ui.SetText(facts["Map"].value, e == null || e.Map.Length == 0 ? "—" : e.Map);
+            Ui.SetText(facts["Players"].value, e == null ? "—" : ServerListMath.PlayersText(e) + (e.Full ? "  full" : ""));
+            facts["Players"].value.color = e != null && e.Full ? S.Red : S.White;
+            Ui.SetText(facts["Ping"].value, e?.Ping == null ? "—" : ServerListMath.PingText(e.Ping));
             string running = e == null ? "" : ServerListMath.RunningFor(e.Started, DateTime.UtcNow);
-            Ui.SetText(facts["RUNNING FOR"].value, running.Length == 0 ? "—" : running);
-            Ui.SetText(selMission, e == null ? "" : e.Mission.ToUpperInvariant());
+            Ui.SetText(facts["Running for"].value, running.Length == 0 ? "—" : running);
+            Ui.SetText(selMission, e == null ? "" : e.Mission);
 
             bool workshop = picked != null && picked.lobby.MissionWorkshopId != PublishedFileId_t.Invalid;
-            if (workshopB.bg.gameObject.activeSelf != workshop) workshopB.bg.gameObject.SetActive(workshop);
+            if (workshopB.rt.gameObject.activeSelf != workshop) workshopB.rt.gameObject.SetActive(workshop);
             HangarScreen.Paint(workshopB, true);
 
             bool locked = e != null && e.Locked;

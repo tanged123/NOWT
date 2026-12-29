@@ -11,79 +11,75 @@ namespace NOWT.UI
 {
     // What the lists of the compact menus are made of (ListPanel, MissionsScreen, SettingsScreen, WorkshopScreen).
 
-    /// <summary>A small button whose text always fits: the filters, what is filtered (with a ✕) and the order of a list.</summary>
-    internal class ListChip
+    /// <summary>
+    /// A word to click: a group, a filter, the order of a list. It has no box until it is picked or pointed at. With an
+    /// arrow it opens its choices.
+    /// </summary>
+    internal sealed class ListWord
     {
-        private const float Side = 14f, CrossW = 26f, Tight = 9f;
-        public const float Size = 27f;
+        /// <summary>Room at its sides, for the plate: a row of words starts this much left of the text over it.</summary>
+        public const float Side = 14f;
+        private const float ArrowW = 30f;
         /// <summary>Choosing it would leave nothing: faint.</summary>
         public bool none;
         public Action click;
-        public bool Shown => rt.gameObject.activeSelf;
-        private readonly RectTransform rt, x;
-        private readonly Neon neon;
+        public readonly RectTransform rt;
+        private readonly Plate plate;
         private readonly Hit hit;
         private readonly TextMeshProUGUI label;
+        private readonly LineMark arrow;
 
-        public ListChip(Transform parent, string name, Action click, bool cross = false)
+        public ListWord(Transform parent, string name, Action click, bool opens = false)
         {
             this.click = click;
-            Image bg = MenuKit.Box(parent, name, 0, 0, 10, ChipH, Color.clear);
-            rt = bg.rectTransform;
-            neon = Neon.Add(rt, behind: true);
-            hit = MenuKit.Hit(bg, () => this.click?.Invoke());
-            label = H.Cut(rt, "Label", Fc.Text, Size, S.White, 0, 0, 10, ChipH, cross ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.Center);
-            H.ShrinkToFit(label, 18f);
-            if (!cross) return;
-            x = LineMark.Cross(rt, 8f, ChipH / 2f, 16f, S.White).rectTransform;
+            rt = MenuKit.TL(parent, name, 0, 0, 10, ChipH);
+            plate = rt.gameObject.AddComponent<Plate>();
+            hit = MenuKit.Hit(plate, () => this.click?.Invoke());
+            label = H.Cut(rt, "Label", Fc.TextMedium, Size, S.Dim, Side, 0, 10, ChipH);
+            if (!opens) return;
+            arrow = LineMark.Chevron(rt, 0, ChipH / 2f, S.Dim, false);
+            arrow.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            arrow.rectTransform.localEulerAngles = new Vector3(0f, 0f, -90f);
         }
 
-        private float CrossRoom => x != null ? CrossW : 0f;
+        private const float Size = 32f;
+        public bool Shown => rt.gameObject.activeSelf;
 
-        public float WidthFor(string text)
+        /// <summary>Sets the text; returns how wide the word is with it.</summary>
+        public float Say(string text)
         {
-            label.fontSize = label.fontSizeMax = Size; // it is measured at the latter
-            label.text = text;
-            return Mathf.Ceil(S.Width(label)) + 4f + 2f * Side + CrossRoom;
+            Ui.SetText(label, text);
+            return Mathf.Ceil(S.Width(label)) + 2f + 2f * Side + (arrow != null ? ArrowW : 0f);
         }
 
-        /// <summary>The size at which a centred text fits a chip that wide.</summary>
-        public float SizeFor(string text, float w)
-        {
-            label.fontSize = label.fontSizeMax = Size; // it is measured at the latter
-            label.text = text;
-            return Mathf.Floor(Size * Mathf.Min(1f, (w - 2f * Tight) / (S.Width(label) + 1f)));
-        }
-
-        public void Set(string text, float left, float top, float w, float size = Size)
+        public void Place(float x, float y, float w)
         {
             rt.gameObject.SetActive(true);
-            MenuKit.Move(rt, left, top, w, ChipH);
-            label.text = text;
-            label.fontSizeMax = size;
-            float side = x != null ? Side : Tight; // centred text needs less room at its sides
-            MenuKit.Move(label.rectTransform, side, 0, w - 2f * side - CrossRoom, ChipH);
-            if (x != null) x.anchoredPosition = new Vector2(w - Side - 16f, x.anchoredPosition.y);
+            MenuKit.Move(rt, x, y, w, ChipH);
+            label.rectTransform.sizeDelta = new Vector2(w - 2f * Side - (arrow != null ? ArrowW : 0f), ChipH);
+            if (arrow != null) arrow.rectTransform.anchoredPosition = new Vector2(w - Side - 8f, -ChipH / 2f);
         }
 
         public void Hide() => rt.gameObject.SetActive(false);
 
-        public void Paint(bool on)
+        /// <param name="on">Picked: white on a plate. Lit: white, for a filter that has something chosen.</param>
+        public void Paint(bool on, bool lit = false)
         {
             if (!Shown) return;
-            neon.SetGold(on);
-            neon.SetFill(hit.hover ? S.Hover : S.BoxBg);
-            label.color = on ? S.Gold : none ? S.Faint : S.White;
+            plate.SetPicked(on);
+            plate.SetFill(hit.hover ? S.Hover : Color.clear);
+            label.color = on || lit || hit.hover ? S.White : none ? S.Faint : S.Dim;
+            if (arrow != null) arrow.color = label.color;
         }
     }
 
-    /// <summary>A line in the column left of a list: a group and how many it has, with a gold bar when it is picked.</summary>
+    /// <summary>A line in the column at the left of a page: one of its parts, and how many there are in it.</summary>
     internal sealed class RailRow
     {
-        public const float Height = 50f;
+        public const float Height = 68f;
         public readonly RectTransform rt;
         public readonly TextMeshProUGUI name;
-        private readonly Image bg, bar;
+        private readonly Plate plate;
         private readonly TextMeshProUGUI count;
         private readonly Hit hit;
         private int number = -1; // none shown until it is set
@@ -92,13 +88,14 @@ namespace NOWT.UI
 
         public RailRow(Transform parent, string id, float railW, Action click)
         {
-            bg = MenuKit.Box(parent, id, 2f, 0, railW - 2f, Height, Color.clear);
-            rt = bg.rectTransform;
-            bar = MenuKit.Box(rt, "Bar", 0, 0, 6f, Height, S.Gold);
-            count = S.Label(rt, "Count", Fc.Text, 28, S.Dim, railW - 2f - Pad - 60f, 0, 60f, Height, 0f, TextAlignmentOptions.MidlineRight);
-            name = H.Cut(rt, "Name", Fc.Text, Reading, S.White, Pad, 0, railW - 2f * Pad - 64f, Height);
-            H.ShrinkToFit(name, 22f);
-            hit = MenuKit.Hit(bg, click);
+            const float side = 16f;
+            float w = railW - 2f * (Pad - side);
+            rt = MenuKit.TL(parent, id, Pad - side, 0, w, Height);
+            plate = rt.gameObject.AddComponent<Plate>();
+            count = S.Label(rt, "Count", Fc.Text, Caption, S.Dim, w - side - 60f, 0, 60f, Height, 0f, TextAlignmentOptions.MidlineRight);
+            name = H.Cut(rt, "Name", Fc.TextMedium, Reading, S.White, side, 0, w - 2f * side, Height);
+            H.ShrinkToFit(name, 24f);
+            hit = MenuKit.Hit(plate, click);
         }
 
         public int Number
@@ -107,15 +104,16 @@ namespace NOWT.UI
             {
                 number = value;
                 count.text = value.ToString();
+                name.rectTransform.sizeDelta = new Vector2(rt.sizeDelta.x - 32f - S.Width(count) - 12f, Height);
             }
         }
 
         public void Paint(bool on)
         {
-            bg.color = on ? MenuKit.A(S.Gold, 0.16f) : hit.hover ? S.Hover : Color.clear;
-            bar.enabled = on;
-            name.color = on ? S.Gold : number == 0 ? S.Faint : S.White;
-            count.color = alarm ? S.Red : on ? S.Gold : number == 0 ? S.Faint : S.Dim;
+            plate.SetPicked(on);
+            plate.SetFill(hit.hover ? S.Hover : Color.clear);
+            name.color = number == 0 && !on ? S.Faint : on || hit.hover ? S.White : S.Body;
+            count.color = alarm ? S.Red : S.Dim;
         }
     }
 }

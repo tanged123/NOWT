@@ -28,7 +28,7 @@ namespace NOWT.UI
         private sealed class Button
         {
             public RectTransform Root;
-            public Neon Frame;
+            public Plate Frame;
             public TextMeshProUGUI Label;
             public CommandRow Row;
             public bool Fires;
@@ -106,10 +106,10 @@ namespace NOWT.UI
             foot.Parent = Whole("Orders", footRoot);
             mainRoot = main.Parent = Whole("Main", panel);
             side.Parent = Whole("Fire", panel);
-            moreBox = SS.NBox(band, "More", 0, 0, 100, 100, out _, 20f).rectTransform;
+            moreBox = SS.NBox(band, "More", 0, 0, 100, 100).rectTransform;
             more.Parent = Whole("Buttons", moreBox);
             slot = MenuKit.TL(footRoot, "Slot", CommandShape.X0, 0, SlotW, 56);
-            slotCaption = SS.W(slot, "Caption", 9, S.Dim, 0, 8, 84, 20);
+            slotCaption = SS.L(slot, "Caption", 15, S.Dim, 0, 8, 84, 20);
             slotValue = HangarScreen.Cut(slot, "Value", Fc.TextMedium, 17, S.Gold, 84, 5, SlotW - 84, 26, TextAlignmentOptions.MidlineRight);
             slotText = HangarScreen.Cut(slot, "Text", Fc.TextMedium, 17, S.Body, 0, 11, SlotW, 34);
             track = MenuKit.Box(slot, "Track", 0, 39, SlotW, 3, S.Edge).rectTransform;
@@ -117,7 +117,7 @@ namespace NOWT.UI
             thumb = MenuKit.Box(track, "Thumb", 0, -8, 10, 19, S.Gold);
 
             moreCards = HangarScreen.Cut(mainRoot, "MoreTypes", Fc.TextMedium, 17, S.Dim, 0, 0, 200, CardH);
-            tipBox = SS.NBox(band, "Tip", 0, 0, 400, TipH, out _).rectTransform;
+            tipBox = SS.NBox(band, "Tip", 0, 0, 400, TipH).rectTransform;
             tipText = HangarScreen.Cut(tipBox, "Text", Fc.Text, 17, S.Body, 14, 0, 372, TipH);
             Hide();
         }
@@ -141,8 +141,8 @@ namespace NOWT.UI
         private static Button Make(RectTransform parent)
         {
             var b = new Button { Root = MenuKit.TL(parent, "Button", 0, 0, 0, 0) };
-            b.Frame = Neon.Add(b.Root, behind: true);
-            b.Label = S.Label(b.Root, "Label", Fc.Wide, 11, S.White, 0, 0, 100, ButtonH, 0.05f, TextAlignmentOptions.Center);
+            b.Frame = Plate.Add(b.Root, S.Button);
+            b.Label = S.Label(b.Root, "Label", Fc.TextMedium, 17, S.White, 0, 0, 100, ButtonH, 0f, TextAlignmentOptions.Center);
             b.Label.rectTransform.pivot = new Vector2(0.5f, 0.5f);
             return b;
         }
@@ -420,10 +420,9 @@ namespace NOWT.UI
         private void Paint(Button b)
         {
             bool hot = b == hovered && b.Row.Enabled, danger = b.Row.Key == "scrap";
-            Color line = !b.Row.Enabled ? S.Line : b.Row.On ? S.Gold : danger ? S.Red : S.Edge;
-            b.Frame.SetTube(line, line);
-            b.Frame.SetFill(hot ? S.Hover : b.Row.On ? S.Picked : S.BoxBg);
-            Color ink = !b.Row.Enabled ? S.Faint : b.Row.On ? S.Gold : danger ? S.Red : S.White;
+            b.Frame.SetPicked(b.Row.Enabled && b.Row.On);
+            b.Frame.SetFill(!b.Row.Enabled ? Color.clear : hot ? S.ButtonHot : S.Button);
+            Color ink = !b.Row.Enabled ? S.Faint : danger ? S.Red : S.White;
             if (b.Label.color != ink) b.Label.color = ink;
         }
 

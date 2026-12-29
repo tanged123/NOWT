@@ -8,9 +8,9 @@ using S = NOWT.UI.SortieKit;
 namespace NOWT.UI
 {
     /// <summary>
-    /// The aircraft list of hangar step 1 (ListPanel): the game's aircraft under the encyclopedia's groups, one line for each
-    /// family of variants (AircraftFamilies), with the rank it needs, the base's stock or the price, and how many the player
-    /// has. What the player can't have now is faint.
+    /// The aircraft list of hangar step 1 (ListPanel): the game's aircraft in the encyclopedia's groups, one tile for each
+    /// family of variants (AircraftFamilies), with how many the player has and the base's stock or the price. What the
+    /// player can't have now is faint.
     /// </summary>
     internal static partial class HangarScreen
     {
@@ -33,7 +33,7 @@ namespace NOWT.UI
         private static ListPanel list;
 
         private static void BuildRoster(RectTransform p) =>
-            list = new ListPanel(p, "Search name, nation, mod or author", true, Look,
+            list = new ListPanel(p, "Search name, nation, mod or author", true, true, Look,
                 e => F<AircraftInventoryMenu>(menu, "aircraftInventoryMenu")?.SetSelectedType(((Craft)e).def));
 
         private static void DrawRoster(AircraftInventoryMenu inv, Player player, AircraftDefinition selected)
@@ -82,7 +82,7 @@ namespace NOWT.UI
 
         private static Craft CraftOf(AircraftDefinition def) => def != null && crafts.TryGetValue(def, out Craft c) ? c : null;
 
-        /// <summary>A folded family's line speaks for all of it: how many the player has, and whether any is in reach.</summary>
+        /// <summary>A folded family's tile speaks for all of it: how many the player has, and whether any is in reach.</summary>
         private static void Look(ListEntry e, ListLine line, ListLook look)
         {
             var c = (Craft)e;
@@ -99,18 +99,15 @@ namespace NOWT.UI
 
             look.icon = c.icon;
             look.name = c.def.code;
-            look.rest = line.variant ? AircraftFamilies.Note(c.def.code, c.def.unitName) : AircraftFamilies.WithoutCode(c.def.code, c.def.unitName);
-            if (folded) look.rest = (look.rest + " ×" + line.count).TrimStart();
             look.faint = !reach;
-            look.badge = have > 1 ? have.ToString() : reserved ? "R" : have > 0 ? "1" : null;
 
             // the stock, or before its rank what it costs: that is the other way to get it
-            bool locked = player.PlayerRank < c.def.aircraftParameters.rankRequired;
-            int stock = player.HQ != null ? player.HQ.GetUnitSupply(c.def) : 0;
-            look.figure = locked && have == 0 ? AircraftRanks.Price(c.def.value) : stock.ToString();
-            look.figureColor = (locked && have == 0 ? reach : stock > 0) ? S.Blue : S.Dim;
-            look.word = "R" + c.rank;
-            look.wordColor = AircraftRanks.Group(player.PlayerRank) == c.rank ? S.Gold : locked ? S.Faint : S.White;
+            int rank = c.def.aircraftParameters.rankRequired, stock = player.HQ != null ? player.HQ.GetUnitSupply(c.def) : 0;
+            string supply = have == 0 && player.PlayerRank < rank ? AircraftRanks.Price(c.def.value) : stock + " in stock";
+            string mine = reserved && have <= 1 ? "Requested" : have > 0 ? $"You own {have}" : null;
+            // the captions have the rank only while they are ranks
+            if (list.Order != ListOrder.Strength || rosterFilter.Group < 0) supply = $"Rank {c.rank}, {supply}";
+            look.note = mine ?? (folded ? $"{line.count} versions" : supply);
         }
 
         /// <summary>
@@ -122,24 +119,5 @@ namespace NOWT.UI
             g.blocksRaycasts = whole;
         }
 
-        // ---------- tier ----------
-
-        /// <summary>The bars that show a tier; the caller places them.</summary>
-        internal static Image[] MakeBars(Transform parent)
-        {
-            var bars = new Image[AircraftTags.Bars];
-            for (int i = 0; i < bars.Length; i++) bars[i] = MenuKit.Box(parent, "Bar" + i, 0, 0, 10, 5, S.Line);
-            return bars;
-        }
-
-        /// <summary>Lights the first bars; none lit hides them all, for an aircraft without a tier.</summary>
-        internal static void LightBars(Image[] bars, int lit, Color color)
-        {
-            for (int i = 0; i < bars.Length; i++)
-            {
-                if (bars[i].gameObject.activeSelf != lit > 0) bars[i].gameObject.SetActive(lit > 0);
-                bars[i].color = i < lit ? color : S.Line;
-            }
-        }
     }
 }

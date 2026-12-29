@@ -43,7 +43,7 @@ namespace NOWT.UI
         private static int lastMode = -1, lastIndex = -1, lastCount = -1;
 
         // the game's tabs, in the board's order
-        internal static readonly string[] CatNames = { "AIRCRAFT", "VEHICLES", "SHIPS", "BUILDINGS", "MISSILES" };
+        internal static readonly string[] CatNames = { "Aircraft", "Vehicles", "Ships", "Buildings", "Missiles" };
         private static readonly EncyclopediaBrowser.EncyclopediaMode[] CatModes =
         {
             EncyclopediaBrowser.EncyclopediaMode.Aircraft, EncyclopediaBrowser.EncyclopediaMode.Vehicle, EncyclopediaBrowser.EncyclopediaMode.Ship,
@@ -160,7 +160,7 @@ namespace NOWT.UI
 
         // ---------- build ----------
 
-        private class Row { public Image bg, bar; public TextMeshProUGUI label, value; public Hit hit; }
+        private class Row { public Image bg; public TextMeshProUGUI label, value; public Hit hit; }
         private static readonly List<Row> cats = new List<Row>(), units = new List<Row>(), stats = new List<Row>(), weaponRows = new List<Row>();
         private static TextMeshProUGUI catTitle, nameText, posText, descText;
         private static RectTransform unitContent, unitViewport, unitCard, descRt, specCard, weaponCard;
@@ -169,7 +169,7 @@ namespace NOWT.UI
         private static Hit headBackHit, prevHit, nextHit, backHit;
 
         // solid: the scene behind can be bright
-        private static readonly Color BoxFill = SortieKit.BoxBg;
+        private static readonly Color BoxFill = SortieKit.Panel;
 
         private const float CardW = 880, SpecW = 360;
         private static float CardX => (MenuKit.Wide - CardW) / 2f;
@@ -181,28 +181,26 @@ namespace NOWT.UI
             Transform t = root.transform;
             MenuKit.Strips(t, 108, 962); // the scene stays clear between them, and the game's camera still reads the mouse
 
-            headBack = MenuKit.Box(t, "HeadBack", 80, 44, 44, 44, SortieKit.BoxBg);
+            headBack = MenuKit.Box(t, "HeadBack", 80, 44, 44, 44, SortieKit.Panel);
             LineMark.Chevron(headBack.transform, 22, 22, SortieKit.White, true);
             headBackHit = MenuKit.Hit(headBack, Back);
-            var crumb = SettingsScreen.W(t, "Crumb", 10, SortieKit.Body, 138, 44, 200, 44);
-            crumb.text = "MENU  /";
+            var crumb = SettingsScreen.W(t, "Crumb", 17, SortieKit.Body, 138, 44, 200, 44);
+            crumb.text = "Menu  /";
             float cx = 138 + crumb.GetPreferredValues(crumb.text).x + 14;
-            SettingsScreen.W(t, "Title", 30, SortieKit.White, cx, 40, 600, 52).text = "ENCYCLOPEDIA";
+            SettingsScreen.W(t, "Title", 30, SortieKit.White, cx, 40, 600, 52).text = "Encyclopedia";
 
             for (int i = 0; i < CatNames.Length; i++)
             {
                 int idx = i;
                 var r = new Row { bg = MenuKit.Box(t, "Cat", 80, 140 + i * 56, 300, 52, BoxFill) };
-                r.bar = MenuKit.Box(r.bg.transform, "Bar", 0, 0, 4, 52, Color.clear);
-                r.label = SettingsScreen.W(r.bg.transform, "L", 13, SortieKit.Body, 20, 0, 270, 52);
+                r.label = SettingsScreen.W(r.bg.transform, "L", 20, SortieKit.Body, 20, 0, 270, 52);
                 r.label.text = CatNames[i];
                 r.hit = MenuKit.Hit(r.bg, () => SelectCat(idx));
                 cats.Add(r);
             }
 
             Image list = MenuKit.Box(t, "Units", 80, 444, 300, 506, BoxFill);
-            catTitle = SettingsScreen.W(list.transform, "Title", 10, SortieKit.Body, 16, 0, 268, 42);
-            MenuKit.Box(list.transform, "Rule", 0, 42, 300, 2, SortieKit.Gold);
+            catTitle = SettingsScreen.W(list.transform, "Title", 17, SortieKit.Body, 16, 0, 268, 42);
             Image vp = MenuKit.Box(list.transform, "Viewport", 0, 44, 300, 462, Color.clear);
             vp.raycastTarget = true;
             vp.gameObject.AddComponent<RectMask2D>();
@@ -218,12 +216,11 @@ namespace NOWT.UI
             Image card = MenuKit.Box(t, "Unit", CardX, 790, CardW, 160, BoxFill);
             unitCard = card.rectTransform;
             prevBtn = MenuKit.Box(card.transform, "Prev", 0, 0, 64, 62, MenuKit.A(SortieKit.White, 0.06f));
-            LineMark.Chevron(prevBtn.transform, 32, 31, SortieKit.Gold, true, 1.25f);
+            LineMark.Chevron(prevBtn.transform, 32, 31, SortieKit.White, true, 1.25f);
             prevHit = MenuKit.Hit(prevBtn, () => Step(true));
             nextBtn = MenuKit.Box(card.transform, "Next", CardW - 64, 0, 64, 62, MenuKit.A(SortieKit.White, 0.06f));
-            LineMark.Chevron(nextBtn.transform, 32, 31, SortieKit.Gold, false, 1.25f);
+            LineMark.Chevron(nextBtn.transform, 32, 31, SortieKit.White, false, 1.25f);
             nextHit = MenuKit.Hit(nextBtn, () => Step(false));
-            MenuKit.Box(card.transform, "Rule", 0, 62, CardW, 2, SortieKit.Gold);
             nameText = MenuKit.Label(card.transform, "Name", 34, SortieKit.White, 64, 0, CardW - 128, 62, TextAlignmentOptions.Center);
             nameText.overflowMode = TextOverflowModes.Ellipsis;
             nameText.enableWordWrapping = false;
@@ -234,24 +231,18 @@ namespace NOWT.UI
 
             Image spec = MenuKit.Box(t, "Specs", SpecX, 140, SpecW, 44, BoxFill);
             specCard = spec.rectTransform;
-            MenuKit.Box(spec.transform, "Bar", 0, 0, 4, 42, SortieKit.Gold);
-            SettingsScreen.W(spec.transform, "Title", 13, SortieKit.White, 14, 0, 300, 42).text = "SPECIFICATIONS";
-            MenuKit.Box(spec.transform, "Rule", 0, 42, SpecW, 2, SortieKit.Gold);
+            SettingsScreen.W(spec.transform, "Title", 21, SortieKit.White, 14, 0, 300, 42).text = "Specifications";
 
             Image wc = MenuKit.Box(t, "Weapons", SpecX, 600, SpecW, 44, BoxFill);
             weaponCard = wc.rectTransform;
-            MenuKit.Box(wc.transform, "Bar", 0, 0, 4, 42, SortieKit.Gold);
-            SettingsScreen.W(wc.transform, "Title", 13, SortieKit.White, 14, 0, 300, 42).text = "WEAPONS";
-            MenuKit.Box(wc.transform, "Rule", 0, 42, SpecW, 2, SortieKit.Gold);
+            SettingsScreen.W(wc.transform, "Title", 21, SortieKit.White, 14, 0, 300, 42).text = "Weapons";
 
-            string lr = MissionsScreen.Has("←→") ? "← →" : "LEFT RIGHT", ud = MissionsScreen.Has("↑↓") ? "↑ ↓" : "UP DOWN";
+            string lr = MissionsScreen.Has("←→") ? "← →" : "Left Right", ud = MissionsScreen.Has("↑↓") ? "↑ ↓" : "Up Down";
             var foot = MenuKit.TL(t, "Hints", 80, 978, 900, 56);
-            float hx = MissionsScreen.KeyHint(foot, 0, lr, "PREVIOUS / NEXT");
-            MissionsScreen.KeyHint(foot, hx + 26, ud, "CATEGORY");
-            backBtn = MenuKit.Box(t, "Back", MenuKit.Right - 150, 976, 150, 60, SortieKit.BoxBg);
-            Image esc = MenuKit.Box(backBtn.transform, "Key", 30, 21, 28, 18, MenuKit.A(SortieKit.White, 0.1f));
-            SettingsScreen.W(esc.transform, "T", 9, SortieKit.White, 0, 0, 28, 18, TextAlignmentOptions.Center, 0f).text = "ESC";
-            SettingsScreen.W(backBtn.transform, "L", 13, SortieKit.White, 66, 0, 80, 60).text = "BACK";
+            float hx = SortieKit.KeyHint(foot, 0, 11, lr, "Previous / next", out _, 34f);
+            SortieKit.KeyHint(foot, hx + 26, 11, ud, "Category", out _, 34f);
+            backBtn = MenuKit.Box(t, "Back", MenuKit.Right - 150, 976, 150, 60, SortieKit.Panel);
+            SettingsScreen.W(backBtn.transform, "L", 20, SortieKit.White, 0, 0, 150, 60, TextAlignmentOptions.Center).text = "Back";
             backHit = MenuKit.Hit(backBtn, Back);
 
             Plugin.Log.LogInfo("Encyclopedia screen built.");
@@ -262,7 +253,6 @@ namespace NOWT.UI
             while (pool.Count <= i)
             {
                 var r = new Row { bg = MenuKit.Box(card, "Row", 0, 0, SpecW, 42, Color.clear) };
-                MenuKit.Box(r.bg.transform, "Line", 0, 41, SpecW, 1, MenuKit.A(SortieKit.White, 0.08f));
                 r.label = MenuKit.Label(r.bg.transform, "K", 18, SortieKit.Body, 16, 0, 200, 42);
                 r.value = MenuKit.Label(r.bg.transform, "V", 15, SortieKit.White, 150, 0, SpecW - 166, 42, TextAlignmentOptions.MidlineRight);
                 r.value.overflowMode = TextOverflowModes.Ellipsis;
@@ -349,8 +339,6 @@ namespace NOWT.UI
                     if (i >= units.Count)
                     {
                         var r = new Row { bg = MenuKit.Box(unitContent, "Unit", 0, i * 42, 300, 42, Color.clear) };
-                        r.bar = MenuKit.Box(r.bg.transform, "Bar", 0, 0, 4, 42, Color.clear);
-                        MenuKit.Box(r.bg.transform, "Line", 0, 41, 300, 1, MenuKit.A(SortieKit.White, 0.06f));
                         r.label = MenuKit.Label(r.bg.transform, "L", 19, SortieKit.Body, 20, 0, 264, 42);
                         r.label.overflowMode = TextOverflowModes.Ellipsis;
                         r.label.enableWordWrapping = false;
@@ -386,15 +374,13 @@ namespace NOWT.UI
                 Row r = cats[i];
                 bool on = i == mode;
                 r.bg.color = on ? SortieKit.Picked : r.hit.hover ? SortieKit.Hover : BoxFill;
-                r.bar.color = on ? SortieKit.Gold : Color.clear;
                 r.label.color = on || r.hit.hover ? SortieKit.White : SortieKit.Body;
             }
             for (int i = 0; i < shown.Count && i < units.Count; i++)
             {
                 Row r = units[i];
                 bool on = shown[i] == index;
-                r.bg.color = on ? MenuKit.A(SortieKit.Gold, 0.14f) : r.hit.hover ? MenuKit.A(SortieKit.White, 0.06f) : Color.clear;
-                r.bar.color = on ? SortieKit.Gold : Color.clear;
+                r.bg.color = on ? SortieKit.Picked : r.hit.hover ? MenuKit.A(SortieKit.White, 0.06f) : Color.clear;
                 r.label.color = on || r.hit.hover ? SortieKit.White : SortieKit.Body;
             }
 
@@ -445,8 +431,8 @@ namespace NOWT.UI
             weaponCard.gameObject.SetActive(w > 0);
             MenuKit.Move(weaponCard, SpecX, 140 + specCard.sizeDelta.y + 16, SpecW, 44 + w * 42);
 
-            headBack.color = headBackHit.hover ? SortieKit.Strip : SortieKit.BoxBg;
-            backBtn.color = backHit.hover ? SortieKit.Strip : SortieKit.BoxBg;
+            headBack.color = headBackHit.hover ? SortieKit.ButtonHot : SortieKit.Panel;
+            backBtn.color = backHit.hover ? SortieKit.ButtonHot : SortieKit.Panel;
             prevBtn.color = MenuKit.A(SortieKit.White, prevHit.hover ? 0.14f : 0.06f);
             nextBtn.color = MenuKit.A(SortieKit.White, nextHit.hover ? 0.14f : 0.06f);
         }

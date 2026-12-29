@@ -13,14 +13,13 @@ namespace NOWT.UI
 {
     /// <summary>
     /// Saved loadouts (hangar canvas, HangarFlow boards 1 and 3): saved on step 3 under a name, listed for the
-    /// selected aircraft on step 1, in the bar under it: one click loads one. The player's own, which have a ✕ to delete them,
+    /// selected aircraft on step 1: one click loads one. The player's own, which have a ✕ to delete them,
     /// stand before the ones that come with the aircraft. Loading sets the game's own hardpoint dropdowns the way the game applies its remembered loadout (SetValue, then UpdateWeapons and SaveDefaults),
     /// plus livery, fuel and CNO-EVIL's countermeasures. A weapon the base can't supply stays as it was.
     /// </summary>
     internal static partial class HangarScreen
     {
-        private const float LoadTileH = C.RowH, LoadTileLeast = 370f;
-        private const int LoadRowsMost = 2; // then they scroll
+        private const float LoadTileH = 64f, LoadSide = 14f;
 
         private static List<SavedLoadout> saved = new List<SavedLoadout>();
         private static AircraftDefinition savedFor;
@@ -38,7 +37,7 @@ namespace NOWT.UI
         private class LoadTile
         {
             public RectTransform rt;
-            public Neon neon;
+            public Plate plate;
             public Hit hit;
             public TextMeshProUGUI name, value;
             public SBtn delete;
@@ -48,8 +47,11 @@ namespace NOWT.UI
 
         // ---------- step 1: the list ----------
 
-        private static void BuildSavedList(RectTransform bar) =>
-            savedScroll = C.Scroller(bar, "Loadouts", C.Pad, 0, BarInner, LoadTileH, out savedContent);
+        /// <summary>The rows reach a little past the text over them, so that the text in them stands under it.</summary>
+        private const float LoadW = InfoIn + 2f * LoadSide;
+
+        private static void BuildSavedList(RectTransform panel) =>
+            savedScroll = C.Scroller(panel, "Loadouts", C.Pad - LoadSide, 0, LoadW, LoadTileH, out savedContent);
 
         /// <summary>The player's own loadouts first, then the ones that come with the aircraft.</summary>
         private static void ReadSaved(AircraftDefinition def)
@@ -59,8 +61,8 @@ namespace NOWT.UI
             catch (Exception e) { Plugin.Log.LogWarning($"Ready-made loadouts of {(def != null ? def.name : "no aircraft")}: {e.Message}"); }
         }
 
-        /// <summary>Draws the loadouts from y down, and what the bar says about them. Returns the height they take.</summary>
-        private static float DrawSavedList(AircraftDefinition def, float y)
+        /// <summary>Draws the loadouts from y down, in that much room at most, and the note under them. Returns the height they take.</summary>
+        private static float DrawSavedList(AircraftDefinition def, float y, float most)
         {
             if (def != savedFor) loadedName = null;
             if (def != savedFor || savedVersion != SavedLoadouts.Version)
@@ -73,11 +75,10 @@ namespace NOWT.UI
             }
             if (pendingDelete != null && Time.unscaledTime > pendingDeleteUntil) pendingDelete = null;
 
-            int perRow = WideLayout.Columns(BarInner, LoadTileLeast, C.TileGap, 1), rows = (saved.Count + perRow - 1) / perRow;
-            float w = (BarInner - (perRow - 1) * C.TileGap) / perRow, pitch = LoadTileH + C.TileGap;
-            float shownH = Mathf.Max(0f, Mathf.Min(rows, LoadRowsMost) * pitch - C.TileGap);
-            C.MoveScroller(savedScroll, C.Pad, y, BarInner, shownH);
-            savedContent.sizeDelta = new Vector2(BarInner, Mathf.Max(0f, rows * pitch - C.TileGap));
+            most = Mathf.Max(LoadTileH, Mathf.Floor(most / LoadTileH) * LoadTileH); // whole rows
+            float shownH = PanelFit.Height(saved.Count * LoadTileH, most);
+            C.MoveScroller(savedScroll, C.Pad - LoadSide, y, LoadW, shownH);
+            savedContent.sizeDelta = new Vector2(LoadW, saved.Count * LoadTileH);
 
             SavedLoadout pointed = null;
             for (int i = 0; i < saved.Count; i++)
@@ -86,8 +87,8 @@ namespace NOWT.UI
                 LoadTile t = loadTiles[i];
                 if (!t.rt.gameObject.activeSelf) t.rt.gameObject.SetActive(true);
                 t.data = saved[i];
-                MenuKit.Move(t.rt, i % perRow * (w + C.TileGap), i / perRow * pitch, w, LoadTileH);
-                DrawLoadTile(t, w);
+                MenuKit.Move(t.rt, 0, i * LoadTileH, LoadW, LoadTileH);
+                DrawLoadTile(t);
                 if (t.hit.hover || t.delete.hit.hover) pointed = t.data;
             }
             for (int i = saved.Count; i < loadTiles.Count; i++)
@@ -96,54 +97,54 @@ namespace NOWT.UI
             // under them: what the pointed one carries, what just happened, or what they are
             bool news = status != null && Time.unscaledTime < statusUntil;
             Ui.SetText(loadoutNote, MissionsScreen.Esc(pointed != null ? pointed.summary : news ? status
-                : saved.Count > 0 ? "Click a loadout to put it on, or build your own next" : def != null ? "No loadouts yet: build one next and save it" : ""));
-            loadoutNote.color = pointed != null ? S.Body : !news ? S.Dim : statusBad ? S.Red : S.Gold;
-            return shownH > 0f ? shownH + C.Gap : 0f;
+                : saved.Count > 0 ? "Click one to put it on, or build your own next." : def != null ? "None yet. Build one next and save it." : ""));
+            loadoutNote.color = pointed != null ? S.Body : !news ? S.Dim : statusBad ? S.Red : S.White;
+            return shownH > 0f ? shownH + C.TileGap : 0f;
         }
 
-        private static void DrawLoadTile(LoadTile t, float w)
+        private static void DrawLoadTile(LoadTile t)
         {
             bool own = !t.data.ReadyMade, sure = own && pendingDelete == t.data.path, on = t.data.name == loadedName && t.data.ReadyMade == loadedReady;
-            t.neon.SetGold(on);
-            t.neon.SetFill(t.hit.hover && !on ? S.Hover : S.BoxBg);
+            t.plate.SetPicked(on);
+            t.plate.SetFill(t.hit.hover ? S.Hover : Color.clear);
             Ui.SetText(t.name, MissionsScreen.Esc(t.data.name));
-            t.name.color = on ? S.Gold : S.White;
+            t.name.color = on || t.hit.hover ? S.White : S.Body;
             Ui.SetText(t.value, t.data.value);
 
             // the ✕ of the player's own, then SURE? in red to confirm
             if (t.delete.rt.gameObject.activeSelf != own) t.delete.rt.gameObject.SetActive(own);
-            float right = w - 14f;
+            float right = LoadW - LoadSide;
             if (own)
             {
-                float dw = sure ? 104f : 42f;
-                Ui.SetText(t.delete.label, sure ? "SURE?" : "");
-                t.delete.rt.sizeDelta = t.delete.label.rectTransform.sizeDelta = new Vector2(dw, 42f);
-                t.delete.rt.anchoredPosition = new Vector2(w - 7f - dw, -7f);
-                t.delete.tubeOverride = sure ? S.Red : (Color?)null;
+                float dw = sure ? 110f : 48f;
+                Ui.SetText(t.delete.label, sure ? "Sure?" : "");
+                t.delete.rt.sizeDelta = t.delete.label.rectTransform.sizeDelta = new Vector2(dw, 48f);
+                t.delete.rt.anchoredPosition = new Vector2(LoadW - 8f - dw, -8f);
+                t.delete.alarm = sure;
                 if (t.cross.activeSelf == sure) t.cross.SetActive(!sure);
                 Paint(t.delete, true);
-                right = w - 7f - dw - 12f;
+                right = LoadW - 8f - dw - 12f;
             }
             float valueW = Mathf.Min(S.Width(t.value) + 2f, 140f);
             MenuKit.Move(t.value.rectTransform, right - valueW, 0, valueW, LoadTileH);
-            t.name.rectTransform.sizeDelta = new Vector2(right - valueW - 12f - 14f, LoadTileH);
+            t.name.rectTransform.sizeDelta = new Vector2(right - valueW - 12f - LoadSide, LoadTileH);
         }
 
         private static LoadTile MakeLoadTile(int i)
         {
-            Image bg = MenuKit.Box(savedContent, "Loadout" + i, 0, 0, LoadTileLeast, LoadTileH, Color.clear);
-            var t = new LoadTile { rt = bg.rectTransform, neon = Neon.Add(bg.transform, behind: true) };
-            t.hit = MenuKit.Hit(bg, () => { if (t.data != null) Apply(t.data); });
-            t.name = Cut(t.rt, "Name", Fc.Text, C.Reading, S.White, 14, 0, 100, LoadTileH);
+            var t = new LoadTile { rt = MenuKit.TL(savedContent, "Loadout" + i, 0, 0, LoadW, LoadTileH) };
+            t.plate = t.rt.gameObject.AddComponent<Plate>();
+            t.hit = MenuKit.Hit(t.plate, () => { if (t.data != null) Apply(t.data); });
+            t.name = Cut(t.rt, "Name", Fc.TextMedium, 32f, S.White, LoadSide, 0, 100, LoadTileH);
             ShrinkToFit(t.name, 21f);
-            t.value = Cut(t.rt, "Value", Fc.Text, 27, S.Dim, 0, 0, 100, LoadTileH, TextAlignmentOptions.MidlineRight);
-            t.delete = MakeBtn(t.rt, "Delete", 0, 7, 42, "", false, () =>
+            t.value = Cut(t.rt, "Value", Fc.Text, 30f, S.Dim, 0, 0, 100, LoadTileH, TextAlignmentOptions.MidlineRight);
+            t.delete = MakeBtn(t.rt, "Delete", 0, 8, 48, "", false, () =>
             {
                 if (t.data == null || t.data.ReadyMade) return;
                 if (pendingDelete == t.data.path) { Delete(t.data); pendingDelete = null; }
                 else { pendingDelete = t.data.path; pendingDeleteUntil = Time.unscaledTime + 4f; }
-            }, 42f, 18f, 0.02f);
-            t.cross = LineMark.Cross(t.delete.rt, 21f, 21f, 19f, S.Dim).gameObject;
+            }, 48f, 28f, 8f);
+            t.cross = LineMark.Cross(t.delete.rt, 24f, 24f, 18f, S.Dim).gameObject;
             return t;
         }
 
@@ -165,19 +166,20 @@ namespace NOWT.UI
         private static TMP_InputField saveName;
         private static SBtn saveBtn;
         private static TextMeshProUGUI saveNote;
-        private const float SaveBoxH = 36f + 6f + C.ButtonH;
+        private const float SaveBoxH = C.HeadingH + 10f + C.ButtonH;
 
         /// <summary>A heading that also says what happened, over the name and SAVE.</summary>
         private static void BuildSaveBox(Transform panel, float y, float w)
         {
-            const float saveW = 128f;
-            Caption(panel, "SAVE LOADOUT", C.Pad, y + 6f, 220);
-            saveNote = Cut(panel, "SaveNote", Fc.Text, 26, S.Dim, C.Pad + 220f, y, w - 220f, 36, TextAlignmentOptions.MidlineRight);
-            y += 42f;
-            saveName = SearchField(panel, "Name", C.Pad, y, w - saveW - C.Gap, C.ButtonH, "Name this loadout", 28, magnifier: false);
+            const float saveW = 140f;
+            Heading(panel, "Save loadout", y);
+            saveNote = Cut(panel, "SaveNote", Fc.Text, C.Caption, S.Dim, C.Pad + 240f, y, w - 240f, C.HeadingH, TextAlignmentOptions.MidlineRight);
+            ShrinkToFit(saveNote, 20f);
+            y += C.HeadingH + 10f;
+            saveName = SearchField(panel, "Name", C.Pad, y, w - saveW - C.TileGap, C.ButtonH, "Name this loadout", C.Reading, magnifier: false);
             saveName.characterLimit = 40;
             saveName.onSubmit.AddListener(_ => Save());
-            saveBtn = PanelBtn(panel, "Save", C.Pad + w - saveW, y, "SAVE", false, Save, saveW);
+            saveBtn = PanelBtn(panel, "Save", C.Pad + w - saveW, y, "Save", false, Save, saveW);
         }
 
         private static void DrawSaveBox(AircraftDefinition def)
@@ -185,7 +187,7 @@ namespace NOWT.UI
             Paint(saveBtn, def != null && !string.IsNullOrWhiteSpace(saveName.text));
             bool recent = status != null && Time.unscaledTime < statusUntil;
             Ui.SetText(saveNote, MissionsScreen.Esc(recent ? status : def != null ? $"weapons, livery and fuel, for {def.code}" : ""));
-            saveNote.color = recent ? (statusBad ? S.Red : S.Gold) : S.Dim;
+            saveNote.color = recent ? (statusBad ? S.Red : S.White) : S.Dim;
         }
 
         private static void Save()
@@ -225,7 +227,7 @@ namespace NOWT.UI
                     if (v.Length > 0 && v != "Empty" && v != "-") parts.Add(Pretty(v));
                 }
                 parts.Add(Txt(loadout, "fuelPercentage") + " fuel");
-                d.summary = string.Join(" · ", parts);
+                d.summary = string.Join(", ", parts);
 
                 SavedLoadouts.Write(def, d);
                 Status($"Saved {name}", false);
@@ -289,7 +291,7 @@ namespace NOWT.UI
                 }
                 loadedName = d.name;
                 loadedReady = d.ReadyMade;
-                Status(missing == 0 ? $"Loaded {d.name}" : $"Loaded {d.name} · {missing} not available here", missing > 0);
+                Status(missing == 0 ? $"Loaded {d.name}" : $"Loaded {d.name}, {missing} not available here", missing > 0);
             }
             catch (Exception e)
             {

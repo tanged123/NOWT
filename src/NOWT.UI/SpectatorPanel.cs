@@ -348,7 +348,7 @@ namespace NOWT.UI
             band.anchorMin = band.anchorMax = band.pivot = new Vector2(0.5f, 0f);
             band.anchoredPosition = new Vector2(0f, Bottom);
             band.sizeDelta = new Vector2(W, H);
-            panel = SS.NBox(band, "Panel", 0, 0, W, H, out _, 20f).rectTransform;
+            panel = SS.NBox(band, "Panel", 0, 0, W, H).rectTransform;
 
             acesLine = new AcesLine(layer);
             diagram = new SpectatorDiagram(panel, 8, 2, 212);
@@ -374,7 +374,7 @@ namespace NOWT.UI
             cells = new[] { speed, altitude, load, small, smallB, wide, wideB };
 
             gunRule = MenuKit.Box(panel, "WeaponsRule", HeadEnd + 14, 18, 1, HintY - 32, SS.RowLine).rectTransform;
-            gunNote = SS.W(panel, "WeaponsNote", 10, S.Faint, GunX, 14, GunW, 28, TextAlignmentOptions.MidlineLeft, 0.08f);
+            gunNote = SS.W(panel, "WeaponsNote", 15, S.Faint, GunX, 14, GunW, 28);
             for (int i = 0; i < GunRows; i++)
             {
                 float y = 14 + i * GunRow;
@@ -391,7 +391,7 @@ namespace NOWT.UI
         private static Cell MakeCell(RectTransform panel, string caption, float x, float y, float w, Trace trace = null)
         {
             var c = new Cell { Root = MenuKit.TL(panel, caption, x, y, w, 60), Home = new Vector2(x, y), HomeW = w, Width = w, Trace = trace };
-            c.Caption = SS.W(c.Root, "Caption", 9, S.Dim, 0, 0, w, 16);
+            c.Caption = SS.W(c.Root, "Caption", 14, S.Dim, 0, -2, w, 20);
             c.Caption.text = caption;
             c.Value = HangarScreen.Cut(c.Root, "Value", Fc.TextMedium, 22, S.White, 0, 15, w, 30);
             c.Bar = MenuKit.Box(c.Root, "Bar", 0, 48, w, 4, S.Faint).rectTransform;
@@ -747,7 +747,7 @@ namespace NOWT.UI
 
         private static void Hint(string key, string what, ref float x)
         {
-            if (!string.IsNullOrEmpty(key)) x = MissionsScreen.KeyHint(hints, x, key, what) + 26f;
+            if (!string.IsNullOrEmpty(key)) x = S.KeyHint(hints, x, 11, key, what, out _, 34f) + 26f;
         }
 
         /// <summary>The key or mouse button one of the game's actions is on; empty when it has none.</summary>

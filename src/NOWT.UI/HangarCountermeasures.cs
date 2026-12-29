@@ -21,7 +21,7 @@ namespace NOWT.UI
     {
         private static readonly string[] CmRowNames = { "CnoEvil_FlareSelector", "CnoEvil_ChaffSelector", "CnoEvil_DecoySelector" };
         private static readonly string[] CmNames = { "Flares", "Chaff", "Decoys" };
-        private const float CmHeadH = 44f, CmRowH = 78f, CmRowGap = 6f, CmBtnS = 42f, CmValW = 60f, LiveryH = 78f;
+        private const float CmHeadH = 60f, CmRowH = 88f, CmRowGap = 8f, CmBtnS = 48f, CmValW = 72f, LiveryH = 100f;
         private const int CmFlareRow = 0, CmDecoyRow = 2;
 
         private class CmRow
@@ -48,12 +48,12 @@ namespace NOWT.UI
         private static void BuildCountermeasures(Transform p)
         {
             cmBox = MenuKit.TL(p, "Countermeasures", CardX, 0, CardW, 300);
-            MenuKit.Box(cmBox, "Rule", 0, 0, CardW, 2, S.Line);
             cmHead = MenuKit.TL(cmBox, "Head", 0, 0, CardW, CmHeadH);
             // the label, then "N left" in the room left after it (smaller text when it's tight)
-            TextMeshProUGUI head = Caption(cmHead, "COUNTERMEASURES", CardIn, 14);
+            TextMeshProUGUI head = S.Label(cmHead, "Title", Fc.TextMedium, C.Reading, S.White, CardIn, 0, 300, CmHeadH);
+            head.text = "Countermeasures";
             float fx = CardIn + S.Width(head) + 16f;
-            cmFree = S.Label(cmHead, "Free", Fc.Text, 25, S.Dim, fx, 8, CardW - CardIn - fx, 36, 0f, TextAlignmentOptions.MidlineRight);
+            cmFree = S.Label(cmHead, "Free", Fc.Text, C.Caption, S.Dim, fx, 0, CardW - CardIn - fx, CmHeadH, 0f, TextAlignmentOptions.MidlineRight);
             ShrinkToFit(cmFree, 17f);
             const float rw = CardW - 2f * CardIn, mid = (CmBtnS - 20f) / 2f, bar = (CmBtnS - 3f) / 2f;
 
@@ -61,15 +61,15 @@ namespace NOWT.UI
             {
                 int row = i;
                 var r = new CmRow { rt = MenuKit.TL(cmBox, CmNames[i], CardIn, CmHeadH, rw, CmRowH) };
-                r.name = S.Label(r.rt, "Name", Fc.Text, C.Reading, S.Body, 0, 0, rw - 170, CmBtnS);
+                r.name = S.Label(r.rt, "Name", Fc.Text, C.Reading, S.Body, 0, 0, rw - 200, CmBtnS);
                 float px = rw - CmBtnS, vx = px - 4f - CmValW, mx = vx - 4f - CmBtnS;
-                r.minus = MakeBtn(r.rt, "Less", mx, 0, CmBtnS, "", true, () => StepCountermeasure(row, -1), CmBtnS);
-                MenuKit.Box(r.minus.rt, "Bar", mid, bar, 20, 3, S.Gold);
-                r.plus = MakeBtn(r.rt, "More", px, 0, CmBtnS, "", true, () => StepCountermeasure(row, 1), CmBtnS);
-                MenuKit.Box(r.plus.rt, "Bar", mid, bar, 20, 3, S.Gold);
-                MenuKit.Box(r.plus.rt, "Stem", bar, mid, 3, 20, S.Gold);
+                r.minus = MakeBtn(r.rt, "Less", mx, 0, CmBtnS, "", false, () => StepCountermeasure(row, -1), CmBtnS);
+                MenuKit.Box(r.minus.rt, "Bar", mid, bar, 20, 3, S.White);
+                r.plus = MakeBtn(r.rt, "More", px, 0, CmBtnS, "", false, () => StepCountermeasure(row, 1), CmBtnS);
+                MenuKit.Box(r.plus.rt, "Bar", mid, bar, 20, 3, S.White);
+                MenuKit.Box(r.plus.rt, "Stem", bar, mid, 3, 20, S.White);
                 r.value = S.Label(r.rt, "Value", Fc.TextBold, C.Reading, S.White, vx, 0, CmValW, CmBtnS, 0f, TextAlignmentOptions.Center);
-                r.track = MakeSlider(r.rt, "Slider", 0, 42, rw, t => SetCountermeasure(row, t));
+                r.track = MakeSlider(r.rt, "Slider", 0, 48, rw, t => SetCountermeasure(row, t));
                 cmRows[i] = r;
             }
 
@@ -77,8 +77,8 @@ namespace NOWT.UI
             Image lv = MenuKit.Box(cmBox, "Livery", 0, 0, CardW, LiveryH, Color.clear);
             liveryPart = lv.rectTransform;
             liveryHit = MenuKit.Hit(lv, () => SelectSlot(0));
-            Caption(liveryPart, "LIVERY", CardIn, 8);
-            liveryName = Cut(liveryPart, "Name", Fc.Text, C.Reading, S.White, CardIn, 30, CardW - 2f * CardIn - 30f, 44);
+            Caption(liveryPart, "Livery", CardIn, 10);
+            liveryName = Cut(liveryPart, "Name", Fc.Text, C.Reading, S.White, CardIn, 46, CardW - 2f * CardIn - 30f, 44);
             ShrinkToFit(liveryName, 21f);
             LineMark.Chevron(liveryPart, CardW - CardIn - 8f, LiveryH / 2f, S.Dim, false, 1.3f);
         }
@@ -100,7 +100,7 @@ namespace NOWT.UI
                 Slider s = r.slider;
                 int count = Mathf.RoundToInt(s.value);
                 total += count;
-                Ui.SetText(r.name, i == CmDecoyRow ? $"{CmNames[i]} <size=85%><color=#8C9096>(max {Mathf.RoundToInt(s.maxValue)})</color></size>" : CmNames[i]);
+                Ui.SetText(r.name, i == CmDecoyRow ? $"{CmNames[i]} <size=85%><color=#9A9EA4>(max {Mathf.RoundToInt(s.maxValue)})</color></size>" : CmNames[i]);
                 Ui.SetText(r.value, count.ToString());
                 r.track.Set(s.maxValue > s.minValue ? Mathf.InverseLerp(s.minValue, s.maxValue, s.value) : 0f);
                 Paint(r.minus, s.value > s.minValue);
@@ -123,12 +123,12 @@ namespace NOWT.UI
 
             bool open = selSlot == 0;
             Ui.SetText(liveryName, livery.valueText);
-            liveryName.color = open ? S.Gold : livery.usable ? S.White : S.Faint;
-            liveryPart.GetComponent<Image>().color = liveryHit.hover && livery.usable && !open ? MenuKit.A(S.White, 0.07f) : Color.clear;
+            liveryName.color = livery.usable ? S.White : S.Faint;
+            liveryPart.GetComponent<Image>().color = open ? S.Picked : liveryHit.hover && livery.usable ? S.Hover : Color.clear;
             return h;
         }
 
-        /// <summary>"60 flares · 30 chaff · 2 decoys" for the check list, or null without CNO-EVIL's rows.</summary>
+        /// <summary>"60 flares, 30 chaff, 2 decoys" for the check list, or null without CNO-EVIL's rows.</summary>
         private static string CountermeasureSummary(LoadoutSelector loadout)
         {
             if (!FindCountermeasureRows(loadout)) return null;
@@ -139,7 +139,7 @@ namespace NOWT.UI
                 if (r.src != null && r.src.activeSelf && r.slider != null)
                     parts.Add($"{Mathf.RoundToInt(r.slider.value)} {CmNames[i].ToLowerInvariant()}");
             }
-            return parts.Count > 0 ? string.Join(" · ", parts) : null;
+            return parts.Count > 0 ? string.Join(", ", parts) : null;
         }
 
         /// <summary>Drag on our slider: sets CNO-EVIL's slider (whole counts); its listener clamps to the budget.</summary>

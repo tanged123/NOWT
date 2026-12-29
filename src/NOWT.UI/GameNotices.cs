@@ -32,11 +32,11 @@ namespace NOWT.UI
 
         private static readonly Source[] sources =
         {
-            new Source { title = "REQUISITION", panel = () => HangarScreen.GamePanel("inventoryNotice") },
-            new Source { title = "REQUISITION", panel = () => HangarScreen.GamePanel("reserveNotice") },
-            new Source { title = "NO HANGAR AVAILABLE", panel = () => HangarScreen.GamePanel("noHangarsPanel") },
+            new Source { title = "Requisition", panel = () => HangarScreen.GamePanel("inventoryNotice") },
+            new Source { title = "Requisition", panel = () => HangarScreen.GamePanel("reserveNotice") },
+            new Source { title = "No hangar available", panel = () => HangarScreen.GamePanel("noHangarsPanel") },
             new Source { panel = () => HangarScreen.GamePanel("contributePanel") },
-            new Source { title = "JOIN A FRIEND", panel = () => InviteJoinModal.Instance == null ? null : Holder(InviteJoinModal.Instance, "modalRoot") },
+            new Source { title = "Join a friend", panel = () => InviteJoinModal.Instance == null ? null : Holder(InviteJoinModal.Instance, "modalRoot") },
             new Source { panel = () => JoinOverlay?.GetValue(null) is JoinLobbyOverlay j && j != null ? Holder(j, "overlay") : null },
             new Source { panel = () => PasswordPrompt?.GetValue(null) is LobbyPasswordPromptSingleton p && p != null ? Holder(p, "panel") : null },
             new Source { panel = () => steamPopup == null ? null : Holder(steamPopup, "holder") },
@@ -187,8 +187,8 @@ namespace NOWT.UI
             clicks.raycastTarget = true;
             Vector2 mid = new Vector2(0.5f, 0.5f);
             box = Ui.Place(Ui.Rect("Box", root.transform), mid, mid, Vector2.zero, new Vector2(BoxW, 400f));
-            Neon.Add(box, false, true).SetFill(S.BoxBg);
-            titleL = S.Label(box, "Title", Fc.Wide, 24, S.Gold, Pad, 48, BoxW - 2 * Pad, 34, 0.14f);
+            Plate.Add(box, S.Panel);
+            titleL = S.Label(box, "Title", Fc.TextMedium, 38f, S.White, Pad, 40, BoxW - 2 * Pad, 52);
             bodyL = S.Label(box, "Text", Fc.Text, 34, S.White, Pad, BodyY, BoxW - 2 * Pad, MinBody, 0f, TextAlignmentOptions.TopLeft);
             bodyL.enableWordWrapping = true;
             for (int i = 0; i < MaxButtons; i++)
@@ -214,7 +214,7 @@ namespace NOWT.UI
             for (int i = MaxButtons - 1; i >= 0; i--)
             {
                 bool on = i < buttons.Count;
-                if (btns[i].bg.gameObject.activeSelf != on) btns[i].bg.gameObject.SetActive(on);
+                if (btns[i].rt.gameObject.activeSelf != on) btns[i].rt.gameObject.SetActive(on);
                 if (!on) continue;
                 string label = LabelOf(buttons[i]);
                 float w = HangarScreen.Relabel(btns[i], label.Length == 0 ? "OK" : label);

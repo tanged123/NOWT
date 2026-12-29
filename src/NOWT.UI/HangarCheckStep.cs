@@ -17,7 +17,7 @@ namespace NOWT.UI
     /// </summary>
     internal static partial class HangarScreen
     {
-        private const float S3W = 720f, S3In = S3W - 2f * C.Pad, FlyH = 88f;
+        private const float S3W = 720f, S3In = S3W - 2f * C.Pad, FlyH = C.GoH;
         private static float CheckX => W - C.Edge - S3W;
 
         private static TextMeshProUGUI fuelVal, weightVal, valueVal, weightSums;
@@ -25,7 +25,6 @@ namespace NOWT.UI
         private static Track fuelTrack;
         private static RectTransform weightBar;
         private static readonly Image[] weightSegs = new Image[3];
-        private static GameObject spareFrame;
         private static RectTransform spareRt;
         private static Image overMark;
         private static SBtn flyBtn, donateBtn;
@@ -33,75 +32,79 @@ namespace NOWT.UI
         private static TextMeshProUGUI factionName;
         private static readonly TextMeshProUGUI[] factionVals = new TextMeshProUGUI[3];
         private static RectTransform checkBox;
-        private static readonly List<(TextMeshProUGUI label, TextMeshProUGUI value, Image rule)> checkRows = new List<(TextMeshProUGUI, TextMeshProUGUI, Image)>();
+        private static readonly List<(TextMeshProUGUI label, TextMeshProUGUI value)> checkRows = new List<(TextMeshProUGUI, TextMeshProUGUI)>();
 
         private static void BuildCheckStep(RectTransform p)
         {
             RectTransform left = C.Panel(p, "Fuel", C.Edge, C.PanelY, S3W, 200f);
-            TextMeshProUGUI Value(string name, float y) =>
-                Cut(left, name, Fc.Text, C.Reading, S.White, C.Pad + 260f, y, S3In - 260f, C.HeadingH, TextAlignmentOptions.MidlineRight);
-            void Rule(float y) => MenuKit.Box(left, "Rule", C.Pad, y, S3In, 2, S.Line);
-
-            Caption(left, "FUEL", C.Pad, 22);
-            fuelVal = Value("FuelValue", 14);
-            fuelTrack = MakeSlider(left, "Slider", C.Pad, 54, S3In, SetFuel);
-            float y0 = 102f;
-            Rule(y0);
+            float y = HeadY;
+            Heading(left, "Fuel", y);
+            fuelVal = HeadValue(left, "FuelValue", y);
+            fuelTrack = MakeSlider(left, "Slider", C.Pad, y + C.HeadingH + 6f, S3In, SetFuel);
+            y += C.HeadingH + 42f + BlockGap;
 
             // takeoff weight: airframe, fuel and stores in a bar against the aircraft's maximum, the sums on one line
-            Caption(left, "TAKEOFF WEIGHT", C.Pad, y0 + 20f);
-            weightVal = Value("WeightValue", y0 + 12f);
-            ShrinkToFit(weightVal, 18f);
-            weightBar = MenuKit.TL(left, "Bar", C.Pad, y0 + 60f, S3In, 14);
-            Color[] segC = { S.Body, S.Blue, S.Gold };
+            Heading(left, "Takeoff weight", y);
+            weightVal = HeadValue(left, "WeightValue", y);
+            weightBar = MenuKit.TL(left, "Bar", C.Pad, y + C.HeadingH + 12f, S3In, 14);
+            spareRt = MenuKit.Box(weightBar, "Spare", 0, 0, 0, 14, S.Picked).rectTransform;
+            Color[] segC = { S.Body, S.Blue, S.White };
             for (int i = 0; i < 3; i++) weightSegs[i] = MenuKit.Box(weightBar, "Seg" + i, 0, 0, 0, 14, segC[i]);
-            spareRt = MenuKit.TL(weightBar, "Spare", 0, 0, 0, 14);
-            spareFrame = S.Outline(spareRt, S.Edge);
             overMark = MenuKit.Box(weightBar, "Max", 0, -6, 4, 26, S.Red);
-            weightSums = Cut(left, "Sums", Fc.Text, 27, S.Dim, C.Pad, y0 + 80f, S3In, C.HeadingH);
+            weightSums = Cut(left, "Sums", Fc.Text, C.Caption, S.Dim, C.Pad, y + C.HeadingH + 34f, S3In, C.HeadingH);
             ShrinkToFit(weightSums, 20f);
-            y0 += 128f;
-            Rule(y0);
+            y += 2f * C.HeadingH + 34f + BlockGap - 8f;
 
-            valueVal = InfoRow(left, "Aircraft value", y0 + 4f); // its figures are on step 1
-            y0 += C.FactH + 8f;
-            Rule(y0);
-
-            BuildSaveBox(left, y0 + 8f, S3In);
-            y0 += 8f + SaveBoxH + 16f;
-            Rule(y0);
+            BuildSaveBox(left, y, S3In);
+            y += SaveBoxH + BlockGap;
 
             // faction, with Donate (the game's donate panel opens above this screen)
-            y0 += C.Gap;
-            Caption(left, "FACTION", C.Pad, y0 + 14f, 130f);
-            donateBtn = PanelBtn(left, "Donate", 0, y0, "DONATE", false, () => Press(F<Button>(menu, "contributeButton")));
-            donateBtn.rt.anchoredPosition = new Vector2(C.Pad + S3In - donateBtn.rt.sizeDelta.x, -y0);
-            factionName = S.Label(left, "FactionName", Fc.Wide, C.Label, S.White, C.Pad + 130f, y0, S3In - 130f - donateBtn.rt.sizeDelta.x - C.Gap, C.ButtonH, 0.05f);
-            ShrinkToFit(factionName, 13f);
-            y0 += C.ButtonH + 4f;
+            donateBtn = PanelBtn(left, "Donate", 0, y, "Donate", false, () => Press(F<Button>(menu, "contributeButton")));
+            donateBtn.rt.anchoredPosition = new Vector2(C.Pad + S3In - donateBtn.rt.sizeDelta.x, -y);
+            factionName = S.Label(left, "FactionName", Fc.TextMedium, C.Title, S.White, C.Pad, y, S3In - donateBtn.rt.sizeDelta.x - C.Gap, C.ButtonH);
+            ShrinkToFit(factionName, 22f);
+            y += C.ButtonH + 8f;
             string[] fl = { "Faction funds", "Faction score", "Nuclear stockpile" };
-            for (int i = 0; i < 3; i++, y0 += C.FactH) factionVals[i] = InfoRow(left, fl[i], y0);
-            left.sizeDelta = new Vector2(S3W, y0 + C.Gap);
+            for (int i = 0; i < 3; i++, y += C.FactH) factionVals[i] = InfoRow(left, fl[i], y);
+            left.sizeDelta = new Vector2(S3W, y + C.Pad - 12f);
 
             checkBox = C.Panel(p, "Check", CheckX, C.PanelY, S3W, 200f);
-            S.Label(checkBox, "Title", Fc.Wide, C.Label, S.Gold, C.Pad, 14, S3In, C.HeadingH, 0.05f).text = "CHECK";
+            Heading(checkBox, "What you take", HeadY);
+            valueVal = HeadValue(checkBox, "Value", HeadY); // the loadout's price is part of it
 
-            checkKeys = new C.KeyStrip(p, "‹ LOADOUT", () => GoTo(1), ("H", "HIDE PANELS"));
-            flyBtn = MakeBtn(p, "Fly", W - C.Edge - 360f, H - C.Edge - FlyH, FlyH, "FLY", true, () => Press(F<Button>(menu, "flyButton")), 360f, 32f, 0.3f);
-            flyBtn.fill = 0.1f;
+            checkKeys = new C.KeyStrip(p, "Loadout", () => GoTo(1), ("H", "Hide panels"));
+            flyBtn = MakeBtn(p, "Fly", W - C.Edge - 360f, H - C.Edge - FlyH, FlyH, "FLY", true, () => Press(F<Button>(menu, "flyButton")), 360f, 40f);
             flyReason = new Reason(p, flyBtn);
+        }
+
+        private const float BlockGap = 36f; // between two parts of the panel
+
+        /// <summary>The name of a part of a panel.</summary>
+        private static TextMeshProUGUI Heading(Transform p, string text, float y)
+        {
+            TextMeshProUGUI l = S.Label(p, "Heading", Fc.TextMedium, C.Title, S.White, C.Pad, y, 400f, C.HeadingH);
+            l.text = text;
+            return l;
+        }
+
+        /// <summary>The figure at the right of a heading.</summary>
+        private static TextMeshProUGUI HeadValue(Transform p, string name, float y)
+        {
+            TextMeshProUGUI l = Cut(p, name, Fc.TextMedium, C.Reading, S.White, C.Pad + 290f, y, S3In - 290f, C.HeadingH, TextAlignmentOptions.MidlineRight);
+            ShrinkToFit(l, 22f);
+            return l;
         }
 
         private static TextMeshProUGUI InfoRow(Transform box, string label, float y)
         {
-            Cut(box, label, Fc.Text, C.Reading, S.Body, C.Pad, y, 300, C.FactH).text = label;
+            Cut(box, label, Fc.Text, C.Reading, S.Dim, C.Pad, y, 300, C.FactH).text = label;
             return Cut(box, label + "V", Fc.Text, C.Reading, S.White, C.Pad + 300f, y, S3In - 300f, C.FactH, TextAlignmentOptions.MidlineRight);
         }
 
         private static void DrawCheck(LoadoutSelector loadout, Player player, AircraftDefinition selected)
         {
             // fuel
-            Ui.SetText(fuelVal, $"{Txt(loadout, "fuelPercentage")} · {Txt(menu, "fuelWeight")}");
+            Ui.SetText(fuelVal, $"{Txt(loadout, "fuelPercentage")}, {Txt(menu, "fuelWeight")}");
             var slider = F<Slider>(loadout, "fuelLevel");
             fuelTrack.Set(slider != null ? Mathf.InverseLerp(slider.minValue, slider.maxValue, slider.value) : 0f);
 
@@ -110,19 +113,19 @@ namespace NOWT.UI
 
             DrawCheckList(loadout, player);
             DrawSaveBox(selected);
-            Ui.SetText(factionName, Txt(menu, "factionName").ToUpperInvariant());
+            Ui.SetText(factionName, Txt(menu, "factionName"));
             Ui.SetText(factionVals[0], Txt(menu, "factionFunds"));
             Ui.SetText(factionVals[1], Txt(menu, "factionScore"));
             Ui.SetText(factionVals[2], Txt(menu, "warheads"));
             var contribute = F<Button>(menu, "contributeButton");
             Paint(donateBtn, contribute != null && contribute.interactable);
             checkKeys.Paint();
-            DrawFly(flyBtn, flyReason, player, selected, "Buy or requisition this aircraft first (step 1)");
+            DrawFly(flyBtn, flyReason, player, selected, "Buy or request this aircraft first");
         }
 
         /// <summary>
         /// The bar: airframe, fuel and stores as shares of the maximum takeoff weight (or of the gross weight when
-        /// over it, with a red mark at the maximum), the spare room outlined. Sums as the game's own readout does.
+        /// over it, with a red mark at the maximum), the spare room dark. Sums as the game's own readout does.
         /// </summary>
         private static void DrawWeight(AircraftDefinition selected)
         {
@@ -154,8 +157,8 @@ namespace NOWT.UI
             if (overMark.gameObject.activeSelf != over) overMark.gameObject.SetActive(over);
             if (over) overMark.rectTransform.anchoredPosition = new Vector2(max / scale * S3In - 2f, 6f);
 
-            Ui.SetText(weightSums, $"Airframe {UnitConverter.WeightReading(airframe)} · Fuel {UnitConverter.WeightReading(fuel)} · "
-                + $"Stores {UnitConverter.WeightReading(stores)} · "
+            Ui.SetText(weightSums, $"Airframe {UnitConverter.WeightReading(airframe)}   Fuel {UnitConverter.WeightReading(fuel)}   "
+                + $"Stores {UnitConverter.WeightReading(stores)}  "
                 + (over ? "<color=#E06A3A>Over " + UnitConverter.WeightReading(-spare) + "</color>" : "Spare " + UnitConverter.WeightReading(spare)));
         }
 
@@ -178,19 +181,19 @@ namespace NOWT.UI
             if (lv != null && lv.options.Count > 0) items.Add(("Livery", lv.options[Mathf.Clamp(lv.value, 0, lv.options.Count - 1)].text));
             if (Bridge.PilotLevel != null && HasLivingPilot()) items.Add(("Pilot", PilotSkills.Short(Bridge.PilotLevel(player))));
 
-            const float top = 14f + C.HeadingH + 4f;
+            const float top = HeadY + C.HeadingH + 10f;
             for (int i = 0; i < items.Count; i++)
             {
                 if (i >= checkRows.Count)
                 {
                     float y = top + i * C.FactH;
-                    var l = Cut(checkBox, "L" + i, Fc.Text, C.Reading, S.Body, C.Pad, y, 10, C.FactH);
+                    var l = Cut(checkBox, "L" + i, Fc.Text, C.Reading, S.Dim, C.Pad, y, 10, C.FactH);
                     var v = Cut(checkBox, "V" + i, Fc.Text, C.Reading, S.White, 0, y, 10, C.FactH, TextAlignmentOptions.MidlineRight);
                     ShrinkToFit(v, 21f);
-                    checkRows.Add((l, v, MenuKit.Box(checkBox, "Rule" + i, C.Pad, y + C.FactH - 2f, S3In, 2, S.Line)));
+                    checkRows.Add((l, v));
                 }
-                var (label, value, line) = checkRows[i];
-                if (!label.gameObject.activeSelf) { label.gameObject.SetActive(true); value.gameObject.SetActive(true); line.gameObject.SetActive(true); }
+                var (label, value) = checkRows[i];
+                if (!label.gameObject.activeSelf) { label.gameObject.SetActive(true); value.gameObject.SetActive(true); }
                 value.color = items[i].value == "Empty" || items[i].value == "-" ? S.Faint : S.White;
                 if (label.text == items[i].label && value.text == items[i].value) continue;
                 label.text = items[i].label;
@@ -199,11 +202,11 @@ namespace NOWT.UI
                 label.rectTransform.sizeDelta = new Vector2(lw, C.FactH);
                 MenuKit.Move(value.rectTransform, C.Pad + lw + 16f, y0, S3In - lw - 16f, C.FactH);
             }
-            checkBox.sizeDelta = new Vector2(S3W, top + items.Count * C.FactH + C.Gap);
+            checkBox.sizeDelta = new Vector2(S3W, top + items.Count * C.FactH + C.Pad - 12f);
             for (int i = items.Count; i < checkRows.Count; i++)
             {
-                var (label, value, line) = checkRows[i];
-                if (label.gameObject.activeSelf) { label.gameObject.SetActive(false); value.gameObject.SetActive(false); line.gameObject.SetActive(false); }
+                var (label, value) = checkRows[i];
+                if (label.gameObject.activeSelf) { label.gameObject.SetActive(false); value.gameObject.SetActive(false); }
             }
         }
 

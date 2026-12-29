@@ -180,9 +180,9 @@ namespace NOWT.UI
             FuncOpt volume = WsoPacks.HasVolume
                 ? FF(() => WsoPacks.Volume, v => WsoPacks.Volume = v, 1f, 0f, 1f, 0.01f, v => $"{v * 100f:F0}%", "WSO volume", "How loud the back-seater is.") : null;
             AddGroup(list, "WSO Voice", "The back-seater's voice pack, from WSO Yappinator", pack,
-                Btn("Hear the WSO", "One of the lines of the WSO picked above.", "PLAY", () =>
+                Btn("Hear the WSO", "One of the lines of the WSO picked above.", "Play", () =>
                 {
-                    if (!WsoPacks.Hear((int)Value(pack) - 1, volume != null ? (float)Value(volume) : 1f)) Say("NO LINE TO PLAY");
+                    if (!WsoPacks.Hear((int)Value(pack) - 1, volume != null ? (float)Value(volume) : 1f)) Say("No line to play");
                 }, enabled: () => (int)Value(pack) > 0),
                 volume,
                 Note("New voice packs go in the mod's folder, BepInEx/plugins/WSOYappinator, each in a folder of its own. They show here after a restart."));
@@ -313,7 +313,7 @@ namespace NOWT.UI
                 filter,
                 PB("ChatTts", false, "Text to speech", "Read chat messages out loud."),
                 speed, vol,
-                Btn("Test text to speech", "Hear a message at the speed and volume above.", "TEST", () =>
+                Btn("Test text to speech", "Hear a message at the speed and volume above.", "Test", () =>
                     WindowsTTS.SpeakAsync(Mathf.RoundToInt((float)Value(speed)), Mathf.RoundToInt((float)Value(vol)), "Player said: Welcome to Nuclear Option!", (bool)Value(filter)).Forget()));
             AddGroup(list, "Activity", "What friends see you doing",
                 PB("SteamRichPresenceEnabled", true, "Steam rich presence", "Show your mission and server on Steam.", names),
@@ -362,7 +362,7 @@ namespace NOWT.UI
                     {
                         src.list.Remove(sid);
                         if (!string.IsNullOrEmpty(src.file)) AllowBanList.RemoveId(src.file, sid);
-                        Say("REMOVED FROM " + name.ToUpperInvariant());
+                        Say("Removed from " + name);
                         RebuildTab(STab.Social);
                     },
                     Profile = () => SteamFriends.ActivateGameOverlayToUser("steamid", sid),
@@ -394,7 +394,7 @@ namespace NOWT.UI
                 new ActOpt
                 {
                     Kind = Kind.Text, Text = () => ThemeManager.Active?.name ?? "", Enabled = canEdit,
-                    Commit = s => { ThemeManager.RenameActiveThemeGroup(s); RebuildTab(STab.Accessibility); Say("THEME RENAMED"); },
+                    Commit = s => { ThemeManager.RenameActiveThemeGroup(s); RebuildTab(STab.Accessibility); Say("Theme renamed"); },
                     Label = "Name", Desc = editable ? "Type a new name and press Enter." : "Built-in themes can't be renamed.",
                 },
                 new FuncOpt
@@ -404,22 +404,22 @@ namespace NOWT.UI
                     Options = new[] { "Simple", "Advanced" }, Now = true, Kind = Kind.Select,
                     Label = "Editor", Desc = "Simple: five base colours, the rest worked out from them. Advanced: every colour.",
                 },
-                Btn("New theme", "A copy of this theme you can change.", "NEW", () =>
+                Btn("New theme", "A copy of this theme you can change.", "New", () =>
                 {
                     ThemeManager.SwitchToThemeGroup(ThemeManager.CopyActiveThemeGroupWithNewId());
                     ThemeManager.SaveActiveThemeGroup();
                     RebuildTab(STab.Accessibility);
-                    Say("NEW THEME · RENAME IT ABOVE");
+                    Say("New theme. Rename it above");
                 }),
-                Btn("Delete theme", "Removes this theme for good.", "DELETE", () =>
+                Btn("Delete theme", "Removes this theme for good.", "Delete", () =>
                 {
                     string id = ThemeManager.GetThemeGroupByIndex(Mathf.Max(0, ThemeManager.GetCurrentThemeGroupIndex() - 1)).Id;
                     ThemeManager.DeleteActiveThemeGroup();
                     ThemeManager.SwitchToThemeGroup(id);
                     RebuildTab(STab.Accessibility);
-                    Say("THEME DELETED");
+                    Say("Theme deleted");
                 }, twice: true, enabled: canEdit),
-                Btn("Themes folder", "Where theme files are kept, to share or back up.", "OPEN FOLDER", () =>
+                Btn("Themes folder", "Where theme files are kept, to share or back up.", "Open folder", () =>
                 {
                     string dir = Application.persistentDataPath + "/themes/";
                     if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);

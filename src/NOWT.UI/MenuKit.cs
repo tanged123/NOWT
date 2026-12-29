@@ -17,8 +17,8 @@ namespace NOWT.UI
         public static Color A(Color c, float a) { c.a = a; return c; }
 
         /// <summary>
-        /// The menu canvas's width at scale 1: 1920 up to 16:9, wider on an ultrawide screen, so the menus reach its
-        /// sides. Taken once, when the first menu is built: the screens are built for one width and stay that way. If
+        /// The menu canvas's width at scale 1: 1920 on 16:9, more on an ultrawide screen and less on a 4:3 one, so the
+        /// menus reach its sides and text keeps its size. Taken once, when the first menu is built: the screens are built for one width and stay that way. If
         /// the resolution changes later, AspectFit keeps them whole and centred until the game is started again.
         /// </summary>
         public static float Wide
@@ -130,23 +130,12 @@ namespace NOWT.UI
 
         public static void HeadStrip(Transform parent, float h)
         {
-            Image img = Box(parent, "HeadStrip", -Far, -Far, 3 * Far, Far + h, SortieKit.Black);
-            Box(img.transform, "Line", 0, Far + h - 2f, 3 * Far, 2f, Neon.Line);
+            Box(parent, "HeadStrip", -Far, -Far, 3 * Far, Far + h, SortieKit.Panel);
         }
 
         public static RectTransform FootStrip(Transform parent, float y)
         {
-            Image img = Box(parent, "FootStrip", -Far, y, 3 * Far, Far, SortieKit.Black);
-            Box(img.transform, "Line", 0, 0, 3 * Far, 2f, Neon.Line);
-            return img.rectTransform;
-        }
-
-        /// <summary>A footer strip only as wide as what is on it, in the bottom left corner.</summary>
-        public static RectTransform CornerStrip(Transform parent, float y, float w)
-        {
-            Image img = Box(parent, "CornerStrip", -Far, y, Far + w, Far, SortieKit.Black);
-            Box(img.transform, "Line", 0, 0, Far + w, 2f, Neon.Line);
-            Box(img.transform, "Side", Far + w - 2f, 0, 2f, Far, Neon.Line);
+            Image img = Box(parent, "FootStrip", -Far, y, 3 * Far, Far, SortieKit.Panel);
             return img.rectTransform;
         }
 
@@ -209,7 +198,7 @@ namespace NOWT.UI
         /// <summary>A one-line text field (search box).</summary>
         public static TMP_InputField Field(Transform parent, float x, float y, float w, float h, string placeholder)
         {
-            Image bg = Box(parent, "Field", x, y, w, h, SortieKit.BoxBg);
+            Image bg = Box(parent, "Field", x, y, w, h, SortieKit.Field);
             bg.raycastTarget = true;
             RectTransform area = Ui.Rect("Text Area", bg.transform);
             Ui.Fill(area, 40, 4, 12, 4);
@@ -226,8 +215,8 @@ namespace NOWT.UI
             f.placeholder = ph;
             f.fontAsset = SortieKit.FontFor(SortieKit.Face.Text);
             f.pointSize = 19;
-            f.caretColor = SortieKit.Gold;
-            f.selectionColor = A(SortieKit.Gold, 0.35f);
+            f.caretColor = SortieKit.White;
+            f.selectionColor = A(SortieKit.White, 0.25f);
             f.lineType = TMP_InputField.LineType.SingleLine;
             return f;
         }
