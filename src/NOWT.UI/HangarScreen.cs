@@ -117,6 +117,7 @@ namespace NOWT.UI
             Visible = false;
             previewHover = null;
             CloseCargo();
+            EndDrag();
             LeaveSearch();
             RestoreGameMenu();
             HidePreview();
@@ -144,6 +145,7 @@ namespace NOWT.UI
             LeaveSearch();
             previewHover = null;
             CloseCargo();
+            EndDrag();
             step = s;
         }
 

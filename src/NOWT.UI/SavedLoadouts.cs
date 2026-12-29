@@ -37,7 +37,7 @@ namespace NOWT.UI
         /// <summary>Goes up with every change, so a screen knows when to read its list again.</summary>
         public static int Version { get; private set; }
 
-        private static string Dir => Path.GetDirectoryName(typeof(SavedLoadouts).Assembly.Location);
+        internal static string Dir => Path.GetDirectoryName(typeof(SavedLoadouts).Assembly.Location);
 
         /// <summary>The aircraft's saved loadouts by name. A file that can't be read is logged and left out.</summary>
         public static List<SavedLoadout> Read(AircraftDefinition def)

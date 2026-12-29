@@ -8,7 +8,7 @@ namespace NOWT.UI
     {
         public ConfigEntry<bool> NewHud, HudFunds, HudMarkerSync, HudMissileRadar, HudRestyleAces, HudRestyleOverwatch, RadioSpeakPrompts, RadioSaysCallsign, HudCnoTsd, HudHideKaceyRwr, HudMinimapV2, MinimapMissiles, SpawnScreen, HangarScreen, ShowObjectiveMarkers, RestyleObjectiveMarkers;
         public ConfigEntry<bool> HudMoveMinimap, HudHideGameWeapons, HudHideGameFlight, HudHideBackdrops, HudMoveDamage, HudDamageAlwaysOn,
-            HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudKillLogSides, HudSpectator, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight, HudRestyleGunSight, HudGunPip, HudNotchCue, HudCountermeasureAdvice, HudImpactCam, HudKillCam, HudStutterLog;
+            HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudKillLogSides, HudSpectator, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight, HudRestyleGunSight, HudGunPip, HudNotchCue, HudNextTarget, HudMissileArcs, HudCountermeasureAdvice, HudImpactCam, HudKillCam, HudStutterLog;
         public ConfigEntry<float> MissileRadarRange, MinimapZoom, ImpactCamLead, RadioChatterVolume;
         public ConfigEntry<RadioCallLevel> RadioCalls;
         public ConfigEntry<int> ImpactCamPanels;
@@ -154,6 +154,11 @@ namespace NOWT.UI
                 "Radar missiles aimed at you, in the chase view: a tall box where to put your flight path marker to beam the missile's radar, like the game's cockpit threat cue " +
                 "(the game shows that one only on the cockpit's 3D HUD). The missile whose radar is on you is bright with its seeker and distance; up to two more show dim. " +
                 "Beaming makes chaff and jamming far more effective but doesn't break a lock by itself.");
+            HudNextTarget = cfg.Bind(h, "Next Target Name", true,
+                "The name of the enemy unit your lock button would take, under its marker, before you press it.");
+            HudMissileArcs = cfg.Bind(h, "Missile Arcs", true,
+                "In the outside view, a thin arc around your aircraft toward each missile aimed at you: the top is ahead, the bottom behind. " +
+                "Faint while the missile is far, longer and brighter as it comes. Amber for a heat seeker, green for the others.");
             HudCountermeasureAdvice = cfg.Bind(h, "Countermeasure Advice", true,
                 "With a missile coming at you, the countermeasure that answers it turns amber under the minimap: FLR for a heat seeker, ECM for a radar missile. " +
                 "It pulses until you have it selected, then stays steady. Both light up when both sorts are close.");
