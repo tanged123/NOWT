@@ -766,7 +766,7 @@ namespace NOWT.UI
             bindingsPage.gameObject.SetActive(!options);
             tabRow.gameObject.SetActive(options);
             deviceRow.gameObject.SetActive(!options);
-            crumb.text = options ? "Menu /" : "Settings / controls /";
+            crumb.text = options ? "Menu /" : "Settings / Controls /";
             title.text = options ? "Settings" : "Key bindings";
             float x = Edge + S.Width(crumb) + 16f;
             title.rectTransform.anchoredPosition = new Vector2(x, 0);

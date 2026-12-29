@@ -94,7 +94,7 @@ namespace NOWT.UI
             BuildSaved(p);
         }
 
-        private const float RowSide = 14f, WeaponRowW = WeaponW + 2f * RowSide, PriceW = 130f, PriceX = RowSide + PriceW, QtyW = 80f, QtyX = PriceX + QtyW; // from the right edge
+        private const float RowSide = 14f, WeaponRowW = WeaponW + 2f * RowSide, PriceW = 130f, PriceX = RowSide + PriceW, QtyW = 92f, QtyX = PriceX + QtyW; // from the right edge
 
         private static WeaponRow MakeWeaponRow(int i)
         {
@@ -219,7 +219,7 @@ namespace NOWT.UI
             p.name = H.Cut(p.rt, "Name", Fc.Text, Caption, S.Dim, RowSide, 4, PylonW - 2f * RowSide, PylonHeadH);
             H.ShrinkToFit(p.name, 20f);
             p.weapon = H.Cut(p.rt, "Weapon", Fc.TextMedium, Reading, S.White, RowSide, PylonHeadH, PylonW - 2f * RowSide, 60);
-            H.ShrinkToFit(p.weapon, 21f);
+            H.ShrinkToFit(p.weapon, 20f);
             p.split = H.MakeBtn(p.rt, "Split", PylonW - SplitW - 6f, 4, 42, "Split", false, () => { if (fitting != null && i < rows.Count) split.Add(rows[i].first); }, SplitW, Caption);
             return p;
         }

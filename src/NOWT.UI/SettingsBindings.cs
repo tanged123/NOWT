@@ -127,6 +127,7 @@ namespace NOWT.UI
             u.hit = MenuKit.Hit(u.bg, () => { KeyCapture.Cancel(); selected = u.row; layoutDirty = true; });
             u.label = H.Cut(u.rt, "Label", Fc.Text, Reading, S.White, SlotSide, 0, ActionW, RowH);
             H.ShrinkToFit(u.label, 24f);
+            H.ShrinkToFit(u.label, 24f);
             u.warn = S.Label(u.rt, "Warn", Fc.Text, Compact.Caption, S.Red, SlotSide, WarnY, ActionW, 10f, 0f, TextAlignmentOptions.TopLeft);
             u.warn.enableWordWrapping = true;
             for (int i = 0; i < 2; i++)

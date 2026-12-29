@@ -178,7 +178,7 @@ namespace NOWT.UI
             var r = new Row { option = o, rt = MenuKit.TL(panel.content, "Slider", 0, y, W, SliderH) };
             Image hit = MenuKit.Box(r.rt, "Hit", 0, 0, W, SliderH, Color.clear); // the whole row drags; only its x counts
             r.track = hit.rectTransform;
-            r.label = S.Label(r.rt, "Label", Fc.Text, Reading, S.Body, 0, 0, W * 0.6f, FactH);
+            r.label = S.Label(r.rt, "Label", Fc.Text, Reading, S.Body, 0, 0, W * 0.7f, FactH);
             r.label.text = o.Label;
             r.value = H.Cut(r.rt, "Value", Fc.Text, Reading, S.White, W * 0.6f, 0, W * 0.4f, FactH, TextAlignmentOptions.MidlineRight);
             H.ShrinkToFit(r.value, 20f);

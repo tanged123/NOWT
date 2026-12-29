@@ -192,7 +192,7 @@ namespace NOWT.UI
             float y = 0f;
             foreach ((string label, string value) in facts)
             {
-                TextMeshProUGUI l = S.Label(panel.content, "Label", Fc.Text, Reading, S.Dim, 0, y, CW / 2f, FactH);
+                TextMeshProUGUI l = S.Label(panel.content, "Label", Fc.Text, Reading, S.Dim, 0, y, CW * 0.6f, FactH);
                 l.text = label;
                 float x = Mathf.Ceil(S.Width(l)) + Gap;
                 TextMeshProUGUI v = H.Cut(panel.content, "Value", Fc.Text, Reading, S.White, x, y, CW - x, FactH, TextAlignmentOptions.MidlineRight);

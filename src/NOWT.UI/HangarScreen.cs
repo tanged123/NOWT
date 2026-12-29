@@ -470,7 +470,7 @@ namespace NOWT.UI
             b.enabled = enabled;
             bool hot = enabled && b.hit != null && b.hit.hover, gold = b.gold && enabled && !b.alarm;
             Color back = b.loose ? S.Panel : S.Button;
-            b.plate.SetFill(gold ? (hot ? Color.Lerp(S.Gold, S.White, 0.18f) : S.Gold) : b.picked ? S.Picked : hot ? S.ButtonHot : back);
+            b.plate.SetFill(gold ? (hot ? Color.Lerp(S.Gold, S.White, 0.18f) : S.Gold) : b.picked ? S.ButtonOn : hot ? S.ButtonHot : back);
             b.label.color = b.alarm ? S.Red : gold ? S.Ink : enabled ? S.White : S.Faint;
         }
 

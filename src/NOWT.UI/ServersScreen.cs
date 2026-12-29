@@ -199,9 +199,15 @@ namespace NOWT.UI
         private class Fact { public TextMeshProUGUI value; }
 
         // the strips and the corner's buttons are the other menus' (Compact); this page stays wide, as there is no world behind it
-        private const float X0 = Compact.Edge * Compact.Scale, Top = Compact.PanelY * Compact.Scale, Bot = (Compact.GoY - Compact.Gap) * Compact.Scale - 6f, BoxH = Bot - Top, Pad = 30, VpX = 16, RowH = 48, ColGap = 20;
-        private const float MapW = 170, PlayersW = 90, TimeW = 80, PingW = 80;
-        private static float DetW => 480 + Mathf.Min(240f, MenuKit.Extra * 0.25f);
+        private const float X0 = Compact.Edge * Compact.Scale, Top = Compact.PanelY * Compact.Scale, Bot = (Compact.GoY - Compact.Gap) * Compact.Scale - 6f, BoxH = Bot - Top, Pad = 30, VpX = 16, RowH = 48;
+        // on a narrow screen (4:3, 16:10) the short columns move together, so that the name keeps its room
+        private static bool Narrow => MenuKit.Wide < 1800f;
+        private static float ColGap => Narrow ? 14 : 20;
+        private static float MapW => Narrow ? 116 : 170;
+        private static float PlayersW => Narrow ? 72 : 90;
+        private static float TimeW => Narrow ? 58 : 80;
+        private static float PingW => Narrow ? 68 : 80;
+        private static float DetW => Narrow ? 400 : 480 + Mathf.Min(240f, MenuKit.Extra * 0.25f);
         private static float DetX => MenuKit.Wide - X0 - DetW;
         private static float ListW => DetX - X0 - X0;
         private static float VpW => ListW - 2 * VpX;

@@ -57,8 +57,7 @@ namespace NOWT.UI
         /// <summary>A button's plate: lighter when picked or pointed at, gone when it can't be used.</summary>
         internal static void PaintPlate(Plate p, bool picked, bool hover, bool enabled = true)
         {
-            p.SetPicked(enabled && picked);
-            p.SetFill(!enabled ? Color.clear : hover ? S.ButtonHot : S.Button);
+            p.SetFill(!enabled ? Color.clear : picked ? S.ButtonOn : hover ? S.ButtonHot : S.Button);
         }
     }
 }

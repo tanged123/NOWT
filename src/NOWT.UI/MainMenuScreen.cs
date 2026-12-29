@@ -228,7 +228,7 @@ namespace NOWT.UI
             else
             {
                 var title = S.Label(band, "Title", F.TextMedium, 26, S.White, x, 0, 500, TopH);
-                title.text = "Nuclear option";
+                title.text = "Nuclear Option";
                 x += S.Width(title);
             }
             x += 28;

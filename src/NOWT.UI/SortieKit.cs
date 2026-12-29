@@ -69,8 +69,8 @@ namespace NOWT.UI
         /// as if it were 70%.
         /// </summary>
         public static readonly Color Panel = new Color32(0x14, 0x16, 0x19, 251);
-        /// <summary>On a panel: a button, one under the pointer; a row or tile under the pointer, a picked one; a field.</summary>
-        public static readonly Color Button = new Color32(0x2C, 0x2E, 0x30, 255), ButtonHot = new Color32(0x3A, 0x3C, 0x3F, 255),
+        /// <summary>On a panel: a button, one under the pointer, one that is switched on; a row or tile under the pointer, a picked one; a field.</summary>
+        public static readonly Color Button = new Color32(0x2C, 0x2E, 0x30, 255), ButtonHot = new Color32(0x3A, 0x3C, 0x3F, 255), ButtonOn = new Color32(0x52, 0x55, 0x59, 255),
             Hover = new Color32(0x22, 0x24, 0x27, 255), Picked = new Color32(0x35, 0x37, 0x3A, 255), Field = new Color32(0x25, 0x27, 0x2A, 255);
         /// <summary>The spots that show a dimmer text inside a label, for rich text.</summary>
         public const string DimTag = "<color=#9A9EA4>";
