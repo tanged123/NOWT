@@ -138,7 +138,7 @@ namespace NOWT.UI
         private static readonly MenuPatience patience = new MenuPatience();
         private static float started, nextTick, nextTrack, nextAmmo, lastReport, nextReport;
         private static int battles, names, frames, viewSince, salvos;
-        private static float usualFrame; // s
+        private static float usualFrame, longestFrame; // s; the longest since the last report
 
         /// <summary>The battle on screen, null while there is none (yet).</summary>
         internal static Battle Current => current;
@@ -231,12 +231,8 @@ namespace NOWT.UI
         public static void Begin()
         {
             Forget();
-            started = Time.unscaledTime;
             patience.Start();
-            nextTick = nextTrack = nextAmmo = usualFrame = 0f;
-            lastReport = Time.unscaledTime;
-            nextReport = lastReport + FirstReport;
-            frames = Time.frameCount;
+            nextTick = nextTrack = nextAmmo = 0f;
         }
 
         /// <summary>The world is gone, and everything in it.</summary>
@@ -282,11 +278,16 @@ namespace NOWT.UI
                     if (berths.Count > 0) return;
                 }
                 float frame = Mathf.Min(Time.unscaledDeltaTime, 0.1f); // one long stall isn't a slow battle
+                longestFrame = Mathf.Max(longestFrame, Time.unscaledDeltaTime);
                 usualFrame += (frame - usualFrame) * Mathf.Min(frame / FrameMemory, 1f);
                 foreach (Launch l in launches) if (Up(l.plane)) Push(l); // every frame, for a smooth run
                 if (now < nextTick) return;
                 nextTick = now + TickEvery;
-                if (current.shownAt < 0f) current.shownAt = now;
+                if (current.shownAt < 0f)
+                {
+                    current.shownAt = now;
+                    StartReports();
+                }
                 Run(now);
             }
             catch (Exception e) { Fail(e.ToString()); }
@@ -859,14 +860,25 @@ namespace NOWT.UI
 
         // ---------- the log ----------
 
+        /// <summary>From here on, the first battle on screen: the load before it has frames of several seconds.</summary>
+        private static void StartReports()
+        {
+            started = lastReport = Time.unscaledTime;
+            nextReport = started + FirstReport;
+            frames = Time.frameCount;
+            usualFrame = longestFrame = 0f;
+        }
+
         private static void Report()
         {
             float now = Time.unscaledTime;
             if (now < nextReport) return;
             nextReport = now + ReportEvery;
             Plugin.Log.LogInfo($"Main menu battle: {now - started:0} s, ships {current.left.Afloat} to {current.right.Afloat}, fighters {current.left.planes.Count(Up)} to "
-                               + $"{current.right.planes.Count(Up)}, {MissilesFlying()} missiles, {UnitRegistry.allUnits.Count} units, {(Time.frameCount - frames) / (now - lastReport):0} fps");
+                               + $"{current.right.planes.Count(Up)}, {MissilesFlying()} missiles, {UnitRegistry.allUnits.Count} units, {(Time.frameCount - frames) / (now - lastReport):0} fps, "
+                               + $"longest frame {longestFrame * 1000f:0} ms");
             lastReport = now;
+            longestFrame = 0f;
             frames = Time.frameCount;
         }
     }
