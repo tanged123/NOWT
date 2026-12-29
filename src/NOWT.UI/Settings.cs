@@ -77,7 +77,7 @@ namespace NOWT.UI
             HudMissileRadar = cfg.Bind(h, "Missile Radar", true,
                 "Small top-down radar warning scope at the top right, always on with the HUD: incoming missiles (direction, distance, seeker type, time to impact) and each radar sweeping you " +
                 "(a strobe on the rim toward it and its label, AIR type code / SAM / RDR / EW / SHP, on a ring by threat: outer = sweeping you, middle = has you targeted or locked, inner = guiding a missile at you). " +
-                "Beam lines through you for the radar guiding a missile, and SEEN / TGT / MSL / HI-LO lights under the scope. Heat-seeking (IR) missiles are amber with a pulsing arc on the rim toward each.");
+                "Beam lines through you for the radar guiding a missile, and SEEN / TGT / MSL / HI-LO lights under the scope. A missile is green while far, yellow closing and red about to hit; its letters say what it is (IR = heat seeker).");
             HudRestyleAces = cfg.Bind(h, "Restyle NO Aces High", true,
                 "With NO Aces High: its threat gauge and squadron health bars become one line of NOWT's HUD, under the countermeasures at the bottom right (under the map while the big map is open), which shows the aces of both sides while any are up, also while you watch other units; its squadron destroyed card follows the HUD's style, and its radio lines show in the top left corner (with \"Game Messages\" on). Off: they keep NO Aces High's look and the spots set in its config.");
             HudRestyleOverwatch = cfg.Bind(h, "Restyle Overwatch", true,
@@ -158,7 +158,7 @@ namespace NOWT.UI
                 "The name of the enemy unit your lock button would take, under its marker, before you press it.");
             HudMissileArcs = cfg.Bind(h, "Missile Arcs", true,
                 "In the outside view, a thin arc around your aircraft toward each missile aimed at you: the top is ahead, the bottom behind. " +
-                "Faint and green while the missile is far, longer and brighter as it comes: yellow closing, red about to hit.");
+                "Faint and green while the missile is far, longer and brighter as it comes: yellow closing, red about to hit. IR beside it is a heat seeker, RDR a radar missile.");
             HudCountermeasureAdvice = cfg.Bind(h, "Countermeasure Advice", true,
                 "With a missile coming at you, the countermeasure that answers it turns amber under the minimap: FLR for a heat seeker, ECM for a radar missile. " +
                 "It pulses until you have it selected, then stays steady. Both light up when both sorts are close.");

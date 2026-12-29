@@ -71,7 +71,7 @@ together ("Next Target Name" in `nowt.ui.cfg`).
 
 A thin arc around your aircraft points toward each missile aimed at you: the top is ahead of the view, the bottom behind
 it. It is faint and green while the missile is far, and longer and brighter as it comes: yellow while it closes in, red
-when it is about to hit ("Missile Arcs" in `nowt.ui.cfg`).
+when it is about to hit. The letters beside it say what it is: IR for a heat seeker, RDR for a radar missile ("Missile Arcs" in `nowt.ui.cfg`).
 
 When a radar missile is aimed at you, the chase view shows the game's notch cue: a tall box where to put the flight
 path marker to beam the missile's radar (the launching radar for a semi-active missile). The one whose radar is on you
@@ -199,8 +199,9 @@ label sits on a ring by how dangerous that radar is right now, not by its range:
 it has you targeted or its radar missile locked on you (**Radar Lock Warning** in `nowt.tweaks.cfg`); inner, it is guiding a missile at you. The radar guiding the most urgent radar missile
 also gets dashed beam lines through you, 90 degrees to it. Under the scope, four lights: SEEN (a radar has detected
 you), TGT (one targets or locks you), MSL (a missile is coming) and HI / LO (the most urgent threat is well above or
-below you). Heat-seeking (IR) missiles are amber, with a pulsing amber arc on the rim toward each one, so they never
-look like radar missiles; the header names the nearest missile's seeker. The threat rings and lights follow
+below you). A missile's colour is the danger, on the scope and on the arcs around the aircraft: green far away, yellow at
+about 4 km, red from 1 km. Its letters say what it is: IR for a heat seeker, ARH or SARH for a radar missile. The header
+names the nearest missile's seeker. The threat rings and lights follow
 KaceyTronic RWR's scope, redrawn in NOWT's style.
 
 ## Screen shapes (ultrawide, 16:10, 4:3)

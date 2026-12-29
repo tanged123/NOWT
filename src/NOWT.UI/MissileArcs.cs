@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -6,15 +7,16 @@ namespace NOWT.UI
     /// <summary>
     /// Thin arcs around your aircraft in the outside view, one toward each missile the missile warning knows is aimed at
     /// you: the top is ahead of the view, the bottom behind it. Faint while the missile is far, longer and brighter as it
-    /// comes (MissileArcMath). The colour is the danger, in the game's own theme like the notch cue's: green far away, yellow
-    /// closing, red about to hit. What sort of missile it is, the missile radar says. One that gave up on you has no arc. The idea is Ace Combat's, by way of UI Plus (deworadityapanji-ai, MIT).
+    /// comes (MissileArcMath). The colour is the danger (MissileDanger), the letters beside it the sort of missile: IR for
+    /// a heat seeker, RDR for a radar missile. One that gave up on you has no arc. The idea is Ace Combat's, by way of UI Plus (deworadityapanji-ai, MIT).
     /// </summary>
     internal class MissileArcs
     {
         private const int MaxShown = 6;
-        private const float Radius = 240f;
+        private const float Radius = 240f, KindRadius = 262f; // the letters stand just outside the arc
 
         private readonly Arc[] arcs = new Arc[MaxShown];
+        private readonly TextMeshProUGUI[] kinds = new TextMeshProUGUI[MaxShown];
 
         public MissileArcs(Transform parent)
         {
@@ -25,6 +27,10 @@ namespace NOWT.UI
                 arcs[i] = rt.gameObject.AddComponent<Arc>();
                 arcs[i].raycastTarget = false;
                 rt.gameObject.SetActive(false);
+                kinds[i] = HudB.Label(parent, "MissileKind" + i, 17f, TextAlignmentOptions.Center);
+                Ui.Place(kinds[i].rectTransform, mid, mid, Vector2.zero, new Vector2(60f, 22f));
+                HudB.Shadowed(kinds[i]);
+                kinds[i].gameObject.SetActive(false);
             }
         }
 
@@ -33,7 +39,10 @@ namespace NOWT.UI
         private void HideFrom(int first)
         {
             for (int i = first; i < MaxShown; i++)
+            {
                 if (arcs[i].gameObject.activeSelf) arcs[i].gameObject.SetActive(false);
+                if (kinds[i].gameObject.activeSelf) kinds[i].gameObject.SetActive(false);
+            }
         }
 
         public void Update(Aircraft ac)
@@ -54,22 +63,29 @@ namespace NOWT.UI
                 if (n == MaxShown) break;
                 if (m == null || m.disabled) continue;
                 Vector3 to = m.GlobalPosition() - ac.GlobalPosition();
-                float close = MissileArcMath.Closeness(to.magnitude);
+                float distance = to.magnitude, close = MissileArcMath.Closeness(distance);
+                float bearing = MissileArcMath.Bearing(to.x, to.z, yaw);
+                TextMeshProUGUI kind = kinds[n];
                 Arc arc = arcs[n++];
                 if (!arc.gameObject.activeSelf) arc.gameObject.SetActive(true);
                 arc.rectTransform.anchoredPosition = centre;
-                arc.rectTransform.localEulerAngles = new Vector3(0f, 0f, -MissileArcMath.Bearing(to.x, to.z, yaw));
+                arc.rectTransform.localEulerAngles = new Vector3(0f, 0f, -bearing);
                 arc.Set(MissileArcMath.Span(close), MissileArcMath.Width(close));
-                Color c = HudB.WithAlpha(DangerColour(close), MissileArcMath.Alpha(close));
+                Color c = HudB.WithAlpha(MissileDanger.Colour(distance), MissileArcMath.Alpha(close));
                 if (arc.color != c) arc.color = c;
+                if (!kind.gameObject.activeSelf) kind.gameObject.SetActive(true);
+                Ui.SetText(kind, KindOf(m));
+                float a = bearing * Mathf.Deg2Rad;
+                kind.rectTransform.anchoredPosition = centre + new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * KindRadius;
+                if (kind.color != c) kind.color = c;
             }
             HideFrom(n);
         }
 
-        private static Color DangerColour(float closeness)
+        private static string KindOf(Missile m)
         {
-            MissileArcMath.Danger(closeness, out float warning, out float alert);
-            return Color.Lerp(Color.Lerp(HudB.Ink, Ui.HudWarning, warning), Ui.HudAlert, alert);
+            try { return MissileThreatMath.KindTag(m.GetSeekerType()); }
+            catch { return MissileThreatMath.KindTag(""); } // no seeker
         }
 
         /// <summary>A piece of a circle around its own middle, at the top, with soft edges and ends that fade out.</summary>
