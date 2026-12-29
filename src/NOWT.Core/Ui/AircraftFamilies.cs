@@ -21,6 +21,7 @@ namespace NOWT
             ["FQ-20"] = "FS-20", ["E/F-20"] = "FS-20",
             ["KRB-67"] = "KR-67",
             ["AC-75"] = "C-75", ["B-75"] = "C-75", ["KC-75"] = "C-75",
+            ["AH-90"] = "UH-90", // the Super Ibis is built on the Ibis
             ["BG-280"] = "JFD-28" // the Bastion bomber is built on the Courier
         };
 
