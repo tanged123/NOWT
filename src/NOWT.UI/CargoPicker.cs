@@ -53,7 +53,6 @@ namespace NOWT.UI
         private sealed class Tab
         {
             public TextMeshProUGUI Label;
-            public Image Under;
             public Hit Hit;
             public int Value;
         }
@@ -222,7 +221,7 @@ namespace NOWT.UI
             d is VehicleDefinition v ? (UnitGroups.Vehicle("", d.code, v.vehicleType.ToString()).group + 1) % UnitGroups.Vehicles.Length : 0;
 
         private static string GroupName(int g) =>
-            g == 0 ? "SUPPLIES" : UnitGroups.Vehicles[g - 1].filter;
+            g == 0 ? "Supplies" : UnitGroups.Vehicles[g - 1].filter;
 
         private static void Load(string key, bool fill)
         {
@@ -232,7 +231,7 @@ namespace NOWT.UI
             int before = Now.Load.Load.Count;
             CargoFit fit = fill ? (Now.Load.Fill(c.Piece) > 0 ? CargoFit.Fits : CargoFit.NoRoom) : Now.Load.Add(c.Piece);
             if (Now.Load.Load.Count == before) { Note(Why(fit)); return; }
-            if (fit == CargoFit.FitsRearranged) Note("REARRANGED TO FIT");
+            if (fit == CargoFit.FitsRearranged) Note("Rearranged to fit");
             Changed();
         }
 
@@ -243,8 +242,8 @@ namespace NOWT.UI
 
         private static void Tighten()
         {
-            if (!Now.Load.Arrange()) { Note("ALREADY TIGHT"); return; }
-            Note("REARRANGED");
+            if (!Now.Load.Arrange()) { Note("Already tight"); return; }
+            Note("Rearranged");
             Changed();
         }
 
@@ -258,7 +257,7 @@ namespace NOWT.UI
 
         private static void Note(string text)
         {
-            note = text.ToUpperInvariant();
+            note = text;
             noteUntil = Time.unscaledTime + 3f;
         }
 
@@ -320,7 +319,7 @@ namespace NOWT.UI
         private static void Draw()
         {
             if (Time.unscaledTime >= recheckAt) Recheck();
-            foreach (Tab t in bayTabs) S.PaintTab(t.Label, t.Under, t.Value == bay, t.Hit.hover);
+            foreach (Tab t in bayTabs) S.PaintTab(t.Label, t.Value == bay, t.Hit.hover);
 
             CargoBay load = Now.Load;
             string full = load.MassLimit > 0f && load.Mass > 0.95f * load.MassLimit ? ColorUtility.ToHtmlStringRGB(S.Red) : "FFFFFF";
@@ -395,7 +394,7 @@ namespace NOWT.UI
             foreach (Tab t in groupTabs)
             {
                 bool has = choices.Exists(c => c.Group == t.Value);
-                S.PaintTab(t.Label, t.Under, has && t.Value == group, has && t.Hit.hover);
+                S.PaintTab(t.Label, has && t.Value == group, has && t.Hit.hover);
                 if (!has) t.Label.color = S.Faint;
             }
             shown.Clear();
@@ -445,7 +444,7 @@ namespace NOWT.UI
             MenuKit.Move(bayFloor, (bayAreaW - w) / 2f, 20f + (bayAreaH - 80f - h) / 2f, w, h);
             bool noted = Time.unscaledTime < noteUntil;
             Ui.SetText(bayNote, noted ? note : $"{load.Width:0.0} × {load.Length:0.0} × {load.Height:0.0} m");
-            bayNote.color = noted ? S.Gold : S.Dim;
+            bayNote.color = noted ? S.White : S.Dim;
             for (int i = 0; i < load.Load.Count; i++)
             {
                 if (i >= boxes.Count) MakeBox();
@@ -454,7 +453,7 @@ namespace NOWT.UI
                 float bw = u.Width * k - 2f, bh = u.Length * k - 2f;
                 Show(boxes[i].gameObject, true);
                 MenuKit.Move(boxes[i].rectTransform, x * k + 1f, h - (y + u.Length) * k + 1f, bw, bh);
-                boxes[i].color = u.Key == litKey ? MenuKit.A(S.Gold, 0.55f) : MenuKit.A(S.Blue, 0.32f);
+                boxes[i].color = u.Key == litKey ? MenuKit.A(S.White, 0.4f) : MenuKit.A(S.Blue, 0.32f);
                 UnitDefinition d = units[u.Key];
                 bool named = bw >= 44f && bh >= 26f, pictured = bw >= 40f && bh >= 74f;
                 Show(boxNames[i].gameObject, named);
@@ -486,15 +485,15 @@ namespace NOWT.UI
             boxes.Clear(); boxIcons.Clear(); boxNames.Clear();
             builtSize = size;
             float w = size.x, h = size.y;
-            panel = H.SBox(root.transform, "Panel", 0, 0, w, h, 26f, 26f);
+            panel = H.SBox(root.transform, "Panel", 0, 0, w, h);
             panel.GetComponent<Image>().raycastTarget = true;
 
-            var title = S.Label(panel, "Title", Fc.Wide, 23, S.White, Pad, 18, 200, 34, 0.05f);
-            title.text = "CARGO";
+            var title = S.Label(panel, "Title", Fc.TextMedium, 28, S.White, Pad, 18, 200, 34);
+            title.text = "Cargo";
             float after = Pad + S.Width(title) + 24f;
             H.Cut(panel, "Aircraft", Fc.Text, 25, S.Body, after, 18, w - after - 100f, 34).text =
                 bays.Count == 1 ? $"{aircraft.unitName}, {bays[0].Name}" : aircraft.unitName;
-            close = H.MakeBtn(panel, "Close", w - Pad - 42f, 14, 42, "×", false, CloseByPlayer, 42f, 20f, 0f);
+            close = H.MakeBtn(panel, "Close", w - Pad - 42f, 14, 42, "×", false, CloseByPlayer, 42f, 28f, 0f);
 
             float top = 68f;
             if (bays.Count > 1)
@@ -503,7 +502,7 @@ namespace NOWT.UI
                 for (int i = 0; i < bays.Count; i++)
                 {
                     int to = i;
-                    x += MakeTab(bayTabs, x, top, bays[i].Name.ToUpperInvariant(), i, () => PickBay(to)) + 30f;
+                    x += MakeTab(bayTabs, x, top, bays[i].Name, i, () => PickBay(to)) + 30f;
                 }
                 top += TabH + 18f;
             }
@@ -511,20 +510,18 @@ namespace NOWT.UI
             // left: the bay
             bayAreaW = Mathf.Min(428f, w * 0.27f);
             float foot = h - FootH;
-            H.Lbl(panel, "THE BAY FROM ABOVE", Pad, top, bayAreaW);
+            Lbl(panel, "The bay from above", Pad, top, bayAreaW);
             bayAreaH = foot - top - 32f - 16f;
             RectTransform area = MenuKit.Box(panel, "Bay", Pad, top + 32f, bayAreaW, bayAreaH, S.Inset).rectTransform;
-            S.Outline(area, S.Line);
             bayFloor = MenuKit.Box(area, "Floor", 0, 0, 10, 10, MenuKit.A(S.White, 0.05f)).rectTransform;
-            S.Outline(bayFloor, S.Edge);
+            S.Outline(bayFloor, S.Line);
             bayNote = S.Label(area, "Note", Fc.Text, 23, S.Dim, 0, bayAreaH - 44f, bayAreaW, 30, 0f, TextAlignmentOptions.Center);
 
             // right: what is loaded, then what can be
             float col = Pad + bayAreaW + 32f, y = top;
             colW = w - col - Pad;
-            H.Lbl(panel, "LOADED", col, y);
-            count = S.Label(panel, "Count", Fc.Wide, 16, S.Dim, col + colW - 100f, y, 100, 24, 0.1f, TextAlignmentOptions.MidlineRight);
-            NeonRule.Add(panel, col, y + 30f, colW);
+            Lbl(panel, "Loaded", col, y);
+            count = S.Label(panel, "Count", Fc.Text, 20, S.Dim, col + colW - 100f, y, 100, 24, 0f, TextAlignmentOptions.MidlineRight);
             y += 32f;
             loadedArea = MenuKit.TL(panel, "Loaded", col, y, colW, LoadedRows * RowH);
             loadedEmpty = S.Label(loadedArea, "Empty", Fc.Text, 24, S.Body, 12, 0, colW - 24f, RowH);
@@ -532,7 +529,7 @@ namespace NOWT.UI
             for (int r = 0; r < LoadedRows; r++) loadedRows.Add(MakeRow(loadedArea, r, true));
             y += LoadedRows * RowH + 16f;
 
-            H.Lbl(panel, "ADD", col, y);
+            Lbl(panel, "Add", col, y);
             y += 30f;
             float tx = col;
             for (int g = 0; g < UnitGroups.Vehicles.Length; g++)
@@ -540,7 +537,6 @@ namespace NOWT.UI
                 int to = g;
                 tx += MakeTab(groupTabs, tx, y, GroupName(g), g, () => PickGroup(to)) + 24f;
             }
-            NeonRule.Add(panel, col, y + TabH, colW);
             y += TabH + 4f;
             const float hintH = 44f;
             addArea = MenuKit.TL(panel, "Add", col, y, colW, foot - hintH - y);
@@ -548,24 +544,27 @@ namespace NOWT.UI
             addEmpty.text = "Nothing here fits this bay.";
             int rows = Mathf.Max(1, Mathf.FloorToInt((foot - hintH - y) / RowH));
             for (int r = 0; r < rows; r++) addRows.Add(MakeRow(addArea, r, false));
-            S.Label(panel, "Hint", Fc.Text, 23, S.Body, col, foot - hintH + 4f, colW, 32).text = "Click a row to load one. FILL loads as many as fit.";
+            S.Label(panel, "Hint", Fc.Text, 23, S.Body, col, foot - hintH + 4f, colW, 32).text = "Click a row to load one. Fill loads as many as fit.";
 
             // foot
-            NeonRule.Add(panel, Pad, foot, w - 2f * Pad);
-            H.Lbl(panel, "WEIGHT", Pad, foot + 18f);
+            Lbl(panel, "Weight", Pad, foot + 18f);
             weight = S.Label(panel, "Weight", Fc.TextMedium, 30, S.Dim, Pad, foot + 44f, bayAreaW, 40);
             weight.richText = true;
             weightW = bayAreaW;
             MenuKit.Box(panel, "WeightTrack", Pad, foot + 94f, weightW, 5, S.Line);
-            weightFill = MenuKit.Box(panel, "WeightFill", Pad, foot + 94f, 0, 5, S.Gold);
-            H.Lbl(panel, "CARGO PRICE", col, foot + 18f);
+            weightFill = MenuKit.Box(panel, "WeightFill", Pad, foot + 94f, 0, 5, S.White);
+            Lbl(panel, "Cargo price", col, foot + 18f);
             price = S.Label(panel, "Price", Fc.TextMedium, 30, S.White, col, foot + 44f, 260, 40);
             const float bh = 60f;
             float bw = Mathf.Min(200f, (colW - 220f) / 3f - 12f), bx = w - Pad - bw, by = foot + 38f;
-            done = H.MakeBtn(panel, "Done", bx, by, bh, "DONE", true, CloseByPlayer, bw, 16f, 0.06f);
-            clear = H.MakeBtn(panel, "Clear", bx - bw - 14f, by, bh, "CLEAR ALL", false, Empty, bw, 16f, 0.06f);
-            arrange = H.MakeBtn(panel, "Arrange", bx - 2f * (bw + 14f), by, bh, "ARRANGE", false, Tighten, bw, 16f, 0.06f);
+            done = H.MakeBtn(panel, "Done", bx, by, bh, "Done", true, CloseByPlayer, bw, 24f, 0f);
+            clear = H.MakeBtn(panel, "Clear", bx - bw - 14f, by, bh, "Clear all", false, Empty, bw, 24f, 0f);
+            arrange = H.MakeBtn(panel, "Arrange", bx - 2f * (bw + 14f), by, bh, "Arrange", false, Tighten, bw, 24f, 0f);
         }
+
+        /// <summary>A quiet heading over a part of the panel.</summary>
+        private static void Lbl(Transform p, string text, float x, float y, float w = 400f) =>
+            S.Label(p, "Lbl", Fc.Text, 21, S.Dim, x, y, w, 26).text = text;
 
         private static void PickGroup(int g)
         {
@@ -577,12 +576,12 @@ namespace NOWT.UI
         private static float MakeTab(List<Tab> list, float x, float y, string text, int value, Action click)
         {
             Image hit = MenuKit.Box(panel, "Tab " + text, x, y, 10, TabH, Color.clear);
-            var label = S.Label(hit.transform, "Label", Fc.Wide, 15, S.Dim, 0, 0, 10, TabH - 4f, 0.04f);
+            var label = S.Label(hit.transform, "Label", Fc.TextMedium, 22, S.Dim, 0, 0, 10, TabH - 4f);
             label.text = text;
             float w = S.Width(label);
             hit.rectTransform.sizeDelta = new Vector2(w, TabH);
             label.rectTransform.sizeDelta = new Vector2(w, TabH - 4f);
-            list.Add(new Tab { Label = label, Under = MenuKit.Box(hit.transform, "Under", 0, TabH - 3f, w, 3, Color.clear), Hit = MenuKit.Hit(hit, click), Value = value });
+            list.Add(new Tab { Label = label, Hit = MenuKit.Hit(hit, click), Value = value });
             return w;
         }
 
@@ -591,7 +590,6 @@ namespace NOWT.UI
             var row = new Row { Back = MenuKit.Box(parent, "Row" + r, 0, r * RowH, colW, RowH - 2f, Color.clear) };
             row.Root = row.Back.rectTransform;
             row.Hit = MenuKit.Hit(row.Back, isLoaded ? null : (Action)(() => Load(row.Key, false)));
-            MenuKit.Box(parent, "Line" + r, 0, (r + 1) * RowH - 2f, colW, 1, S.Hover);
             row.Icon = MenuKit.Box(row.Root, "Icon", 12, 7, 38, 38, S.Good);
             row.Icon.preserveAspect = true;
             // from the right: buttons 124, price 130, weight 110, count or reason 150, and the name has the rest
@@ -600,16 +598,16 @@ namespace NOWT.UI
             x -= 110f;
             row.Mass = S.Label(row.Root, "Mass", Fc.Text, 24, S.Body, x, 0, 110, RowH - 2f, 0f, TextAlignmentOptions.MidlineRight);
             x -= 156f;
-            row.Count = S.Label(row.Root, "Count", isLoaded ? Fc.TextMedium : Fc.Text, isLoaded ? 26 : 21, isLoaded ? S.Gold : S.Red, x, 0, 150, RowH - 2f, 0f, TextAlignmentOptions.MidlineRight);
+            row.Count = S.Label(row.Root, "Count", isLoaded ? Fc.TextMedium : Fc.Text, isLoaded ? 26 : 21, isLoaded ? S.White : S.Red, x, 0, 150, RowH - 2f, 0f, TextAlignmentOptions.MidlineRight);
             H.ShrinkToFit(row.Count, 15f);
             row.Name = H.Cut(row.Root, "Name", Fc.TextMedium, 25, S.White, 66, 0, x - 72f, RowH - 2f);
             H.ShrinkToFit(row.Name, 17f);
             if (isLoaded)
             {
-                row.Less = H.MakeBtn(row.Root, "Less", colW - 104f, 6, 40, "–", false, () => Unload(row.Key), 46f, 18f, 0f);
-                row.More = H.MakeBtn(row.Root, "More", colW - 52f, 6, 40, "+", false, () => Load(row.Key, false), 46f, 18f, 0f);
+                row.Less = H.MakeBtn(row.Root, "Less", colW - 104f, 6, 40, "–", false, () => Unload(row.Key), 46f, 26f, 0f);
+                row.More = H.MakeBtn(row.Root, "More", colW - 52f, 6, 40, "+", false, () => Load(row.Key, false), 46f, 26f, 0f);
             }
-            else row.More = H.MakeBtn(row.Root, "Fill", colW - 112f, 6, 40, "FILL", true, () => Load(row.Key, true), 106f, 14f, 0.06f);
+            else row.More = H.MakeBtn(row.Root, "Fill", colW - 112f, 6, 40, "Fill", false, () => Load(row.Key, true), 106f, 22f, 0f);
             return row;
         }
 

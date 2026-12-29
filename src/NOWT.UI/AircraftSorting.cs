@@ -53,7 +53,7 @@ namespace NOWT.UI
         }
 
         /// <summary>The headings of an aircraft list, in the groups' order.</summary>
-        public static readonly string[] GroupNames = Enumerable.Range(0, AircraftGroups.Count).Select(g => ((AircraftGroup)g).ToString().ToUpperInvariant()).ToArray();
+        public static readonly string[] GroupNames = Enumerable.Range(0, AircraftGroups.Count).Select(g => ((AircraftGroup)g).ToString()).ToArray();
 
         /// <summary>
         /// Gives a list's entries their family and group, and puts each family's original first. A family stands where its

@@ -106,7 +106,7 @@ namespace NOWT.UI
                     rounds[weapon] = n + (m.info != null && !m.info.gun ? m.ammo * points : 0);
                 }
                 d.value = UnitConverter.ValueReading(value);
-                d.summary = "Ready-made · " + string.Join(" · ", rounds.Select(r => r.Value > 1 ? $"{r.Key} x{r.Value}" : r.Key));
+                d.summary = "Ready-made: " + string.Join(", ", rounds.Select(r => r.Value > 1 ? $"{r.Key} x{r.Value}" : r.Key));
                 ready.Add(d);
             }
             return ready;

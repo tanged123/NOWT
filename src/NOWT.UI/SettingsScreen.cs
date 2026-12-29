@@ -121,7 +121,7 @@ namespace NOWT.UI
         }
 
         private enum STab { Controls, Gameplay, Audio, Graphics, Hud, Social, Accessibility, Mods }
-        private static readonly string[] TabLabels = { "CONTROLS", "GAMEPLAY", "AUDIO", "GRAPHICS", "HUD", "SOCIAL", "ACCESSIBILITY", "MODS" };
+        private static readonly string[] TabLabels = { "Controls", "Gameplay", "Audio", "Graphics", "HUD", "Social", "Accessibility", "Mods" };
 
         private static readonly Dictionary<STab, List<Group>> tabGroups = new Dictionary<STab, List<Group>>();
         private static readonly Dictionary<STab, GameObject> tabPrefabs = new Dictionary<STab, GameObject>();
@@ -287,16 +287,16 @@ namespace NOWT.UI
             conflictsGroup.Opts.Add(new ActOpt { Kind = Kind.Note, Desc = "Each of these keys does several jobs at once. Click a key and press a new one to move that job (Esc cancels), then Apply. Keep both on purpose from Key Bindings." });
             foreach (var (slot, binds) in byKey.OrderBy(x => x.slot.Text, StringComparer.OrdinalIgnoreCase))
             {
-                conflictsGroup.Opts.Add(new ActOpt { Kind = Kind.Heading, Label = $"{slot.Text}  ·  {binds.Count} jobs" });
+                conflictsGroup.Opts.Add(new ActOpt { Kind = Kind.Heading, Label = $"{slot.Text}: {binds.Count} jobs" });
                 foreach (var (row, i) in binds)
                 {
                     string src = row.Mod ?? (row.IsNowt ? "NOWT" : "Game");
-                    string where = row.Group == BindModel.OtherMods || row.Group == "NOWT" ? "" : " · " + row.Group;
+                    string where = row.Group == BindModel.OtherMods || row.Group == "NOWT" ? "" : ", " + row.Group;
                     conflictsGroup.Opts.Add(new KeyOpt
                     {
                         Row = row, Slot = i, Kind = Kind.Key, Nowt = row.IsOurs, DescInView = true,
                         Label = row.Mod != null ? row.Label.Substring(row.Mod.Length + 2) + (row.Hold ? " (hold)" : "") : row.Label + (row.Hold ? " (hold)" : ""),
-                        Desc = src + where + (row.Mod != null ? " · read straight from the keyboard" : ""),
+                        Desc = src + where + (row.Mod != null ? ", read straight from the keyboard" : ""),
                     });
                 }
             }
@@ -349,7 +349,7 @@ namespace NOWT.UI
                         if (b == null || b.MenuPrefab == null) continue;
                         STab? t = TabOf(b.MenuPrefab);
                         if (t.HasValue && !tabPrefabs.ContainsKey(t.Value)) tabPrefabs[t.Value] = b.MenuPrefab;
-                        hostTabs.Add((b, t.HasValue ? TabLabels[(int)t.Value] : b.MenuPrefab.name.Replace("Menu", "").ToUpperInvariant(), t));
+                        hostTabs.Add((b, t.HasValue ? TabLabels[(int)t.Value] : b.MenuPrefab.name.Replace("Menu", ""), t));
                     }
                     hostTabs.Sort((a, b) => a.btn.transform.GetSiblingIndex().CompareTo(b.btn.transform.GetSiblingIndex()));
                     settings.gameObject.SetActive(false);
@@ -554,7 +554,7 @@ namespace NOWT.UI
             if (Dirty && !confirmDiscard)
             {
                 confirmDiscard = true;
-                Say("UNSAVED CHANGES · BACK AGAIN TO DISCARD", 4f);
+                Say("Unsaved changes. Back again to discard", 4f);
                 return;
             }
             Discard();
@@ -592,7 +592,7 @@ namespace NOWT.UI
             BindModel.Apply();
             if (theme && tabGroups.ContainsKey(STab.Accessibility)) RebuildTab(STab.Accessibility);
             Changed();
-            Say("SAVED");
+            Say("Saved");
         }
 
         private static void Discard()
@@ -627,7 +627,7 @@ namespace NOWT.UI
         private static void ControlMapper()
         {
             var mapper = GameManager.controlMapper;
-            if (mapper == null) { Say("THE GAME'S BINDING EDITOR ISN'T LOADED"); return; }
+            if (mapper == null) { Say("The game's binding editor isn't loaded"); return; }
             if (Dirty) Apply();
             suspended = true;
             root.SetActive(false);
@@ -660,20 +660,20 @@ namespace NOWT.UI
             KeyCapture.Begin(o, !row.IsNowt || row.Nowt.Shortcut, () => OverListening(), wheel: !row.IsNowt || row.Nowt.Text, onDone: (k, m) =>
             {
                 BindModel.Assign(row, slot, k, m, out string err);
-                if (err != null) Say(err.ToUpperInvariant());
+                if (err != null) Say(err);
                 Changed();
             });
         }
 
         private static void ListenBind(BindRow r, int slot)
         {
-            if (r.IsNowt && slot > 0) { Say("NOWT KEYS TAKE ONE KEY"); return; }
+            if (r.IsNowt && slot > 0) { Say("NOWT keys take one key"); return; }
             selected = r;
             listeningBind = (r, slot);
             KeyCapture.Begin(r, !r.IsNowt || r.Nowt.Shortcut, () => OverListening(), wheel: !r.IsNowt || r.Nowt.Text, onDone: (k, m) =>
             {
                 BindModel.Assign(r, slot, k, m, out string err);
-                if (err != null) Say(err.ToUpperInvariant());
+                if (err != null) Say(err);
                 Changed();
             });
             layoutDirty = true;
@@ -685,7 +685,7 @@ namespace NOWT.UI
         // ---------- building ----------
 
         // Both pages are one panel at the left: a column of groups, and what the picked group holds (sizes: Compact).
-        private const float RailW = 400f, RailIn = RailW - 2f * Pad, ListX = RailW + Pad;
+        private const float RailW = 420f, RailIn = RailW - 2f * Pad, ListX = RailW + Pad;
         private const float Lowest = PanelMost - Pad; // the lowest a panel's content reaches, inside the panel
 
         private static RectTransform controlsPage, bindingsPage;
@@ -710,13 +710,13 @@ namespace NOWT.UI
             overMenu.raycastTarget = false;
 
             MenuKit.HeadStrip(t, Strip);
-            crumb = S.Label(t, "Crumb", Fc.Wide, Label, S.Dim, Edge, 0, 900, Strip, 0.04f);
-            title = S.Label(t, "Title", Fc.Wide, Label, S.Gold, Edge, 0, 600, Strip, 0.04f);
-            statusText = S.Label(t, "Status", Fc.Wide, Compact.Caption, S.Dim, ScreenW - Edge - 1100, 0, 1100, Strip, 0.04f, TextAlignmentOptions.MidlineRight);
+            crumb = S.Label(t, "Crumb", Fc.Text, Label, S.Dim, Edge, 0, 900, Strip);
+            title = S.Label(t, "Title", Fc.TextMedium, Label, S.White, Edge, 0, 600, Strip);
+            statusText = S.Label(t, "Status", Fc.Text, Compact.Caption, S.Dim, ScreenW - Edge - 700, 0, 700, Strip, 0f, TextAlignmentOptions.MidlineRight);
             tabRow = MenuKit.TL(t, "SettingsTabs", 0, 0, ScreenW, Strip);
             deviceRow = MenuKit.TL(t, "DeviceTabs", 0, 0, ScreenW, Strip);
             float dx = 0;
-            foreach (string dev in new[] { "KEYBOARD & MOUSE", "JOYSTICK", "GAMEPAD" })
+            foreach (string dev in new[] { "Keyboard and mouse", "Joystick", "Gamepad" })
             {
                 bool here = devTabs.Count == 0;
                 devTabs.Add(MakeTab(deviceRow, dev, ref dx, () => { if (!here) ControlMapper(); }));
@@ -728,10 +728,10 @@ namespace NOWT.UI
             BuildOptionsPage(controlsPage);
             BuildBindings(bindingsPage);
 
-            keys = new KeyStrip(t, "‹ BACK", Back);
-            applyB = HangarScreen.MakeBtn(t, "Apply", 0, GoY, GoH, "APPLY", true, Apply, size: 22f, spacing: 0.04f);
+            keys = new KeyStrip(t, "Back", Back);
+            applyB = HangarScreen.MakeBtn(t, "Apply", 0, GoY, GoH, "APPLY", true, Apply, padding: 48f, loose: true);
             MenuKit.Move(applyB.rt, ScreenW - Edge - applyB.rt.sizeDelta.x, GoY, applyB.rt.sizeDelta.x, GoH);
-            resetB = HangarScreen.MakeBtn(t, "Reset", 0, GoY, GoH, "RESET", false, ResetShown, size: 22f, spacing: 0.04f);
+            resetB = HangarScreen.MakeBtn(t, "Reset", 0, GoY, GoH, "Reset", false, ResetShown, padding: 48f, loose: true);
 
             root.SetActive(false);
             Plugin.Log.LogInfo("Settings screen built.");
@@ -747,17 +747,13 @@ namespace NOWT.UI
             foreach (BindRow r in BindModel.Rows) BindModel.ResetRow(r);
             BindModel.KeepBoth.Clear();
             Changed();
-            Say("ALL KEYS SET TO DEFAULTS · APPLY TO SAVE");
+            Say("All keys set to defaults. Apply to save");
         }
 
         /// <summary>A tab in the strip at the top, as wide as its word.</summary>
         private static Tab MakeTab(Transform parent, string label, ref float x, Action click)
         {
-            var tb = new Tab { ui = K.MakeTab(parent, label, x, 0, 10, Strip - 2f, click) };
-            float w = Mathf.Ceil(S.Width(tb.ui.label)) + 48f;
-            foreach (RectTransform rt in new[] { tb.ui.bg.rectTransform, tb.ui.line.rectTransform, tb.ui.label.rectTransform })
-                rt.sizeDelta = new Vector2(w, rt.sizeDelta.y);
-            x += w;
+            var tb = new Tab { ui = K.MakeTab(parent, label, ref x, 0, Strip, click) };
             return tb;
         }
 
@@ -770,8 +766,8 @@ namespace NOWT.UI
             bindingsPage.gameObject.SetActive(!options);
             tabRow.gameObject.SetActive(options);
             deviceRow.gameObject.SetActive(!options);
-            crumb.text = options ? "MENU /" : "SETTINGS / CONTROLS /";
-            title.text = options ? "SETTINGS" : "KEY BINDINGS";
+            crumb.text = options ? "Menu /" : "Settings / Controls /";
+            title.text = options ? "Settings" : "Key bindings";
             float x = Edge + S.Width(crumb) + 16f;
             title.rectTransform.anchoredPosition = new Vector2(x, 0);
             x += S.Width(title) + 48f;
@@ -814,12 +810,11 @@ namespace NOWT.UI
             Group cur = groups.Count > 0 ? groups[Mathf.Clamp(groupIndex, 0, groups.Count - 1)] : null;
             bool showReset = !options || (cur != null && HasDefaults(cur));
             if (resetB.rt.gameObject.activeSelf != showReset) resetB.rt.gameObject.SetActive(showReset);
-            float rw = HangarScreen.Relabel(resetB, options ? "RESET THIS GROUP" : "RESET ALL KEYS");
+            float rw = HangarScreen.Relabel(resetB, options ? "Reset this group" : "Reset all keys");
             resetB.rt.anchoredPosition = new Vector2(applyB.rt.anchoredPosition.x - Gap - rw, -GoY);
             keys.Paint();
             HangarScreen.Paint(resetB, true);
-            applyB.fill = Dirty ? 0.12f : 0f;
-            HangarScreen.Paint(applyB, true);
+            HangarScreen.Paint(applyB, Dirty);
             Ui.SetText(statusText, StatusLine(options));
 
             if (options) PaintOptions(); else PaintBindings();
@@ -827,11 +822,11 @@ namespace NOWT.UI
 
         private static string StatusLine(bool options)
         {
-            if (Time.unscaledTime < statusUntil) return Tinted(status, S.Gold);
-            string saved = Dirty ? Tinted("UNSAVED CHANGES", S.Gold) : Tinted("ALL SAVED", S.Dim);
+            if (Time.unscaledTime < statusUntil) return Tinted(status, S.White);
+            string saved = Dirty ? Tinted("Unsaved changes", S.White) : Tinted("All saved", S.Dim);
             if (options) return saved;
             int clashes = BindModel.ClashTotal;
-            return (clashes > 0 ? Tinted($"{clashes} CONFLICT{(clashes == 1 ? "" : "S")}", S.Red) : Tinted("NO CONFLICTS", S.Dim)) + "    " + saved;
+            return (clashes > 0 ? Tinted($"{clashes} conflict{(clashes == 1 ? "" : "s")}", S.Red) : Tinted("No conflicts", S.Dim)) + "    " + saved;
         }
 
         private static string Tinted(string text, Color c) => $"<color={Ui.Hex(c)}>{text}</color>";

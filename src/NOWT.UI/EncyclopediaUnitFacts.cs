@@ -77,20 +77,20 @@ namespace NOWT.UI
 
             if (f.Note.Length > 0)
             {
-                y = sheet.Section(current.def is AircraftDefinition ? "WHO SAILS IT" : "TO WORK, IT NEEDS", y); // a submarine's note says who can
+                y = sheet.Section(current.def is AircraftDefinition ? "Who sails it" : "To work, it needs", y); // a submarine's note says who can
                 y = sheet.Paragraph(MissionsScreen.Esc(f.Note), y + 4f);
             }
             if (current.missile == null) y = ShowWeapons(y);
             if (f.Known)
             {
-                y = sheet.Section("WHERE IT COMES FROM", y);
+                y = sheet.Section("Where it comes from", y);
                 y = sheet.Row("Mod", f.Modded ? f.Mod : "None, it is the game's own", y);
                 y = sheet.Row(f.Modded ? "Author" : "Studio", f.Author, y);
             }
             if (priceBefore != null || f.Why.Length > 0)
             {
-                y = sheet.Section("CHANGED FOR BALANCE", y);
-                string text = priceBefore != null ? $"<color=#F2C14E>{FactSheet.ChangeNote("Price", priceBefore, priceNow)}</color> " : "";
+                y = sheet.Section("Changed for balance", y);
+                string text = priceBefore != null ? $"<color=#FFFFFF>{FactSheet.ChangeNote("Price", priceBefore, priceNow)}</color> " : "";
                 y = sheet.Paragraph(text + MissionsScreen.Esc(f.Why), y + 4f);
             }
             sheet.Finish(y);
@@ -150,7 +150,7 @@ namespace NOWT.UI
                     if (s?.WeaponInfo != null) Add(s.WeaponInfo, s.FullAmmo);
             if (order.Count == 0) return y;
             order.Sort((a, b) => b.targetRequirements.maxRange.CompareTo(a.targetRequirements.maxRange));
-            y = sheet.Section("WEAPONS", y);
+            y = sheet.Section("Weapons", y);
             foreach (WeaponInfo w in order)
             {
                 var parts = new List<string>();

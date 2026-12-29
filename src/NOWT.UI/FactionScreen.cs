@@ -15,17 +15,17 @@ namespace NOWT.UI
     /// <summary>
     /// Picking a side: drawn over the game's LeaderboardMenu while it is open in Join mode, in the sizes of
     /// <see cref="Compact"/>. The mission's world has the screen; the sides stand in a row at the bottom, one card each
-    /// (emblem, name, score; gold on hover, a click joins), under a line that says so. The mission is in the strip at the
-    /// top, QUIT MISSION in the bottom left corner, SETTINGS and SPECTATE in the right one. Every action goes through the
+    /// (emblem, name, score; a click joins), under a line that says so. The mission is in the strip at the
+    /// top, Quit mission in the bottom left corner, Settings and Spectate in the right one. Every action goes through the
     /// game's own menu (its buttons and JoinFactionCallback). The scoreboard (Leaderboard mode) is PauseScreen's.
     /// </summary>
     internal static class FactionScreen
     {
         internal static LeaderboardMenu menu;
 
-        private const float EmblemW = 264f, EmblemH = 176f, TextX = Pad + EmblemW + 28f, TextW = 500f;
-        private const float CardW = TextX + TextW + Pad, CardH = EmblemH + 2f * Pad, CardCut = 40f;
-        private const float CardsY = FootY - Edge - CardH, SayH = 52f, SayY = CardsY - Gap - SayH;
+        private const float EmblemW = 264f, EmblemH = 176f, TextX = Pad + EmblemW + 32f, TextW = 540f;
+        private const float CardW = TextX + TextW + Pad, CardH = EmblemH + 2f * Pad;
+        private const float CardsY = FootY - Edge - CardH, SayH = 76f, SayY = CardsY - Gap - SayH;
 
         private static GameObject root;
         private static RectTransform cardsRoot;
@@ -38,7 +38,7 @@ namespace NOWT.UI
         {
             public FactionHQ hq;
             public RectTransform rt;
-            public Neon neon;
+            public Plate plate;
             public Image emblem;
             public TextMeshProUGUI name, score;
             public Hit hit;
@@ -106,15 +106,15 @@ namespace NOWT.UI
             Transform t = root.transform;
             MenuKit.Clicks(t); // the world stays clear round the cards
 
-            Head(t, "MISSION", "", out mission);
-            H.ShrinkToFit(mission, 14f);
+            Head(t, "Mission", "", out mission);
+            H.ShrinkToFit(mission, 24f);
 
             cardsRoot = MenuKit.TL(t, "Cards", 0, 0, ScreenW, ScreenH);
             BuildSay(t);
 
-            keys = new KeyStrip(t, "‹ QUIT MISSION", QuitMission);
-            spectateBtn = GoButton(t, "Spectate", "SPECTATE", false, () => H.Press(F<Button>("primaryActionButton")));
-            settingsBtn = GoButton(t, "Settings", "SETTINGS", false, () => H.Press(F<Button>("settingsButton")));
+            keys = new KeyStrip(t, "Quit mission", QuitMission);
+            spectateBtn = GoButton(t, "Spectate", "Spectate", false, () => H.Press(F<Button>("primaryActionButton")));
+            settingsBtn = GoButton(t, "Settings", "Settings", false, () => H.Press(F<Button>("settingsButton")));
             PlaceGo(spectateBtn, settingsBtn);
 
             Plugin.Log.LogInfo("Faction screen built.");
@@ -124,10 +124,10 @@ namespace NOWT.UI
         private static void BuildSay(Transform t)
         {
             RectTransform box = H.SBox(t, "Say", 0, SayY, 10f, SayH);
-            TextMeshProUGUI what = S.Label(box, "What", Fc.Wide, Label, S.Gold, Pad, 0, 10f, SayH, 0.04f);
-            what.text = "SELECT FACTION";
+            TextMeshProUGUI what = S.Label(box, "What", Fc.TextMedium, Label, S.White, Pad, 0, 10f, SayH);
+            what.text = "Pick a side";
             float x = Pad + S.Width(what) + 24f;
-            TextMeshProUGUI how = S.Label(box, "How", Fc.Text, 28f, S.Body, x, 0, 10f, SayH);
+            TextMeshProUGUI how = S.Label(box, "How", Fc.Text, Reading, S.Dim, x, 0, 10f, SayH);
             how.text = "Click one to join it";
             float w = x + S.Width(how) + Pad;
             MenuKit.Move(box, (ScreenW - w) / 2f, SayY, w, SayH);
@@ -144,7 +144,7 @@ namespace NOWT.UI
         /// <summary>One card per faction the game lists, rebuilt when that list changes.</summary>
         private static void Refresh()
         {
-            Ui.SetText(mission, (Txt("mainTitleText") ?? "").ToUpperInvariant());
+            Ui.SetText(mission, (Txt("mainTitleText") ?? ""));
 
             var hqs = new List<FactionHQ>();
             var list = F<LeaderboardFactionList>("factionList");
@@ -161,21 +161,17 @@ namespace NOWT.UI
                 cards.Clear();
                 float x0 = (ScreenW - hqs.Count * (CardW + Gap) + Gap) / 2f;
                 for (int i = 0; i < hqs.Count; i++)
-                    cards.Add(MakeCard(hqs[i], x0 + i * (CardW + Gap), i == 0 && hqs.Count > 1, i == hqs.Count - 1));
+                    cards.Add(MakeCard(hqs[i], x0 + i * (CardW + Gap)));
             }
         }
 
         private static string Txt(string field) => F<TMP_Text>(field)?.text;
 
-        /// <summary>A card cut at 45° on its outer bottom corner: bottom-left for the first, bottom-right for the last.</summary>
-        private static Card MakeCard(FactionHQ hq, float x, bool cutLeft, bool cutRight)
+        private static Card MakeCard(FactionHQ hq, float x)
         {
             var c = new Card { hq = hq };
-            Image bg = MenuKit.Box(cardsRoot, "Card", x, CardsY, CardW, CardH, Color.clear);
-            c.rt = bg.rectTransform;
-            c.neon = Neon.Add(c.rt, false, true);
-            c.neon.SetFill(S.BoxBg);
-            c.neon.SetCuts(cutRight ? CardCut : 0f, cutRight ? CardCut : 0f, cutLeft ? CardCut : 0f, cutLeft ? CardCut : 0f);
+            c.rt = MenuKit.TL(cardsRoot, "Card", x, CardsY, CardW, CardH);
+            c.plate = c.rt.gameObject.AddComponent<Plate>();
 
             Image eb = MenuKit.Box(c.rt, "EmblemBox", Pad, Pad, EmblemW, EmblemH, Color.clear);
             c.emblem = MenuKit.Box(eb.transform, "Emblem", 0, 0, EmblemW, EmblemH, Color.white);
@@ -184,13 +180,13 @@ namespace NOWT.UI
             c.emblem.sprite = hq.faction != null ? hq.faction.factionColorLogo : null;
             c.emblem.enabled = c.emblem.sprite != null;
 
-            c.name = S.Label(c.rt, "Name", Fc.Wide, 28f, S.White, TextX, 44f, TextW, 44f, 0.04f);
-            H.ShrinkToFit(c.name, 16f);
-            c.name.text = (hq.faction != null ? hq.faction.factionExtendedName : hq.name ?? "").ToUpperInvariant();
-            TextMeshProUGUI lbl = Caps(c.rt, "SCORE", TextX, 116f, 200f);
-            c.score = S.Label(c.rt, "Score", Fc.TextBold, 36f, S.White, TextX + S.Width(lbl) + 20f, 114f, 240f, 44f);
+            c.name = S.Label(c.rt, "Name", Fc.TextMedium, 44f, S.White, TextX, Pad + 26f, TextW, 60f);
+            H.ShrinkToFit(c.name, 26f);
+            c.name.text = (hq.faction != null ? hq.faction.factionExtendedName : hq.name ?? "");
+            TextMeshProUGUI lbl = Caps(c.rt, "Score", TextX, Pad + 96f, 200f);
+            c.score = S.Label(c.rt, "Score", Fc.TextMedium, Reading, S.White, TextX + S.Width(lbl) + 16f, Pad + 96f, 240f, HeadingH);
 
-            c.hit = MenuKit.Hit(bg, () => Join(c));
+            c.hit = MenuKit.Hit(c.plate, () => Join(c));
             return c;
         }
 
@@ -207,9 +203,8 @@ namespace NOWT.UI
                 if (c.hq == null) continue;
                 bool open = !c.hq.preventJoin;
                 bool hot = open && c.hit.hover;
-                if (open) c.neon.SetGold(hot);
-                else c.neon.SetTube(Neon.Dark, Neon.Dark, 0f);
-                c.name.color = hot ? S.Gold : open ? S.White : S.Faint;
+                c.plate.SetFill(hot ? S.ButtonHot : S.Panel);
+                c.name.color = open ? S.White : S.Faint;
                 Ui.SetText(c.score, $"{c.hq.factionScore:F1}");
             }
             keys.Paint();

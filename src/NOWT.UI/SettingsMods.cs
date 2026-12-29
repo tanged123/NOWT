@@ -61,7 +61,7 @@ namespace NOWT.UI
 
             string name = p.Metadata.GUID == NowtCfg.MouseFlight ? "NOWT Flight Tuning"
                 : p.Metadata.GUID.StartsWith("nowt.", StringComparison.OrdinalIgnoreCase) ? p.Metadata.Name.Replace('-', ' ') : p.Metadata.Name;
-            var g = new Group { Label = name, Note = $"v{p.Metadata.Version} · saved to {p.Metadata.GUID}.cfg" };
+            var g = new Group { Label = name, Note = $"v{p.Metadata.Version}, saved to {p.Metadata.GUID}.cfg" };
             if (ui) g.Opts.AddRange(nowtUi); // Esc goes back (NOWT.Tweaks.cfg) sits with NOWT's menus
             var sections = entries.GroupBy(x => x.section).OrderBy(s => s.Key, StringComparer.OrdinalIgnoreCase).ToList();
             foreach (var s in sections)
@@ -173,7 +173,7 @@ namespace NOWT.UI
                 o.Commit = s =>
                 {
                     try { TomlTypeConverter.ConvertToValue(s, t); }
-                    catch { Say($"NOT A VALID VALUE FOR {label.ToUpperInvariant()}"); return; }
+                    catch { Say($"NOT A VALID VALUE FOR {label}"); return; }
                     Stage(o, s);
                     Changed();
                 };

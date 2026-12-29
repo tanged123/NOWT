@@ -39,8 +39,9 @@ namespace NOWT
         public string Query { get; private set; } = "";
         public bool Searching => Query.Length > 0;
         /// <summary>Whether anything is left out.</summary>
-        public bool Any => Group >= 0 || Searching || AnyChosen;
-        private bool AnyChosen => Array.Exists(chosen, s => s.Count > 0);
+        public bool Any => Group >= 0 || Narrowed;
+        /// <summary>Whether there is a search or a filter besides the group.</summary>
+        public bool Narrowed => Searching || Array.Exists(chosen, s => s.Count > 0);
 
         public ListFilter()
         {
@@ -85,10 +86,18 @@ namespace NOWT
             }
         }
 
-        public void Clear()
+        public void Clear(Kind kind) => chosen[(int)kind].Clear();
+
+        /// <summary>Drops the search and every filter but the group.</summary>
+        public void Widen()
         {
             foreach (SortedSet<int> s in chosen) s.Clear();
-            Query = "";
+            Search("");
+        }
+
+        public void Clear()
+        {
+            Widen();
             ShowGroup(-1);
         }
 

@@ -243,7 +243,7 @@ namespace NOWT.UI
             Rect r = rectTransform.rect;
             Vector2 mid = r.center;
             float radius = Radius;
-            Color line = Neon.Dark;
+            Color line = SortieKit.Edge;
             for (int i = 0; i < Steps; i++) Arc(vh, mid, radius, i * 360f / Steps, (i + 1) * 360f / Steps, 1.5f, line);
             for (int i = 0; i < 12; i++)
             {

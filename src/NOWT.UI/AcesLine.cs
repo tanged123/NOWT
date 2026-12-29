@@ -26,7 +26,7 @@ namespace NOWT.UI
             root = Ui.Rect("Aces", layer);
             root.anchorMin = root.anchorMax = root.pivot = new Vector2(1f, 0f);
             root.sizeDelta = new Vector2(W, H);
-            Transform panel = SS.NBox(root, "Panel", 0, 0, W, H, out _, 10f).transform;
+            Transform panel = SS.NBox(root, "Panel", 0, 0, W, H).transform;
             ours = new Half(panel, Pad);
             theirs = new Half(panel, Pad + HalfW + Gap);
             root.gameObject.SetActive(false);

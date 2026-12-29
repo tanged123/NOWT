@@ -29,10 +29,10 @@ namespace NOWT.UI
         private static void BuildWeaponDrag(RectTransform page)
         {
             dragPage = page;
-            Image back = MenuKit.Box(page, "DraggedWeapon", 0, 0, 200, 44, S.Black);
+            Image back = MenuKit.Box(page, "DraggedWeapon", 0, 0, 200, 44, S.ButtonOn);
             back.raycastTarget = false; // the card under it must feel the pointer
             dragTag = back.rectTransform;
-            dragName = S.Label(dragTag, "Name", Fc.Text, C.Reading, S.Gold, 14, 0, 600, 44);
+            dragName = S.Label(dragTag, "Name", Fc.Text, C.Reading, S.White, 14, 0, 600, 44);
             dragTag.gameObject.SetActive(false);
         }
 
