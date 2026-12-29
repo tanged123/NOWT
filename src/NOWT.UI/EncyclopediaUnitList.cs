@@ -78,12 +78,12 @@ namespace NOWT.UI
         }
 
         private static void BuildList(Transform t) =>
-            list = new ListPanel(t, "Search name, type, mod or author", false, Look, e => Pick((Entry)e));
+            list = new ListPanel(t, "Search name, type, mod or author", false, false, Look, e => Pick((Entry)e));
 
         private static void Look(ListEntry e, ListLine line, ListLook look)
         {
             look.name = e.name;
-            look.figure = UnitConverter.ValueReading(e.price);
+            look.note = UnitConverter.ValueReading(e.price);
         }
     }
 }

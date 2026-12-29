@@ -15,34 +15,33 @@ namespace NOWT.UI
     /// </summary>
     internal static partial class HangarScreen
     {
-        private const float WPanelW = 660f, WPanelIn = WPanelW - 2f * C.Pad, ModelY = 14f + C.HeadingH + 4f, ModelH = 184f;
-        private const float FigureH = 70f, FiguresY = ModelY + ModelH + C.Gap, TextY = FiguresY + 2f * FigureH + 4f;
+        private const float WPanelW = 640f, WPanelIn = WPanelW - 2f * C.Pad, TypeY = HeadY + C.HeadingH, ModelY = TypeY + 44f, ModelH = 220f;
+        private const float FigureH = 92f, FiguresY = ModelY + ModelH + C.Gap, TextY = FiguresY + 2f * FigureH + 8f;
         private static float WPanelX => W - C.Edge - WPanelW;
 
         private static RectTransform weaponPanel;
         private static TextMeshProUGUI weaponName, weaponType, weaponText;
         private static readonly TextMeshProUGUI[] figureVals = new TextMeshProUGUI[6];
-        private static readonly string[] FigureLabels = { "RANGE", "AP", "HE", "COST", "MASS", "RCS" };
+        private static readonly string[] FigureLabels = { "Range", "AP", "HE", "Cost", "Mass", "RCS" };
         private static (WeaponMount m, int option) panelFor;
 
         private static void BuildWeaponPanel(Transform p)
         {
             weaponPanel = C.Panel(p, "Weapon", WPanelX, C.PanelY, WPanelW, 400f);
-            weaponName = S.Label(weaponPanel, "Name", Fc.Wide, C.Label, S.White, C.Pad, 14, WPanelIn, C.HeadingH, 0.05f);
-            ShrinkToFit(weaponName, 13f);
-            weaponType = S.Label(weaponPanel, "Type", Fc.Wide, C.Label, S.Blue, C.Pad, 14, WPanelIn, C.HeadingH, 0.05f, TextAlignmentOptions.MidlineRight);
+            weaponName = S.Label(weaponPanel, "Name", Fc.TextMedium, C.Title, S.White, C.Pad, HeadY, WPanelIn, C.HeadingH);
+            ShrinkToFit(weaponName, 20f);
+            weaponType = S.Label(weaponPanel, "Type", Fc.Text, C.Caption, S.Dim, C.Pad, TypeY, WPanelIn, 40f);
             BuildDisplay(weaponPanel, C.Pad, ModelY, WPanelIn, ModelH);
             const float colW = WPanelIn / 3f;
             for (int i = 0; i < 6; i++)
             {
                 float x = C.Pad + i % 3 * colW, y = FiguresY + i / 3 * FigureH;
                 Caption(weaponPanel, FigureLabels[i], x, y, colW - 16f);
-                figureVals[i] = Cut(weaponPanel, "V" + i, Fc.TextMedium, 32, S.White, x, y + 24f, colW - 16f, 40);
+                figureVals[i] = Cut(weaponPanel, "V" + i, Fc.TextMedium, 32, S.White, x, y + 36f, colW - 16f, 44);
                 ShrinkToFit(figureVals[i], 22f);
             }
             weaponText = S.Label(weaponPanel, "Text", Fc.Text, C.Reading, S.Body, C.Pad, TextY, WPanelIn, 10, 0f, TextAlignmentOptions.TopLeft);
             weaponText.enableWordWrapping = true;
-            weaponText.lineSpacing = -8f;
             weaponText.overflowMode = TextOverflowModes.Ellipsis;
             weaponPanel.gameObject.SetActive(false);
         }
@@ -70,9 +69,8 @@ namespace NOWT.UI
         {
             WeaponInfo info = m.info;
             string name = info != null && !string.IsNullOrEmpty(info.weaponName) ? info.weaponName : m.mountName ?? m.name;
-            weaponType.text = GroupOf(m) ?? "OTHER";
-            weaponName.text = MissionsScreen.Esc(name).ToUpperInvariant();
-            weaponName.rectTransform.sizeDelta = new Vector2(WPanelIn - S.Width(weaponType) - C.Pad, C.HeadingH);
+            weaponType.text = TypeName(GroupOf(m));
+            weaponName.text = MissionsScreen.Esc(name);
 
             // the same sources as the game's own weapon card (AircraftSelectionMenu): the missile prefab when there
             // is one, else the WeaponInfo; cargo, troops, sonobuoys and pods without weapon data have no figures
@@ -117,11 +115,11 @@ namespace NOWT.UI
                     weaponText.fontSize = size;
                     h = Mathf.Ceil(MenuKit.Height(weaponText, text, WPanelIn)) + 4f;
                 }
-                while (h > room && (size -= 1f) >= 20f);
+                while (h > room && (size -= 1f) >= 24f);
                 h = Mathf.Min(h, room);
             }
             weaponText.rectTransform.sizeDelta = new Vector2(WPanelIn, h);
-            weaponPanel.sizeDelta = new Vector2(WPanelW, TextY + h + (h > 0f ? 14f : 0f));
+            weaponPanel.sizeDelta = new Vector2(WPanelW, TextY + h + (h > 0f ? C.Pad - 8f : 0f));
         }
     }
 }

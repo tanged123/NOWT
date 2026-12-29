@@ -6,18 +6,13 @@ using S = NOWT.UI.SortieKit;
 
 namespace NOWT.UI
 {
-    /// <summary>
-    /// The look of the settings' boxes and buttons, which the other menus share: Saira for text, Michroma for caps, dark
-    /// boxes in lit green tubes (gold when picked), the world clear behind them.
-    /// </summary>
+    /// <summary>The settings' boxes, buttons and labels, which the other menus share: flat plates and Saira (SortieKit has the look rule).</summary>
     internal static partial class SettingsScreen
     {
-        internal const float Cut = 56f;      // the panels' 45° bottom-right cut (40 px on the board)
-
         /// <summary>60% black as it looks: the game blends in linear space, where 0.6 darkens far less.</summary>
         private static float OverMenuShade => QualitySettings.activeColorSpace == ColorSpace.Linear ? 1f - Mathf.Pow(0.4f, 2.2f) : 0.6f;
 
-        internal static readonly Color RowLine = Neon.Faint(0.16f);
+        internal static readonly Color RowLine = S.Line;
 
         /// <summary>A Saira label in the regular weight (MenuKit.Label's signature).</summary>
         internal static TextMeshProUGUI L(Transform p, string name, float size, Color c, float x, float y, float w, float h,
@@ -28,51 +23,42 @@ namespace NOWT.UI
         internal static TextMeshProUGUI P(Transform p, string name, float size, Color c, float x, float y, float w, float h)
         {
             var t = MenuKit.Para(p, name, size, c, x, y, w, h);
-            t.lineSpacing = -14f;
+            t.lineSpacing = -4f;
             return t;
         }
 
-        /// <summary>A Michroma caps label (tabs, titles, button text).</summary>
+        /// <summary>A Saira label in the medium weight (tabs, titles, button text).</summary>
         internal static TextMeshProUGUI W(Transform p, string name, float size, Color c, float x, float y, float w, float h,
-            TextAlignmentOptions a = TextAlignmentOptions.MidlineLeft, float spacing = 0.12f)
-            => S.Label(p, name, F.Wide, size, c, x, y, w, h, spacing, a);
+            TextAlignmentOptions a = TextAlignmentOptions.MidlineLeft)
+            => S.Label(p, name, F.TextMedium, size, c, x, y, w, h, 0f, a);
 
-        /// <summary>A dark box in a lit green tube, its bottom-right corner cut if asked. The Image is the pointer target.</summary>
-        internal static Image NBox(Transform p, string name, float x, float y, float w, float h, out Neon neon, float cut = 0f, bool gold = false, Color? fill = null)
+        /// <summary>A flat box, the pointer's target too.</summary>
+        internal static Plate NBox(Transform p, string name, float x, float y, float w, float h, Color? fill = null)
         {
-            Image bg = MenuKit.Box(p, name, x, y, w, h, Color.clear);
-            neon = Neon.Add(bg.transform, gold, behind: true);
-            neon.SetFill(fill ?? S.BoxBg);
-            if (cut > 0f) neon.SetCuts(cut, cut);
-            return bg;
+            var plate = MenuKit.TL(p, name, x, y, w, h).gameObject.AddComponent<Plate>();
+            plate.raycastTarget = false;
+            plate.SetFill(fill ?? S.Panel);
+            return plate;
         }
 
-        /// <summary>An outline-only neon box (buttons, keys, segments): clear inside, a softer glow.</summary>
-        internal static Image NBtn(Transform p, string name, float x, float y, float w, float h, out Neon neon, bool gold = false)
-        {
-            Image bg = MenuKit.Box(p, name, x, y, w, h, Color.clear);
-            neon = Neon.Add(bg.transform, gold, behind: true);
-            return bg;
-        }
+        /// <summary>As <see cref="NBox"/>, in a button's colour.</summary>
+        internal static Plate NBtn(Transform p, string name, float x, float y, float w, float h) => NBox(p, name, x, y, w, h, S.Button);
 
-        /// <summary>A text field in a green tube, Saira inside.</summary>
-        internal static void NeonField(TMP_InputField f)
+        /// <summary>The plate of a text field.</summary>
+        internal static void FieldLook(TMP_InputField f)
         {
             if (f == null) return;
             var bg = f.GetComponent<Image>();
-            if (bg != null) bg.color = MenuKit.A(S.BoxBg, 0.9f);
-            Neon.Add(f.transform, false, behind: true).SetGold(false);
-            f.caretColor = S.Gold;
-            f.selectionColor = MenuKit.A(S.Gold, 0.35f);
+            if (bg != null) bg.color = S.Field;
+            f.caretColor = S.White;
+            f.selectionColor = MenuKit.A(S.White, 0.25f);
         }
 
-        /// <summary>Green, gold or dark tube, with a faint fill on hover.</summary>
-        internal static void PaintNeon(Neon n, bool gold, bool hover, bool enabled = true, Color? tube = null)
+        /// <summary>A button's plate: lighter when picked or pointed at, gone when it can't be used.</summary>
+        internal static void PaintPlate(Plate p, bool picked, bool hover, bool enabled = true)
         {
-            if (!enabled) { n.SetTube(Neon.Dark, Neon.Dark, 0f); n.SetFill(Color.clear); return; }
-            if (tube is Color t) n.SetTube(t, Color.Lerp(t, Color.white, 0.7f));
-            else n.SetGold(gold);
-            n.SetFill(hover ? MenuKit.A(gold ? S.Gold : S.White, gold ? 0.14f : 0.07f) : Color.clear);
+            p.SetPicked(enabled && picked);
+            p.SetFill(!enabled ? Color.clear : hover ? S.ButtonHot : S.Button);
         }
     }
 }

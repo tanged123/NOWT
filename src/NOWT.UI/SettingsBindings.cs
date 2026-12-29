@@ -17,27 +17,27 @@ namespace NOWT.UI
     /// </summary>
     internal static partial class SettingsScreen
     {
-        private const float BindW = 1180f, BindPanelW = ListX + BindW + Pad, SlotW = 290f;
-        private const float SlotX = BindW - 12f - 2f * SlotW - TileGap, ActionW = SlotX - TextX - 24f;
-        private const float WarnY = 46f; // under the action's name
+        private const float BindW = 1160f, BindPanelW = ListX + BindW + Pad, SlotW = 290f;
+        private const float SlotX = BindW - SlotSide - 2f * SlotW - TileGap, SlotSide = 16f, ActionW = SlotX - SlotSide - 24f;
+        private const float WarnY = 52f; // under the action's name
         private const float BindTop = Pad + ButtonH + Gap;
         private const float DetailW = 720f, DetailIn = DetailW - 2f * Pad, CapW = (DetailIn - TileGap) / 2f;
 
         private class BindRowUi
         {
             public RectTransform rt;
-            public Image bg, bar, line;
+            public Plate bg;
             public TextMeshProUGUI label, warn;
             public Hit hit;
             public BindRow row;
             public readonly SlotUi[] slots = new SlotUi[2];
         }
-        private class SlotUi { public RectTransform rt; public Neon neon; public TextMeshProUGUI text; public Hit hit; }
+        private class SlotUi { public RectTransform rt; public Plate plate; public TextMeshProUGUI text; public Hit hit; }
 
         private static readonly List<RailRow> bindGroupRows = new List<RailRow>();
         private static readonly List<BindRowUi> bindRows = new List<BindRowUi>();
         private static List<BindRow> shownRows = new List<BindRow>();
-        private static RectTransform bindPanel, bindRule, bindContent, detail, dListen, dCaps, dConflictBox;
+        private static RectTransform bindPanel, bindContent, detail, dListen, dCaps, dConflictBox;
         private static ScrollRect bindScroll;
         private static TextMeshProUGUI listTitle, listNote, emptyText, dTitle, dNote, dListenFor, dConflict;
         private static readonly TextMeshProUGUI[] dCapText = new TextMeshProUGUI[2];
@@ -46,9 +46,8 @@ namespace NOWT.UI
         private static void BuildBindings(Transform t)
         {
             bindPanel = Panel(t, "Keys", Edge, PanelY, BindPanelW, 200f);
-            search = H.SearchField(bindPanel, "Search", Pad, Pad, BindPanelW - 2f * Pad, ButtonH, "Find an action or key", 28f, clear: true);
+            search = H.SearchField(bindPanel, "Search", Pad, Pad, BindPanelW - 2f * Pad, ButtonH, "Find an action or key", Reading, clear: true);
             search.onValueChanged.AddListener(s => { query = s ?? ""; layoutDirty = true; });
-            bindRule = MenuKit.Box(bindPanel, "Rule", RailW, BindTop, 2f, 10f, S.Line).rectTransform;
             for (int i = 0; i < BindModel.Groups.Length; i++)
             {
                 int idx = i;
@@ -56,11 +55,11 @@ namespace NOWT.UI
                 bindGroupRows[i].name.text = BindModel.Groups[i];
             }
 
-            listTitle = H.Cut(bindPanel, "Title", Fc.Wide, 22f, S.White, ListX, BindTop, SlotX, HeadingH);
-            listNote = H.Cut(bindPanel, "Note", Fc.Text, 26f, S.Dim, ListX, BindTop + HeadingH, SlotX - 24f, HeadingH);
-            H.ShrinkToFit(listNote, 18f);
+            listTitle = H.Cut(bindPanel, "Title", Fc.TextMedium, Compact.Title, S.White, ListX, BindTop, SlotX, HeadingH);
+            listNote = H.Cut(bindPanel, "Note", Fc.Text, Compact.Caption, S.Dim, ListX, BindTop + HeadingH, SlotX - 24f, HeadingH);
+            H.ShrinkToFit(listNote, 22f);
             for (int i = 0; i < 2; i++)
-                Caps(bindPanel, "Column", ListX + SlotX + i * (SlotW + TileGap), SlotW, HeadingH, i == 0 ? "PRIMARY" : "SECONDARY").rectTransform.anchoredPosition =
+                Caps(bindPanel, "Column", ListX + SlotX + i * (SlotW + TileGap), SlotW, HeadingH, i == 0 ? "Primary" : "Secondary").rectTransform.anchoredPosition =
                     new Vector2(ListX + SlotX + i * (SlotW + TileGap), -(BindTop + HeadingH));
             bindScroll = Scroller(bindPanel, "Rows", ListX, BindTop + 2f * HeadingH + TileGap, BindW, 100f, out bindContent);
             emptyText = S.Label(bindPanel, "Empty", Fc.Text, Reading, S.Dim, ListX, BindTop + 2f * HeadingH + TileGap, BindW, RowH);
@@ -80,36 +79,36 @@ namespace NOWT.UI
         private static void BuildDetail(Transform t)
         {
             detail = Panel(t, "Detail", ScreenW - Edge - DetailW, PanelY, DetailW, 200f);
-            dTitle = S.Label(detail, "Title", Fc.Wide, 26f, S.Gold, Pad, Pad, DetailIn, HeadingH, 0.04f, TextAlignmentOptions.TopLeft);
+            dTitle = S.Label(detail, "Title", Fc.TextMedium, Compact.Title, S.White, Pad, Pad, DetailIn, HeadingH, 0f, TextAlignmentOptions.TopLeft);
             dTitle.enableWordWrapping = true;
-            dNote = S.Label(detail, "Note", Fc.Text, 28f, S.Body, Pad, 0, DetailIn, 10f, 0f, TextAlignmentOptions.TopLeft);
+            dNote = S.Label(detail, "Note", Fc.Text, 30f, S.Body, Pad, 0, DetailIn, 10f, 0f, TextAlignmentOptions.TopLeft);
             dNote.enableWordWrapping = true;
 
             dListen = H.SBox(detail, "Listen", Pad, 0, DetailIn, 144f);
-            MenuKit.Frame(dListen, S.Gold);
-            S.Label(dListen, "Press", Fc.Wide, 28f, S.Gold, 0, 12f, DetailIn, 44f, 0.04f, TextAlignmentOptions.Center).text = "PRESS A KEY";
-            dListenFor = S.Label(dListen, "For", Fc.Text, 26f, S.Body, 0, 56f, DetailIn, 40f, 0f, TextAlignmentOptions.Center);
-            S.Label(dListen, "Cancel", Fc.Text, 26f, S.Dim, 0, 94f, DetailIn, 40f, 0f, TextAlignmentOptions.Center).text = "Esc cancels";
+            dListen.GetComponent<Plate>().SetFill(S.Button);
+            S.Label(dListen, "Press", Fc.TextMedium, Compact.Title, S.White, 0, 12f, DetailIn, 44f, 0f, TextAlignmentOptions.Center).text = "Press a key";
+            dListenFor = S.Label(dListen, "For", Fc.Text, Compact.Caption, S.Body, 0, 56f, DetailIn, 40f, 0f, TextAlignmentOptions.Center);
+            S.Label(dListen, "Cancel", Fc.Text, Compact.Caption, S.Dim, 0, 94f, DetailIn, 40f, 0f, TextAlignmentOptions.Center).text = "Esc cancels";
 
-            dCaps = MenuKit.TL(detail, "Caps", Pad, 0, DetailIn, 30f + ButtonH);
+            dCaps = MenuKit.TL(detail, "Caps", Pad, 0, DetailIn, 40f + ButtonH);
             for (int i = 0; i < 2; i++)
             {
                 float x = i * (CapW + TileGap);
-                S.Label(dCaps, "Name", Fc.Text, 24f, S.Dim, x, 0, CapW, 30f).text = i == 0 ? "Primary" : "Secondary";
-                Image cap = NBtn(dCaps, "Cap", x, 34f, CapW, ButtonH, out _);
+                S.Label(dCaps, "Name", Fc.Text, Compact.Caption, S.Dim, x, 0, CapW, 34f).text = i == 0 ? "Primary" : "Secondary";
+                Plate cap = NBtn(dCaps, "Cap", x, 40f, CapW, ButtonH);
                 dCapText[i] = KeyName(cap.transform, CapW, ButtonH);
             }
 
             dConflictBox = H.SBox(detail, "Conflict", Pad, 0, DetailIn, 100f);
-            MenuKit.Frame(dConflictBox, S.Red);
-            S.Label(dConflictBox, "Head", Fc.Wide, Compact.Caption, S.Red, Pad, Gap, 400f, 30f, 0.04f).text = "KEY CONFLICT";
-            dConflict = S.Label(dConflictBox, "Text", Fc.Text, 28f, S.White, Pad, 46f, DetailIn - 2f * Pad, 10f, 0f, TextAlignmentOptions.TopLeft);
+            dConflictBox.GetComponent<Plate>().SetFill(S.Button);
+            S.Label(dConflictBox, "Head", Fc.TextMedium, Compact.Caption, S.Red, Pad, Gap, 400f, 40f).text = "Key conflict";
+            dConflict = S.Label(dConflictBox, "Text", Fc.Text, 30f, S.White, Pad, 70f, DetailIn - 2f * Pad, 10f, 0f, TextAlignmentOptions.TopLeft);
             dConflict.enableWordWrapping = true;
             const float inner = DetailIn - 2f * Pad, keepW = 200f;
-            dUnbind = FixedButton(dConflictBox, "Unbind", Pad, inner - keepW - TileGap, "UNBIND", UnbindOther);
-            dKeep = FixedButton(dConflictBox, "Keep", Pad + inner - keepW, keepW, "KEEP BOTH", KeepBoth);
-            dClear = FixedButton(detail, "Clear", Pad, CapW, "CLEAR KEYS", () => ChangeSelected(BindModel.Clear));
-            dDefault = FixedButton(detail, "Default", Pad + CapW + TileGap, CapW, "DEFAULT", () => ChangeSelected(BindModel.ResetRow));
+            dUnbind = FixedButton(dConflictBox, "Unbind", Pad, inner - keepW - TileGap, "Unbind", UnbindOther);
+            dKeep = FixedButton(dConflictBox, "Keep", Pad + inner - keepW, keepW, "Keep both", KeepBoth);
+            dClear = FixedButton(detail, "Clear", Pad, CapW, "Clear keys", () => ChangeSelected(BindModel.Clear));
+            dDefault = FixedButton(detail, "Default", Pad + CapW + TileGap, CapW, "Default", () => ChangeSelected(BindModel.ResetRow));
         }
 
         private static void ChangeSelected(Action<BindRow> change)
@@ -123,21 +122,20 @@ namespace NOWT.UI
         private static BindRowUi MakeBindRow()
         {
             var u = new BindRowUi();
-            u.bg = MenuKit.Box(bindContent, "Row", 0, 0, BindW, RowH, Color.clear);
+            u.bg = NBox(bindContent, "Row", 0, 0, BindW, RowH, Color.clear);
             u.rt = u.bg.rectTransform;
-            u.bar = MenuKit.Box(u.rt, "Bar", 0, 0, 6f, RowH, S.Gold);
-            u.line = MenuKit.Box(u.rt, "Line", 0, 0, BindW, 2f, S.Line);
             u.hit = MenuKit.Hit(u.bg, () => { KeyCapture.Cancel(); selected = u.row; layoutDirty = true; });
-            u.label = H.Cut(u.rt, "Label", Fc.Text, Reading, S.White, TextX, 0, ActionW, RowH);
-            H.ShrinkToFit(u.label, 20f);
-            u.warn = S.Label(u.rt, "Warn", Fc.Text, 24f, S.Red, TextX, WarnY, ActionW, 10f, 0f, TextAlignmentOptions.TopLeft);
+            u.label = H.Cut(u.rt, "Label", Fc.Text, Reading, S.White, SlotSide, 0, ActionW, RowH);
+            H.ShrinkToFit(u.label, 24f);
+            u.warn = S.Label(u.rt, "Warn", Fc.Text, Compact.Caption, S.Red, SlotSide, WarnY, ActionW, 10f, 0f, TextAlignmentOptions.TopLeft);
             u.warn.enableWordWrapping = true;
             for (int i = 0; i < 2; i++)
             {
                 int slot = i;
                 var s = new SlotUi();
-                s.rt = RowButton(u.rt, "Slot", SlotX + i * (SlotW + TileGap), SlotW, "", () => { if (u.row != null) { listenHit = s.hit; ListenBind(u.row, slot); } },
-                    out s.neon, out s.hit, out _).rectTransform;
+                s.plate = RowButton(u.rt, "Slot", SlotX + i * (SlotW + TileGap), SlotW, "", () => { if (u.row != null) { listenHit = s.hit; ListenBind(u.row, slot); } },
+                    out s.hit, out _);
+                s.rt = s.plate.rectTransform;
                 s.text = KeyName(s.rt, SlotW, CtlH);
                 u.slots[i] = s;
             }
@@ -194,7 +192,7 @@ namespace NOWT.UI
                 ? BindModel.Rows.Where(r => r.Label.ToUpperInvariant().Contains(q) || r.Slots.Any(s => s.Text == q || s.Text.StartsWith(q + " ") || s.Text.EndsWith(" " + q))).ToList()
                 : BindModel.Rows.Where(r => r.Group == group).ToList();
             if (selected == null || !BindModel.Rows.Contains(selected)) selected = shownRows.FirstOrDefault();
-            listTitle.text = q.Length > 0 ? "SEARCH" : group.ToUpperInvariant();
+            listTitle.text = q.Length > 0 ? "Search" : group;
             listNote.text = q.Length > 0 ? shownRows.Count + " found" : BindModel.GroupNotes[gi];
             emptyText.gameObject.SetActive(shownRows.Count == 0);
             emptyText.text = $"No action or key matches “{MissionsScreen.Esc(query.Trim())}”.";
@@ -214,7 +212,6 @@ namespace NOWT.UI
             bindContent.anchoredPosition = new Vector2(0, Mathf.Clamp(bindContent.anchoredPosition.y, 0f, Mathf.Max(0f, y - view)));
             float bottom = Mathf.Max(rail, top + Mathf.Max(view, RowH));
             bindPanel.sizeDelta = new Vector2(BindPanelW, bottom + Pad);
-            bindRule.sizeDelta = new Vector2(2f, bottom - BindTop);
             LayoutDetail();
         }
 
@@ -224,14 +221,12 @@ namespace NOWT.UI
             if (r.Hold) notes.Add("hold");
             if (r.IsOurs) notes.Add("NOWT");
             if (searching && !(r.IsOurs && r.Group == "NOWT")) notes.Add(r.Group);
-            u.label.text = r.Label + (notes.Count > 0 ? $"<size=80%><color={Ui.Hex(S.Dim)}>   {string.Join(" · ", notes)}</color></size>" : "");
+            u.label.text = r.Label + (notes.Count > 0 ? $"<size=80%><color={Ui.Hex(S.Dim)}>   {string.Join(", ", notes)}</color></size>" : "");
             string warn = WarnText(r);
             u.warn.text = warn ?? "";
             float warnH = warn != null ? Mathf.Ceil(MenuKit.Height(u.warn, warn, ActionW)) : 0f, h = warn != null ? WarnY + warnH + 8f : RowH;
             u.warn.rectTransform.sizeDelta = new Vector2(ActionW, warnH);
             MenuKit.Move(u.rt, 0, y, BindW, h);
-            u.bar.rectTransform.sizeDelta = new Vector2(6f, h);
-            u.line.rectTransform.anchoredPosition = new Vector2(0, -(h - 2f));
             foreach (SlotUi s in u.slots) s.rt.anchoredPosition = new Vector2(s.rt.anchoredPosition.x, -(h - CtlH) / 2f);
             return h;
         }
@@ -256,7 +251,7 @@ namespace NOWT.UI
             detail.gameObject.SetActive(r != null);
             if (r == null) return;
             float y = Pad;
-            y = Lines(dTitle, r.Label.ToUpperInvariant(), Pad, y, DetailIn) + 4f;
+            y = Lines(dTitle, r.Label, Pad, y, DetailIn) + 4f;
             string note = r.Group + ". " + (r.Hold ? "Hold the key. " : "") + CtxNote(r.Ctx);
             if (r.SharesWith != null) note += $" Shares {r.SharesWith.Label} on purpose: holding it gives full throttle and afterburner.";
             note += r.Mod != null ? $" Set by {r.Mod}; saved in its cfg file." : r.IsNowt ? " Set by NOWT; saved in its cfg file." : " Saved in the game's own bindings.";
@@ -273,7 +268,7 @@ namespace NOWT.UI
                 y += dListen.sizeDelta.y + Gap;
             }
             dCaps.anchoredPosition = new Vector2(Pad, -y);
-            y += 34f + ButtonH + Gap;
+            y += 40f + ButtonH + Gap;
 
             BindSlot cs = r.Slots.FirstOrDefault(s => BindModel.Clashes(r, s).Count > 0);
             dConflictBox.gameObject.SetActive(cs != null);
@@ -283,8 +278,8 @@ namespace NOWT.UI
                 bool gameVsNowt = ((r.IsOurs && !other.IsNowt) || (other.IsOurs && !r.IsNowt)) && BindFixer.Frees(cs.Key);
                 BindRow gameRow = r.IsNowt ? other : r;
                 float by = Lines(dConflict, $"{cs.Text} also does {other.Label} ({other.Group}). " +
-                    (gameVsNowt ? $"While flying NOWT takes the key and the game's {gameRow.Label} is off." : "Pressing it does both."), Pad, 46f, DetailIn - 2f * Pad) + Gap;
-                dUnbind.label.text = "UNBIND " + other.Label.ToUpperInvariant();
+                    (gameVsNowt ? $"While flying NOWT takes the key and the game's {gameRow.Label} is off." : "Pressing it does both."), Pad, 70f, DetailIn - 2f * Pad) + Gap;
+                dUnbind.label.text = "Unbind " + other.Label;
                 dUnbind.rt.anchoredPosition = new Vector2(dUnbind.rt.anchoredPosition.x, -by);
                 dKeep.rt.anchoredPosition = new Vector2(dKeep.rt.anchoredPosition.x, -by);
                 float bh = by + ButtonH + Pad;
@@ -317,9 +312,8 @@ namespace NOWT.UI
             {
                 if (u.row == null) continue;
                 bool sel = u.row == selected;
-                u.bg.color = sel ? S.Picked : u.hit.hover ? S.Hover : Color.clear;
-                u.bar.enabled = sel;
-                u.label.color = sel ? S.Gold : S.White;
+                u.bg.SetPicked(sel);
+                u.bg.SetFill(u.hit.hover ? S.Hover : Color.clear);
                 for (int i = 0; i < 2; i++) PaintSlot(u.row, u.slots[i], i);
             }
 
@@ -331,7 +325,7 @@ namespace NOWT.UI
             for (int i = 0; i < 2; i++)
             {
                 BindSlot b = i < r.Slots.Count ? r.Slots[i] : null;
-                Ui.SetText(dCapText[i], r.IsNowt && i > 0 ? "—" : b != null ? b.Text : "NOT SET");
+                Ui.SetText(dCapText[i], r.IsNowt && i > 0 ? "—" : b != null ? b.Text : "Not set");
                 dCapText[i].color = b != null && BindModel.Clashes(r, b).Count > 0 ? S.Red : b != null ? S.White : S.Faint;
             }
         }
@@ -343,11 +337,11 @@ namespace NOWT.UI
             bool clash = b != null && BindModel.Clashes(row, b).Count > 0;
             bool never = row.IsNowt && i > 0; // NOWT's take one key
             if (s.rt.gameObject.activeSelf == never) s.rt.gameObject.SetActive(!never);
-            string txt = listening ? "PRESS A KEY…" : b != null ? b.Text : "—";
+            string txt = listening ? "Press a key…" : b != null ? b.Text : "—";
             if (i == 1 && row.Slots.Count > 2 && !listening) txt += $"  +{row.Slots.Count - 2}";
             Ui.SetText(s.text, txt);
-            s.text.color = listening ? S.Gold : clash ? S.Red : b != null ? S.White : S.Faint;
-            PaintNeon(s.neon, listening, s.hit.hover, true, clash && !listening ? S.Red : (Color?)null);
+            s.text.color = listening ? S.White : clash ? S.Red : b != null ? S.White : S.Faint;
+            PaintPlate(s.plate, listening, s.hit.hover);
         }
     }
 }

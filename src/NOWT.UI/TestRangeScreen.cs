@@ -18,7 +18,7 @@ namespace NOWT.UI
     /// </summary>
     internal static class TestRangeScreen
     {
-        private static readonly (string text, float skill)[] Skills = { ("ROOKIE", 0.4f), ("REGULAR", 1f), ("VETERAN", 2f) };
+        private static readonly (string text, float skill)[] Skills = { ("Rookie", 0.4f), ("Regular", 1f), ("Veteran", 2f) };
 
         private const float PanelW = 1120f;
         private enum Part { Dogfight, Aces, Targets }
@@ -37,7 +37,7 @@ namespace NOWT.UI
         {
             public List<Row> list;
             public int picked;
-            public readonly List<(Image bg, Image bar, TextMeshProUGUI label, Hit hit, Row row)> rows = new List<(Image, Image, TextMeshProUGUI, Hit, Row)>();
+            public readonly List<(Plate bg, TextMeshProUGUI label, Hit hit, Row row)> rows = new List<(Plate, TextMeshProUGUI, Hit, Row)>();
             /// <summary>The picked row: a choice, never a heading.</summary>
             public Row Picked => list.Where(r => r.start != null).ElementAtOrDefault(picked);
         }
@@ -92,8 +92,8 @@ namespace NOWT.UI
             root = MenuKit.Canvas("NOWT.TestRangeScreen", 121, Scale);
             Transform t = root.transform;
             MenuKit.Clicks(t);
-            status = Head(t, "PAUSED /", "TEST RANGE");
-            panel = new RailPanel(t, PanelW, "TEST RANGE", Names, i => { if ((int)part != i) { part = (Part)i; Fill(); } });
+            status = Head(t, "Paused /", "Test range");
+            panel = new RailPanel(t, PanelW, "Test range", Names, i => { if ((int)part != i) { part = (Part)i; Fill(); } });
 
             opponents = TestRange.Opponents();
             fighters = new Picker { list = FightRows() };
@@ -102,19 +102,19 @@ namespace NOWT.UI
             float half = (panel.width - Gap) / 2f;
             countB = FixedButton(panel.box, "Count", RailPanel.ColumnX, half, "", () => count = count % 4 + 1);
             skillB = FixedButton(panel.box, "Skill", RailPanel.ColumnX + half + Gap, half, "", () => skill = (skill + 1) % Skills.Length);
-            foot = S.Label(panel.box, "Foot", Fc.Text, 26f, S.Dim, RailPanel.ColumnX, 0, panel.width, FootNoteH, 0f, TextAlignmentOptions.TopLeft);
+            foot = S.Label(panel.box, "Foot", Fc.Text, Compact.Caption, S.Dim, RailPanel.ColumnX, 0, panel.width, FootNoteH, 0f, TextAlignmentOptions.TopLeft);
             foot.enableWordWrapping = true;
 
-            keys = new KeyStrip(t, "‹ BACK", Close);
-            fightB = GoButton(t, "Fight", "START FIGHT ›", true, () => Launch(fighters.Picked.start()));
-            acesB = GoButton(t, "Aces", "CALL ACES ›", true, () => Launch(squadrons.Picked.start()));
+            keys = new KeyStrip(t, "Back", Close);
+            fightB = GoButton(t, "Fight", "START FIGHT", true, () => Launch(fighters.Picked.start()));
+            acesB = GoButton(t, "Aces", "CALL ACES", true, () => Launch(squadrons.Picked.start()));
             PlaceGo(fightB);
             PlaceGo(acesB); // the same corner: one of them shows
             Fill();
             Plugin.Log.LogInfo($"Test range menu built: {opponents.Count} opponents ({opponents.Count(o => !o.aiFlies)} the AI can't fly, {opponents.Count(o => !o.plane.airToAir)} without air-to-air weapons), {squadrons.list.Count(r => r.start != null)} choices of aces.");
         }
 
-        private const float FootNoteH = 80f; // two lines
+        private const float FootNoteH = 84f; // two lines
 
         /// <summary>The part picked.</summary>
         private static void Fill()
@@ -123,7 +123,7 @@ namespace NOWT.UI
             fighters.rows.Clear();
             squadrons.rows.Clear();
             respawnB = liveB = resetB = endB = null;
-            panel.title.text = Names[(int)part].ToUpperInvariant();
+            panel.title.text = Names[(int)part];
 
             bool fight = part == Part.Dogfight, aces = part == Part.Aces;
             foreach (H.SBtn b in new[] { countB, skillB, fightB }) b.rt.gameObject.SetActive(fight);
@@ -146,8 +146,8 @@ namespace NOWT.UI
                 float y = 0f;
                 respawnB = Option(ref y, "", $"Destroyed targets come back after {RangePlan.RespawnSeconds:0} seconds.", () => TestRange.Respawning = !TestRange.Respawning);
                 liveB = Option(ref y, "", "On: ships and defences everywhere shoot back. Off: only the live-fire site does.", () => TestRange.SetLiveDefences(!TestRange.LiveDefences));
-                resetB = Option(ref y, "RESET TARGETS", "Puts back every enemy target near you, damaged or destroyed.", () => { TestRange.ResetTargets(); Say("Targets reset."); });
-                endB = Option(ref y, "END FIGHTS", "Takes every opponent, ace and called warship away.", () => { TestRange.EndFights(); Say("Fights ended."); });
+                resetB = Option(ref y, "Reset targets", "Puts back every enemy target near you, damaged or destroyed.", () => { TestRange.ResetTargets(); Say("Targets reset."); });
+                endB = Option(ref y, "End fights", "Takes every opponent, ace and called warship away.", () => { TestRange.EndFights(); Say("Fights ended."); });
                 panel.Fit(y - Pad);
             }
         }
@@ -172,16 +172,16 @@ namespace NOWT.UI
 
         private static List<Row> FightRows()
         {
-            var rows = new List<Row> { new Row { name = "RANDOM" } };
+            var rows = new List<Row> { new Row { name = "Random" } };
             foreach (var (fight, name, tag) in RandomFights.Where(f => f.fight != RangeFight.Submarine || opponents.Any(o => o.aiFlies && o.plane.group == AircraftGroup.Subs)))
                 rows.Add(new Row { name = name, tag = tag, start = () => TestRange.Dogfight(fight, opponents, count, Skills[skill].skill) });
             var naval = NavalFights.Where(f => RangeShips.Can(f.group)).ToList();
-            if (naval.Count > 0) rows.Add(new Row { name = "NAVAL GROUPS" });
+            if (naval.Count > 0) rows.Add(new Row { name = "Naval groups" });
             foreach (var (group, name) in naval)
                 rows.Add(new Row { name = name, tag = NavalGroups.Size(group) + " ships", start = () => TestRange.NavalFight(group, Skills[skill].skill) });
             foreach (var group in opponents.GroupBy(o => o.plane.group))
             {
-                rows.Add(new Row { name = group.Key.ToString().ToUpperInvariant() });
+                rows.Add(new Row { name = group.Key.ToString() });
                 foreach (TestRange.Opponent o in group)
                     rows.Add(new Row
                     {
@@ -200,7 +200,7 @@ namespace NOWT.UI
             Row Tier(int tier, string tag) => new Row { name = "Tier " + tier, tag = tag, start = () => TestRange.CallAces(AcesBridge.NewSquadron(tier, null)) };
             var rows = new List<Row>
             {
-                new Row { name = "RANDOM" },
+                new Row { name = "Random" },
                 new Row { name = "Any squadron", start = () => TestRange.CallAces(null) },
                 Tier(1, "easiest"), Tier(2, ""), Tier(3, "hardest"),
                 new Row { name = "Modded jets", start = () => TestRange.CallRandomAces(false, opponents) },
@@ -224,8 +224,8 @@ namespace NOWT.UI
                 }));
             }
             if (on.Count > 0) rows.Add(new Row { name = "Named squadron", start = () => TestRange.CallNamedAces(on) });
-            Named("NAMED", on);
-            Named("SWITCHED OFF IN THE ACES MENU", off);
+            Named("Named", on);
+            Named("Switched off in the aces menu", off);
             return rows;
         }
 
@@ -233,7 +233,7 @@ namespace NOWT.UI
         {
             H.SBtn b = FixedButton(panel.content, "Option", 0, panel.width, text, click);
             b.rt.anchoredPosition = new Vector2(0, -y);
-            TextMeshProUGUI l = S.Label(panel.content, "What", Fc.Text, 26f, S.Dim, 0, 0, panel.width, 10f, 0f, TextAlignmentOptions.TopLeft);
+            TextMeshProUGUI l = S.Label(panel.content, "What", Fc.Text, Compact.Caption, S.Dim, 0, 0, panel.width, 10f, 0f, TextAlignmentOptions.TopLeft);
             y = Lines(l, what, 0, y + ButtonH + TileGap, panel.width) + Pad;
             return b;
         }
@@ -241,7 +241,7 @@ namespace NOWT.UI
         /// <summary>Lists a picker's rows; returns their bottom.</summary>
         private static float FillPicker(Picker p)
         {
-            const float side = 18f, UnderH = 32f;
+            const float side = 16f, UnderH = 38f;
             float w = panel.width, y = 0f;
             foreach (Row row in p.list)
             {
@@ -253,14 +253,14 @@ namespace NOWT.UI
                     continue;
                 }
                 int i = p.rows.Count;
-                Image bg = MenuKit.Box(panel.content, "Row", 0, y, w, RowH, Color.clear);
-                TextMeshProUGUI label = H.Cut(bg.transform, "Name", Fc.Text, Reading, S.White, side, 0, w - 2f * side, RowH);
+                Plate bg = SettingsScreen.NBox(panel.content, "Row", 0, y, w, RowH, Color.clear);
+                TextMeshProUGUI label = H.Cut(bg.transform, "Name", Fc.TextMedium, Reading, S.White, side, 0, w - 2f * side, RowH);
                 label.text = MissionsScreen.Esc(row.name);
                 float h = RowH, room = w - 2f * side - S.Width(label) - Gap;
-                H.ShrinkToFit(label, 20f);
+                H.ShrinkToFit(label, 24f);
                 if (row.tag.Length > 0)
                 {
-                    TextMeshProUGUI tag = S.Label(bg.transform, "Tag", Fc.Text, 26f, S.Dim, side, 0, w - 2f * side, RowH, 0f, TextAlignmentOptions.MidlineRight);
+                    TextMeshProUGUI tag = S.Label(bg.transform, "Tag", Fc.Text, Compact.Caption, S.Dim, side, 0, w - 2f * side, RowH, 0f, TextAlignmentOptions.MidlineRight);
                     tag.text = MissionsScreen.Esc(row.tag);
                     if (S.Width(tag) > room) // no room beside the name: under it
                     {
@@ -271,9 +271,7 @@ namespace NOWT.UI
                         bg.rectTransform.sizeDelta = new Vector2(w, h);
                     }
                 }
-                Image bar = MenuKit.Box(bg.transform, "Bar", 0, 0, 6f, h, S.Gold);
-                MenuKit.Box(bg.transform, "Line", 0, h - 2f, w, 2f, S.Line);
-                p.rows.Add((bg, bar, label, MenuKit.Hit(bg, () => p.picked = i), row));
+                p.rows.Add((bg, label, MenuKit.Hit(bg, () => p.picked = i), row));
                 y += h;
             }
             return y;
@@ -286,7 +284,7 @@ namespace NOWT.UI
             bool flying = TestRange.Flying;
             PaintRows(fighters);
             PaintRows(squadrons);
-            Ui.SetText(countB.label, count == 1 ? "1 OPPONENT" : count + " OPPONENTS");
+            Ui.SetText(countB.label, count == 1 ? "1 Opponent" : count + " Opponents");
             Ui.SetText(skillB.label, Skills[skill].text);
             H.Paint(countB, true);
             H.Paint(skillB, true);
@@ -294,8 +292,8 @@ namespace NOWT.UI
             H.Paint(acesB, flying && squadrons.Picked != null);
             if (part == Part.Targets)
             {
-                Ui.SetText(respawnB.label, TestRange.Respawning ? "RESPAWN: ON" : "RESPAWN: OFF");
-                Ui.SetText(liveB.label, TestRange.LiveDefences ? "TARGETS SHOOT BACK: ON" : "TARGETS SHOOT BACK: OFF");
+                Ui.SetText(respawnB.label, TestRange.Respawning ? "Respawn: on" : "Respawn: off");
+                Ui.SetText(liveB.label, TestRange.LiveDefences ? "Targets shoot back: on" : "Targets shoot back: off");
                 H.Paint(respawnB, true);
                 H.Paint(liveB, true);
                 H.Paint(resetB, true);
@@ -304,17 +302,17 @@ namespace NOWT.UI
             panel.Paint((int)part);
             keys.Paint();
             Ui.SetText(status, Time.unscaledTime < noticeUntil ? noticeText : flying ? "" : "Take off to start a fight.");
-            status.color = S.Gold;
+            status.color = S.White;
         }
 
         private static void PaintRows(Picker p)
         {
             for (int i = 0; i < p.rows.Count; i++)
             {
-                var (bg, bar, label, hit, row) = p.rows[i];
-                bar.enabled = i == p.picked;
-                bg.color = i == p.picked ? S.Picked : hit.hover ? S.Hover : Color.clear;
-                label.color = !row.usable ? S.Dim : i == p.picked ? S.Gold : S.White;
+                var (bg, label, hit, row) = p.rows[i];
+                bg.SetPicked(i == p.picked);
+                bg.SetFill(hit.hover ? S.Hover : Color.clear);
+                label.color = row.usable ? S.White : S.Dim;
             }
         }
 

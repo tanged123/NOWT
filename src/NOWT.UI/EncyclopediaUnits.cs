@@ -140,7 +140,7 @@ namespace NOWT.UI
             root = MenuKit.Canvas("NOWT.EncyclopediaUnits", 121, Scale);
             curtain = new Curtain(root.transform);
             Transform t = curtain.panels;
-            frame = new Frame(t, Leave, GoToCategory, (ArrowKeys, "PREVIOUS / NEXT"), ("H", "HIDE PANELS"));
+            frame = new Frame(t, Leave, GoToCategory, (ArrowKeys, "Previous / next"), ("H", "Hide panels"));
             BuildList(t);
             card = new NameCard(t, Step, FactsW, frame.keys);
             side = Panel(t, "Side", ScreenW - Edge - FactsW, PanelY, FactsW, PanelMost);

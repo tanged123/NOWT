@@ -14,7 +14,7 @@ namespace NOWT.UI
     /// </summary>
     internal sealed class RailPanel
     {
-        private const float RailW = 316f, HeadH = 44f, Top = Pad + HeadH + Gap;
+        private const float RailW = 380f, HeadH = HeadingH, Top = Pad + HeadH + Gap;
         /// <summary>The column with the names, inside its margins: for what a page adds under them.</summary>
         public const float RailIn = RailW - 2f * Pad;
         /// <summary>Where the picked part starts, for what a page puts under it.</summary>
@@ -28,16 +28,14 @@ namespace NOWT.UI
         public readonly TextMeshProUGUI title, note;
         /// <summary>Where the column with the names ends; a page that adds something there moves it down.</summary>
         public float railBottom;
-        private readonly RectTransform rule;
         private readonly ScrollRect scroll;
 
         public RailPanel(Transform t, float panelW, string caption, string[] names, Action<int> pick)
         {
             width = panelW - ColumnX - Pad;
             box = Panel(t, "Panel", Edge, PanelY, panelW, 200f);
-            rule = MenuKit.Box(box, "Rule", RailW, Pad, 2f, 10f, S.Line).rectTransform;
-            Caps(box, caption, Pad, Pad, RailIn);
-            float y = Pad + HeadingH;
+            float y = Top - 4f;
+            S.Label(box, "Caption", Fc.TextMedium, Compact.Title, S.White, Pad, Pad - 8f, RailIn, HeadH).text = caption;
             rows = new RailRow[names.Length];
             for (int i = 0; i < names.Length; i++, y += RailRow.Height)
             {
@@ -47,8 +45,8 @@ namespace NOWT.UI
                 rows[i].name.text = names[i];
             }
             railBottom = y;
-            title = S.Label(box, "Title", Fc.Wide, Compact.Label, S.Gold, ColumnX, Pad, width, HeadH, 0.04f);
-            note = S.Label(box, "Note", Fc.Text, 26f, S.Dim, ColumnX, Pad, width, HeadH, 0f, TextAlignmentOptions.MidlineRight);
+            title = S.Label(box, "Title", Fc.TextMedium, Compact.Title, S.White, ColumnX, Pad - 8f, width, HeadH);
+            note = S.Label(box, "Note", Fc.Text, Caption, S.Dim, ColumnX, Pad - 8f, width, HeadH, 0f, TextAlignmentOptions.MidlineRight);
             scroll = Scroller(box, "Part", ColumnX, Top, width, 100f, out content);
         }
 
@@ -65,7 +63,6 @@ namespace NOWT.UI
             MoveScroller(scroll, ColumnX, Top, width, view);
             float bottom = Mathf.Max(railBottom, Top + view + under);
             box.sizeDelta = new Vector2(box.sizeDelta.x, bottom + Pad);
-            rule.sizeDelta = new Vector2(2f, bottom - Pad);
             return Top + view + Gap;
         }
 

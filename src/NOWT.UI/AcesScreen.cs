@@ -99,29 +99,29 @@ namespace NOWT.UI
             root = MenuKit.Canvas("NOWT.AcesScreen", 121, Scale);
             Transform t = root.transform;
             MenuKit.Clicks(t); // the world stays clear behind the panel
-            status = Head(t, "MENU /", "ACES");
+            status = Head(t, "Menu /", "Aces");
             mod = "NO Aces High " + ModCompat.AcesHigh.Version;
 
-            panel = new RailPanel(t, PanelW, "SHOW", Names, i => { if ((int)page != i) { page = (Page)i; dirty = true; } });
+            panel = new RailPanel(t, PanelW, "Show", Names, i => { if ((int)page != i) { page = (Page)i; dirty = true; } });
             float y = panel.railBottom + Gap;
-            Caps(panel.box, "NEXT MISSION", Pad, y, RailPanel.RailIn);
+            Caps(panel.box, "Next mission", Pad, y, RailPanel.RailIn);
             y += HeadingH;
-            switchB = FixedButton(panel.box, "Switch", Pad, RailPanel.RailIn, "ACES ON", () => AcesBridge.SkipNextMission = !AcesBridge.SkipNextMission);
+            switchB = FixedButton(panel.box, "Switch", Pad, RailPanel.RailIn, "Aces on", () => AcesBridge.SkipNextMission = !AcesBridge.SkipNextMission);
             switchB.rt.anchoredPosition = new Vector2(Pad, -y);
             y += ButtonH + TileGap;
-            switchNote = S.Label(panel.box, "Note", Fc.Text, 26f, S.Dim, Pad, y, RailPanel.RailIn, NoteH, 0f, TextAlignmentOptions.TopLeft);
+            switchNote = S.Label(panel.box, "Note", Fc.Text, Compact.Caption, S.Dim, Pad, y, RailPanel.RailIn, NoteH, 0f, TextAlignmentOptions.TopLeft);
             switchNote.enableWordWrapping = true;
             panel.railBottom = y + NoteH;
 
-            keys = new KeyStrip(t, "‹ MAIN MENU", Close);
-            settingsB = GoButton(t, "Settings", "ACES SETTINGS", false, OpenSettings);
-            ownB = GoButton(t, "OwnMenu", "OWN MENU", false, AcesBridge.OpenOwnMenu);
+            keys = new KeyStrip(t, "Main menu", Close);
+            settingsB = GoButton(t, "Settings", "Aces settings", false, OpenSettings);
+            ownB = GoButton(t, "OwnMenu", "Own menu", false, AcesBridge.OpenOwnMenu);
             ownB.rt.gameObject.SetActive(AcesBridge.CanOpenOwnMenu);
             PlaceGo(settingsB, ownB);
             Plugin.Log.LogInfo("Aces screen built.");
         }
 
-        private const float NoteH = 120f; // three lines
+        private const float NoteH = 126f; // three lines
 
         private static void Say(string s)
         {
@@ -158,7 +158,7 @@ namespace NOWT.UI
 
             panel.rows[(int)Page.Squadrons].Number = AcesBridge.Squadrons.Count;
             panel.rows[(int)Page.Rivals].Number = AcesBridge.Rivals.Count;
-            panel.title.text = page == Page.Record ? "YOUR RECORD" : Names[(int)page].ToUpperInvariant();
+            panel.title.text = page == Page.Record ? "Your record" : Names[(int)page];
             panel.note.text = "";
 
             float h;
@@ -196,25 +196,25 @@ namespace NOWT.UI
                 l.text = label;
                 float x = Mathf.Ceil(S.Width(l)) + Gap;
                 TextMeshProUGUI v = H.Cut(panel.content, "Value", Fc.Text, Reading, S.White, x, y, CW - x, FactH, TextAlignmentOptions.MidlineRight);
-                H.ShrinkToFit(v, 20f);
+                H.ShrinkToFit(v, 24f);
                 v.text = MissionsScreen.Esc(value);
                 y += FactH;
             }
 
             object[] medals = AcesBridge.Medals;
             var won = AcesBridge.Get<Dictionary<string, string>>(r, "Medals") ?? new Dictionary<string, string>();
-            y = Heading(y, "MEDALS", $"{medals.Count(m => won.ContainsKey(AcesBridge.Get<string>(m, "Id") ?? ""))} of {medals.Length}");
+            y = Heading(y, "Medals", $"{medals.Count(m => won.ContainsKey(AcesBridge.Get<string>(m, "Id") ?? ""))} of {medals.Length}");
             foreach (object m in medals)
             {
                 bool has = won.TryGetValue(AcesBridge.Get<string>(m, "Id") ?? "", out string when);
-                y = Entry(y, null, AcesBridge.Get<string>(m, "Name"), has ? S.Gold : S.Dim, null,
+                y = Entry(y, null, AcesBridge.Get<string>(m, "Name"), has ? S.White : S.Dim, null,
                     (AcesBridge.Get<string>(m, "How"), has ? S.Body : S.Dim), (has ? when : null, S.Dim));
             }
 
             var met = AcesBridge.MetSquadrons();
             if (met.Count > 0)
             {
-                y = Heading(y, "SQUADRONS MET", met.Count.ToString());
+                y = Heading(y, "Squadrons met", met.Count.ToString());
                 foreach ((string name, object rec) in met)
                 {
                     int M(string f) => AcesBridge.Get<int>(rec, f);
@@ -224,7 +224,7 @@ namespace NOWT.UI
                 }
             }
 
-            var reset = PageBtn(confirmReset ? "CLICK AGAIN TO RESET" : "RESET RECORD", () =>
+            var reset = PageBtn(confirmReset ? "Click again to reset" : "Reset record", () =>
             {
                 if (!confirmReset) { confirmReset = true; dirty = true; return; }
                 confirmReset = false;
@@ -232,7 +232,7 @@ namespace NOWT.UI
                 Say("Record reset");
                 dirty = true;
             });
-            if (confirmReset) reset.tubeOverride = S.Red;
+            if (confirmReset) reset.alarm = true;
             MenuKit.Move(reset.rt, 0, y + Gap, reset.rt.sizeDelta.x, ButtonH);
             return y + Gap + ButtonH;
         }
@@ -244,9 +244,9 @@ namespace NOWT.UI
             float y = Para(0, 0, CW, S.Dim, "Handmade squadrons installed. The ones in rotation can turn up in random encounters.") + Gap;
             (string text, Action act)[] buttons =
             {
-                ("RELOAD", () => { AcesBridge.ReloadSquadrons(); Say($"{AcesBridge.Squadrons.Count} squadrons loaded"); dirty = true; }),
-                ("SQUADRON FOLDER", () => OpenFolder(AcesBridge.SquadronFolder)),
-                ("MUSIC FOLDER", () => OpenFolder(AcesBridge.MusicFolder)),
+                ("Reload", () => { AcesBridge.ReloadSquadrons(); Say($"{AcesBridge.Squadrons.Count} squadrons loaded"); dirty = true; }),
+                ("Squadron folder", () => OpenFolder(AcesBridge.SquadronFolder)),
+                ("Music folder", () => OpenFolder(AcesBridge.MusicFolder)),
             };
             float w = (CW - (buttons.Length - 1) * Gap) / buttons.Length;
             for (int i = 0; i < buttons.Length; i++) MenuKit.Move(PageBtn(buttons[i].text, buttons[i].act, w).rt, i * (w + Gap), y, w, ButtonH);
@@ -272,11 +272,11 @@ namespace NOWT.UI
                     (Join(title2, plane, members > 0 ? $"{Mathf.Min(members, 16)} {(members == 1 ? "ace" : "aces")}" : "2-4 aces",
                         tier > 0 ? $"tier {Mathf.Clamp(tier, 1, 3)}" : "random tier"), S.Body),
                 };
-                foreach (string problem in AcesBridge.Get<List<string>>(def, "Problems") ?? new List<string>()) lines.Add(("! " + problem, S.Gold));
+                foreach (string problem in AcesBridge.Get<List<string>>(def, "Problems") ?? new List<string>()) lines.Add(("! " + problem, S.Red));
 
                 object d = def;
                 y = Entry(y, AcesBridge.SquadronEmblem(def), name, on ? S.White : S.Dim,
-                    PageBtn(on ? "IN ROTATION" : "LEFT OUT", () => { AcesBridge.SetInRotation(d, !AcesBridge.InRotation(d)); dirty = true; }, 200f, on), lines.ToArray());
+                    PageBtn(on ? "In rotation" : "Left out", () => { AcesBridge.SetInRotation(d, !AcesBridge.InRotation(d)); dirty = true; }, 200f, on), lines.ToArray());
             }
             return all.Count > 0 ? y : Para(0, y, CW, S.Body, "None installed. The squadron folder has a guide and a template to start from.");
         }
@@ -298,7 +298,7 @@ namespace NOWT.UI
                     .Select(p => AcesBridge.Get<string>(p, "Callsign") + (string.IsNullOrEmpty(AcesBridge.Get<string>(p, "Name")) ? "" : $" ({AcesBridge.Get<string>(p, "Name")})")).ToList();
                 var fallen = AcesBridge.Get<List<string>>(r, "Fallen");
                 y = Entry(y, AcesBridge.RivalEmblem(r), name, gone ? S.Dim : S.White,
-                    PageBtn("FORGET", () => { AcesBridge.Forget(name); Say(name + " forgotten"); dirty = true; }, 150f),
+                    PageBtn("Forget", () => { AcesBridge.Forget(name); Say(name + " forgotten"); dirty = true; }, 150f),
                     (Str("Title"), S.Dim),
                     (Join($"tier {AcesBridge.Get<int>(r, "Tier")}", Str("Aircraft"), $"met {met} {(met == 1 ? "time" : "times")}", $"{last}, {Str("LastMet")}"), S.Body),
                     (flying.Count > 0 ? "Still flying: " + string.Join(", ", flying) : null, S.Body),
@@ -311,12 +311,12 @@ namespace NOWT.UI
         {
             string now = AcesBridge.Difficulty;
             panel.note.text = MissionsScreen.Esc(now);
-            float y = Para(0, 0, CW, S.Dim, "How skilled, how brave and how many. A preset sets NO Aces High's difficulty options at once; every option is under ACES SETTINGS.") + Gap;
+            float y = Para(0, 0, CW, S.Dim, "How skilled, how brave and how many. A preset sets NO Aces High's difficulty options at once; every option is under Aces settings.") + Gap;
             foreach ((object preset, string name, string what) in AcesBridge.Presets())
             {
                 bool on = name == now;
-                y = Entry(y, null, name, on ? S.Gold : S.White,
-                    PageBtn(on ? "IN USE" : "USE", () => { AcesBridge.ApplyPreset(preset); Say(name + " applied"); dirty = true; }, 150f, on), (what, S.Body));
+                y = Entry(y, null, name, S.White,
+                    PageBtn(on ? "In use" : "Use", () => { AcesBridge.ApplyPreset(preset); Say(name + " applied"); dirty = true; }, 150f, on), (what, S.Body));
             }
             return now == "Custom" ? Para(0, y + Gap, CW, S.Dim, "Now: your own mix of settings. Using a preset replaces it.") : y;
         }
@@ -326,8 +326,7 @@ namespace NOWT.UI
         /// <summary>One line of a list: a name with a few lines under it, a picture at the left and a button at the right, if any. Returns its bottom.</summary>
         private static float Entry(float y, Texture2D picture, string name, Color c, H.SBtn button, params (string text, Color color)[] lines)
         {
-            MenuKit.Box(panel.content, "Line", 0, y, CW, 2f, S.Line);
-            float x = picture != null ? PicW + Gap : 0f, top = y + 2f + Gap, w = CW - x - (button != null ? button.rt.sizeDelta.x + Gap : 0f);
+            float x = picture != null ? PicW + Gap : 0f, top = y + Gap, w = CW - x - (button != null ? button.rt.sizeDelta.x + Gap : 0f);
             float bottom = Para(x, top, w, c, name ?? "", Reading);
             foreach ((string text, Color color) in lines)
                 if (!string.IsNullOrWhiteSpace(text)) bottom = Para(x, bottom, w, color, text);
@@ -349,18 +348,18 @@ namespace NOWT.UI
         {
             y += Pad;
             Caps(panel.content, text, 0, y, CW);
-            S.Label(panel.content, "HeadingR", Fc.Text, 26f, S.Dim, 0, y, CW, HeadingH, 0f, TextAlignmentOptions.MidlineRight).text = right;
+            S.Label(panel.content, "HeadingR", Fc.Text, Compact.Caption, S.Dim, 0, y, CW, HeadingH, 0f, TextAlignmentOptions.MidlineRight).text = right;
             return y + HeadingH + TileGap;
         }
 
         /// <summary>Wrapped plain text; returns its bottom.</summary>
-        private static float Para(float x, float y, float w, Color c, string text, float size = 26f)
+        private static float Para(float x, float y, float w, Color c, string text, float size = Compact.Caption)
         {
             TextMeshProUGUI t = S.Label(panel.content, "Text", Fc.Text, size, c, x, y, w, 10f, 0f, TextAlignmentOptions.TopLeft);
             return Lines(t, MissionsScreen.Esc(text), x, y, w);
         }
 
-        private static string Join(params string[] parts) => string.Join(" · ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
+        private static string Join(params string[] parts) => string.Join(", ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
 
         /// <summary>A squadron's emblem, fitted into a square at the left.</summary>
         private static void Emblem(Texture2D tex, float y)
@@ -372,11 +371,11 @@ namespace NOWT.UI
         }
 
         /// <summary>A button on the page: as wide as its text, or a set width.</summary>
-        private static H.SBtn PageBtn(string text, Action click, float w = 0f, bool gold = false)
+        private static H.SBtn PageBtn(string text, Action click, float w = 0f, bool picked = false)
         {
             H.SBtn b = w > 0f ? FixedButton(panel.content, "Btn", 0, w, text, click)
-                : H.MakeBtn(panel.content, "Btn", 0, 0, ButtonH, text, false, click, size: Compact.Caption, spacing: 0.04f);
-            b.gold = gold;
+                : H.MakeBtn(panel.content, "Btn", 0, 0, ButtonH, text, false, click, size: Compact.Label);
+            b.picked = picked;
             paints.Add(() => H.Paint(b, true));
             return b;
         }
@@ -388,9 +387,9 @@ namespace NOWT.UI
             panel.Paint((int)page);
             bool skip = AcesBridge.SkipNextMission, say = Time.unscaledTime < noticeUntil;
             Ui.SetText(status, say ? said : mod);
-            status.color = say ? S.Gold : S.Dim;
-            Ui.SetText(switchB.label, skip ? "ACES OFF" : "ACES ON");
-            switchB.gold = !skip;
+            status.color = say ? S.White : S.Dim;
+            Ui.SetText(switchB.label, skip ? "Aces off" : "Aces on");
+            switchB.picked = !skip;
             H.Paint(switchB, true);
             Ui.SetText(switchNote, skip ? "No aces in the next mission. Back on after it." : "Click to fly one mission without aces.");
             foreach (Action a in paints) a();

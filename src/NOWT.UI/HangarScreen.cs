@@ -29,10 +29,10 @@ namespace NOWT.UI
         public static bool Visible { get; private set; }
 
         /// <summary>The canvas and the room between the strips (Compact, the size rule).</summary>
-        private const float H = C.ScreenH, PanelMostH = C.FootY - C.Edge - C.PanelY;
+        private const float H = C.ScreenH, PanelMostH = C.PanelMost;
         private static float W => C.ScreenW;
         /// <summary>The way forward stands in the bottom right corner, without a strip behind it.</summary>
-        private const float NextH = 64f, NextY = H - C.Edge - NextH;
+        private const float NextH = C.GoH, NextY = C.GoY;
 
         private static GameObject root;
         private static RectTransform frame;
@@ -277,14 +277,17 @@ namespace NOWT.UI
 
         // ---------- header: steps · spawn point · funds (and escalation on step 3) ----------
 
-        private static readonly string[] StepNames = { "1 AIRCRAFT", "2 LOADOUT", "3 FUEL & CHECK" };
+        private static readonly string[] StepNames = { "Aircraft", "Loadout", "Fuel and check" };
         private static readonly EncyclopediaKit.Tab[] stepTabs = new EncyclopediaKit.Tab[3];
         private static TextMeshProUGUI spawnName, fundsVal, escState;
-        private static SBtn prevBtn, nextBtn;
+        private static Hit prevSpawn, nextSpawn;
+        private static LineMark prevMark, nextMark;
         private static RectTransform escGroup;
         private static readonly Image[] escFill = new Image[3];
         private static Image escMarker;
-        private const float EscW = 720f, EscSegW = (EscW - 4f) / 3f, EscBarY = 32f, EscBarH = 8f, FundsW = 340f;
+        private const float EscW = 440f, EscSegW = (EscW - 8f) / 3f, EscBarY = 62f, EscBarH = 8f, FundsW = 260f, ArrowW = 64f;
+        /// <summary>The spawn point's room, between the tabs and the escalation, in the middle where there is room for that.</summary>
+        private static float spawnMid, spawnMost;
 
         private static void BuildHeader(Transform t)
         {
@@ -292,41 +295,47 @@ namespace NOWT.UI
             for (int i = 0; i < 3; i++)
             {
                 int s = i;
-                float w = i == 2 ? 300f : 236f;
-                stepTabs[i] = EncyclopediaKit.MakeTab(t, StepNames[i], x, 0, w, C.Strip - 2f, () => GoTo(s));
-                x += w;
+                stepTabs[i] = EncyclopediaKit.MakeTab(t, StepNames[i], ref x, 0, C.Strip, () => GoTo(s));
             }
-
-            // spawn point, centre, between gold ‹ ›
-            const float nameW = 640f, arrowS = C.ButtonH, arrowY = (C.Strip - arrowS) / 2f;
-            float nx = (W - nameW) / 2f;
-            prevBtn = MakeBtn(t, "PrevSpawn", nx - C.Gap - arrowS, arrowY, arrowS, "‹", true, () => { AirStart.Clear(); menu.GoToPreviousAirbase(); }, arrowS, 30, 0f);
-            nextBtn = MakeBtn(t, "NextSpawn", nx + nameW + C.Gap, arrowY, arrowS, "›", true, () => { AirStart.Clear(); menu.GoToNextAirbase(); }, arrowS, 30, 0f);
-            spawnName = S.Label(t, "SpawnName", Fc.Wide, 23, S.White, nx, 0, nameW, C.Strip, 0.05f, TextAlignmentOptions.Center);
-            ShrinkToFit(spawnName, 13f);
 
             // funds, right
             float fx = W - C.Edge - FundsW;
-            S.Label(t, "FundsL", Fc.Wide, C.Caption, S.Dim, fx, 0, 110, C.Strip, 0.05f).text = "FUNDS";
-            fundsVal = S.Label(t, "Funds", Fc.TextBold, 38, S.White, fx + 110, 0, FundsW - 110, C.Strip, 0f, TextAlignmentOptions.MidlineRight);
+            fundsVal = S.Label(t, "Funds", Fc.TextMedium, C.Title, S.White, fx, 0, FundsW, C.Strip, 0f, TextAlignmentOptions.MidlineRight);
             ShrinkToFit(fundsVal, 24f);
 
+            // the spawn point between two arrows
+            float left = x + ArrowW, right = fx - EscW - 2f * C.Edge - ArrowW;
+            spawnMid = Mathf.Clamp(W / 2f, left, right);
+            spawnMost = Mathf.Min(760f, 2f * Mathf.Min(spawnMid - left, right - spawnMid));
+            if (spawnMost < 480f)
+            {
+                spawnMid = (left + right) / 2f;
+                spawnMost = right - left;
+            }
+            prevSpawn = SpawnArrow(t, "PrevSpawn", true, () => menu.GoToPreviousAirbase(), out prevMark);
+            nextSpawn = SpawnArrow(t, "NextSpawn", false, () => menu.GoToNextAirbase(), out nextMark);
+            spawnName = S.Label(t, "SpawnName", Fc.TextMedium, C.Label, S.White, spawnMid - spawnMost / 2f, 0, spawnMost, C.Strip, 0f, TextAlignmentOptions.Center);
+            ShrinkToFit(spawnName, 22f);
+
             // escalation (step 3): three zones, the current one filled, a marker where the mission stands
-            escGroup = MenuKit.TL(t, "Escalation", fx - 48f - EscW, 0, EscW, C.Strip);
-            S.Label(escGroup, "L", Fc.Wide, C.Caption, S.Dim, 0, 4, 240, 24, 0.05f).text = "ESCALATION";
-            escState = S.Label(escGroup, "State", Fc.Wide, C.Caption, S.White, 240, 4, EscW - 240, 24, 0.05f, TextAlignmentOptions.MidlineRight);
-            Color[] bg = { S.Line, MenuKit.A(S.Amber, 0.35f), MenuKit.A(S.Red, 0.35f) };
+            escGroup = MenuKit.TL(t, "Escalation", fx - C.Edge - EscW, 0, EscW, C.Strip);
+            Lbl(escGroup, "Escalation", 0, 14, 180);
+            escState = S.Label(escGroup, "State", Fc.TextMedium, C.Caption, S.White, 180, 14, EscW - 180, 36, 0f, TextAlignmentOptions.MidlineRight);
             Color[] fill = { S.Body, S.Amber, S.Red };
-            string[] zones = { "Non-nuclear", "Tactical", "Strategic" };
-            Color[] zc = { S.Dim, S.Amber, S.Red };
             for (int i = 0; i < 3; i++)
             {
-                float sx = i * (EscSegW + 2f);
-                MenuKit.Box(escGroup, "Zone" + i, sx, EscBarY, EscSegW, EscBarH, bg[i]);
+                float sx = i * (EscSegW + 4f);
+                MenuKit.Box(escGroup, "Zone" + i, sx, EscBarY, EscSegW, EscBarH, S.Picked);
                 escFill[i] = MenuKit.Box(escGroup, "Fill" + i, sx, EscBarY, 0, EscBarH, fill[i]);
-                S.Label(escGroup, "ZoneL" + i, Fc.Text, 20, zc[i], sx, 42, EscSegW, 24).text = zones[i];
             }
             escMarker = MenuKit.Box(escGroup, "Marker", 0, EscBarY - 5f, 4, EscBarH + 10f, S.White);
+        }
+
+        private static Hit SpawnArrow(Transform t, string name, bool left, Action go, out LineMark mark)
+        {
+            Image box = MenuKit.Box(t, name, 0, 0, ArrowW, C.Strip, Color.clear);
+            mark = LineMark.Chevron(box.transform, ArrowW / 2f, C.Strip / 2f, S.Dim, left, 1.3f);
+            return MenuKit.Hit(box, () => { AirStart.Clear(); go(); });
         }
 
         private static void DrawHeader()
@@ -336,9 +345,12 @@ namespace NOWT.UI
             var airbase = F<Airbase>(menu, "airbase");
             string baseName = AirStart.On ? AirStart.Name : Txt(menu, "airbaseName");
             if (string.IsNullOrEmpty(baseName) && airbase != null) baseName = airbase.SavedAirbase?.DisplayName ?? airbase.name;
-            Ui.SetText(spawnName, "<size=78%><color=#8C9096>SPAWN AT</color></size>   " + MissionsScreen.Esc(baseName ?? "").ToUpperInvariant());
-            Paint(prevBtn, true);
-            Paint(nextBtn, true);
+            Ui.SetText(spawnName, MissionsScreen.Esc(baseName ?? ""));
+            float half = Mathf.Min(spawnMost, S.Width(spawnName)) / 2f; // the arrows stand at the name
+            ((RectTransform)prevSpawn.transform).anchoredPosition = new Vector2(spawnMid - half - ArrowW, 0f);
+            ((RectTransform)nextSpawn.transform).anchoredPosition = new Vector2(spawnMid + half, 0f);
+            prevMark.color = prevSpawn.hover ? S.White : S.Dim;
+            nextMark.color = nextSpawn.hover ? S.White : S.Dim;
             Ui.SetText(fundsVal, Txt(menu, "playerAllocation"));
 
             bool esc = step == 2;
@@ -354,57 +366,47 @@ namespace NOWT.UI
             float pos; // 0..3 across the three zones
             string state;
             Color sc;
-            if (e < tac) { pos = Mathf.InverseLerp(0f, tac, e); state = "NON-NUCLEAR"; sc = S.White; }
-            else if (e < strat) { pos = 1f + Mathf.InverseLerp(tac, strat, e); state = "TACTICAL"; sc = S.Amber; }
-            else { pos = 2f + Mathf.InverseLerp(strat, 2f * strat, e); state = "STRATEGIC"; sc = S.Red; }
+            if (e < tac) { pos = Mathf.InverseLerp(0f, tac, e); state = "Non-nuclear"; sc = S.White; }
+            else if (e < strat) { pos = 1f + Mathf.InverseLerp(tac, strat, e); state = "Tactical"; sc = S.Amber; }
+            else { pos = 2f + Mathf.InverseLerp(strat, 2f * strat, e); state = "Strategic"; sc = S.Red; }
             for (int i = 0; i < 3; i++)
                 escFill[i].rectTransform.sizeDelta = new Vector2(EscSegW * Mathf.Clamp01(pos - i), EscBarH);
             int seg = Mathf.Min(2, (int)pos);
-            escMarker.rectTransform.anchoredPosition = new Vector2(seg * (EscSegW + 2f) + EscSegW * Mathf.Clamp01(pos - seg) - 2f, 5f - EscBarY);
+            escMarker.rectTransform.anchoredPosition = new Vector2(seg * (EscSegW + 4f) + EscSegW * Mathf.Clamp01(pos - seg) - 2f, 5f - EscBarY);
             Ui.SetText(escState, state);
             escState.color = sc;
         }
 
         // ---------- shared parts ----------
 
-        /// <summary>Button outlines: a plain box; NEXT (straight top, right side cut at 45° down to the bottom); back (the mirror).</summary>
-        internal enum Shape { Box, Next, Back }
-
-        /// <summary>A Sortie button: a lit neon outline (green, gold for the way forward) round a label. Width 0 = fit the text.</summary>
+        /// <summary>
+        /// A button: a flat plate with a word on it. Gold is for the one that leads on, and there is one of those on a
+        /// page at most. Width 0 = fit the text.
+        /// </summary>
         internal class SBtn
         {
             public RectTransform rt;
-            public Image bg;      // clear: the pointer target
-            public Neon neon;
+            public Plate plate;   // the pointer target too
             public TextMeshProUGUI label;
             public Hit hit;
             public bool enabled = true, gold;
-            public bool solid;    // a gold NEXT-shaped button: solid gold with dark text (the boards' .nexti)
-            public float fill;    // resting gold tint (Fly)
-            public float padL, padR;
-            public Color? tubeOverride; // red while a delete waits for its confirm
+            public bool picked;   // one of a few to choose from, and this is it
+            public bool loose;    // stands on the world, not on a panel: as dark as a panel is
+            public float pad;
+            public bool alarm;    // red while a delete waits for its confirm
         }
 
         internal static SBtn MakeBtn(Transform p, string name, float x, float y, float h, string text, bool gold, Action click,
-            float w = 0f, float size = 22f, float spacing = 0.14f, Shape shape = Shape.Box, float padding = 36f)
+            float w = 0f, float size = C.Label, float padding = 32f, bool loose = false)
         {
-            var b = new SBtn { gold = gold, solid = gold && shape == Shape.Next };
-            b.bg = MenuKit.Box(p, name, x, y, 10, h, Color.clear);
-            b.rt = b.bg.rectTransform;
-            b.neon = Neon.Add(b.rt, gold, behind: true);
-            switch (shape)
-            {
-                // the cut starts halfway down the end: straight for the top half, then 45° in to the bottom
-                case Shape.Next: b.neon.SetCuts(h * 0.5f, h * 0.5f); b.padL = 40f; b.padR = 68f; break;
-                case Shape.Back: b.neon.SetCuts(0f, 0f, h * 0.5f, h * 0.5f); b.padL = 64f; b.padR = 40f; break;
-                default: b.padL = b.padR = padding; break;
-            }
-            b.label = S.Label(b.rt, "Label", Fc.Wide, size, gold ? S.Gold : S.White, shape == Shape.Box ? 0f : b.padL, 0, 10, h, spacing, TextAlignmentOptions.Center);
+            var b = new SBtn { gold = gold, loose = loose, pad = padding, rt = MenuKit.TL(p, name, x, y, 10, h) };
+            b.plate = b.rt.gameObject.AddComponent<Plate>();
+            b.label = S.Label(b.rt, "Label", Fc.TextMedium, size, gold ? S.Ink : S.White, 0, 0, 10, h, 0f, TextAlignmentOptions.Center);
             b.label.text = text;
-            if (w <= 0f) w = S.Width(b.label) + b.padL + b.padR;
-            b.rt.sizeDelta = new Vector2(w, h);
-            b.label.rectTransform.sizeDelta = new Vector2(LabelW(b, w), h);
-            b.hit = MenuKit.Hit(b.bg, () => { if (b.enabled) click(); });
+            if (w <= 0f) w = S.Width(b.label) + 2f * padding;
+            b.rt.sizeDelta = b.label.rectTransform.sizeDelta = new Vector2(w, h);
+            b.hit = MenuKit.Hit(b.plate, () => { if (b.enabled) click(); });
+            Paint(b, true);
             return b;
         }
 
@@ -414,29 +416,23 @@ namespace NOWT.UI
             if (b.label.text != text)
             {
                 b.label.text = text;
-                float w = S.Width(b.label) + b.padL + b.padR;
-                b.rt.sizeDelta = new Vector2(w, b.rt.sizeDelta.y);
-                b.label.rectTransform.sizeDelta = new Vector2(LabelW(b, w), b.rt.sizeDelta.y);
+                b.rt.sizeDelta = b.label.rectTransform.sizeDelta = new Vector2(S.Width(b.label) + 2f * b.pad, b.rt.sizeDelta.y);
             }
             return b.rt.sizeDelta.x;
         }
 
-        /// <summary>A box button's label spans it (centred); a shaped one sits between its paddings.</summary>
-        private static float LabelW(SBtn b, float w) => b.padL == b.padR ? w : Mathf.Max(10f, w - b.padL - b.padR);
-
-
         /// <summary>A caption in one of the hangar's panels.</summary>
         private static TextMeshProUGUI Caption(Transform p, string text, float x, float y, float w = 400f, TextAlignmentOptions a = TextAlignmentOptions.MidlineLeft) =>
-            Lbl(p, text, x, y, w, a, C.Caption, 0.04f);
+            Lbl(p, text, x, y, w, a);
 
         /// <summary>A button in one of the hangar's panels, for a line of <see cref="C.ButtonH"/>.</summary>
         private static SBtn PanelBtn(Transform p, string name, float x, float y, string text, bool gold, Action click, float w = 0f, float h = C.ButtonH) =>
-            MakeBtn(p, name, x, y, h, text, gold, click, w, C.Label, 0.04f, padding: 24f);
+            MakeBtn(p, name, x, y, h, text, gold, click, w);
 
         /// <summary>The way forward, gold, in the bottom right corner.</summary>
-        private static SBtn CornerBtn(Transform p, string name, string text, float h, Action click, Shape shape = Shape.Next)
+        private static SBtn CornerBtn(Transform p, string name, string text, float h, Action click)
         {
-            SBtn b = MakeBtn(p, name, 0, H - C.Edge - h, h, text, true, click, size: 23f, spacing: 0.06f, shape: shape);
+            SBtn b = MakeBtn(p, name, 0, H - C.Edge - h, h, text, true, click, padding: 56f, loose: true);
             b.rt.anchoredPosition = new Vector2(W - C.Edge - b.rt.sizeDelta.x, -(H - C.Edge - h));
             return b;
         }
@@ -452,7 +448,7 @@ namespace NOWT.UI
             {
                 right = button.rt.anchoredPosition.x - C.Gap;
                 y = -button.rt.anchoredPosition.y + (button.rt.sizeDelta.y - C.ButtonH) / 2f;
-                box = MenuKit.Box(p, "Reason", 0, y, 10, C.ButtonH, S.BoxBg).rectTransform;
+                box = MenuKit.Box(p, "Reason", 0, y, 10, C.ButtonH, S.Panel).rectTransform;
                 text = S.Label(box, "Text", Fc.Text, C.Reading, S.Red, C.Pad, 0, 10, C.ButtonH);
                 box.gameObject.SetActive(false);
             }
@@ -469,49 +465,27 @@ namespace NOWT.UI
             }
         }
 
-        private static readonly Color BtnBack = new Color(18 / 255f, 20 / 255f, 22 / 255f, 0.9f);
-
         internal static void Paint(SBtn b, bool enabled)
         {
             b.enabled = enabled;
-            bool hot = enabled && b.hit.hover;
-            if (b.solid && enabled && b.tubeOverride == null)
-            {
-                b.neon.SetFill(hot ? Color.Lerp(S.Gold, S.White, 0.18f) : S.Gold);
-                b.neon.SetTube(Color.clear, Color.clear, 0f);
-                b.label.color = S.Ink;
-                return;
-            }
-            // outline buttons sit on a dark panel so they read over the game's hangar view
-            b.neon.SetFill(!enabled ? BtnBack
-                : b.gold ? Color.Lerp(BtnBack, S.Gold, hot ? 0.2f : b.fill)
-                : hot ? Color.Lerp(BtnBack, S.White, 0.08f) : BtnBack);
-            b.label.color = !enabled ? S.Faint : b.tubeOverride ?? (b.gold ? S.Gold : S.White);
-            if (b.tubeOverride is Color t) b.neon.SetTube(t, Color.Lerp(t, Color.white, 0.7f));
-            else if (!enabled) b.neon.SetTube(Neon.Line, Neon.Line, 0f);
-            else b.neon.SetGold(b.gold);
+            bool hot = enabled && b.hit != null && b.hit.hover, gold = b.gold && enabled && !b.alarm;
+            Color back = b.loose ? S.Panel : S.Button;
+            b.plate.SetFill(gold ? (hot ? Color.Lerp(S.Gold, S.White, 0.18f) : S.Gold) : b.picked ? S.Picked : hot ? S.ButtonHot : back);
+            b.label.color = b.alarm ? S.Red : gold ? S.Ink : enabled ? S.White : S.Faint;
         }
 
-        /// <summary>The small wide-spaced label over a value or a box ("lbl" on the boards).</summary>
+        /// <summary>A small quiet label over a value.</summary>
         internal static TextMeshProUGUI Lbl(Transform p, string text, float x, float y, float w = 400f, TextAlignmentOptions a = TextAlignmentOptions.MidlineLeft,
-            float size = 16f, float spacing = 0.18f)
+            float size = C.Caption)
         {
-            var l = S.Label(p, "Lbl " + text, Fc.Wide, size, S.Dim, x, y, w, 24, spacing, a);
+            var l = S.Label(p, "Lbl " + text, Fc.Text, size, S.Dim, x, y, w, size + 8f, 0f, a);
             l.text = text;
             return l;
         }
 
-        /// <summary>A dark box in a lit green tube ("box" on the boards), its bottom-right corner cut if asked.</summary>
-        internal static RectTransform SBox(Transform p, string name, float x, float y, float w, float h, float cutX = 0f, float cutY = 0f)
-        {
-            Image bg = MenuKit.Box(p, name, x, y, w, h, Color.clear); // the pointer target, if any
-            Neon n = Neon.Add(bg.transform, behind: true);
-            n.SetFill(S.BoxBg);
-            n.SetCuts(cutX, cutY);
-            return bg.rectTransform;
-        }
-
-        internal static Neon NeonOf(RectTransform box) => box.Find("Neon")?.GetComponent<Neon>();
+        /// <summary>A flat dark box, a menu's panel.</summary>
+        internal static RectTransform SBox(Transform p, string name, float x, float y, float w, float h) =>
+            SettingsScreen.NBox(p, name, x, y, w, h).rectTransform;
 
         /// <summary>A one-line Saira label that cuts long text with "…" (rect tall enough for Saira's line).</summary>
         internal static TextMeshProUGUI Cut(Transform p, string name, Fc face, float size, Color c, float x, float y, float w, float h,
@@ -574,14 +548,14 @@ namespace NOWT.UI
             var cb = bar.colors;
             cb.normalColor = Color.white;
             cb.highlightedColor = new Color(1.4f, 1.4f, 1.4f, 1f);
-            cb.pressedColor = S.Gold;
+            cb.pressedColor = Color.white;
             cb.selectedColor = Color.white;
             bar.colors = cb;
             bar.navigation = new Navigation { mode = Navigation.Mode.None };
             return bar;
         }
 
-        /// <summary>A slider: a 4-unit track, gold up to the value, a white thumb. Drag or click anywhere on it.</summary>
+        /// <summary>A slider: a 4-unit track, white up to the value, with a thumb. Drag or click anywhere on it.</summary>
         private class Track
         {
             public RectTransform rt;
@@ -598,10 +572,10 @@ namespace NOWT.UI
         {
             Image hitArea = MenuKit.Box(p, name, x, y, w, 36, Color.clear);
             var tr = new Track { rt = MenuKit.Box(hitArea.transform, "Track", 0, 16, w, 4, S.Line).rectTransform };
-            tr.fill = MenuKit.Box(tr.rt, "Fill", 0, 0, 0, 4, S.Gold);
+            tr.fill = MenuKit.Box(tr.rt, "Fill", 0, 0, 0, 4, S.White);
             tr.thumb = Ui.Image(tr.rt, "Thumb", S.White);
             tr.thumb.raycastTarget = false;
-            Ui.Place(tr.thumb.rectTransform, new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(16, 32));
+            Ui.Place(tr.thumb.rectTransform, new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(16, 36));
             MenuKit.Hit(hitArea, null).drag = e =>
             {
                 if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(tr.rt, e.position, e.pressEventCamera, out Vector2 pt)) return;
@@ -611,13 +585,13 @@ namespace NOWT.UI
             return tr;
         }
 
-        /// <summary>"AGM-48 x2" → "AGM-48 ×2"; "12.7mm Machine Gun (500 rounds)" → "12.7mm Machine Gun · 500 rds".</summary>
+        /// <summary>"AGM-48 x2" → "AGM-48 ×2"; "12.7mm Machine Gun (500 rounds)" → "12.7mm Machine Gun, 500 rds".</summary>
         internal static string Pretty(string text)
         {
             if (string.IsNullOrEmpty(text)) return "-";
             Split(text, true, out string name, out string qty);
             if (qty == "" || qty == "1") return name;
-            return Rounds.IsMatch(text) ? $"{name} · {qty} rds" : $"{name} ×{qty}";
+            return Rounds.IsMatch(text) ? $"{name}, {qty} rds" : $"{name} ×{qty}";
         }
 
         internal static void Press(Button b)

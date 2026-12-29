@@ -4,7 +4,7 @@ using UnityEngine;
 namespace NOWT.UI
 {
     /// <summary>
-    /// The aircraft page's list (ListPanel): every aircraft the game's encyclopedia has, under the hangar's groups, one line
+    /// The aircraft page's list (ListPanel): every aircraft the game's encyclopedia has, in the hangar's groups, one tile
     /// for each family of variants. The search also finds a nation, a mod or its author.
     /// </summary>
     internal static partial class EncyclopediaAircraft
@@ -24,7 +24,7 @@ namespace NOWT.UI
         private static ListPanel list;
 
         private static void BuildRoster(Transform t) =>
-            list = new ListPanel(t, "Search name, nation, mod or author", false, Look, e => Pick((Craft)e));
+            list = new ListPanel(t, "Search name, nation, mod or author", false, true, Look, e => Pick((Craft)e));
 
         private static Craft CraftOf(AircraftDefinition def) =>
             // shown by the game although the list leaves it out (a variant switched off in its mod's settings)
@@ -66,10 +66,9 @@ namespace NOWT.UI
             var c = (Craft)e;
             look.icon = c.icon;
             look.name = c.def.code;
-            look.rest = line.variant ? AircraftFamilies.Note(c.def.code, c.def.unitName) : AircraftFamilies.WithoutCode(c.def.code, c.def.unitName);
-            if (line.count > 1 && !line.open) look.figure = $"×{line.count}";
-            look.word = c.tags.NationCode;
-            look.bars = c.tags.LitBars;
+            string nation = c.tags.Nation >= 0 ? AircraftTags.Nations[c.tags.Nation] : "";
+            string rest = line.variant ? AircraftFamilies.Note(c.def.code, c.def.unitName) : AircraftFamilies.WithoutCode(c.def.code, c.def.unitName);
+            look.note = line.count > 1 && !line.open ? $"{line.count} versions" : !string.IsNullOrEmpty(rest) ? rest : nation;
         }
     }
 }

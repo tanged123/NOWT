@@ -75,7 +75,7 @@ namespace NOWT.UI
                 toldOnce = true;
                 told = m;
                 bool known = m != null && m != Mission.NullMission && !string.IsNullOrEmpty(m.Name);
-                Ui.SetText(title, known ? MissionsScreen.Esc(m.Name.ToUpperInvariant()) : "LOADING");
+                Ui.SetText(title, known ? MissionsScreen.Esc(m.Name) : "Loading");
                 Ui.SetText(where, known ? MissionsScreen.Esc(Where(m)) : "");
                 PlaceLine();
                 Ui.SetText(about, known ? MissionsScreen.Esc(OneParagraph(m.missionSettings?.description)) : "");
@@ -97,7 +97,7 @@ namespace NOWT.UI
         {
             string map = MissionsScreen.MapName(m.MapKey);
             string time = m.environment != null ? MissionsScreen.TimeOfDay(m.environment.timeOfDay) : "";
-            return string.IsNullOrEmpty(map) ? time : string.IsNullOrEmpty(time) ? map : map + "  ·  " + time;
+            return string.IsNullOrEmpty(map) ? time : string.IsNullOrEmpty(time) ? map : map + ", " + time;
         }
 
         private static string OneParagraph(string s) => string.IsNullOrEmpty(s) ? "" : Regex.Replace(s, @"\s+", " ").Trim();
@@ -119,16 +119,16 @@ namespace NOWT.UI
             Vector2 mid = new Vector2(0.5f, 0.5f);
             Ui.Place(page, mid, mid, Vector2.zero, new Vector2(C.ScreenW, C.ScreenH));
             MenuKit.FootStrip(page, FootY);
-            fill = MenuKit.Box(page, "Progress", 0, FootY - BarH / 2f, 0, BarH, S.Gold).rectTransform;
+            fill = MenuKit.Box(page, "Progress", 0, FootY - BarH / 2f, 0, BarH, S.White).rectTransform;
 
-            title = S.Label(page, "Title", Fc.Wide, 30f, S.White, 0, 0, 10f, LineH, 0.04f);
+            title = S.Label(page, "Title", Fc.TextMedium, 38f, S.White, 0, 0, 10f, LineH);
             title.overflowMode = TextOverflowModes.Ellipsis;
-            where = S.Label(page, "Where", Fc.TextMedium, 32f, S.Gold, 0, 0, 10f, LineH);
+            where = S.Label(page, "Where", Fc.Text, C.Reading, S.Dim, 0, 0, 10f, LineH);
             // two lines, wide enough for what three narrower ones would say
             about = S.Label(page, "About", Fc.Text, C.Reading, S.Body, C.Edge, FootY + C.Pad + LineH, Mathf.Min(C.ScreenW - 2f * C.Edge, 3800f), AboutH, 0f, TextAlignmentOptions.TopLeft);
             about.enableWordWrapping = true;
             about.overflowMode = TextOverflowModes.Ellipsis;
-            percent = S.Label(page, "Percent", Fc.Wide, 30f, S.White, C.ScreenW - C.Edge - PercentW, FootY + C.Pad, PercentW, LineH, 0f, TextAlignmentOptions.MidlineRight);
+            percent = S.Label(page, "Percent", Fc.TextMedium, 38f, S.White, C.ScreenW - C.Edge - PercentW, FootY + C.Pad, PercentW, LineH, 0f, TextAlignmentOptions.MidlineRight);
         }
 
         private static void Fail(Exception e)

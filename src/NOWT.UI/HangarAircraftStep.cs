@@ -11,28 +11,26 @@ using S = NOWT.UI.SortieKit;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Hangar step 1, Aircraft: a narrow list at the left (HangarRoster) and one bar under the aircraft. The bar has the
-    /// name, tier, nation and figures, the loadouts to start from (HangarSavedLoadouts) and Requisition / Purchase / Sell.
-    /// Over them it has the description while ABOUT is on: it grows upwards. The aircraft has the rest of the screen.
+    /// Hangar step 1, Aircraft: the list at the left (HangarRoster), and at the right what there is to know about the
+    /// picked one: its name, what it is, its figures, the loadouts to start from (HangarSavedLoadouts), and Buy, Sell and
+    /// Request. The aircraft has the room between them.
     /// </summary>
     internal static partial class HangarScreen
     {
-        private const float BarBottom = NextY - C.Edge, BarMost = 2020f, NameH = 72f, StatW = 158f, AboutBtnW = 132f, AboutMost = 400f;
-        private static float BarRoomX => C.Edge + ListPanel.PanelW + C.Edge;
-        private static float BarW => Mathf.Min(BarMost, W - C.Edge - BarRoomX);
-        private static float BarX => BarRoomX + (W - C.Edge - BarRoomX - BarW) / 2f;
-        private static float BarInner => BarW - 2f * C.Pad;
-        private static float barTop = BarBottom; // the aircraft stands over it
+        internal const float InfoW = 720f;
+        private const float InfoIn = InfoW - 2f * C.Pad, AboutShort = 188f, AboutMost = 640f, NameH = 76f, SubH = 44f;
+        private static float InfoX => W - C.Edge - InfoW;
 
-        private static RectTransform infoBar, infoLine, infoBuy;
-        private static TextMeshProUGUI acName, about, loadoutNote;
+        private static RectTransform infoPanel, infoBuy;
+        private static TextMeshProUGUI acName, acSub, about, loadoutNote, loadoutsHead;
         private static RectTransform aboutContent;
         private static ScrollRect aboutScroll;
         private static bool aboutOpen; // for the session
         private static float aboutH;
-        private static readonly TextMeshProUGUI[] statVals = new TextMeshProUGUI[5];
-        private static TextMeshProUGUI pwLabel;
-        private static SBtn requestBtn, buyBtn, sellBtn, aboutBtn, toLoadoutBtn, flyNowBtn;
+        private static readonly string[] FactNames = { "Price", "With this loadout", "Payload", "Thrust to weight", "Radar signature", "Needs", "You own" };
+        private static readonly TextMeshProUGUI[] factNames = new TextMeshProUGUI[FactNames.Length], factVals = new TextMeshProUGUI[FactNames.Length];
+        private static SBtn requestBtn, buyBtn, sellBtn, toLoadoutBtn, flyNowBtn;
+        private static ListWord moreBtn;
         private static C.KeyStrip aircraftKeys;
         private static Reason flyNowReason;
 
@@ -40,137 +38,163 @@ namespace NOWT.UI
         {
             BuildRoster(p);
 
-            infoBar = C.Panel(p, "Info", BarX, BarBottom - 200f, BarW, 200f);
-            aboutScroll = C.Scroller(infoBar, "About", C.Pad, C.Pad, BarInner, 10f, out aboutContent);
-            about = S.Label(aboutContent, "Text", Fc.Text, C.Reading, S.Body, 0, 0, BarInner, 10, 0f, TextAlignmentOptions.TopLeft);
+            infoPanel = C.Panel(p, "Info", InfoX, C.PanelY, InfoW, 200f);
+            acName = Cut(infoPanel, "Name", Fc.TextMedium, 64f, S.White, C.Pad, C.Pad - 8f, InfoIn, NameH);
+            ShrinkToFit(acName, 34f);
+            acSub = Cut(infoPanel, "Sub", Fc.Text, C.Reading, S.Body, C.Pad, C.Pad + NameH - 8f, InfoIn, SubH);
+            ShrinkToFit(acSub, 24f);
+            aboutScroll = C.Scroller(infoPanel, "About", C.Pad, C.Pad, InfoIn, 10f, out aboutContent);
+            about = S.Label(aboutContent, "Text", Fc.Text, 30f, S.Body, 0, 0, InfoIn, 10, 0f, TextAlignmentOptions.TopLeft);
             about.enableWordWrapping = true;
-            about.lineSpacing = -8f;
+            moreBtn = new ListWord(infoPanel, "More", () => aboutOpen = !aboutOpen);
 
-            // the name and its figures
-            infoLine = MenuKit.TL(infoBar, "Line", C.Pad, 0, BarInner, NameH);
-            float x = BarInner - AboutBtnW;
-            aboutBtn = PanelBtn(infoLine, "About", x, 12f, "ABOUT", false, () => aboutOpen = !aboutOpen, AboutBtnW, C.ChipH);
-            x -= C.Pad + 5f * StatW;
-            acName = Cut(infoLine, "Name", Fc.Wide, 40, S.White, 0, 0, x - C.Pad, NameH);
-            ShrinkToFit(acName, 20f);
-            string[] labels = { "VALUE", "PAYLOAD", "P/W", "RCS", "OWNED" };
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < FactNames.Length; i++)
             {
-                TextMeshProUGUI l = Caption(infoLine, labels[i], x + i * StatW, 8, StatW - 12f);
-                if (i == 2) pwLabel = l;
-                statVals[i] = Cut(infoLine, "Stat" + i, Fc.TextMedium, 34, S.White, x + i * StatW, 30, StatW - 22f, 42);
-                ShrinkToFit(statVals[i], 22f);
+                factNames[i] = S.Label(infoPanel, "K" + i, Fc.Text, 32f, S.Dim, C.Pad, 0, 330, FactLine);
+                factNames[i].text = FactNames[i];
+                factVals[i] = Cut(infoPanel, "V" + i, Fc.TextMedium, 32f, S.White, C.Pad + 330f, 0, InfoIn - 330f, FactLine, TextAlignmentOptions.MidlineRight);
+                ShrinkToFit(factVals[i], 22f);
             }
 
-            BuildSavedList(infoBar);
+            loadoutsHead = S.Label(infoPanel, "LoadoutsHead", Fc.TextMedium, C.Title, S.White, C.Pad, 0, InfoIn, C.HeadingH);
+            loadoutsHead.text = "Ready loadouts";
+            BuildSavedList(infoPanel);
+            loadoutNote = S.Label(infoPanel, "Note", Fc.Text, C.Caption, S.Dim, C.Pad, 0, InfoIn, NoteH, 0f, TextAlignmentOptions.TopLeft);
+            loadoutNote.enableWordWrapping = true;
+            loadoutNote.overflowMode = TextOverflowModes.Ellipsis;
 
-            infoBuy = MenuKit.TL(infoBar, "Buy", C.Pad, 0, BarInner, C.ButtonH);
-            loadoutNote = Cut(infoBuy, "Note", Fc.Text, 28, S.Dim, 0, 0, 100, C.ButtonH);
+            infoBuy = MenuKit.TL(infoPanel, "Buy", C.Pad, 0, InfoIn, C.ButtonH);
             var inv = (Func<AircraftInventoryMenu>)(() => F<AircraftInventoryMenu>(menu, "aircraftInventoryMenu"));
-            requestBtn = PanelBtn(infoBuy, "Requisition", 0, 0, "REQUISITION", false, () => Press(F<Button>(inv(), "requestButton")));
-            buyBtn = PanelBtn(infoBuy, "Purchase", 0, 0, "PURCHASE", false, () => Press(F<Button>(inv(), "buyButton")));
-            sellBtn = PanelBtn(infoBuy, "Sell", 0, 0, "SELL", false, () => Press(F<Button>(inv(), "sellButton")));
+            buyBtn = PanelBtn(infoBuy, "Buy", 0, 0, "Buy", false, () => Press(F<Button>(inv(), "buyButton")));
+            sellBtn = PanelBtn(infoBuy, "Sell", 0, 0, "Sell", false, () => Press(F<Button>(inv(), "sellButton")));
+            requestBtn = PanelBtn(infoBuy, "Request", 0, 0, "Request", false, () => Press(F<Button>(inv(), "requestButton")));
 
-            aircraftKeys = new C.KeyStrip(p, "‹ BACK", () => menu.ReturnToMap(), 400f, ("H", "HIDE PANELS"));
+            aircraftKeys = new C.KeyStrip(p, "Back", () => menu.ReturnToMap(), 300f, ("H", "Hide panels"));
             toLoadoutBtn = CornerBtn(p, "ToLoadout", "NEXT: LOADOUT", NextH, () => GoTo(1));
-            // the aircraft already carries its default or a loadout picked from the bar, so it can go from here
-            flyNowBtn = MakeBtn(p, "FlyNow", 0, NextY, NextH, "FLY NOW", false, () => Press(F<Button>(menu, "flyButton")), size: 23f, spacing: 0.06f);
+            // the aircraft already carries its default or a loadout picked from the list, so it can go from here
+            flyNowBtn = MakeBtn(p, "FlyNow", 0, NextY, NextH, "Fly now", false, () => Press(F<Button>(menu, "flyButton")), padding: 48f, loose: true);
             flyNowBtn.rt.anchoredPosition = new Vector2(toLoadoutBtn.rt.anchoredPosition.x - C.Gap - flyNowBtn.rt.sizeDelta.x, -NextY);
             flyNowReason = new Reason(p, flyNowBtn);
         }
+
+        private const float FactLine = 54f, NoteH = 88f;
 
         private static void DrawAircraft(AircraftInventoryMenu inv, Player player, AircraftDefinition selected)
         {
             DrawRoster(inv, player, selected);
             DrawInfoText(selected);
 
-            // from the bar's top edge down; the bar grows upwards
-            float y = 0f;
-            bool reading = aboutOpen && about.text.Length > 0;
-            if (aboutScroll.viewport.gameObject.activeSelf != reading) aboutScroll.viewport.gameObject.SetActive(reading);
-            if (reading)
+            // from the top down: the text about it, the figures, the loadouts, the buttons
+            float y = C.Pad + NameH + SubH;
+            bool any = about.text.Length > 0, longer = any && aboutH > AboutShort + 4f;
+            if (aboutScroll.viewport.gameObject.activeSelf != any) aboutScroll.viewport.gameObject.SetActive(any);
+            if (any)
             {
-                C.MoveScroller(aboutScroll, C.Pad, C.Pad, BarInner, aboutH);
-                y = C.Pad + aboutH;
+                float shown = Mathf.Min(aboutH, aboutOpen ? AboutMost : AboutShort);
+                C.MoveScroller(aboutScroll, C.Pad, y + 14f, InfoIn, shown);
+                y += 14f + shown;
             }
             else if (aboutScroll.verticalScrollbar.gameObject.activeSelf) aboutScroll.verticalScrollbar.gameObject.SetActive(false);
-            infoLine.anchoredPosition = new Vector2(C.Pad, -y);
-            y += NameH + 6f;
-            y += DrawSavedList(selected, y);
-            infoBuy.anchoredPosition = new Vector2(C.Pad, -y);
-            y += C.ButtonH + 16f;
-            barTop = BarBottom - y;
-            MenuKit.Move(infoBar, BarX, barTop, BarW, y);
+            if (longer)
+            {
+                moreBtn.Place(C.Pad - ListWord.Side, y, moreBtn.Say(aboutOpen ? "Less" : "More"));
+                moreBtn.Paint(false);
+                y += C.ChipH;
+            }
+            else
+            {
+                moreBtn.Hide();
+                y += 14f;
+            }
 
-            Ui.SetText(statVals[0], Txt(menu, "loadoutValue"));
-            Ui.SetText(statVals[1], Txt(menu, "loadoutWeight"));
-            string pw = Txt(menu, "TWRLabel").ToUpperInvariant();
-            Ui.SetText(pwLabel, pw.Length > 0 ? pw : "P/W");
-            Ui.SetText(statVals[2], Txt(menu, "TWR"));
-            Ui.SetText(statVals[3], Txt(menu, "RCS"));
+            DrawFacts(player, selected, ref y);
+            y += C.Gap;
+            loadoutsHead.rectTransform.anchoredPosition = new Vector2(C.Pad, -y);
+            y += C.HeadingH + 4f;
+            float noteY = PanelMostH - C.Pad - C.ButtonH - C.Gap - NoteH;
+            y += DrawSavedList(selected, y, noteY - y);
+            loadoutNote.rectTransform.anchoredPosition = new Vector2(C.Pad, -y);
+            y += NoteH + C.Gap;
+            infoBuy.anchoredPosition = new Vector2(C.Pad, -y);
+            infoPanel.sizeDelta = new Vector2(InfoW, y + C.ButtonH + C.Pad);
             DrawBuying(inv, player, selected);
 
             string who = Txt(menu, "playerName");
             if (string.IsNullOrEmpty(who)) { try { who = player.GetDisplayName(PlayerNameContext.Other); } catch { who = ""; } }
-            Ui.SetText(aircraftKeys.info, $"{MissionsScreen.Esc(who).ToUpperInvariant()} · RANK {player.PlayerRank}");
+            Ui.SetText(aircraftKeys.info, $"{MissionsScreen.Esc(who)}, rank {player.PlayerRank}");
             aircraftKeys.Paint();
             Paint(toLoadoutBtn, selected != null);
-            DrawFly(flyNowBtn, flyNowReason, player, selected, "Requisition or purchase it first");
+            DrawFly(flyNowBtn, flyNowReason, player, selected, "Buy or request it first");
         }
 
-        /// <summary>The code big, then the rest of the name, the tier and the nation small in gold; and the description.</summary>
+        private static void DrawFacts(Player player, AircraftDefinition selected, ref float y)
+        {
+            int rank = selected != null ? selected.aircraftParameters.rankRequired : 0, owned = 0;
+            bool reserved = false;
+            if (selected != null)
+            {
+                owned = player.OwnedAirframeTypeCount(selected, includeReserved: true);
+                reserved = player.PossessesReservedAirframe(selected);
+            }
+            string[] values =
+            {
+                selected != null ? UnitConverter.ValueReading(selected.value) : "", Txt(menu, "loadoutValue"), Txt(menu, "loadoutWeight"),
+                Txt(menu, "TWR"), Txt(menu, "RCS"), "Rank " + rank, reserved ? "Requested" : owned.ToString()
+            };
+            // the game says thrust or power to weight, as the aircraft has jets or rotors
+            string ratio = Txt(menu, "TWRLabel");
+            Ui.SetText(factNames[3], ratio.IndexOf("P", StringComparison.OrdinalIgnoreCase) >= 0 ? "Power to weight" : FactNames[3]);
+            for (int i = 0; i < values.Length; i++, y += FactLine)
+            {
+                Ui.SetText(factVals[i], values[i]);
+                factNames[i].rectTransform.anchoredPosition = new Vector2(C.Pad, -y);
+                factVals[i].rectTransform.anchoredPosition = new Vector2(C.Pad + 330f, -y);
+            }
+            factVals[5].color = player.PlayerRank < rank ? S.Red : S.White;
+        }
+
+        /// <summary>The code big, then the rest of the name, the nation and the class; and the description.</summary>
         private static void DrawInfoText(AircraftDefinition selected)
         {
             string code = selected != null ? selected.code ?? "" : "";
             string full = Txt(menu, "aircraftName");
             if (string.IsNullOrEmpty(full) && selected != null) full = selected.unitName ?? "";
-            string small = AircraftFamilies.WithoutCode(code, full ?? "").ToUpperInvariant();
-            if (code.Length == 0) { code = full; small = ""; }
+            string rest = AircraftFamilies.WithoutCode(code, full ?? "");
+            if (code.Length == 0) { code = full; rest = ""; }
             AircraftTags tags = CraftOf(selected)?.tags ?? default;
-            if (tags.Tier >= 0) small += (small.Length > 0 ? " · " : "") + AircraftTags.TierLabels[tags.Tier];
-            if (tags.Nation >= 0) small += (small.Length > 0 ? " · " : "") + AircraftTags.Nations[tags.Nation].ToUpperInvariant();
-            Ui.SetText(acName, small.Length == 0 ? code : $"{code}<size=48%><cspace=0.04em><color=#F2C14E>   {small}</color></cspace></size>");
+            var parts = new System.Collections.Generic.List<string>();
+            if (rest.Length > 0) parts.Add(rest);
+            if (tags.Nation >= 0) parts.Add(AircraftTags.Nations[tags.Nation]);
+            if (tags.Tier >= 0) parts.Add(AircraftTags.Tiers[tags.Tier]);
+            Ui.SetText(acName, MissionsScreen.Esc(code));
+            Ui.SetText(acSub, MissionsScreen.Esc(string.Join(", ", parts)));
 
             string text = Txt(menu, "info");
-            Paint(aboutBtn, text.Length > 0);
-            aboutBtn.neon.SetGold(aboutOpen && text.Length > 0);
             if (about.text == text) return;
             about.text = text;
-            float h = text.Length > 0 ? Mathf.Ceil(MenuKit.Height(about, text, BarInner)) + 4f : 0f;
-            aboutH = PanelFit.Height(h, AboutMost);
-            about.rectTransform.sizeDelta = new Vector2(BarInner, h);
-            aboutContent.sizeDelta = new Vector2(BarInner, h);
+            aboutH = text.Length > 0 ? Mathf.Ceil(MenuKit.Height(about, text, InfoIn)) : 0f;
+            about.rectTransform.sizeDelta = new Vector2(InfoIn, aboutH);
+            aboutContent.sizeDelta = new Vector2(InfoIn, aboutH);
             aboutScroll.StopMovement();
             aboutContent.anchoredPosition = Vector2.zero;
         }
 
-        /// <summary>Requisition, purchase and, for one the player has, sell: at the right, each as wide as its text.</summary>
+        /// <summary>Buy, Sell for one the player has, and Request, side by side. The price is among the figures.</summary>
         private static void DrawBuying(AircraftInventoryMenu inv, Player player, AircraftDefinition selected)
         {
-            bool reserved = false;
-            int owned = 0;
-            if (selected != null)
-            {
-                owned = player.OwnedAirframeTypeCount(selected, includeReserved: true);
-                reserved = player.PossessesReservedAirframe(selected);
-                bool rankLow = player.PlayerRank < selected.aircraftParameters.rankRequired;
-                Relabel(requestBtn, rankLow ? $"REQUISITION · RANK {selected.aircraftParameters.rankRequired}" : "REQUISITION");
-                Relabel(buyBtn, "PURCHASE " + UnitConverter.ValueReading(selected.value));
-                Relabel(sellBtn, reserved ? "RETURN" : "SELL +" + UnitConverter.ValueReading(selected.value));
-            }
-            Ui.SetText(statVals[4], reserved ? "Requisitioned" : owned.ToString());
+            bool reserved = selected != null && player.PossessesReservedAirframe(selected);
+            int owned = selected != null ? player.OwnedAirframeTypeCount(selected, includeReserved: true) : 0;
+            Relabel(sellBtn, reserved ? "Return" : "Sell");
             Button sell = F<Button>(inv, "sellButton");
             bool sells = owned > 0 || (sell != null && sell.interactable);
             if (sellBtn.rt.gameObject.activeSelf != sells) sellBtn.rt.gameObject.SetActive(sells);
-            float x = BarInner;
-            foreach (SBtn b in new[] { sellBtn, buyBtn, requestBtn })
+            float x = 0f;
+            foreach (SBtn b in new[] { buyBtn, sellBtn, requestBtn })
             {
                 if (b == sellBtn && !sells) continue;
-                x -= b.rt.sizeDelta.x;
                 b.rt.anchoredPosition = new Vector2(x, 0f);
-                x -= C.Gap;
+                x += b.rt.sizeDelta.x + C.TileGap;
             }
-            loadoutNote.rectTransform.sizeDelta = new Vector2(x - C.Gap, C.ButtonH);
             Paint(requestBtn, F<Button>(inv, "requestButton")?.interactable ?? false);
             Paint(buyBtn, F<Button>(inv, "buyButton")?.interactable ?? false);
             if (sells) Paint(sellBtn, sell != null && sell.interactable);

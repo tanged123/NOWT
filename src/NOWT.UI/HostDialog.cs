@@ -88,13 +88,13 @@ namespace NOWT.UI
 
         // ---------- build ----------
 
-        private const float W = 920f, InW = W - 2f * Pad, FieldH = 56f;
-        private const float NameY = 124f, PlayersY = NameY + HeadingH + FieldH + Gap, SlideY = PlayersY + HeadingH, NoteY = SlideY + ButtonH;
+        private const float W = 960f, InW = W - 2f * Pad, FieldH = ButtonH;
+        private const float NameY = 156f, PlayersY = NameY + HeadingH + FieldH + Gap, SlideY = PlayersY + HeadingH, NoteY = SlideY + ButtonH;
         private const float AccessY = NoteY + 36f + Gap, PasswordY = AccessY + HeadingH + ButtonH + Gap;
         private const float ButtonsY = PasswordY + HeadingH + FieldH + Edge, BoxH = ButtonsY + GoH + Pad;
         private const float ThumbW = 14f;
 
-        private class Chip { public Image bg; public Neon neon; public TextMeshProUGUI label; public Hit hit; }
+        private class Chip { public Plate plate; public TextMeshProUGUI label; public Hit hit; }
 
         private static TextMeshProUGUI missionName, playersValue, note;
         private static TMP_InputField nameField, passwordField;
@@ -117,50 +117,49 @@ namespace NOWT.UI
             block.raycastTarget = true;
             RectTransform b = Panel(root.transform, "Box", Mathf.Round((ScreenW - W) / 2f), (ScreenH - BoxH) / 2f, W, BoxH);
 
-            S.Label(b, "Title", Fc.Wide, 24f, S.White, Pad, Pad, InW, 44f, 0.04f).text = "HOST A GAME";
-            missionName = H.Cut(b, "Mission", Fc.TextMedium, 32f, S.Gold, Pad, Pad + 46f, InW, 44f);
+            S.Label(b, "Title", Fc.TextMedium, Title, S.White, Pad, Pad - 8f, InW, HeadingH).text = "Host a game";
+            missionName = H.Cut(b, "Mission", Fc.Text, Reading, S.Body, Pad, Pad + 46f, InW, 48f);
             H.ShrinkToFit(missionName, 22f);
 
-            Caps(b, "NAME", Pad, NameY, InW);
+            Caps(b, "Name", Pad, NameY, InW);
             nameField = Field(b, NameY + HeadingH, "Name in the server list", LobbyInstance.MAX_LOBBY_NAME_LENGTH);
             nameField.onValueChanged.AddListener(s => { if (!filling) ownName = string.IsNullOrWhiteSpace(s) ? null : s; });
 
-            Caps(b, "PLAYERS", Pad, PlayersY, InW);
+            Caps(b, "Players", Pad, PlayersY, InW);
             playersValue = S.Label(b, "Players", Fc.TextMedium, 32f, S.White, Pad + InW - 200f, PlayersY, 200f, HeadingH, 0f, TextAlignmentOptions.MidlineRight);
             Image hit = MenuKit.Box(b, "Slide", Pad, SlideY, InW, ButtonH, Color.clear);
             track = hit.rectTransform;
             MenuKit.Box(track, "Track", 0, ButtonH / 2f - 2f, InW, 4f, S.Edge);
-            fill = MenuKit.Box(track, "Fill", 0, ButtonH / 2f - 3f, 0, 6f, S.Gold);
-            thumb = MenuKit.Box(track, "Thumb", 0, ButtonH / 2f - 14f, ThumbW, 28f, S.Gold);
+            fill = MenuKit.Box(track, "Fill", 0, ButtonH / 2f - 3f, 0, 6f, S.White);
+            thumb = MenuKit.Box(track, "Thumb", 0, ButtonH / 2f - 14f, ThumbW, 28f, S.White);
             slide = MenuKit.Hit(hit, null);
             slide.drag = Drag;
-            note = S.Label(b, "Note", Fc.Text, 26f, S.Red, Pad, NoteY, InW, 36f);
+            note = S.Label(b, "Note", Fc.Text, Caption, S.Red, Pad, NoteY, InW, 36f);
 
-            Caps(b, "WHO CAN JOIN", Pad, AccessY, InW);
+            Caps(b, "Who can join", Pad, AccessY, InW);
             float w = (InW - 2f * TileGap) / 3f;
             for (int i = 0; i < AccessNames.Length; i++)
             {
                 int n = i;
                 var c = new Chip();
-                c.bg = MenuKit.Box(b, "Access", Pad + i * (w + TileGap), AccessY + HeadingH, w, ButtonH, Color.clear);
-                c.neon = Neon.Add(c.bg.transform, behind: true);
-                c.label = S.Label(c.bg.transform, "T", Fc.Text, 28f, S.Body, 0, 0, w, ButtonH, 0f, TextAlignmentOptions.Center);
+                c.plate = SettingsScreen.NBtn(b, "Access", Pad + i * (w + TileGap), AccessY + HeadingH, w, ButtonH);
+                c.label = S.Label(c.plate.transform, "T", Fc.TextMedium, 32f, S.Body, 0, 0, w, ButtonH, 0f, TextAlignmentOptions.Center);
                 c.label.text = AccessNames[i];
-                c.hit = MenuKit.Hit(c.bg, () => { if (!creating) access = n; });
+                c.hit = MenuKit.Hit(c.plate, () => { if (!creating) access = n; });
                 chips.Add(c);
             }
 
-            Caps(b, "PASSWORD", Pad, PasswordY, InW);
+            Caps(b, "Password", Pad, PasswordY, InW);
             passwordField = Field(b, PasswordY + HeadingH, "None", 64);
 
-            cancelB = H.MakeBtn(b, "Cancel", Pad, ButtonsY, GoH, "CANCEL", false, Close, size: Label, spacing: 0.04f);
-            hostB = H.MakeBtn(b, "Host", 0, ButtonsY, GoH, "HOST ›", true, Host, size: Label, spacing: 0.04f, shape: H.Shape.Next);
+            cancelB = H.MakeBtn(b, "Cancel", Pad, ButtonsY, GoH, "Cancel", false, Close, size: Label);
+            hostB = H.MakeBtn(b, "Host", 0, ButtonsY, GoH, "HOST", true, Host, size: Label);
             Plugin.Log.LogInfo("Host a game dialog built.");
         }
 
         private static TMP_InputField Field(Transform b, float y, string hint, int most)
         {
-            TMP_InputField f = H.SearchField(b, "Field", Pad, y, InW, FieldH, hint, 28f, magnifier: false);
+            TMP_InputField f = H.SearchField(b, "Field", Pad, y, InW, FieldH, hint, Reading, magnifier: false);
             f.characterLimit = most;
             return f;
         }
@@ -233,7 +232,7 @@ namespace NOWT.UI
             float at = Mathf.InverseLerp(s.minValue, s.maxValue, players);
             fill.rectTransform.sizeDelta = new Vector2(InW * at, 6f);
             thumb.rectTransform.anchoredPosition = new Vector2((InW - ThumbW) * at, thumb.rectTransform.anchoredPosition.y);
-            thumb.color = slide.hover ? Neon.GoldCore : S.Gold;
+            thumb.color = slide.hover ? S.White : S.Body;
             Ui.SetText(playersValue, players.ToString());
             bool many = players > list.TooManyPlayerLimit;
             Ui.SetText(note, many ? $"The game advises {list.TooManyPlayerLimit} players or fewer." : "");
@@ -241,11 +240,10 @@ namespace NOWT.UI
             {
                 Chip c = chips[i];
                 bool on = i == access;
-                c.neon.SetGold(on);
-                c.neon.SetFill(c.hit.hover ? MenuKit.A(on ? S.Gold : S.White, on ? 0.14f : 0.07f) : Color.clear);
-                c.label.color = on ? S.Gold : c.hit.hover ? S.White : S.Body;
+                SettingsScreen.PaintPlate(c.plate, on, c.hit.hover);
+                c.label.color = on || c.hit.hover ? S.White : S.Body;
             }
-            float w = H.Relabel(hostB, creating ? "CREATING…" : "HOST ›");
+            float w = H.Relabel(hostB, creating ? "Creating…" : "HOST");
             MenuKit.Move(hostB.rt, W - Pad - w, ButtonsY, w, GoH);
             H.Paint(cancelB, !creating);
             H.Paint(hostB, !creating);
