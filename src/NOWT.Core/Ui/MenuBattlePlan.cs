@@ -49,8 +49,11 @@ namespace NOWT
         /// </summary>
         public const int LeftEscorts = 2, RightEscorts = 1;
 
-        /// <summary>A frame longer than this (s) means the PC has enough to do already.</summary>
-        private const float SlowFrame = 1f / 60f;
+        /// <summary>
+        /// A frame longer than this (s) means the PC has enough to do already. Well over the 1/60 s of a 60 Hz screen or
+        /// stream, where frames can't be any shorter.
+        /// </summary>
+        private const float SlowFrame = 1f / 50f;
 
         /// <summary>
         /// The most there may be in the air before more is added: fighters per side, and missiles in all. Fewer while
