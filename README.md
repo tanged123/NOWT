@@ -70,8 +70,8 @@ The enemy your lock button would take has its name under its marker, so you know
 together ("Next Target Name" in `nowt.ui.cfg`).
 
 A thin arc around your aircraft points toward each missile aimed at you: the top is ahead of the view, the bottom behind
-it. It is faint while the missile is far, and longer and brighter as it comes; amber for a heat seeker, green for the
-others, as on the missile radar ("Missile Arcs" in `nowt.ui.cfg`).
+it. It is faint and green while the missile is far, and longer and brighter as it comes: yellow while it closes in, red
+when it is about to hit ("Missile Arcs" in `nowt.ui.cfg`).
 
 When a radar missile is aimed at you, the chase view shows the game's notch cue: a tall box where to put the flight
 path marker to beam the missile's radar (the launching radar for a semi-active missile). The one whose radar is on you

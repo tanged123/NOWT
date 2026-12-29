@@ -32,6 +32,17 @@ namespace NOWT.Tests
         public void BearingIsFromTheView(float east, float north, float yaw, float expected) =>
             Assert.Equal(expected, MissileArcMath.Bearing(east, north, yaw), 2);
 
+        [Theory]
+        [InlineData(0f, 0f, 0f)]
+        [InlineData(MissileArcMath.WarningAt, 1f, 0f)]
+        [InlineData(1f, 1f, 1f)]
+        public void DangerGoesThroughWarningToAlert(float closeness, float warning, float alert)
+        {
+            MissileArcMath.Danger(closeness, out float w, out float a);
+            Assert.Equal(warning, w, 3);
+            Assert.Equal(alert, a, 3);
+        }
+
         [Fact]
         public void TheEndsFadeOut()
         {

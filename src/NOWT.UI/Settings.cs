@@ -158,7 +158,7 @@ namespace NOWT.UI
                 "The name of the enemy unit your lock button would take, under its marker, before you press it.");
             HudMissileArcs = cfg.Bind(h, "Missile Arcs", true,
                 "In the outside view, a thin arc around your aircraft toward each missile aimed at you: the top is ahead, the bottom behind. " +
-                "Faint while the missile is far, longer and brighter as it comes. Amber for a heat seeker, green for the others.");
+                "Faint and green while the missile is far, longer and brighter as it comes: yellow closing, red about to hit.");
             HudCountermeasureAdvice = cfg.Bind(h, "Countermeasure Advice", true,
                 "With a missile coming at you, the countermeasure that answers it turns amber under the minimap: FLR for a heat seeker, ECM for a radar missile. " +
                 "It pulses until you have it selected, then stays steady. Both light up when both sorts are close.");

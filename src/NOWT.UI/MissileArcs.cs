@@ -6,8 +6,8 @@ namespace NOWT.UI
     /// <summary>
     /// Thin arcs around your aircraft in the outside view, one toward each missile the missile warning knows is aimed at
     /// you: the top is ahead of the view, the bottom behind it. Faint while the missile is far, longer and brighter as it
-    /// comes (MissileArcMath). Amber for a heat seeker, HUD green for the others, as on the missile radar. One that gave up
-    /// on you has none. The idea is Ace Combat's, by way of UI Plus (deworadityapanji-ai, MIT).
+    /// comes (MissileArcMath). The colour is the danger, in the game's own theme like the notch cue's: green far away, yellow
+    /// closing, red about to hit. What sort of missile it is, the missile radar says. One that gave up on you has no arc. The idea is Ace Combat's, by way of UI Plus (deworadityapanji-ai, MIT).
     /// </summary>
     internal class MissileArcs
     {
@@ -60,16 +60,16 @@ namespace NOWT.UI
                 arc.rectTransform.anchoredPosition = centre;
                 arc.rectTransform.localEulerAngles = new Vector3(0f, 0f, -MissileArcMath.Bearing(to.x, to.z, yaw));
                 arc.Set(MissileArcMath.Span(close), MissileArcMath.Width(close));
-                Color c = HudB.WithAlpha(IsHeat(m) ? Ui.Amber : HudB.Ink, MissileArcMath.Alpha(close));
+                Color c = HudB.WithAlpha(DangerColour(close), MissileArcMath.Alpha(close));
                 if (arc.color != c) arc.color = c;
             }
             HideFrom(n);
         }
 
-        private static bool IsHeat(Missile m)
+        private static Color DangerColour(float closeness)
         {
-            try { return MissileThreatMath.GuidanceOf(m.GetSeekerType()) == MissileThreatMath.Guidance.Heat; }
-            catch { return false; } // no seeker
+            MissileArcMath.Danger(closeness, out float warning, out float alert);
+            return Color.Lerp(Color.Lerp(HudB.Ink, Ui.HudWarning, warning), Ui.HudAlert, alert);
         }
 
         /// <summary>A piece of a circle around its own middle, at the top, with soft edges and ends that fade out.</summary>

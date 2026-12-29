@@ -22,6 +22,16 @@ namespace NOWT
         public static float Width(float closeness) => Mix(FarWidth, NearWidth, closeness);
         public static float Alpha(float closeness) => Mix(FarAlpha, NearAlpha, closeness);
 
+        /// <summary>The closeness at which an arc is fully in the warning colour (about 4 km).</summary>
+        public const float WarningAt = 0.55f;
+
+        /// <summary>How far the colour has gone from calm to warning, then from warning to alert (each 0 to 1).</summary>
+        public static void Danger(float closeness, out float warning, out float alert)
+        {
+            warning = Clamp01(closeness / WarningAt);
+            alert = Clamp01((closeness - WarningAt) / (1f - WarningAt));
+        }
+
         /// <summary>
         /// Degrees clockwise from the top of the circle: the top is ahead of the view, the bottom behind it, as on the
         /// missile radar. East and north are the offsets to the missile, viewYaw the view's compass heading.
