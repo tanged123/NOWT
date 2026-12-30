@@ -12,22 +12,23 @@ namespace NOWT.UI
 {
     /// <summary>
     /// Hangar step 1, Aircraft: the list at the left (HangarRoster), and at the right what there is to know about the
-    /// picked one: its name, what it is, its figures, the loadouts to start from (HangarSavedLoadouts), and Buy, Sell and
-    /// Request. The aircraft has the room between them.
+    /// picked one: its name, its versions (VersionPicks), the loadouts to start from (HangarSavedLoadouts), its figures,
+    /// what it is, and Buy, Sell and Request. The aircraft has the room between them.
     /// </summary>
     internal static partial class HangarScreen
     {
         internal const float InfoW = 720f;
-        private const float InfoIn = InfoW - 2f * C.Pad, AboutShort = 188f, AboutMost = 640f, NameH = 76f, SubH = 44f;
+        private const float InfoIn = InfoW - 2f * C.Pad, AboutShort = 141f, NameH = 76f, SubH = 44f;
         private static float InfoX => W - C.Edge - InfoW;
 
         private static RectTransform infoPanel, infoBuy;
-        private static TextMeshProUGUI acName, acSub, about, loadoutNote, loadoutsHead;
+        private static TextMeshProUGUI acName, acSub, about, loadoutNote, loadoutsHead, versionsHead, versionNote;
+        private static VersionPicks versions;
         private static RectTransform aboutContent;
         private static ScrollRect aboutScroll;
         private static bool aboutOpen; // for the session
         private static float aboutH;
-        private static readonly string[] FactNames = { "Price", "With this loadout", "Payload", "Thrust to weight", "Radar signature", "Needs", "You own" };
+        private static readonly string[] FactNames = { "Price", "With this loadout", "Payload", "Thrust to weight", "Radar signature", "Needs", "In stock", "You own" };
         private static readonly TextMeshProUGUI[] factNames = new TextMeshProUGUI[FactNames.Length], factVals = new TextMeshProUGUI[FactNames.Length];
         private static SBtn requestBtn, buyBtn, sellBtn, toLoadoutBtn, flyNowBtn;
         private static ListWord moreBtn;
@@ -43,6 +44,10 @@ namespace NOWT.UI
             ShrinkToFit(acName, 34f);
             acSub = Cut(infoPanel, "Sub", Fc.Text, C.Reading, S.Body, C.Pad, C.Pad + NameH - 8f, InfoIn, SubH);
             ShrinkToFit(acSub, 24f);
+            versionsHead = S.Label(infoPanel, "VersionsHead", Fc.TextMedium, C.Title, S.White, C.Pad, 0, InfoIn, C.HeadingH);
+            versionsHead.text = "Versions";
+            versions = new VersionPicks(infoPanel, PickCraft);
+            versionNote = Cut(infoPanel, "VersionNote", Fc.Text, C.Caption, S.Dim, C.Pad, 0, InfoIn, VersionNoteH);
             aboutScroll = C.Scroller(infoPanel, "About", C.Pad, C.Pad, InfoIn, 10f, out aboutContent);
             about = S.Label(aboutContent, "Text", Fc.Text, 30f, S.Body, 0, 0, InfoIn, 10, 0f, TextAlignmentOptions.TopLeft);
             about.enableWordWrapping = true;
@@ -57,7 +62,7 @@ namespace NOWT.UI
             }
 
             loadoutsHead = S.Label(infoPanel, "LoadoutsHead", Fc.TextMedium, C.Title, S.White, C.Pad, 0, InfoIn, C.HeadingH);
-            loadoutsHead.text = "Ready loadouts";
+            loadoutsHead.text = "Quick loadouts";
             BuildSavedList(infoPanel);
             loadoutNote = S.Label(infoPanel, "Note", Fc.Text, C.Caption, S.Dim, C.Pad, 0, InfoIn, NoteH, 0f, TextAlignmentOptions.TopLeft);
             loadoutNote.enableWordWrapping = true;
@@ -77,22 +82,39 @@ namespace NOWT.UI
             flyNowReason = new Reason(p, flyNowBtn);
         }
 
-        private const float FactLine = 54f, NoteH = 88f;
+        private const float FactLine = 54f, NoteH = 88f, VersionNoteH = 48f;
 
         private static void DrawAircraft(AircraftInventoryMenu inv, Player player, AircraftDefinition selected)
         {
             DrawRoster(inv, player, selected);
             DrawInfoText(selected);
 
-            // from the top down: the text about it, the figures, the loadouts, the buttons
-            float y = C.Pad + NameH + SubH;
+            // from the top down: the versions, the loadouts, the figures, the text about it, the buttons
+            float y = DrawVersions(selected, C.Pad + NameH + SubH) + C.Gap;
+            loadoutsHead.rectTransform.anchoredPosition = new Vector2(C.Pad, -y);
+            y += C.HeadingH + 4f;
+
+            // the loadouts get the room the rest leaves, and the opened text all but one of theirs
             bool any = about.text.Length > 0, longer = any && aboutH > AboutShort + 4f;
+            float aboutShown = any ? Mathf.Min(aboutH, AboutShort) : 0f;
+            float rest = NoteH + FactNames.Length * FactLine + (any ? 14f : 0f) + (longer ? C.ChipH : 14f) + C.Gap + C.ButtonH + C.Pad;
+            float room = PanelMostH - y - rest - aboutShown;
+            if (longer && aboutOpen)
+            {
+                float more = Mathf.Clamp(room - LoadStep, 0f, aboutH - aboutShown);
+                aboutShown += more;
+                room -= more;
+            }
+            y += DrawSavedList(selected, y, room);
+            loadoutNote.rectTransform.anchoredPosition = new Vector2(C.Pad, -y);
+            y += NoteH;
+            DrawFacts(player, selected, ref y);
+
             if (aboutScroll.viewport.gameObject.activeSelf != any) aboutScroll.viewport.gameObject.SetActive(any);
             if (any)
             {
-                float shown = Mathf.Min(aboutH, aboutOpen ? AboutMost : AboutShort);
-                C.MoveScroller(aboutScroll, C.Pad, y + 14f, InfoIn, shown);
-                y += 14f + shown;
+                C.MoveScroller(aboutScroll, C.Pad, y + 14f, InfoIn, aboutShown);
+                y += 14f + aboutShown;
             }
             else if (aboutScroll.verticalScrollbar.gameObject.activeSelf) aboutScroll.verticalScrollbar.gameObject.SetActive(false);
             if (longer)
@@ -106,15 +128,7 @@ namespace NOWT.UI
                 moreBtn.Hide();
                 y += 14f;
             }
-
-            DrawFacts(player, selected, ref y);
             y += C.Gap;
-            loadoutsHead.rectTransform.anchoredPosition = new Vector2(C.Pad, -y);
-            y += C.HeadingH + 4f;
-            float noteY = PanelMostH - C.Pad - C.ButtonH - C.Gap - NoteH;
-            y += DrawSavedList(selected, y, noteY - y);
-            loadoutNote.rectTransform.anchoredPosition = new Vector2(C.Pad, -y);
-            y += NoteH + C.Gap;
             infoBuy.anchoredPosition = new Vector2(C.Pad, -y);
             infoPanel.sizeDelta = new Vector2(InfoW, y + C.ButtonH + C.Pad);
             DrawBuying(inv, player, selected);
@@ -125,6 +139,32 @@ namespace NOWT.UI
             aircraftKeys.Paint();
             Paint(toLoadoutBtn, selected != null);
             DrawFly(flyNowBtn, flyNowReason, player, selected, "Buy or request it first");
+        }
+
+        /// <summary>The versions of a family, and what sets the picked one apart where its name doesn't say. Returns where they end.</summary>
+        private static float DrawVersions(AircraftDefinition selected, float y)
+        {
+            System.Collections.Generic.List<ListEntry> family = list.Versions;
+            bool several = family.Count > 1;
+            versionsHead.gameObject.SetActive(several);
+            float end = versions.Place(family, C.Pad, y + C.Gap + C.HeadingH + 4f, InfoIn);
+            versions.Paint(CraftOf(selected), VersionLook);
+            // the line keeps its room for all of the family, so that picking another version moves nothing
+            bool notes = several && family.Exists(e => VersionNote(((Craft)e).def).Length > 0);
+            versionNote.gameObject.SetActive(notes);
+            if (!several) return y;
+            versionsHead.rectTransform.anchoredPosition = new Vector2(C.Pad, -(y + C.Gap));
+            if (!notes) return end;
+            Ui.SetText(versionNote, MissionsScreen.Esc(VersionNote(selected)));
+            versionNote.rectTransform.anchoredPosition = new Vector2(C.Pad, -end - 6f);
+            return end + 6f + VersionNoteH;
+        }
+
+        /// <summary>A few words on a version, unless they are only the rest of its name, which stands over it already.</summary>
+        private static string VersionNote(AircraftDefinition def)
+        {
+            string note = AircraftFamilies.Note(def.code, def.unitName);
+            return note == AircraftFamilies.WithoutCode(def.code, def.unitName) ? "" : note;
         }
 
         private static void DrawFacts(Player player, AircraftDefinition selected, ref float y)
@@ -139,7 +179,7 @@ namespace NOWT.UI
             string[] values =
             {
                 selected != null ? UnitConverter.ValueReading(selected.value) : "", Txt(menu, "loadoutValue"), Txt(menu, "loadoutWeight"),
-                Txt(menu, "TWR"), Txt(menu, "RCS"), "Rank " + rank, reserved ? "Requested" : owned.ToString()
+                Txt(menu, "TWR"), Txt(menu, "RCS"), "Rank " + rank, selected != null ? InStock(selected).ToString() : "", reserved ? "Requested" : owned.ToString()
             };
             // the game says thrust or power to weight, as the aircraft has jets or rotors
             string ratio = Txt(menu, "TWRLabel");

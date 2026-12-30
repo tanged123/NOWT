@@ -4,7 +4,7 @@ using UnityEngine;
 namespace NOWT.UI
 {
     /// <summary>
-    /// The aircraft page's list (ListPanel): every aircraft the game's encyclopedia has, in the hangar's groups, one tile
+    /// The aircraft page's list (ListPanel): every aircraft the game's encyclopedia has, in the hangar's groups, one row
     /// for each family of variants. The search also finds a nation, a mod or its author.
     /// </summary>
     internal static partial class EncyclopediaAircraft
@@ -35,11 +35,9 @@ namespace NOWT.UI
             var c = new Craft
             {
                 def = def, index = index, tags = ModCompat.ModpackBalance.TagsOf(def.jsonKey), facts = ModCompat.ModpackBalance.FactsOf(def.jsonKey),
-                icon = Ui.LineIcon(def.mapIcon, onlyOnBlack: true), name = def.code ?? "", price = def.value
+                icon = Ui.LineIcon(def.mapIcon, onlyOnBlack: true), name = AircraftSorting.CodeOf(def), price = def.value
             };
             c.strength = c.tags.LitBars;
-            c.rebalanced = c.facts.Rebalanced;
-            c.modded = c.facts.Modded;
             c.words = new[] { def.code, def.unitName, c.tags.NationName, c.facts.Mod, c.facts.Author };
             return c;
         }
@@ -65,10 +63,9 @@ namespace NOWT.UI
         {
             var c = (Craft)e;
             look.icon = c.icon;
-            look.name = c.def.code;
-            string nation = c.tags.Nation >= 0 ? AircraftTags.Nations[c.tags.Nation] : "";
-            string rest = line.variant ? AircraftFamilies.Note(c.def.code, c.def.unitName) : AircraftFamilies.WithoutCode(c.def.code, c.def.unitName);
-            look.note = line.count > 1 && !line.open ? $"{line.count} versions" : !string.IsNullOrEmpty(rest) ? rest : nation;
+            look.name = c.name;
+            look.more = AircraftSorting.Nickname(c.def, line.count);
+            look.note = c.tags.Nation >= 0 ? AircraftTags.Nations[c.tags.Nation] : "";
         }
     }
 }

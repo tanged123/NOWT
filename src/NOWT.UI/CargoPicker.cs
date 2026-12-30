@@ -590,8 +590,7 @@ namespace NOWT.UI
             var row = new Row { Back = MenuKit.Box(parent, "Row" + r, 0, r * RowH, colW, RowH - 2f, Color.clear) };
             row.Root = row.Back.rectTransform;
             row.Hit = MenuKit.Hit(row.Back, isLoaded ? null : (Action)(() => Load(row.Key, false)));
-            row.Icon = MenuKit.Box(row.Root, "Icon", 12, 7, 38, 38, S.Good);
-            row.Icon.preserveAspect = true;
+            row.Icon = MenuKit.Picture(row.Root, "Icon", 12, 7, 38, 38, S.Good);
             // from the right: buttons 124, price 130, weight 110, count or reason 150, and the name has the rest
             float x = colW - 124f - 130f;
             row.Price = S.Label(row.Root, "Price", Fc.TextMedium, 24, S.White, x, 0, 116, RowH - 2f, 0f, TextAlignmentOptions.MidlineRight);
@@ -616,8 +615,7 @@ namespace NOWT.UI
             Image box = MenuKit.Box(bayFloor, "Unit" + boxes.Count, 0, 0, 10, 10, MenuKit.A(S.Blue, 0.32f));
             S.Outline(box.rectTransform, MenuKit.A(S.Blue, 0.8f));
             boxes.Add(box);
-            Image icon = MenuKit.Box(box.transform, "Icon", 0, 0, 36, 36, S.Good);
-            icon.preserveAspect = true;
+            Image icon = MenuKit.Picture(box.transform, "Icon", 0, 0, 36, 36, S.Good);
             boxIcons.Add(icon);
             var name = S.Label(box.transform, "Name", Fc.Text, 19, S.White, 0, 0, 10, 26, 0f, TextAlignmentOptions.Center);
             H.ShrinkToFit(name, 11f);

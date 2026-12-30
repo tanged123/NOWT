@@ -133,8 +133,7 @@ namespace NOWT.UI
                 root.anchorMin = root.anchorMax = root.pivot = mid;
                 root.anchoredPosition = Vector2.zero;
 
-                emblem = MenuKit.Box(root, "Emblem", Pad, 14, 42, 42, Color.white);
-                emblem.preserveAspect = true;
+                emblem = MenuKit.Picture(root, "Emblem", Pad, 14, 42, 42, Color.white);
                 name = SS.W(root, "Name", 21, S.White, Pad + 56, 12, In - 56, 26);
                 name.overflowMode = TextOverflowModes.Ellipsis;
                 side = SS.W(root, "Side", 15, S.Dim, Pad + 56, 36, In - 56, 20);

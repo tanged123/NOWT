@@ -21,12 +21,5 @@ namespace NOWT.Tests
         [InlineData(false, true, 7, 0, 999f, 1f, false)] // not at this base
         public void InReach_ByRankMoneyOrOwning(bool atBase, bool owned, int playerRank, int rank, float funds, float price, bool expected) =>
             Assert.Equal(expected, AircraftRanks.InReach(atBase, owned, playerRank, rank, funds, price));
-
-        [Theory]
-        [InlineData(7.4f, "7.4M")]
-        [InlineData(9.96f, "10M")]
-        [InlineData(58f, "58M")]
-        [InlineData(425.4f, "425M")]
-        public void Price_IsShort(float price, string text) => Assert.Equal(text, AircraftRanks.Price(price));
     }
 }

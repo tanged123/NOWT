@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using static NOWT.UI.Compact;
 using static NOWT.UI.EncyclopediaKit;
 
 namespace NOWT.UI
@@ -10,6 +11,7 @@ namespace NOWT.UI
     internal static partial class EncyclopediaAircraft
     {
         private static FactSheet sheet;
+        private static VersionPicks versions; // made anew with the sheet
 
         /// <summary>Writes the page anew for another aircraft.</summary>
         private static void ShowFacts(Craft c)
@@ -21,6 +23,9 @@ namespace NOWT.UI
             string rank = d.aircraftParameters.rankRequired.ToString();
 
             float y = 0f;
+            versions = new VersionPicks(sheet.content, e => Pick((Craft)e));
+            List<ListEntry> family = list.Versions;
+            if (family.Count > 1) y = versions.Place(family, 0, sheet.Section("Versions", y - Gap), FactSheet.W) + Gap;
             void Figure(string key, string value) => y = sheet.Rich(key, value, y);
             Figure("Price", Change(f.PriceBefore is float p ? UnitConverter.ValueReading(p) : null, UnitConverter.ValueReading(d.value)));
             Figure("Rank", Change(f.RankBefore?.ToString("0"), rank));
@@ -63,6 +68,13 @@ namespace NOWT.UI
             }
             sheet.Finish(y);
         }
+
+        private static void DrawVersions() => versions.Paint(CraftOf(current), e =>
+        {
+            AircraftDefinition d = ((Craft)e).def;
+            string note = AircraftFamilies.Note(d.code, d.unitName);
+            return (note.Length > 0 ? note : UnitConverter.ValueReading(d.value), false);
+        });
 
         /// <summary>"Elite, Russia"; only what is known.</summary>
         private static string ClassOf(AircraftTags tags)

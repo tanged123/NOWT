@@ -174,8 +174,7 @@ namespace NOWT.UI
             c.plate = c.rt.gameObject.AddComponent<Plate>();
 
             Image eb = MenuKit.Box(c.rt, "EmblemBox", Pad, Pad, EmblemW, EmblemH, Color.clear);
-            c.emblem = MenuKit.Box(eb.transform, "Emblem", 0, 0, EmblemW, EmblemH, Color.white);
-            c.emblem.preserveAspect = true;
+            c.emblem = MenuKit.Picture(eb.transform, "Emblem", 0, 0, EmblemW, EmblemH, Color.white);
             c.emblem.raycastTarget = false;
             c.emblem.sprite = hq.faction != null ? hq.faction.factionColorLogo : null;
             c.emblem.enabled = c.emblem.sprite != null;

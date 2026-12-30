@@ -232,24 +232,26 @@ In `nowt.core.cfg` (or the NOWT settings page, "HUD Layout"):
 
 ## Aircraft list (hangar)
 
-The list is the encyclopedia's (see below): the search and every filter stay in view beside it, by role, rank, nation,
-rebalanced and modded. Within a role aircraft stand by the rank they need, lowest first; the button over the list sorts
-them by price or name instead. Your own rank is gold, and one you haven't reached is dim, like aircraft you can't have
-now, for lack of rank and money or because this base doesn't offer them. The blue number is the base's stock; before its
-rank an aircraft shows its price instead, because buying needs no rank. A gold badge says how many you have. Variants of
-one aircraft share a line (×3 means three of them); pick it and the others open under it. Those with the same letters and
-number, like the F-16M and F-16XL, find each other whichever mod they come from. In `nowt.ui.cfg`:
+The list is the encyclopedia's (see below): one aircraft to a row, with its outline from above, its name and its price, or
+how many you have. The search and the filters for role, rank and nation stay in view over it. It shows one role at a time,
+under the rank each aircraft needs, lowest first; the word at the right sorts by price or name instead. What you can't
+have now, for lack of rank and money or because this base doesn't offer it, is dim.
+
+Variants of one aircraft share a row, and no row ever moves: the versions are buttons at the right, under the aircraft's
+name. Those with the same letters and number, like the F-16M and F-16XL, find each other whichever mod they come from. In
+`nowt.ui.cfg`:
 
 | Setting | What it does |
 |---|---|
 | Aircraft Groups | Moves aircraft to another role, for the filters here and the groups in the encyclopedia: `KR-44 = Attack`. |
 | Aircraft Families | Adds a relative with another designation, or gives one a line of its own: `Su-35 = Su-33, F-16XL = none`. |
 
-In the bar under the aircraft are your saved loadouts and ready-made ones, named by their job (*Air to air*, *Strike*, *Anti-ship* and so
-on). With Modpack Balance 1.31 or later every armed aircraft has some and comes loaded for what it does best, until you
+**Quick loadouts** at the right are your saved loadouts and ready-made ones, named by their job (*Air to air*, *Strike*,
+*Anti-ship* and so on). One click puts one on; the one the aircraft carries is lit, and its weapons stand under the list.
+With Modpack Balance 1.31 or later every armed aircraft has some and comes loaded for what it does best, until you
 change its weapons yourself. Loadouts with cargo or troops bring them along. Vehicles come out of the base's supply, so a base
 without a depot leaves them out. **FLY NOW** beside **NEXT** takes off with what hangs on the aircraft, without the other two
-steps. **ABOUT** opens the description, and **H** hides the panels.
+steps. **More** opens the rest of the description, and **H** hides the panels.
 
 Step 2 lists the weapons of one station: a button for each type of weapon with how many there are, and a search through
 all of them. What the pointer is on shows at the right.
@@ -281,10 +283,9 @@ The pages leave most of the screen to the model: a narrow list on the left, the 
 right, each only as tall as its content. **ABOUT** opens the description, and **H** hides the panels and brings them back,
 as in the main menu.
 
-Every page has the same list. The search and all filters stay in view beside it, one click each: the groups with how many
-each has, and for aircraft also class, nation, rebalanced and modded only. One that would find nothing is grey. With
-nothing chosen the groups are folded, except the one you are in; choose a group to see only that one. The search looks
-through every group. What is chosen stands over the list, with a ✕ to drop it, and stays until you quit the game.
+Every page has the same list. The search and the filters stay in view over it, one click each: the groups, and for aircraft
+also class and nation. One that would find nothing is grey. The list shows one group at a time, and the search looks
+through all of them. What is chosen stays until you quit the game.
 
 Aircraft have a page of their own: the list is grouped by role, and the search also finds a nation, a mod or an author.
 **Facts** shows the figures and, with Modpack Balance 1.11 or later, the mod an aircraft comes from and what was

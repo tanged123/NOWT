@@ -129,8 +129,7 @@ namespace NOWT.UI
             picture = pictureBox.gameObject.AddComponent<RawImage>();
             picture.enabled = false;
             WeaponTurntable.TurnOn(picture);
-            pictureIcon = MenuKit.Box(pictureBox, "Icon", 0, 6f, rightW - textW - 14f, InfoH - headH - 18f, MenuKit.A(S.White, 0.75f));
-            pictureIcon.preserveAspect = true;
+            pictureIcon = MenuKit.Picture(pictureBox, "Icon", 0, 6f, rightW - textW - 14f, InfoH - headH - 18f, MenuKit.A(S.White, 0.75f));
             pictureIcon.enabled = false;
             infoTitle = H.Cut(box, "Name", Fc.TextMedium, 24, S.White, 14, 6, rightW - 200f, 34);
             infoWhich = S.Label(box, "Which", Fc.Text, 16, S.Dim, rightW - 196f, 6, 182f, 34, 0f, TextAlignmentOptions.MidlineRight);
