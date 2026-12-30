@@ -12,49 +12,46 @@ using static NOWT.UI.Compact;
 
 namespace NOWT.UI
 {
-    /// <summary>What a tile of a ListPanel shows about its unit. The page fills it.</summary>
+    /// <summary>What a row of a ListPanel shows about its unit. The page fills it.</summary>
     internal sealed class ListLook
     {
         public Sprite icon;
         public string name;
-        /// <summary>One quiet line under the name.</summary>
-        public string note;
+        /// <summary>Quiet words after the name, and at the row's end.</summary>
+        public string more, note;
         /// <summary>The unit is out of the player's reach now.</summary>
         public bool faint;
 
         public void Reset()
         {
             icon = null;
-            name = note = null;
+            name = more = note = null;
             faint = false;
         }
     }
 
     /// <summary>
     /// The list of units at the left of the encyclopedia's pages and of the hangar's first step. At the top the search,
-    /// then the filters and the groups as plain words, always in view; under them the picked group's units, as tiles with
-    /// their outline or, without outlines, as lines. A filter's word opens its choices right under it. What is listed is ListPlan's, what a tile says is
-    /// the page's (ListLook).
+    /// then the filters and the groups as plain words, always in view; under them the units, one to a row, with their
+    /// outline where they have one: all of them under their groups' names, or the picked group's. A family of variants is one row, and picking never moves a row. A
+    /// filter's word opens its choices right under it. What is listed is ListPlan's, what a row says is the page's
+    /// (ListLook).
     /// </summary>
     internal sealed class ListPanel
     {
         public const float PanelW = 880f;
         private const float ListW = PanelW - 2f * Pad, WordX = Pad - ListWord.Side, WordW = ListW + 2f * ListWord.Side;
         private const float WordsY = Pad + ButtonH + 14f, CaptionH = 48f;
-        private const float TileW = (ListW - 2f * TileGap) / 3f, TileH = 176f;
-
-        /// <summary>Lines reach a little past the text over them, so that the text in them stands under it.</summary>
-        private float TilesX => pictures ? Pad : WordX;
-        private float TilesW => pictures ? ListW : WordW;
+        /// <summary>Rows reach a little past the text over them, so that what is in them stands under it.</summary>
+        private const float RowsX = WordX, RowW = WordW, PictureRowH = 92f;
 
         public readonly TMP_InputField search;
         private readonly RectTransform rt, content;
         private readonly ScrollRect scroll;
         private readonly TextMeshProUGUI found;
-        private readonly ListWord sort, all_, clear;
+        private readonly ListWord sort, clear, everything;
         private readonly bool byRank, pictures;
-        private readonly int columns;
-        private readonly float itemW, itemH, gap;
+        private readonly float itemH;
         private readonly Action<ListEntry, ListLine, ListLook> look;
         private readonly Action<ListEntry> pick;
         private readonly ListLook data = new ListLook();
@@ -62,7 +59,7 @@ namespace NOWT.UI
         private readonly FilterWord[] filters;
         private readonly List<ListWord> groupWords = new List<ListWord>(), choices = new List<ListWord>();
         private readonly List<(Kind kind, int value)> chosen = new List<(Kind, int)>(); // what each of the choices stands for
-        private readonly List<Tile> tiles = new List<Tile>();
+        private readonly List<Row> rows = new List<Row>();
         private readonly List<TextMeshProUGUI> captions = new List<TextMeshProUGUI>();
         private readonly List<float> captionYs = new List<float>();
 
@@ -72,7 +69,6 @@ namespace NOWT.UI
         private string[] orders;
         private ListEntry current;
         private FilterWord open;
-        private bool everyGroup; // the player asked for all of them
         private bool dirty = true, showCurrent;
 
         public ListFilter Filter { get; private set; } = new ListFilter();
@@ -81,16 +77,13 @@ namespace NOWT.UI
         public IReadOnlyList<ListEntry> Listed { get; private set; } = Array.Empty<ListEntry>();
 
         /// <param name="byRank">Ranks instead of classes, as a filter and as captions.</param>
-        /// <param name="pictures">Whether the units have an outline: three tiles beside each other, else a line for each.</param>
-        /// <param name="look">Says what a tile shows about its unit.</param>
+        /// <param name="pictures">Whether the units have an outline, which makes the rows taller.</param>
+        /// <param name="look">Says what a row shows about its unit.</param>
         public ListPanel(Transform t, string placeholder, bool byRank, bool pictures, Action<ListEntry, ListLine, ListLook> look, Action<ListEntry> pick)
         {
             this.byRank = byRank;
             this.pictures = pictures;
-            columns = pictures ? 3 : 1;
-            itemW = pictures ? TileW : WordW;
-            itemH = pictures ? TileH : RowH;
-            gap = pictures ? TileGap : 0f;
+            itemH = pictures ? PictureRowH : RowH;
             this.look = look;
             this.pick = pick;
             rt = Panel(t, "List", Edge, PanelY, PanelW, 200f);
@@ -99,14 +92,13 @@ namespace NOWT.UI
             filters = new[]
             {
                 byRank ? new FilterWord(this, "Any rank", Kind.Rank) : new FilterWord(this, "Any class", Kind.Tier),
-                new FilterWord(this, "Any nation", Kind.Nation),
-                new FilterWord(this, null, Kind.Rebalanced, Kind.Modded)
+                new FilterWord(this, "Any nation", Kind.Nation)
             };
             sort = new ListWord(rt, "Sort", NextOrder);
-            all_ = new ListWord(rt, "All", () => PickGroup(-1));
             clear = new ListWord(rt, "Clear", () => { Filter.Widen(); search.text = ""; Changed(); });
+            everything = new ListWord(rt, "All", () => PickGroup(-1));
             found = S.Label(rt, "Found", Fc.Text, Caption, S.Dim, Pad, 0, ListW - 200f, ChipH);
-            scroll = Scroller(rt, "Tiles", TilesX, 0, TilesW, 100f, out content);
+            scroll = Scroller(rt, "Rows", RowsX, 0, RowW, 100f, out content);
         }
 
         // ---------- what it lists ----------
@@ -121,6 +113,7 @@ namespace NOWT.UI
         public void Fill(IReadOnlyList<ListEntry> entries, string noun, string[] groupNames, string[] shortGroupNames, string[] orderNames, ListFilter keep)
         {
             all = entries;
+            current = null;
             groups = groupNames;
             shortNames = shortGroupNames;
             this.noun = noun;
@@ -129,13 +122,11 @@ namespace NOWT.UI
             if (Filter != keep)
             {
                 Filter = keep;
-                everyGroup = false;
                 open = null;
                 search.SetTextWithoutNotify(keep.Query);
                 search.onValueChanged.Invoke(keep.Query); // for the field's ✕
                 ToTop();
             }
-            filters[2].any = "All " + noun;
             while (groupWords.Count < groups.Length)
             {
                 int g = groupWords.Count;
@@ -144,15 +135,21 @@ namespace NOWT.UI
             dirty = true;
         }
 
-        /// <summary>The unit on show: its tile is lit, and its group is the one listed.</summary>
+        /// <summary>
+        /// The unit on show: its row is lit, and a list of another group turns to its own. The list scrolls to a unit picked
+        /// elsewhere, but not to the first one: it opens at its top.
+        /// </summary>
         public void SetCurrent(ListEntry e)
         {
             if (e == current) return;
+            showCurrent = current != null;
             current = e;
             if (e != null && Filter.Group >= 0 && Filter.Group != e.group) Filter.ShowGroup(e.group);
-            showCurrent = true;
             dirty = true;
         }
+
+        /// <summary>The unit on show with its variants, whatever the filters let through.</summary>
+        public List<ListEntry> Versions => current != null ? ListPlan.Family(all, current) : new List<ListEntry>();
 
         private void Changed()
         {
@@ -166,10 +163,10 @@ namespace NOWT.UI
             content.anchoredPosition = Vector2.zero;
         }
 
+        /// <summary>Lists one group, or all with -1; a second click on a group lets go of it.</summary>
         private void PickGroup(int group)
         {
-            everyGroup = group < 0;
-            Filter.ShowGroup(group);
+            Filter.ShowGroup(Filter.Group == group ? -1 : group);
             Changed();
         }
 
@@ -211,9 +208,8 @@ namespace NOWT.UI
         /// <summary>The values of a kind that some unit has.</summary>
         private List<int> Values(Kind kind)
         {
-            int n = kind == Kind.Rank ? AircraftRanks.Count : kind == Kind.Tier ? AircraftTags.Tiers.Length : kind == Kind.Nation ? AircraftTags.Nations.Length : 2;
-            int from = kind == Kind.Rebalanced || kind == Kind.Modded ? 1 : 0;
-            return Enumerable.Range(from, n - from).Where(v => all.Any(e => ListFilter.Value(e, kind) == v)).ToList();
+            int n = kind == Kind.Rank ? AircraftRanks.Count : kind == Kind.Tier ? AircraftTags.Tiers.Length : AircraftTags.Nations.Length;
+            return Enumerable.Range(0, n).Where(v => all.Any(e => ListFilter.Value(e, kind) == v)).ToList();
         }
 
         private static string NameOf(Kind kind, int value)
@@ -222,9 +218,7 @@ namespace NOWT.UI
             {
                 case Kind.Rank: return value.ToString();
                 case Kind.Tier: return AircraftTags.Tiers[value];
-                case Kind.Nation: return AircraftTags.Nations[value];
-                case Kind.Rebalanced: return "Rebalanced";
-                default: return "Modded only";
+                default: return AircraftTags.Nations[value];
             }
         }
 
@@ -283,7 +277,7 @@ namespace NOWT.UI
 
             y += 6f;
             int used = 0;
-            var words = new List<(ListWord, string)>();
+            var words = new List<(ListWord, string)> { (everything, "All") };
             int[] whole = ListPlan.GroupCounts(all, new ListFilter(), groups.Length);
             for (int i = 0; i < groupWords.Count; i++)
             {
@@ -293,16 +287,8 @@ namespace NOWT.UI
                 groupWords[i].none = counts[i] == 0;
                 words.Add((groupWords[i], ListPlan.Plain(shortNames[i])));
             }
-            if (used > 1)
-            {
-                words.Insert(0, (all_, "All"));
-                y = Flow(words, y);
-            }
-            else
-            {
-                all_.Hide();
-                foreach (ListWord w in groupWords) w.Hide();
-            }
+            if (used > 1) y = Flow(words, y);
+            else foreach ((ListWord w, _) in words) w.Hide();
 
             int n = Filter.Group < 0 ? counts.Sum() : counts[Filter.Group];
             bool tell = Filter.Narrowed || n == 0;
@@ -321,53 +307,52 @@ namespace NOWT.UI
         {
             foreach (FilterWord f in filters) f.word.Paint(f == open, f.On(Filter));
             for (int i = 0; i < chosen.Count; i++) choices[i].Paint(Filter.Has(chosen[i].kind, chosen[i].value));
-            all_.Paint(Filter.Group < 0);
             for (int i = 0; i < groupWords.Count; i++) groupWords[i].Paint(Filter.Group == i);
+            everything.Paint(Filter.Group < 0);
             sort.Paint(false);
             clear.Paint(false);
         }
 
-        // ---------- the tiles ----------
+        // ---------- the rows ----------
 
         /// <summary>Lays the list out when something changed, and draws it for this frame.</summary>
-        /// <param name="live">What the tiles say may have changed: asks the page again.</param>
+        /// <param name="live">What the rows say may have changed: asks the page again.</param>
         public void Draw(bool live = false)
         {
             bool again = dirty;
             if (dirty) LayOut();
-            foreach (Tile t in tiles)
+            foreach (Row t in rows)
             {
                 if (!t.rt.gameObject.activeSelf) continue;
-                if (again || live)
+                t.stale |= again || live;
+                if (t.stale && InView(t.y, t.y + t.h)) // the page is asked only about what can be seen
                 {
+                    t.stale = false;
                     data.Reset();
                     look(t.line.entry, t.line, data);
                     t.Set(data);
                 }
-                t.Paint(t.line.entry == current, Whole(t.y, t.y + t.h));
+                t.Paint(ListPlan.Same(t.line.entry, current), Whole(t.y, t.y + t.h));
             }
-            for (int i = 0; i < captionYs.Count; i++) H.Fade(captions[i].GetComponent<CanvasGroup>(), Whole(captionYs[i], captionYs[i] + CaptionH));
+            for (int i = 0; i < captionYs.Count; i++) H.Fade(captions[i].GetComponent<CanvasGroup>(), Whole(captionYs[i], captionYs[i] + CaptionH + itemH)); // not without a row under it
             PaintWords();
         }
 
         private void LayOut()
         {
             dirty = false;
-            if (Filter.Group < 0 && !everyGroup && !Filter.Searching && all.Count > 0) Filter.ShowGroup((current ?? all[0]).group);
             Listed = ListPlan.Listed(all, Filter, Order);
-            List<ListLine> lines = ListPlan.Lines(Listed, Filter, Order == ListOrder.Strength, current);
+            List<ListLine> lines = ListPlan.Lines(Listed, Filter, Order == ListOrder.Strength);
             float top = LayOutWords(ListPlan.GroupCounts(all, Filter, groups.Length));
 
-            float y = 0f, currentTop = -1f, h = itemH;
-            int column = 0, tile = 0;
+            float y = 0f, currentTop = -1f;
+            int row = 0;
             captionYs.Clear();
             foreach (ListLine line in lines)
             {
                 if (line.entry == null)
                 {
-                    if (column > 0) y += h + gap;
                     if (y > 0f) y += 8f;
-                    column = 0;
                     if (captionYs.Count >= captions.Count)
                     {
                         captions.Add(S.Label(content, "Caption", Fc.Text, Caption, S.Dim, 0, 0, ListW, CaptionH));
@@ -376,28 +361,26 @@ namespace NOWT.UI
                     TextMeshProUGUI c = captions[captionYs.Count];
                     c.gameObject.SetActive(true);
                     c.text = SectionName(line.section);
-                    c.rectTransform.anchoredPosition = new Vector2(Pad - TilesX, -y);
+                    c.rectTransform.anchoredPosition = new Vector2(Pad - RowsX, -y);
                     captionYs.Add(y);
                     y += CaptionH;
                     continue;
                 }
-                if (tile >= tiles.Count) tiles.Add(new Tile(this));
-                tiles[tile++].Place(line, column * (itemW + gap), y);
-                if (line.entry == current) currentTop = y;
-                if (++column < columns) continue;
-                column = 0;
-                y += h + gap;
+                if (row >= rows.Count) rows.Add(new Row(this));
+                rows[row++].Place(line, y);
+                if (ListPlan.Same(line.entry, current)) currentTop = y;
+                y += itemH;
             }
-            y = column > 0 ? y + h : Mathf.Max(0f, y - gap);
-            for (; tile < tiles.Count; tile++) tiles[tile].rt.gameObject.SetActive(false);
+            for (; row < rows.Count; row++) rows[row].rt.gameObject.SetActive(false);
             for (int i = captionYs.Count; i < captions.Count; i++) captions[i].gameObject.SetActive(false);
 
-            content.sizeDelta = new Vector2(TilesW, y);
+            content.sizeDelta = new Vector2(RowW, y);
             float shown = PanelFit.Height(y, PanelMost - top - Pad);
-            MoveScroller(scroll, TilesX, top, TilesW, shown);
+            MoveScroller(scroll, RowsX, top, RowW, shown);
             rt.sizeDelta = new Vector2(PanelW, top + shown + (y > 0f ? Pad : 0f));
             content.anchoredPosition = new Vector2(0f, Mathf.Clamp(content.anchoredPosition.y, 0f, Mathf.Max(0f, y - shown)));
-            if (showCurrent && currentTop >= 0f) Show(currentTop - CaptionH, currentTop + h); // with a caption right over it
+            // a row that can be seen stays where it is: it may just have been clicked
+            if (showCurrent && currentTop >= 0f && !Whole(currentTop, currentTop + itemH)) Show(currentTop - CaptionH, currentTop + itemH); // with a caption right over it
             showCurrent = false;
         }
 
@@ -410,6 +393,9 @@ namespace NOWT.UI
 
         private bool Whole(float top, float bottom) => ListPlan.Whole(top, bottom, content.anchoredPosition.y, scroll.viewport.sizeDelta.y);
 
+        private bool InView(float top, float bottom) =>
+            bottom > content.anchoredPosition.y && top < content.anchoredPosition.y + scroll.viewport.sizeDelta.y;
+
         /// <summary>Scrolls just far enough to show what lies from top to bottom.</summary>
         private void Show(float top, float bottom)
         {
@@ -420,53 +406,46 @@ namespace NOWT.UI
             content.anchoredPosition = new Vector2(0f, to);
         }
 
-        /// <summary>One unit: its outline, its name and a quiet line under that; or a line with the name and the quiet words at its end.</summary>
-        private sealed class Tile
+        /// <summary>One unit: its outline, its name and quiet words after it, and something at the end.</summary>
+        private sealed class Row
         {
-            private const float Side = 10f, IconY = 14f, IconH = 72f, NameH = 40f, NoteH = 34f;
+            private const float Side = ListWord.Side, IconW = 84f, IconH = 76f, NoteMost = 220f;
             public readonly RectTransform rt;
             public readonly float h;
             public ListLine line;
             public float y;
+            /// <summary>What it says may be out of date.</summary>
+            public bool stale;
             private readonly CanvasGroup group;
             private readonly Plate plate;
             private readonly Image icon;
-            private readonly TextMeshProUGUI name, note;
+            private readonly TextMeshProUGUI name, more, note;
             private readonly Hit hit;
             private bool faint;
 
-            public Tile(ListPanel list)
+            public Row(ListPanel list)
             {
-                float w = list.itemW;
                 h = list.itemH;
-                rt = MenuKit.TL(list.content, "Tile", 0, 0, w, h);
+                rt = MenuKit.TL(list.content, "Row", 0, 0, RowW, h);
                 plate = rt.gameObject.AddComponent<Plate>();
                 group = rt.gameObject.AddComponent<CanvasGroup>();
-                hit = MenuKit.Hit(plate, () => list.pick(line.entry));
-                if (!list.pictures)
-                {
-                    const float noteW = 180f;
-                    name = H.Cut(rt, "Name", Fc.TextMedium, 32f, S.White, ListWord.Side, 0, w - 2f * ListWord.Side - noteW, h);
-                    H.ShrinkToFit(name, 22f);
-                    note = H.Cut(rt, "Note", Fc.Text, Caption, S.Dim, w - ListWord.Side - noteW, 0, noteW, h, TextAlignmentOptions.MidlineRight);
-                    return;
-                }
-                icon = MenuKit.Box(rt, "Icon", Side, IconY, w - 2f * Side, IconH, S.Body);
-                icon.preserveAspect = true;
-                name = H.Cut(rt, "Name", Fc.TextMedium, 32f, S.White, Side, IconY + IconH + 6f, w - 2f * Side, NameH, TextAlignmentOptions.Center);
-                H.ShrinkToFit(name, 21f);
-                note = H.Cut(rt, "Note", Fc.Text, 26f, S.Dim, Side, IconY + IconH + 6f + NameH, w - 2f * Side, NoteH, TextAlignmentOptions.Center);
-                H.ShrinkToFit(note, 20f);
+                // a click on the lit row leaves the picked version as it is
+                hit = MenuKit.Hit(plate, () => { if (!ListPlan.Same(line.entry, list.current)) list.pick(line.entry); });
+                if (list.pictures) icon = MenuKit.Picture(rt, "Icon", Side, (h - IconH) / 2f, IconW, IconH, S.Body);
+                name = H.Cut(rt, "Name", Fc.TextMedium, icon != null ? 36f : 32f, S.White, 0, 0, 10, h);
+                more = H.Cut(rt, "More", Fc.Text, 30f, S.Dim, 0, 0, 10, h);
+                note = H.Cut(rt, "Note", Fc.Text, icon != null ? 30f : Caption, S.Dim, 0, 0, 10, h, TextAlignmentOptions.MidlineRight);
             }
 
-            public void Place(ListLine l, float x, float top)
+            public void Place(ListLine l, float top)
             {
                 line = l;
                 y = top;
                 rt.gameObject.SetActive(true);
-                rt.anchoredPosition = new Vector2(x, -top);
+                rt.anchoredPosition = new Vector2(0f, -top);
             }
 
+            /// <summary>The name gets the room it needs, and the quiet words what is left.</summary>
             public void Set(ListLook d)
             {
                 if (icon != null)
@@ -476,7 +455,13 @@ namespace NOWT.UI
                 }
                 faint = d.faint;
                 Ui.SetText(name, MissionsScreen.Esc(d.name));
+                Ui.SetText(more, MissionsScreen.Esc(d.more));
                 Ui.SetText(note, MissionsScreen.Esc(d.note));
+                float x = icon != null ? Side + IconW + 22f : Side, noteW = Mathf.Min(Mathf.Ceil(S.Width(note)) + 2f, NoteMost), end = RowW - Side - noteW;
+                float nameW = Mathf.Min(Mathf.Ceil(S.Width(name)) + 2f, end - 16f - x), moreX = x + nameW + 18f;
+                MenuKit.Move(note.rectTransform, end, 0, noteW, h);
+                MenuKit.Move(name.rectTransform, x, 0, nameW, h);
+                MenuKit.Move(more.rectTransform, moreX, 0, Mathf.Max(0f, end - 16f - moreX), h);
             }
 
             public void Paint(bool on, bool whole)
@@ -485,7 +470,7 @@ namespace NOWT.UI
                 plate.SetPicked(on);
                 plate.SetFill(hit.hover ? S.Hover : Color.clear);
                 name.color = faint && !on ? S.Faint : S.White;
-                note.color = faint && !on ? S.Faint : S.Dim;
+                more.color = note.color = faint && !on ? S.Faint : S.Dim;
                 if (icon != null) icon.color = faint && !on ? S.Faint : on ? S.White : S.Body;
             }
         }

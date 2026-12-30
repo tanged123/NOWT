@@ -103,6 +103,19 @@ namespace NOWT.UI
         }
 
         /// <summary>
+        /// A picture in the middle of a box, in its own proportions. Unity keeps those by shrinking towards the pivot, so
+        /// it has to be the box's middle; with <see cref="Box"/>'s the picture would stand in the top left corner.
+        /// </summary>
+        public static Image Picture(Transform parent, string name, float x, float y, float w, float h, Color c)
+        {
+            Image img = Box(parent, name, x, y, w, h, c);
+            img.preserveAspect = true;
+            img.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            img.rectTransform.anchoredPosition = new Vector2(x + w / 2f, -y - h / 2f);
+            return img;
+        }
+
+        /// <summary>
         /// What a full-screen menu has behind it: the world, untouched, with a clear layer over it that takes the clicks
         /// (except on a game or mod button that can be seen there: MenuClicks).
         /// </summary>

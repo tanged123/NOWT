@@ -60,7 +60,7 @@ namespace NOWT.Tests
         [Theory]
         [InlineData("KR-67U", "KR-67U Ifrit", "Unmanned")]
         [InlineData("F-16XL", "F-16XL Strike Viper", "Strike Viper")]
-        [InlineData("C-75", "C-75 Mercator", "Mercator")]
+        [InlineData("C-75", "C-75 Mercator", "Original")]
         [InlineData("E9", "E-9 Blackout", "E-9 Blackout")]
         [InlineData("AH-90", "AH-90 Super Ibis", "Super Ibis")]
         [InlineData("OHIO", "OHIO", "")]

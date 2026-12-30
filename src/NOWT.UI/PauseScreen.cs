@@ -276,8 +276,7 @@ namespace NOWT.UI
         private static Board MakeBoard()
         {
             var b = new Board { rt = MenuKit.TL(scoreContent, "Side", 0, 0, InW, SideH) };
-            b.emblem = MenuKit.Box(b.rt, "Emblem", 0, 10, 44, 44, Color.white);
-            b.emblem.preserveAspect = true;
+            b.emblem = MenuKit.Picture(b.rt, "Emblem", 0, 10, 44, 44, Color.white);
             b.name = HangarScreen.Cut(b.rt, "Name", Fc.TextMedium, C.Reading, S.White, 60, 0, ScoreR - 150 - 60, SideH);
             HangarScreen.ShrinkToFit(b.name, 24f);
             b.score = S.Label(b.rt, "Score", Fc.TextMedium, C.Title, S.White, ScoreR - 142, 0, 142, SideH, 0f, TextAlignmentOptions.MidlineRight);
