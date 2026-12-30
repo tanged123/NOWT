@@ -17,8 +17,7 @@ namespace NOWT
     }
 
     /// <summary>
-    /// What a menu's list shows. One group at a time, under captions for its ranks or classes, so that the list is never a
-    /// wall of units; over all groups the captions are theirs. A family of variants is always one item, so that nothing moves
+    /// What a menu's list shows. Every group under its name, or one of them under captions for its ranks or classes. A family of variants is always one item, so that nothing moves
     /// when one of them is picked (VersionPicks has them all). No game or Unity types.
     /// </summary>
     internal static class ListPlan

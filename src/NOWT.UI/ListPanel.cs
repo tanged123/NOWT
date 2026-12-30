@@ -32,8 +32,8 @@ namespace NOWT.UI
 
     /// <summary>
     /// The list of units at the left of the encyclopedia's pages and of the hangar's first step. At the top the search,
-    /// then the filters and the groups as plain words, always in view; under them the picked group's units, one to a
-    /// row, with their outline where they have one. A family of variants is one row, and picking never moves a row. A
+    /// then the filters and the groups as plain words, always in view; under them the units, one to a row, with their
+    /// outline where they have one: all of them under their groups' names, or the picked group's. A family of variants is one row, and picking never moves a row. A
     /// filter's word opens its choices right under it. What is listed is ListPlan's, what a row says is the page's
     /// (ListLook).
     /// </summary>
@@ -49,7 +49,7 @@ namespace NOWT.UI
         private readonly RectTransform rt, content;
         private readonly ScrollRect scroll;
         private readonly TextMeshProUGUI found;
-        private readonly ListWord sort, clear;
+        private readonly ListWord sort, clear, everything;
         private readonly bool byRank, pictures;
         private readonly float itemH;
         private readonly Action<ListEntry, ListLine, ListLook> look;
@@ -96,6 +96,7 @@ namespace NOWT.UI
             };
             sort = new ListWord(rt, "Sort", NextOrder);
             clear = new ListWord(rt, "Clear", () => { Filter.Widen(); search.text = ""; Changed(); });
+            everything = new ListWord(rt, "All", () => PickGroup(-1));
             found = S.Label(rt, "Found", Fc.Text, Caption, S.Dim, Pad, 0, ListW - 200f, ChipH);
             scroll = Scroller(rt, "Rows", RowsX, 0, RowW, 100f, out content);
         }
@@ -112,6 +113,7 @@ namespace NOWT.UI
         public void Fill(IReadOnlyList<ListEntry> entries, string noun, string[] groupNames, string[] shortGroupNames, string[] orderNames, ListFilter keep)
         {
             all = entries;
+            current = null;
             groups = groupNames;
             shortNames = shortGroupNames;
             this.noun = noun;
@@ -133,13 +135,16 @@ namespace NOWT.UI
             dirty = true;
         }
 
-        /// <summary>The unit on show: its row is lit, and its group is the one listed.</summary>
+        /// <summary>
+        /// The unit on show: its row is lit, and a list of another group turns to its own. The list scrolls to a unit picked
+        /// elsewhere, but not to the first one: it opens at its top.
+        /// </summary>
         public void SetCurrent(ListEntry e)
         {
             if (e == current) return;
+            showCurrent = current != null;
             current = e;
             if (e != null && Filter.Group >= 0 && Filter.Group != e.group) Filter.ShowGroup(e.group);
-            showCurrent = true;
             dirty = true;
         }
 
@@ -158,10 +163,10 @@ namespace NOWT.UI
             content.anchoredPosition = Vector2.zero;
         }
 
-        /// <summary>One group is always picked, but a search looks through all of them until one is; a second click lets go of it.</summary>
+        /// <summary>Lists one group, or all with -1; a second click on a group lets go of it.</summary>
         private void PickGroup(int group)
         {
-            Filter.ShowGroup(Filter.Searching && Filter.Group == group ? -1 : group);
+            Filter.ShowGroup(Filter.Group == group ? -1 : group);
             Changed();
         }
 
@@ -272,7 +277,7 @@ namespace NOWT.UI
 
             y += 6f;
             int used = 0;
-            var words = new List<(ListWord, string)>();
+            var words = new List<(ListWord, string)> { (everything, "All") };
             int[] whole = ListPlan.GroupCounts(all, new ListFilter(), groups.Length);
             for (int i = 0; i < groupWords.Count; i++)
             {
@@ -283,7 +288,7 @@ namespace NOWT.UI
                 words.Add((groupWords[i], ListPlan.Plain(shortNames[i])));
             }
             if (used > 1) y = Flow(words, y);
-            else foreach (ListWord w in groupWords) w.Hide();
+            else foreach ((ListWord w, _) in words) w.Hide();
 
             int n = Filter.Group < 0 ? counts.Sum() : counts[Filter.Group];
             bool tell = Filter.Narrowed || n == 0;
@@ -303,6 +308,7 @@ namespace NOWT.UI
             foreach (FilterWord f in filters) f.word.Paint(f == open, f.On(Filter));
             for (int i = 0; i < chosen.Count; i++) choices[i].Paint(Filter.Has(chosen[i].kind, chosen[i].value));
             for (int i = 0; i < groupWords.Count; i++) groupWords[i].Paint(Filter.Group == i);
+            everything.Paint(Filter.Group < 0);
             sort.Paint(false);
             clear.Paint(false);
         }
@@ -318,8 +324,10 @@ namespace NOWT.UI
             foreach (Row t in rows)
             {
                 if (!t.rt.gameObject.activeSelf) continue;
-                if (again || live)
+                t.stale |= again || live;
+                if (t.stale && InView(t.y, t.y + t.h)) // the page is asked only about what can be seen
                 {
+                    t.stale = false;
                     data.Reset();
                     look(t.line.entry, t.line, data);
                     t.Set(data);
@@ -333,7 +341,6 @@ namespace NOWT.UI
         private void LayOut()
         {
             dirty = false;
-            if (Filter.Group < 0 && !Filter.Searching && all.Count > 0) Filter.ShowGroup((current ?? all[0]).group);
             Listed = ListPlan.Listed(all, Filter, Order);
             List<ListLine> lines = ListPlan.Lines(Listed, Filter, Order == ListOrder.Strength);
             float top = LayOutWords(ListPlan.GroupCounts(all, Filter, groups.Length));
@@ -386,6 +393,9 @@ namespace NOWT.UI
 
         private bool Whole(float top, float bottom) => ListPlan.Whole(top, bottom, content.anchoredPosition.y, scroll.viewport.sizeDelta.y);
 
+        private bool InView(float top, float bottom) =>
+            bottom > content.anchoredPosition.y && top < content.anchoredPosition.y + scroll.viewport.sizeDelta.y;
+
         /// <summary>Scrolls just far enough to show what lies from top to bottom.</summary>
         private void Show(float top, float bottom)
         {
@@ -404,6 +414,8 @@ namespace NOWT.UI
             public readonly float h;
             public ListLine line;
             public float y;
+            /// <summary>What it says may be out of date.</summary>
+            public bool stale;
             private readonly CanvasGroup group;
             private readonly Plate plate;
             private readonly Image icon;

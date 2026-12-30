@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace NOWT
 {
     /// <summary>The hangar roster's groups, in the order they show.</summary>
-    internal enum AircraftGroup { Fighters, Superplanes, Attack, Bombers, Drones, Superheavies, Helicopters, Support, Subs }
+    internal enum AircraftGroup { Fighters, Attack, Bombers, Drones, Superheavies, Helicopters, Support, Subs, Superplanes }
 
     /// <summary>What sorting an aircraft nobody has listed goes by, read from its definition and prefab.</summary>
     internal struct AircraftTraits

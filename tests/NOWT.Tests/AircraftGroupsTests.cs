@@ -7,6 +7,13 @@ namespace NOWT.Tests
 {
     public class AircraftGroupsTests
     {
+        [Fact]
+        public void Superplanes_ComeLast_AndEveryGroupIsCounted()
+        {
+            Assert.Equal(AircraftGroups.Count, Enum.GetValues(typeof(AircraftGroup)).Length);
+            Assert.Equal(AircraftGroups.Count - 1, (int)AircraftGroup.Superplanes);
+        }
+
         [Theory]
         [InlineData("FS-12", "FS-12 Revoker", "Fighters")]
         [InlineData("F-16M", "F-16M King Viper", "Fighters")]
