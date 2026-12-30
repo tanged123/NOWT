@@ -27,7 +27,11 @@ namespace NOWT.UI
         private static bool StepAside()
         {
             foreach (Canvas c in MenuMark.Open)
-                if (c != null && !SpawnScreen.Owns(c) && !HangarScreen.Owns(c)) return false;
+            {
+                if (c == null || SpawnScreen.Owns(c) || HangarScreen.Owns(c)) continue;
+                Plugin.Log.LogInfo($"The command view stays shut: the menu {c.name} is open.");
+                return false;
+            }
             SpawnScreen.StepAside();
             HangarScreen.StepAside();
             return true;
