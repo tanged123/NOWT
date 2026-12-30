@@ -7,7 +7,9 @@ namespace NOWT.Tests
         [Theory]
         [InlineData(1920, 1080, 1920f)]
         [InlineData(2560, 1440, 1920f)]
-        [InlineData(1920, 1200, 1920f)] // narrower than 16:9 keeps the design's width
+        [InlineData(1920, 1200, 1728f)] // 16:10
+        [InlineData(1024, 768, 1440f)]  // 4:3
+        [InlineData(1280, 1024, 1440f)] // 5:4 shows the 4:3 layout
         [InlineData(1366, 768, 1920f)]  // a rounded 16:9
         [InlineData(3440, 1440, 2580f)]
         [InlineData(2560, 1080, 2560f)]
@@ -19,6 +21,9 @@ namespace NOWT.Tests
         [InlineData(3440, 1440)]
         [InlineData(1920, 1080)]
         [InlineData(1280, 800)]
+        [InlineData(1024, 768)]
+        [InlineData(1280, 1024)]
+        [InlineData(1080, 1920)]
         [InlineData(1366, 768)]
         [InlineData(5120, 1440)]
         public void TheLayoutFitsTheScreenItWasMadeFor(int w, int h) => AssertWhole(w, h, WideLayout.Width(w, h));

@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 
 namespace NOWT
 {
@@ -21,9 +20,5 @@ namespace NOWT
         /// </summary>
         public static bool InReach(bool atBase, bool owned, int playerRank, int rank, float funds, float price) =>
             atBase && (owned || playerRank >= rank || funds > price);
-
-        /// <summary>A price in millions as short as a tile needs it: "7.4M", "58M", "425M".</summary>
-        public static string Price(float millions) =>
-            millions.ToString(millions < 9.95f ? "0.#" : "0", CultureInfo.InvariantCulture) + "M";
     }
 }

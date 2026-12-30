@@ -149,6 +149,7 @@ namespace NOWT.Tests
         {
             (int fighters, int missiles) quick = MenuBattlePlan.MostInTheAir(1f / 140f), slow = MenuBattlePlan.MostInTheAir(1f / 30f);
             Assert.True(slow.fighters < quick.fighters && slow.missiles < quick.missiles);
+            Assert.Equal(quick, MenuBattlePlan.MostInTheAir(0.0171f)); // a 60 Hz screen, as logged: as quick as it can be
             Assert.True(slow.fighters >= 1 && slow.missiles >= 1); // still a battle, with a jet to see
         }
 

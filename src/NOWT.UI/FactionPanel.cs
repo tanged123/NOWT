@@ -28,7 +28,7 @@ namespace NOWT.UI
         private const float Every = 1f; // seconds between two reads, like the game's panel
 
         private enum View { Forces, Reserves, Losses, Bases, Players, Totals }
-        private static readonly string[] ViewNames = { "FORCES", "RESERVES", "LOSSES", "BASES", "PLAYERS", "TOTALS" };
+        private static readonly string[] ViewNames = { "FORCES", "RESERVES", "LOSSES", "Bases", "PLAYERS", "TOTALS" };
 
         private static readonly List<Panel> panels = new List<Panel>();
         private static VirtualMFD mfd;
@@ -98,7 +98,7 @@ namespace NOWT.UI
                 if (!show) return;
                 for (int i = 0; i < tabs.Length; i++)
                 {
-                    tabs[i].gold = i == (int)view;
+                    tabs[i].picked = i == (int)view;
                     HangarScreen.Paint(tabs[i], true);
                 }
                 if (Time.unscaledTime < nextRead) return;
@@ -126,30 +126,29 @@ namespace NOWT.UI
 
             private void Build()
             {
-                Image box = SS.NBox(game.screen.transform, "NOWT", 0, 0, W, 300, out _);
+                Plate box = SS.NBox(game.screen.transform, "NOWT", 0, 0, W, 300);
                 box.raycastTarget = true; // clicks and the wheel stay off what is behind it
                 root = box.rectTransform;
                 Vector2 mid = new Vector2(0.5f, 0.5f);
                 root.anchorMin = root.anchorMax = root.pivot = mid;
                 root.anchoredPosition = Vector2.zero;
 
-                emblem = MenuKit.Box(root, "Emblem", Pad, 14, 42, 42, Color.white);
-                emblem.preserveAspect = true;
-                name = SS.W(root, "Name", 14, S.White, Pad + 56, 12, In - 56, 26);
+                emblem = MenuKit.Picture(root, "Emblem", Pad, 14, 42, 42, Color.white);
+                name = SS.W(root, "Name", 21, S.White, Pad + 56, 12, In - 56, 26);
                 name.overflowMode = TextOverflowModes.Ellipsis;
-                side = SS.W(root, "Side", 9, S.Dim, Pad + 56, 36, In - 56, 20);
+                side = SS.W(root, "Side", 15, S.Dim, Pad + 56, 36, In - 56, 20);
 
-                score = Stat(0, "SCORE");
-                funds = Stat(1, "FUNDS");
-                warheads = Stat(2, "WARHEADS");
-                bases = Stat(3, "BASES");
+                score = Stat(0, "Score");
+                funds = Stat(1, "Funds");
+                warheads = Stat(2, "Warheads");
+                bases = Stat(3, "Bases");
 
                 float w = (In - 2 * TabGap) / 3f;
                 for (int i = 0; i < tabs.Length; i++)
                 {
                     View v = (View)i;
                     tabs[i] = HangarScreen.MakeBtn(root, "Tab" + v, Pad + i % 3 * (w + TabGap), TabsY + i / 3 * (TabH + TabGap), TabH,
-                        ViewNames[i], false, () => Pick(v), w, 9f);
+                        ViewNames[i], false, () => Pick(v), w, 16f, 8f);
                 }
                 scroll = HangarScreen.Scroller(root, "Body", Pad, BodyY, In, 10, out content);
                 Pick(view);
@@ -172,9 +171,8 @@ namespace NOWT.UI
             // ---------- contents ----------
 
             private float y; // where the next line of the body goes
-            private int usedWide, usedText, usedLines, usedHits;
+            private int usedWide, usedText, usedHits;
             private readonly List<TextMeshProUGUI> wide = new List<TextMeshProUGUI>(), text = new List<TextMeshProUGUI>();
-            private readonly List<Image> lines = new List<Image>();
             private readonly List<Hit> hits = new List<Hit>();
             private const float BodyW = In - ScrollW, LineH = 23, HeadH = 30;
 
@@ -184,7 +182,7 @@ namespace NOWT.UI
                 emblem.sprite = hq.faction.factionColorLogo;
                 emblem.enabled = emblem.sprite != null;
                 Ui.SetText(name, hq.faction.factionName.ToUpperInvariant());
-                Ui.SetText(side, mine == null ? hq.faction.factionTag : hq == mine ? "YOUR SIDE" : "OPPOSING SIDE");
+                Ui.SetText(side, mine == null ? hq.faction.factionTag : hq == mine ? "Your side" : "Opposing side");
                 Airbase[] airbases = hq.GetAirbases().ToArray();
                 Ui.SetText(score, hq.factionScore.ToString("N1"));
                 Ui.SetText(funds, UnitConverter.ValueReading(hq.factionFunds));
@@ -193,7 +191,7 @@ namespace NOWT.UI
                 Ui.SetText(bases, airbases.Length.ToString());
 
                 y = 0f;
-                usedWide = usedText = usedLines = usedHits = 0;
+                usedWide = usedText = usedHits = 0;
                 MissionStatsTracker stats = hq.missionStatsTracker;
                 switch (view)
                 {
@@ -213,7 +211,6 @@ namespace NOWT.UI
                 }
                 Hide(wide, usedWide);
                 Hide(text, usedText);
-                Hide(lines, usedLines);
                 Hide(hits, usedHits);
 
                 float body = Mathf.Clamp(y, LineH, MaxBody);
@@ -226,7 +223,7 @@ namespace NOWT.UI
             private void Units(IEnumerable<KeyValuePair<UnitDefinition, int>> units, float aircraft, float ships, float vehicles, float buildings, Color c)
             {
                 KeyValuePair<UnitDefinition, int>[] all = units.Where(u => u.Key != null).ToArray();
-                Group("AIRCRAFT", (int)aircraft, all.Where(u => u.Key is AircraftDefinition).Select(ByName), c);
+                Group("Aircraft", (int)aircraft, all.Where(u => u.Key is AircraftDefinition).Select(ByName), c);
                 Group("SHIPS", (int)ships, all.Where(u => u.Key is ShipDefinition).Select(ByName), c);
                 Group("VEHICLES", (int)vehicles, all.Where(u => u.Key is VehicleDefinition).Select(VehicleRow), c);
                 Group("BUILDINGS", (int)buildings, all.Where(u => u.Key is BuildingDefinition)
@@ -243,7 +240,7 @@ namespace NOWT.UI
                 List<ForceRow> aircraft = ForceTally.Rows(hq.AircraftSupply.Where(a => a.Key != null).Select(a => new ForceRow(a.Key.unitName, a.Value.Count)));
                 List<ForceRow> vehicles = ForceTally.Rows(hq.VehicleSupply.Where(v => v.Key != null)
                     .Select(v => VehicleRow(new KeyValuePair<UnitDefinition, int>(v.Key, v.Value.Count))));
-                Group("AIRCRAFT", ForceTally.Total(aircraft), aircraft, S.White);
+                Group("Aircraft", ForceTally.Total(aircraft), aircraft, S.White);
                 Group("VEHICLES", ForceTally.Total(vehicles), vehicles, S.White);
             }
 
@@ -277,7 +274,7 @@ namespace NOWT.UI
                 const float w = 46;
                 float x0 = BodyW - BaseColumns.Length * w;
                 Heading("BASE");
-                for (int i = 0; i < BaseColumns.Length; i++) Wide(BaseColumns[i], 7.5f, S.Dim, x0 + i * w, w, true);
+                for (int i = 0; i < BaseColumns.Length; i++) Wide(BaseColumns[i], 13, S.Dim, x0 + i * w, w, true);
                 y += HeadH + 2;
                 foreach (Airbase a in airbases.OrderBy(a => a.TryGetAttachedUnit(out _)).ThenBy(a => a.SavedAirbase.DisplayName, StringComparer.OrdinalIgnoreCase))
                 {
@@ -301,16 +298,16 @@ namespace NOWT.UI
                 if (players.Length == 0) { Note("No players on this side."); return; }
                 bool watching = SceneSingleton<DynamicMap>.i.HQ == null;
                 Heading("PLAYER");
-                Wide("AIRCRAFT", 7.5f, S.Dim, 160, 76, false);
-                Wide("RANK", 7.5f, S.Dim, 232, 40, true);
-                Wide("SCORE", 7.5f, S.Dim, 272, 56, true);
-                Wide("FUNDS", 7.5f, S.Dim, 328, BodyW - 328, true);
+                Wide("Aircraft", 13, S.Dim, 160, 76, false);
+                Wide("Rank", 13, S.Dim, 232, 40, true);
+                Wide("Score", 13, S.Dim, 272, 56, true);
+                Wide("Funds", 13, S.Dim, 328, BodyW - 328, true);
                 y += HeadH + 2;
                 foreach (Player p in players)
                 {
                     Aircraft ac = p.Aircraft;
                     bool followed = watching && ac != null && SceneSingleton<CameraStateManager>.i.followingUnit == ac;
-                    Text(p.GetDisplayName(PlayerNameContext.Other), 0, 154, 16, followed ? S.Gold : S.White);
+                    Text(p.GetDisplayName(PlayerNameContext.Other), 0, 154, 16, followed ? S.White : S.Body);
                     Text(ac != null ? ac.definition.code : "-", 160, 76, 16, S.Body);
                     Text(p.PlayerRank.ToString(), 232, 40, 16, S.Body, true);
                     Text(p.PlayerScore.ToString("N1"), 272, 56, 16, S.Body, true);
@@ -339,10 +336,10 @@ namespace NOWT.UI
                 const float x0 = 84;
                 float w = (BodyW - x0) / 4f;
                 Heading(title);
-                Wide("TOTAL", 7.5f, S.Dim, x0, w, true);
-                Wide("NOW", 7.5f, S.Dim, x0 + w, w, true);
-                Wide("SPENT", 7.5f, S.Dim, x0 + 2 * w, w, true);
-                Wide("LOST", 7.5f, S.Dim, x0 + 3 * w, w, true);
+                Wide("Total", 13, S.Dim, x0, w, true);
+                Wide("Now", 13, S.Dim, x0 + w, w, true);
+                Wide("Spent", 13, S.Dim, x0 + 2 * w, w, true);
+                Wide("Lost", 13, S.Dim, x0 + 3 * w, w, true);
                 y += HeadH + 2;
                 void Row(string what, MissionStatsTracker.Stat n)
                 {
@@ -366,11 +363,7 @@ namespace NOWT.UI
 
             private void Heading(string title)
             {
-                Wide(title, 10, S.Gold, 0, 150, false);
-                if (usedLines == lines.Count) lines.Add(MenuKit.Box(content, "Line", 0, 0, BodyW, 1, SS.RowLine));
-                Image line = lines[usedLines++];
-                line.gameObject.SetActive(true);
-                MenuKit.Move(line.rectTransform, 0, y + HeadH - 1, BodyW, 1);
+                Wide(title, 17, S.White, 0, 150, false);
             }
 
             private void Wide(string s, float size, Color c, float x, float w, bool right)

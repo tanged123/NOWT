@@ -129,7 +129,7 @@ namespace NOWT.UI
             }
             List<string> parts = rows.Where(r => this[r.first] != null).Select(r => Describe(mounts[r.first])).ToList();
             parts.Add($"{fuel * 100f:0}% fuel");
-            d.summary = string.Join(" · ", parts);
+            d.summary = string.Join(", ", parts);
             return d;
         }
 

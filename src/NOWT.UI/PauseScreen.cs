@@ -14,21 +14,21 @@ using S = NOWT.UI.SortieKit;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Pause menu: drawn over the game's LeaderboardMenu while it is open in Leaderboard mode. One narrow column on the
-    /// left (Compact, the size rule), so the mission stays in view: RESUME and the menu list, under them the score of
-    /// both sides with their players. QUIT MISSION is in the bottom left corner. The game's menu stays open underneath,
+    /// Pause menu: drawn over the game's LeaderboardMenu while it is open in Leaderboard mode. One column on the
+    /// left (Compact, the size rule), so the mission stays in view: Resume and the menu list, under them the score of
+    /// both sides with their players. Quit mission is in the bottom left corner. The game's menu stays open underneath,
     /// invisible: every action presses its own button, and the rows, votes and right-click options are read from it.
     /// Esc stays the game's. Join mode is FactionScreen's.
     /// </summary>
     internal static class PauseScreen
     {
-        private const float H = C.ScreenH, ColW = 600f;
+        private const float H = C.ScreenH, ColW = 660f;
         private static float W => C.ScreenW;
-        private const float InW = ColW - 2f * C.Pad, ItemH = 60f, DescH = 48f;
+        private const float InW = ColW - 2f * C.Pad, ItemH = 72f, ItemSide = 16f, DescH = 48f, ResumeH = 88f;
         // a side's block in the scores: its line, the columns' heads, a row for each player
-        private const float SideH = 60f, ColsH = 36f, RowH = 52f, SideGap = 16f;
-        private const float RankR = InW - 120f, ScoreR = InW - 8f, NameW = RankR - 60f - 12f;
-        private const float VoteW = 96f;
+        private const float SideH = 64f, ColsH = 40f, RowH = 56f, SideGap = 28f;
+        private const float RankR = InW - 130f, ScoreR = InW, NameW = RankR - 60f - 12f;
+        private const float VoteW = 96f, ScorePad = C.Pad - 12f;
 
         private static LeaderboardMenu Menu => FactionScreen.menu;
 
@@ -45,7 +45,7 @@ namespace NOWT.UI
             public string desc;
             public Func<bool> shown;
             public Action click;
-            public Image bg, line;
+            public Plate plate;
             public TextMeshProUGUI label;
             public Hit hit;
         }
@@ -76,8 +76,7 @@ namespace NOWT.UI
         private static readonly Board[] boards = new Board[2];
         private static RectTransform scoreBox, scoreContent;
         private static ScrollRect scoreScroll;
-        private static RectTransform cornerStrip;
-        private static float cornerW;
+        private static RectTransform cornerKeys;
         private static RectTransform escHint, rmbHint;
 
         // the host's quit confirm
@@ -196,7 +195,7 @@ namespace NOWT.UI
 
         private static TextMeshProUGUI Small(Transform p, string text, float x, float y, float w, TextAlignmentOptions a = TextAlignmentOptions.MidlineLeft)
         {
-            var l = S.Label(p, "Lbl " + text, Fc.Wide, C.Caption, S.Dim, x, y, w, ColsH, 0.04f, a);
+            var l = S.Label(p, "Lbl " + text, Fc.Text, C.Caption, S.Dim, x, y, w, ColsH, 0f, a);
             l.text = text;
             return l;
         }
@@ -211,24 +210,22 @@ namespace NOWT.UI
 
             // the strip at the top: paused, the mission, its clock
             MenuKit.HeadStrip(frame, C.Strip);
-            title = S.Label(frame, "Title", Fc.Wide, C.Label, S.Gold, C.Edge, 0, 300, C.Strip, 0.04f);
-            float midW = Mathf.Min(1600f, W - 2f * (C.Edge + 560f));
-            mission = HangarScreen.Cut(frame, "Mission", Fc.Wide, C.Label, S.White, (W - midW) / 2f, 0, midW, C.Strip, TextAlignmentOptions.Center);
+            title = S.Label(frame, "Title", Fc.TextMedium, C.Label, S.White, C.Edge, 0, 300, C.Strip);
+            float midW = Mathf.Min(1600f, W - 2f * (C.Edge + 460f));
+            mission = HangarScreen.Cut(frame, "Mission", Fc.TextMedium, C.Label, S.White, (W - midW) / 2f, 0, midW, C.Strip, TextAlignmentOptions.Center);
             mission.richText = true;
-            HangarScreen.ShrinkToFit(mission, 15f);
-            time = S.Label(frame, "Time", Fc.TextBold, C.Reading, S.White, W - C.Edge - 540, 0, 540, C.Strip, 0f, TextAlignmentOptions.MidlineRight);
+            HangarScreen.ShrinkToFit(mission, 24f);
+            time = S.Label(frame, "Time", Fc.TextMedium, C.Reading, S.White, W - C.Edge - 540, 0, 540, C.Strip, 0f, TextAlignmentOptions.MidlineRight);
             time.richText = true;
 
             BuildList();
             BuildScores();
 
             // the corner: the way out and the keys
-            quitBtn = HangarScreen.MakeBtn(frame, "Quit", C.Edge, C.FootY + (C.Strip - C.ButtonH) / 2f, C.ButtonH, "‹ QUIT MISSION", false, PressQuit,
-                size: C.Label, spacing: 0.04f, padding: 24f);
-            S.KeyHint(frame, 0, C.FootY + 14f, "ESC", "RESUME", out escHint, 40f, 19f);
-            S.KeyHint(frame, 0, C.FootY + 14f, "RMB", "PLAYER OPTIONS", out rmbHint, 40f, 19f);
-            cornerStrip = MenuKit.CornerStrip(frame, C.FootY, 0f);
-            cornerStrip.SetAsFirstSibling(); // under what stands on it
+            quitBtn = HangarScreen.MakeBtn(frame, "Quit", C.Edge, C.FootY, C.GoH, "Quit mission", false, PressQuit, padding: 48f, loose: true);
+            cornerKeys = MenuKit.Box(frame, "Keys", 0, C.FootY, 10, C.GoH, S.Panel).rectTransform;
+            S.KeyHint(cornerKeys, C.Pad, 0, "Esc", "Resume", out escHint, C.GoH, C.Caption);
+            S.KeyHint(cornerKeys, 0, 0, "Right click", "Player options", out rmbHint, C.GoH, C.Caption);
 
             BuildOptions();
             BuildAsk(t);
@@ -238,58 +235,56 @@ namespace NOWT.UI
         private static void BuildList()
         {
             menuBox = C.Panel(frame, "Menu", C.Edge, C.PanelY, ColW, 100);
-            resumeBtn = HangarScreen.MakeBtn(menuBox, "Resume", C.Pad, C.Pad, 64f, "RESUME ›", true,
-                () => PressField("primaryActionButton"), InW, 24f, 0.04f, HangarScreen.Shape.Next);
-            listBox = MenuKit.TL(menuBox, "List", C.Pad, C.Pad + 64f + C.Gap, InW, 10);
+            resumeBtn = HangarScreen.MakeBtn(menuBox, "Resume", C.Pad, C.Pad, ResumeH, "RESUME", true,
+                () => PressField("primaryActionButton"), InW, C.Title);
+            listBox = MenuKit.TL(menuBox, "List", C.Pad, C.Pad + ResumeH + C.TileGap, InW, 10);
 
-            AddItem(() => "TEST RANGE", "Dogfights, aces and targets", () => TestRange.Active, TestRangeScreen.Open);
-            AddItem(() => "SETTINGS", "Graphics, audio, controls and mods", () => true, () => PressField("settingsButton"));
-            AddItem(() => "HIDE UI", "Clear the screen for screenshots", () => On(F<GameObject>("hideUIParent")), () => PressField("hideUIButton"));
+            AddItem(() => "Test range", "Dogfights, aces and targets", () => TestRange.Active, TestRangeScreen.Open);
+            AddItem(() => "Settings", "Graphics, audio, controls and mods", () => true, () => PressField("settingsButton"));
+            AddItem(() => "Hide UI", "Clear the screen for screenshots", () => On(F<GameObject>("hideUIParent")), () => PressField("hideUIButton"));
             AddItem(() =>
                 {
                     string s = F<TMP_Text>("hideHUDButtonLabel")?.text;
-                    return string.IsNullOrEmpty(s) ? "HIDE HUD" : s.ToUpperInvariant();
+                    return string.IsNullOrEmpty(s) ? "Hide HUD" : NOWT.HangarText.Sentence(s);
                 },
                 "Turn the game's 3D HUD off or on", () => On(F<GameObject>("hideUIParent")), () => PressField("hideHUDButton"));
-            AddItem(() => "SELECT FACTION", "Stop spectating and join a side",
+            AddItem(() => "Select faction", "Stop spectating and join a side",
                 () => { var b = F<Button>("openJoinMenuButton"); return b != null && b.gameObject.activeSelf; }, () => PressField("openJoinMenuButton"));
-            AddItem(() => "RESTART MISSION", "Start this mission again from the beginning", () => On(F<GameObject>("restartButton")), PressRestart);
+            AddItem(() => "Restart mission", "Start this mission again from the beginning", () => On(F<GameObject>("restartButton")), PressRestart);
 
-            desc = S.Label(menuBox, "Desc", Fc.Text, 26, S.Body, C.Pad + 16, 0, InW - 32, DescH);
-            HangarScreen.ShrinkToFit(desc, 20f);
+            desc = S.Label(menuBox, "Desc", Fc.Text, C.Caption, S.Dim, C.Pad, 0, InW, DescH);
+            HangarScreen.ShrinkToFit(desc, 22f);
         }
 
         private static void AddItem(Func<string> text, string desc, Func<bool> shown, Action click)
         {
             var it = new Item { text = text, desc = desc, shown = shown, click = click };
-            it.bg = MenuKit.Box(listBox, "Item", 0, 0, InW, ItemH, Color.clear);
-            it.label = S.Label(it.bg.transform, "Label", Fc.Wide, 22, S.White, 16, 0, InW - 32, ItemH, 0.04f);
-            it.line = MenuKit.Box(it.bg.transform, "Line", 0, ItemH - 2, InW, 2, S.Line);
-            it.hit = MenuKit.Hit(it.bg, () => it.click());
+            RectTransform rt = MenuKit.TL(listBox, "Item", -ItemSide, 0, InW + 2f * ItemSide, ItemH);
+            it.plate = rt.gameObject.AddComponent<Plate>();
+            it.label = S.Label(rt, "Label", Fc.TextMedium, C.Title, S.White, ItemSide, 0, InW, ItemH);
+            it.hit = MenuKit.Hit(it.plate, () => it.click());
             items.Add(it);
         }
 
         private static void BuildScores()
         {
             scoreBox = C.Panel(frame, "Scores", C.Edge, 0, ColW, 100);
-            scoreScroll = C.Scroller(scoreBox, "Rows", C.Pad, C.Gap, InW, 100, out scoreContent);
+            scoreScroll = C.Scroller(scoreBox, "Rows", C.Pad, ScorePad, InW, 100, out scoreContent);
             for (int i = 0; i < boards.Length; i++) boards[i] = MakeBoard();
         }
 
         private static Board MakeBoard()
         {
             var b = new Board { rt = MenuKit.TL(scoreContent, "Side", 0, 0, InW, SideH) };
-            b.emblem = MenuKit.Box(b.rt, "Emblem", 0, 10, 40, 40, Color.white);
-            b.emblem.preserveAspect = true;
-            b.name = HangarScreen.Cut(b.rt, "Name", Fc.TextMedium, C.Reading, S.White, 52, 0, ScoreR - 130 - 52, SideH);
-            HangarScreen.ShrinkToFit(b.name, 20f);
-            b.score = S.Label(b.rt, "Score", Fc.TextBold, 34, S.White, ScoreR - 122, 0, 122, SideH, 0f, TextAlignmentOptions.MidlineRight);
+            b.emblem = MenuKit.Picture(b.rt, "Emblem", 0, 10, 44, 44, Color.white);
+            b.name = HangarScreen.Cut(b.rt, "Name", Fc.TextMedium, C.Reading, S.White, 60, 0, ScoreR - 150 - 60, SideH);
+            HangarScreen.ShrinkToFit(b.name, 24f);
+            b.score = S.Label(b.rt, "Score", Fc.TextMedium, C.Title, S.White, ScoreR - 142, 0, 142, SideH, 0f, TextAlignmentOptions.MidlineRight);
             RectTransform cols = MenuKit.TL(b.rt, "Columns", 0, SideH, InW, ColsH);
             b.cols = cols.gameObject;
-            MenuKit.Box(cols, "Top", 0, 0, InW, 2, S.Line);
-            Small(cols, "PLAYER", 8, 0, 200);
-            Small(cols, "RANK", RankR - 100, 0, 100, TextAlignmentOptions.MidlineRight);
-            Small(cols, "SCORE", ScoreR - 100, 0, 100, TextAlignmentOptions.MidlineRight);
+            Small(cols, "Player", 0, 0, 200);
+            Small(cols, "Rank", RankR - 100, 0, 100, TextAlignmentOptions.MidlineRight);
+            Small(cols, "Score", ScoreR - 100, 0, 100, TextAlignmentOptions.MidlineRight);
             return b;
         }
 
@@ -297,19 +292,19 @@ namespace NOWT.UI
         {
             var r = new Row();
             r.bg = MenuKit.Box(b.rt, "Row", 0, SideH + ColsH + i * RowH, InW, RowH, Color.clear);
-            r.name = HangarScreen.Cut(r.bg.transform, "Name", Fc.Text, 28, S.White, 8, 0, NameW, RowH);
+            r.name = HangarScreen.Cut(r.bg.transform, "Name", Fc.Text, 32, S.White, 0, 0, NameW, RowH);
             r.name.richText = true;
-            HangarScreen.ShrinkToFit(r.name, 20f);
-            r.rank = S.Label(r.bg.transform, "Rank", Fc.Text, 28, S.White, RankR - 60, 0, 60, RowH, 0f, TextAlignmentOptions.MidlineRight);
-            r.score = S.Label(r.bg.transform, "Score", Fc.Text, 28, S.White, ScoreR - 100, 0, 100, RowH, 0f, TextAlignmentOptions.MidlineRight);
+            HangarScreen.ShrinkToFit(r.name, 22f);
+            r.rank = S.Label(r.bg.transform, "Rank", Fc.Text, 32, S.White, RankR - 60, 0, 60, RowH, 0f, TextAlignmentOptions.MidlineRight);
+            r.score = S.Label(r.bg.transform, "Score", Fc.Text, 32, S.White, ScoreR - 118, 0, 118, RowH, 0f, TextAlignmentOptions.MidlineRight);
             r.hit = MenuKit.Hit(r.bg, () => { });
             r.hit.rightClick = e => OpenOptions(b, r, e.position);
 
             // a running vote kick on this player: the game's yes / no, in place of rank and score
-            r.yes = HangarScreen.MakeBtn(r.bg.transform, "VoteYes", 0, 6, RowH - 12, "KICK", false,
-                () => { if (r.entry != null) HangarScreen.Press(EntryYes(r.entry)); }, VoteW, C.Caption, 0f);
-            r.no = HangarScreen.MakeBtn(r.bg.transform, "VoteNo", 0, 6, RowH - 12, "KEEP", false,
-                () => { if (r.entry != null) HangarScreen.Press(EntryNo(r.entry)); }, VoteW, C.Caption, 0f);
+            r.yes = HangarScreen.MakeBtn(r.bg.transform, "VoteYes", 0, 6, RowH - 12, "Kick", false,
+                () => { if (r.entry != null) HangarScreen.Press(EntryYes(r.entry)); }, VoteW, C.Caption);
+            r.no = HangarScreen.MakeBtn(r.bg.transform, "VoteNo", 0, 6, RowH - 12, "Keep", false,
+                () => { if (r.entry != null) HangarScreen.Press(EntryNo(r.entry)); }, VoteW, C.Caption);
             MenuKit.Move(r.no.rt, ScoreR - VoteW, 6, VoteW, RowH - 12);
             MenuKit.Move(r.yes.rt, ScoreR - 2 * VoteW - C.TileGap, 6, VoteW, RowH - 12);
             r.yes.rt.gameObject.SetActive(false);
@@ -321,15 +316,12 @@ namespace NOWT.UI
 
         private static void BuildOptions()
         {
-            Image box = MenuKit.Box(frame, "PlayerOptions", 0, 0, OptW, 10, Color.clear);
-            box.raycastTarget = true;
-            optBox = box.rectTransform;
-            Neon.Add(optBox, false, true).SetFill(S.BoxBg);
-            AddOpt("showProfileButton", "STEAM PROFILE", null);
+            optBox = C.Panel(frame, "PlayerOptions", 0, 0, OptW, 10);
+            AddOpt("showProfileButton", "Steam profile", null);
             AddOpt("muteButton", null, "muteButtonText");
             AddOpt("blockButton", null, "blockButtonText");
             AddOpt("kickButton", null, "kickButtonText");
-            AddOpt("banButton", "BAN", null);
+            AddOpt("banButton", "Ban", null);
             optBox.gameObject.SetActive(false);
         }
 
@@ -337,8 +329,8 @@ namespace NOWT.UI
         {
             var o = new Opt { field = field, text = text, textField = textField };
             o.bg = MenuKit.Box(optBox, "Option", 2, 0, OptW - 4, C.RowH, Color.clear);
-            o.label = S.Label(o.bg.transform, "Label", Fc.Wide, C.Label, S.White, 20, 0, OptW - 44, C.RowH, 0.04f);
-            HangarScreen.ShrinkToFit(o.label, 14f);
+            o.label = S.Label(o.bg.transform, "Label", Fc.TextMedium, C.Label, S.White, 20, 0, OptW - 44, C.RowH);
+            HangarScreen.ShrinkToFit(o.label, 22f);
             o.hit = MenuKit.Hit(o.bg, () => PickOption(o));
             opts.Add(o);
         }
@@ -347,14 +339,14 @@ namespace NOWT.UI
         {
             Image clicks = MenuKit.Clicks(t); // over the menu: only the question can be clicked
             ask = clicks.gameObject;
-            const float w = 840f, h = 340f, pad = 36f;
+            const float w = 880f, h = 380f, pad = 48f;
             RectTransform box = Ui.Place(Ui.Rect("Box", clicks.transform), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(w, h));
-            Neon.Add(box, false, true).SetFill(S.BoxBg);
-            S.Label(box, "Title", Fc.Wide, 24, S.Gold, pad, pad, w - 2 * pad, 34, 0.04f).text = "END THE GAME?";
-            askText = S.Label(box, "Text", Fc.Text, C.Reading, S.White, pad, pad + 50, w - 2 * pad, h - 3 * pad - 50 - C.ButtonH, 0f, TextAlignmentOptions.TopLeft);
+            Plate.Add(box, S.Panel);
+            S.Label(box, "Title", Fc.TextMedium, C.Title, S.White, pad, pad - 6, w - 2 * pad, C.HeadingH).text = "End the game?";
+            askText = S.Label(box, "Text", Fc.Text, C.Reading, S.White, pad, pad + 64, w - 2 * pad, h - 3 * pad - 50 - C.ButtonH, 0f, TextAlignmentOptions.TopLeft);
             askText.enableWordWrapping = true;
-            askEnd = HangarScreen.MakeBtn(box, "End", 0, 0, C.ButtonH, "END GAME", false, () => HangarScreen.Press(Q<Button>("confirmLeaveButton")), size: C.Label, spacing: 0.04f);
-            askCancel = HangarScreen.MakeBtn(box, "Cancel", 0, 0, C.ButtonH, "CANCEL", false, () => Q<GameObject>("confirmLeavePanel")?.SetActive(false), size: C.Label, spacing: 0.04f);
+            askEnd = HangarScreen.MakeBtn(box, "End", 0, 0, C.ButtonH, "End game", false, () => HangarScreen.Press(Q<Button>("confirmLeaveButton")), size: C.Label);
+            askCancel = HangarScreen.MakeBtn(box, "Cancel", 0, 0, C.ButtonH, "Cancel", false, () => Q<GameObject>("confirmLeavePanel")?.SetActive(false), size: C.Label);
             float x = w - pad - askEnd.rt.sizeDelta.x;
             MenuKit.Move(askEnd.rt, x, h - pad - C.ButtonH, askEnd.rt.sizeDelta.x, C.ButtonH);
             x -= C.Gap + askCancel.rt.sizeDelta.x;
@@ -367,26 +359,24 @@ namespace NOWT.UI
         private static void RefreshHead()
         {
             bool multi = GameManager.gameState == GameState.Multiplayer;
-            Ui.SetText(title, multi ? "MENU" : "PAUSED"); // a multiplayer mission runs on
+            Ui.SetText(title, multi ? "Menu" : "Paused"); // a multiplayer mission runs on
             string name = F<TMP_Text>("mainTitleText")?.text ?? "";
             bool won = On(F<GameObject>("missionSucceededPanel")), lost = On(F<GameObject>("missionFailedPanel"));
-            string end = won ? $"   <color=#{ColorUtility.ToHtmlStringRGB(S.Good)}>MISSION SUCCEEDED</color>"
-                : lost ? $"   <color=#{ColorUtility.ToHtmlStringRGB(S.Red)}>MISSION FAILED</color>" : "";
-            Ui.SetText(mission, name.ToUpperInvariant() + end);
+            string end = won ? $"   <color=#{ColorUtility.ToHtmlStringRGB(S.Good)}>Mission succeeded</color>"
+                : lost ? $"   <color=#{ColorUtility.ToHtmlStringRGB(S.Red)}>Mission failed</color>" : "";
+            Ui.SetText(mission, name + end);
             Ui.SetText(time, $"<size=80%><color=#{ColorUtility.ToHtmlStringRGB(S.Dim)}>Mission time</color></size>  {F<TMP_Text>("secondaryTitleText")?.text}");
 
             string q = Q<TMP_Text>("buttonText")?.text; // "return to editor" when the mission runs from the editor
-            HangarScreen.Relabel(quitBtn, "‹ " + (string.IsNullOrEmpty(q) ? "QUIT MISSION" : q.ToUpperInvariant()));
+            HangarScreen.Relabel(quitBtn, (string.IsNullOrEmpty(q) ? "Quit mission" : NOWT.HangarText.Sentence(q)));
             HangarScreen.Paint(quitBtn, true);
             HangarScreen.Paint(resumeBtn, true);
             if (rmbHint.gameObject.activeSelf != multi) rmbHint.gameObject.SetActive(multi);
-            float x = C.Edge + quitBtn.rt.sizeDelta.x + 32f;
-            escHint.anchoredPosition = new Vector2(x, escHint.anchoredPosition.y);
-            x += escHint.sizeDelta.x + 32f;
-            rmbHint.anchoredPosition = new Vector2(x, rmbHint.anchoredPosition.y);
-            if (multi) x += rmbHint.sizeDelta.x + 32f;
-            cornerStrip.anchoredPosition += new Vector2(x - cornerW, 0f);
-            cornerW = x;
+            cornerKeys.anchoredPosition = new Vector2(C.Edge + quitBtn.rt.sizeDelta.x + C.TileGap, -C.FootY);
+            float x = C.Pad + escHint.sizeDelta.x + C.Pad;
+            rmbHint.anchoredPosition = new Vector2(x, 0f);
+            if (multi) x += rmbHint.sizeDelta.x + C.Pad;
+            cornerKeys.sizeDelta = new Vector2(x, C.GoH);
         }
 
         private static void RefreshList()
@@ -397,33 +387,28 @@ namespace NOWT.UI
             {
                 layoutKey = key;
                 float y = 0f;
-                Item last = null;
                 for (int i = 0; i < items.Count; i++)
                 {
                     Item it = items[i];
                     bool on = (key & (1 << i)) != 0;
-                    it.bg.gameObject.SetActive(on);
+                    it.plate.gameObject.SetActive(on);
                     if (!on) continue;
-                    it.bg.rectTransform.anchoredPosition = new Vector2(0, -y);
-                    it.line.enabled = true;
+                    it.plate.rectTransform.anchoredPosition = new Vector2(-ItemSide, -y);
                     y += ItemH;
-                    last = it;
                 }
-                if (last != null) last.line.enabled = false;
                 listBox.sizeDelta = new Vector2(InW, y);
-                float top = C.Pad + 64f + C.Gap + y;
+                float top = C.Pad + ResumeH + C.TileGap + y + 6f;
                 desc.rectTransform.anchoredPosition = new Vector2(desc.rectTransform.anchoredPosition.x, -top);
-                menuBox.sizeDelta = new Vector2(ColW, top + DescH + C.Gap);
+                menuBox.sizeDelta = new Vector2(ColW, top + DescH + C.Pad - 14f);
                 selected = null;
             }
-            foreach (Item it in items) if (it.bg.gameObject.activeSelf && it.hit.hover) selected = it;
+            foreach (Item it in items) if (it.plate.gameObject.activeSelf && it.hit.hover) selected = it;
             if (selected == null) selected = items.Find(i => i.shown());
             foreach (Item it in items)
             {
-                if (!it.bg.gameObject.activeSelf) continue;
+                if (!it.plate.gameObject.activeSelf) continue;
                 Ui.SetText(it.label, it.text());
-                it.label.color = it == selected ? S.Gold : S.White;
-                it.bg.color = it.hit.hover ? S.Hover : Color.clear;
+                it.plate.SetFill(it.hit.hover ? S.Hover : Color.clear);
             }
             Ui.SetText(desc, selected.desc);
         }
@@ -467,12 +452,12 @@ namespace NOWT.UI
             }
 
             // under the menu, as tall as both sides need; more players than fit scroll
-            float top = C.PanelY + menuBox.sizeDelta.y + C.Edge;
-            float rows = PanelFit.Height(y, C.FootY - C.Edge - top - 2f * C.Gap);
+            float top = C.PanelY + menuBox.sizeDelta.y + C.Gap;
+            float rows = PanelFit.Height(y, C.FootY - C.Edge - top - 2f * ScorePad);
             if (scoreBox.gameObject.activeSelf != y > 0f) scoreBox.gameObject.SetActive(y > 0f);
             scoreContent.sizeDelta = new Vector2(InW, y);
-            MenuKit.Move(scoreBox, C.Edge, top, ColW, rows + 2f * C.Gap);
-            C.MoveScroller(scoreScroll, C.Pad, C.Gap, InW, rows);
+            MenuKit.Move(scoreBox, C.Edge, top, ColW, rows + 2f * ScorePad);
+            C.MoveScroller(scoreScroll, C.Pad, ScorePad, InW, rows);
         }
 
         private static void Fill(Row r, LeaderboardPlayerEntry e)
@@ -483,7 +468,7 @@ namespace NOWT.UI
             Ui.SetText(r.name, (EntryName(e).text ?? "").TrimStart()); // with the game's (M) / (B) marks
             Ui.SetText(r.rank, EntryRank(e).text);
             Ui.SetText(r.score, EntryScore(e).text);
-            Color c = voted ? S.Red : me ? S.Gold : S.White;
+            Color c = voted ? S.Red : S.White;
             r.name.color = r.rank.color = r.score.color = c;
             r.bg.color = r.hit.hover ? S.Hover : me ? S.Picked : Color.clear;
 
@@ -554,9 +539,9 @@ namespace NOWT.UI
                 if (!shown) continue;
                 o.bg.rectTransform.anchoredPosition = new Vector2(2, -y);
                 y += C.RowH;
-                Ui.SetText(o.label, o.text ?? (m.Field(o.textField).GetValue<TextMeshProUGUI>()?.text ?? "").ToUpperInvariant());
+                Ui.SetText(o.label, o.text ?? NOWT.HangarText.Sentence(m.Field(o.textField).GetValue<TextMeshProUGUI>()?.text));
                 bool hot = b.interactable && o.hit.hover;
-                o.label.color = !b.interactable ? S.Faint : hot ? S.Gold : o.field == "banButton" ? S.Red : S.White;
+                o.label.color = !b.interactable ? S.Faint : hot ? S.White : o.field == "banButton" ? S.Red : S.White;
                 o.bg.color = hot ? S.Hover : Color.clear;
             }
             optBox.sizeDelta = new Vector2(OptW, y + 2);

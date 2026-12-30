@@ -116,7 +116,7 @@ namespace NOWT.UI
         public static readonly string[] GroupNotes =
             { "Stick, rudder and throttle", "Fire, lock and countermeasures", "Gear, radar, lights and engine", "Views and the free camera",
               "Map, pause, chat and votes", "Only in the mission editor", "Developer overlays", "Keys added by the mod",
-              "Keys of other installed mods (read straight from the keyboard)" };
+              "Keys of other installed mods, read from the keyboard" };
 
         // (Rewired action name, pole) -> label, group, flags (h hold, f free camera, c chat box, e editor)
         private static readonly Dictionary<string, (string label, int group, string flags)> Known = new Dictionary<string, (string, int, string)>

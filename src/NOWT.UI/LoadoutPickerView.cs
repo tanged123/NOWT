@@ -27,15 +27,15 @@ namespace NOWT.UI
         private static readonly List<Entry> entries = new List<Entry>();
         private static readonly List<(string label, string value)> info = new List<(string label, string value)>();
         private static readonly string[] totals = new string[4];
-        private const string Fitted = "FITTED"; // said of the weapon in the info box when it isn't one that is only pointed at
+        private const string Fitted = "Fitted"; // said of the weapon in the info box when it isn't one that is only pointed at
         private static string pushLabel = "", infoName = "", infoTag = "", infoWords = "", note = "";
         private static bool noteBad, blockedStation, infoWarns;
         private static int weaponCount;
         private static int hovered = -1, hoveredCard = -1; // the entry and the loadout under the pointer
 
-        private sealed class CardView { public RectTransform Root; public Neon Neon; public TextMeshProUGUI Name, Price; public H.SBtn Delete; public Hit Hit; }
-        private sealed class StationView { public RectTransform Root; public Neon Neon; public TextMeshProUGUI Name, Weapon; public H.SBtn Split; public Hit Hit; }
-        private sealed class EntryView { public RectTransform Root; public Image Back, Bar; public TextMeshProUGUI Name, Why, Qty, Price; public Hit Hit; public int At; }
+        private sealed class CardView { public RectTransform Root; public Plate Plate; public TextMeshProUGUI Name, Price; public H.SBtn Delete; public Hit Hit; }
+        private sealed class StationView { public RectTransform Root; public Plate Plate; public TextMeshProUGUI Name, Weapon; public H.SBtn Split; public Hit Hit; }
+        private sealed class EntryView { public RectTransform Root; public Plate Back; public TextMeshProUGUI Name, Why, Qty, Price; public Hit Hit; public int At; }
         private sealed class DotView { public RectTransform Root; public Image Disc; public int Station; }
 
         private static GameObject root;
@@ -64,27 +64,26 @@ namespace NOWT.UI
             priceW = 92f;
             priceX = rightW - 12f - priceW;
             qtyX = priceX - 72f;
-            panel = H.SBox(root.transform, "Panel", 0, 0, w, h, 20f, 20f);
+            panel = H.SBox(root.transform, "Panel", 0, 0, w, h);
             panel.GetComponent<Image>().raycastTarget = true;
 
-            var title = S.Label(panel, "Title", Fc.Wide, 19, S.White, Pad, 14, 200, 32, 0.05f);
-            title.text = "LOADOUT";
+            var title = S.Label(panel, "Title", Fc.TextMedium, 24, S.White, Pad, 14, 200, 32);
+            title.text = "Loadout";
             float after = Pad + S.Width(title) + 18f, half = (w - after - 80f) * 0.5f;
             H.Cut(panel, "Aircraft", Fc.Text, 23, S.Body, after, 14, half, 32).text = AircraftName();
-            noteLabel = H.Cut(panel, "Note", Fc.Text, 21, S.Gold, after + half + 10f, 14, half - 10f, 32, TextAlignmentOptions.MidlineRight);
-            close = H.MakeBtn(panel, "Close", w - Pad - 34f, 13, 34, "×", false, CloseByPlayer, 34f, 17f, 0f);
+            noteLabel = H.Cut(panel, "Note", Fc.Text, 21, S.White, after + half + 10f, 14, half - 10f, 32, TextAlignmentOptions.MidlineRight);
+            close = H.MakeBtn(panel, "Close", w - Pad - 34f, 13, 34, "×", false, CloseByPlayer, 34f, 24f, 0f);
 
             // left: whole loadouts, the aircraft with its stations, the stations by name
             float y = Top;
-            H.ShrinkToFit(H.Lbl(panel, "READY-MADE AND SAVED", Pad, y, leftW), 11f);
+            Lbl(panel, "Ready-made and saved", Pad, y, leftW);
             y += LblH;
             H.Scroller(panel, "Cards", Pad, y, leftW, size.CardsH, out cardContent, Pad + leftW + 5f);
             cardsNote = S.Label(panel, "NoCards", Fc.Text, 21, S.Body, Pad, y, leftW, 34);
             y += size.CardsH + Between;
-            H.ShrinkToFit(H.Lbl(panel, "ON THE AIRCRAFT", Pad, y, leftW), 11f);
+            Lbl(panel, "On the aircraft", Pad, y, leftW);
             y += LblH;
             outlineBox = MenuKit.Box(panel, "Outline", Pad, y, leftW, size.OutlineH, S.Inset).rectTransform;
-            S.Outline(outlineBox, S.Line);
             outlineSide = Mathf.Min(leftW, size.OutlineH) - 12f;
             outlineView = MenuKit.TL(outlineBox, "View", (leftW - outlineSide) / 2f, (size.OutlineH - outlineSide) / 2f, outlineSide, outlineSide).gameObject.AddComponent<RawImage>();
             outlineView.raycastTarget = false;
@@ -100,9 +99,9 @@ namespace NOWT.UI
             search.onValueChanged.AddListener(Search);
             if (size.Search) y += PickerShape.SearchRow;
             list = MenuKit.TL(panel, "List", 0, 0, w, h);
-            H.ShrinkToFit(H.Lbl(list, "WEAPON", x + 12f, y, 200f), 11f);
-            H.ShrinkToFit(H.Lbl(list, "QTY", x + qtyX, y, 70f, TextAlignmentOptions.Center), 11f);
-            H.ShrinkToFit(H.Lbl(list, "VALUE", x + priceX, y, priceW, TextAlignmentOptions.MidlineRight), 11f);
+            Lbl(list, "Weapon", x + 12f, y, 200f);
+            Lbl(list, "Qty", x + qtyX, y, 70f, TextAlignmentOptions.Center);
+            Lbl(list, "Value", x + priceX, y, priceW, TextAlignmentOptions.MidlineRight);
             y += HeadH;
             float listH = foot - Between - InfoH - Between - y;
             entryScroll = H.Scroller(list, "Entries", x, y, rightW, listH, out entryContent, x + rightW + 5f);
@@ -110,8 +109,15 @@ namespace NOWT.UI
             for (int i = 0; i < Mathf.CeilToInt(listH / RowH) + 1; i++) entryViews.Add(MakeEntry(i));
             BuildInfo(x, foot - Between - InfoH);
 
-            NeonRule.Add(panel, Pad, foot, w - 2f * Pad);
             BuildFoot(w, foot);
+        }
+
+        /// <summary>A quiet heading over a part of the panel.</summary>
+        private static void Lbl(Transform p, string text, float x, float y, float w, TextAlignmentOptions a = TextAlignmentOptions.MidlineLeft)
+        {
+            TextMeshProUGUI l = S.Label(p, "Lbl", Fc.Text, 17, S.Dim, x, y, w, 24, 0f, a);
+            H.ShrinkToFit(l, 13f);
+            l.text = text;
         }
 
         private static void BuildInfo(float x, float y)
@@ -123,42 +129,40 @@ namespace NOWT.UI
             picture = pictureBox.gameObject.AddComponent<RawImage>();
             picture.enabled = false;
             WeaponTurntable.TurnOn(picture);
-            pictureIcon = MenuKit.Box(pictureBox, "Icon", 0, 6f, rightW - textW - 14f, InfoH - headH - 18f, MenuKit.A(S.White, 0.75f));
-            pictureIcon.preserveAspect = true;
+            pictureIcon = MenuKit.Picture(pictureBox, "Icon", 0, 6f, rightW - textW - 14f, InfoH - headH - 18f, MenuKit.A(S.White, 0.75f));
             pictureIcon.enabled = false;
             infoTitle = H.Cut(box, "Name", Fc.TextMedium, 24, S.White, 14, 6, rightW - 200f, 34);
-            infoWhich = S.Label(box, "Which", Fc.Wide, 11, S.Dim, rightW - 196f, 6, 182f, 34, 0.06f, TextAlignmentOptions.MidlineRight);
+            infoWhich = S.Label(box, "Which", Fc.Text, 16, S.Dim, rightW - 196f, 6, 182f, 34, 0f, TextAlignmentOptions.MidlineRight);
             for (int i = 0; i < infoLabels.Length; i++)
             {
                 float at = 14f + i % 2 * column, top = headH + 4f + i / 2 * 50f;
-                infoLabels[i] = S.Label(box, "L" + i, Fc.Wide, 11, S.Dim, at, top, column - 8f, 18f, 0.04f);
-                H.ShrinkToFit(infoLabels[i], 9f);
+                infoLabels[i] = S.Label(box, "L" + i, Fc.Text, 16, S.Dim, at, top, column - 8f, 18f);
+                H.ShrinkToFit(infoLabels[i], 13f);
                 infoValues[i] = H.Cut(box, "V" + i, Fc.TextMedium, 21, S.White, at, top + 17f, column - 8f, 28f);
                 H.ShrinkToFit(infoValues[i], 15f);
             }
             infoText = S.Label(box, "Text", Fc.Text, 21, S.Body, 14, headH + 4f, rightW - 28f, InfoH - headH - 12f, 0f, TextAlignmentOptions.TopLeft);
             infoText.enableWordWrapping = true;
-            S.Outline(box, S.Line);
             DrawInfo();
         }
 
         private static void BuildFoot(float w, float foot)
         {
             const float bh = 42f, doneW = 110f, saveW = 96f;
-            string[] labels = { "WEAPONS", "LOAD", "T/W", "RADAR SIGNATURE" };
+            string[] labels = { "Weapons", "Load", "T/W", "Radar signature" };
             float cw = (w - 2f * Pad) / labels.Length;
             for (int i = 0; i < labels.Length; i++)
             {
-                TextMeshProUGUI l = S.Label(panel, "TL" + i, Fc.Wide, 11, S.Dim, Pad + i * cw, foot + 8f, cw - 12f, 18, 0.06f);
-                H.ShrinkToFit(l, 9f);
+                TextMeshProUGUI l = S.Label(panel, "TL" + i, Fc.Text, 16, S.Dim, Pad + i * cw, foot + 8f, cw - 12f, 18);
+                H.ShrinkToFit(l, 13f);
                 l.text = labels[i];
                 if (i == 2) pushTitle = l;
                 totalValues[i] = H.Cut(panel, "TV" + i, Fc.TextMedium, 24, S.White, Pad + i * cw, foot + 25f, cw - 12f, 32);
                 H.ShrinkToFit(totalValues[i], 17f);
             }
             float by = foot + 65f, doneX = w - Pad - doneW, saveX = doneX - 10f - saveW;
-            done = H.MakeBtn(panel, "Done", doneX, by, bh, "DONE", true, CloseByPlayer, doneW, 13f, 0.06f);
-            save = H.MakeBtn(panel, "Save", saveX, by, bh, "SAVE", false, () => Save(saveName.text), saveW, 13f, 0.06f);
+            done = H.MakeBtn(panel, "Done", doneX, by, bh, "Done", true, CloseByPlayer, doneW, 20f, 0f);
+            save = H.MakeBtn(panel, "Save", saveX, by, bh, "Save", false, () => Save(saveName.text), saveW, 20f, 0f);
             saveName = H.SearchField(panel, "SaveName", Pad, by, saveX - 10f - Pad, bh, "Name this loadout to save it", 21f, magnifier: false);
             saveName.characterLimit = 40;
             saveName.onSubmit.AddListener(Save);
@@ -167,34 +171,32 @@ namespace NOWT.UI
         private static CardView MakeCard(int i)
         {
             var c = new CardView { Root = H.SBox(cardContent, "Card" + i, 1, i * (CardH + CardGap), leftW - 2f, CardH) };
-            c.Neon = H.NeonOf(c.Root);
+            c.Plate = c.Root.GetComponent<Plate>();
             c.Hit = MenuKit.Hit(c.Root.GetComponent<Image>(), () => PickCard(i));
             c.Name = H.Cut(c.Root, "Name", Fc.TextMedium, 21, S.White, 12, 0, leftW - 116f, CardH);
             H.ShrinkToFit(c.Name, 17f);
             c.Price = S.Label(c.Root, "Price", Fc.Text, 20, S.Body, leftW - 104f, 0, 92, CardH, 0f, TextAlignmentOptions.MidlineRight);
-            c.Delete = H.MakeBtn(c.Root, "Delete", leftW - 98f, 4, CardH - 8f, "DELETE", false, () => DeleteCard(i), 90f, 11f, 0.06f);
+            c.Delete = H.MakeBtn(c.Root, "Delete", leftW - 98f, 4, CardH - 8f, "Delete", false, () => DeleteCard(i), 90f, 17f, 0f);
             return c;
         }
 
         private static StationView MakeStation(int i)
         {
             var s = new StationView { Root = H.SBox(stationContent, "Station" + i, 1, i * (StationH + StationGap), leftW - 2f, StationH) };
-            s.Neon = H.NeonOf(s.Root);
+            s.Plate = s.Root.GetComponent<Plate>();
             s.Hit = MenuKit.Hit(s.Root.GetComponent<Image>(), () => PickStation(i));
-            s.Name = S.Label(s.Root, "Name", Fc.Wide, 11, S.Dim, 12, 3, leftW - 26f, 18, 0.06f);
+            s.Name = S.Label(s.Root, "Name", Fc.Text, 16, S.Dim, 12, 3, leftW - 26f, 18);
             s.Name.overflowMode = TextOverflowModes.Ellipsis;
             s.Weapon = H.Cut(s.Root, "Weapon", Fc.TextMedium, 20, S.White, 12, 19, leftW - 26f, 27);
             H.ShrinkToFit(s.Weapon, 16f);
-            s.Split = H.MakeBtn(s.Root, "Split", leftW - 78f, 5, 22, "SPLIT", false, () => SplitStation(i), 68f, 10f, 0.06f);
+            s.Split = H.MakeBtn(s.Root, "Split", leftW - 78f, 5, 22, "Split", false, () => SplitStation(i), 68f, 16f, 0f);
             return s;
         }
 
         private static EntryView MakeEntry(int i)
         {
-            var r = new EntryView { Back = MenuKit.Box(entryContent, "Entry" + i, 0, 0, rightW, RowH, Color.clear) };
+            var r = new EntryView { Back = SettingsScreen.NBox(entryContent, "Entry" + i, 0, 0, rightW, RowH, Color.clear) };
             r.Root = r.Back.rectTransform;
-            MenuKit.Box(r.Root, "Line", 0, RowH - 1f, rightW, 1, S.Hover);
-            r.Bar = MenuKit.Box(r.Root, "Bar", 0, 0, 4, RowH, S.Gold);
             r.Name = H.Cut(r.Root, "Name", Fc.TextMedium, 21, S.White, 12, 0, 10, RowH);
             r.Why = H.Cut(r.Root, "Why", Fc.Text, 18, S.Red, 12, 0, 10, RowH);
             H.ShrinkToFit(r.Why, 14f);
@@ -219,7 +221,7 @@ namespace NOWT.UI
         private static void Draw()
         {
             Ui.SetText(noteLabel, note);
-            noteLabel.color = noteBad ? S.Red : S.Gold;
+            noteLabel.color = noteBad ? S.Red : S.White;
             DrawCards();
             DrawStations();
             DrawEntries();
@@ -251,14 +253,14 @@ namespace NOWT.UI
                 Ui.SetText(v.Name, c.Name);
                 Ui.SetText(v.Price, c.Price);
                 if (hover) hoveredCard = i;
-                v.Name.color = c.On ? S.Gold : c.Warn ? S.Red : S.White;
-                v.Neon.SetGold(c.On);
-                v.Neon.SetFill(c.On ? S.Picked : hover ? S.Hover : S.BoxBg);
+                v.Name.color = c.Warn ? S.Red : S.White;
+                v.Plate.SetPicked(c.On);
+                v.Plate.SetFill(hover ? S.ButtonHot : S.Button);
                 Show(v.Price, !delete);
                 Show(v.Delete.rt, delete);
                 if (!delete) continue;
-                Ui.SetText(v.Delete.label, c.Sure ? "SURE?" : "DELETE");
-                v.Delete.tubeOverride = c.Sure ? S.Red : (Color?)null;
+                Ui.SetText(v.Delete.label, c.Sure ? "Sure?" : "Delete");
+                v.Delete.alarm = c.Sure;
                 H.Paint(v.Delete, true);
             }
         }
@@ -277,10 +279,10 @@ namespace NOWT.UI
                 bool hover = v.Hit.hover || v.Split.hit.hover, canSplit = s.Pair && (hover || s.On);
                 Ui.SetText(v.Name, s.Name);
                 Ui.SetText(v.Weapon, s.Weapon);
-                v.Name.color = s.On ? S.Gold : S.Dim;
+                v.Name.color = s.On ? S.Body : S.Dim;
                 v.Weapon.color = s.Bare ? S.Dim : S.White;
-                v.Neon.SetGold(s.On);
-                v.Neon.SetFill(s.On ? S.Picked : hover ? S.Hover : S.BoxBg);
+                v.Plate.SetPicked(s.On);
+                v.Plate.SetFill(hover ? S.ButtonHot : S.Button);
                 v.Name.rectTransform.sizeDelta = new Vector2(leftW - (canSplit ? 96f : 26f), 18f);
                 Show(v.Split.rt, canSplit);
                 if (canSplit) H.Paint(v.Split, true);
@@ -293,7 +295,7 @@ namespace NOWT.UI
                     float r = d.Root.sizeDelta.x, size = s.On ? 12f : hover ? 11f : 8f;
                     MenuKit.Move(d.Root, at.x * outlineSide - r / 2f, at.y * outlineSide - r / 2f, r, r);
                     MenuKit.Move(d.Disc.rectTransform, (r - size) / 2f, (r - size) / 2f, size, size);
-                    d.Disc.color = s.On ? S.Gold : S.White;
+                    d.Disc.color = s.On ? S.White : S.Dim;
                 }
             }
             for (int i = used; i < dots.Count; i++) Show(dots[i].Root, false);
@@ -327,9 +329,9 @@ namespace NOWT.UI
                 float most = qtyX - 12f, nameW = can ? most : Mathf.Min(S.Width(v.Name) + 4f, most * 0.6f);
                 v.Name.rectTransform.sizeDelta = new Vector2(nameW, RowH);
                 MenuKit.Move(v.Why.rectTransform, 12f + nameW + 12f, 0, most - nameW - 12f, RowH);
-                v.Name.color = v.Qty.color = v.Price.color = e.On ? S.Gold : can && !e.None ? S.White : S.Dim;
-                v.Bar.enabled = e.On;
-                v.Back.color = e.On ? MenuKit.A(S.Gold, 0.14f) : v.Hit.hover ? S.Hover : Color.clear;
+                v.Name.color = v.Qty.color = v.Price.color = can && !e.None ? S.White : S.Dim;
+                v.Back.SetPicked(e.On);
+                v.Back.SetFill(v.Hit.hover ? S.Hover : Color.clear);
             }
         }
 
@@ -337,7 +339,7 @@ namespace NOWT.UI
         {
             Ui.SetText(infoTitle, infoName);
             Ui.SetText(infoWhich, infoTag);
-            infoWhich.color = infoTag == Fitted ? S.Gold : S.Dim;
+            infoWhich.color = infoTag == Fitted ? S.White : S.Dim;
             Ui.SetText(infoText, infoWords);
             infoText.color = infoWarns ? S.Red : S.Body;
             for (int i = 0; i < infoLabels.Length; i++)

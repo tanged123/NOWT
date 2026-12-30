@@ -44,6 +44,7 @@ namespace NOWT.UI
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
             StoryVoice.Connect();
             DroneRows.Connect();
+            WsoReload.Connect();
 
             Bridge.HudVisible = () => HudRoot.Visible;
             Bridge.HeliNoseShown = () => HudRoot.Visible && HeliHud.Active;

@@ -3,19 +3,22 @@ using System;
 namespace NOWT
 {
     /// <summary>
-    /// How the full-screen menus use a screen wider than 16:9. They are laid out on a canvas 1080 units high; its
-    /// width follows the screen, and never drops below the 1920 the screens are designed at. No game or Unity types.
+    /// How the full-screen menus use the screen they are on. They are laid out on a canvas 1080 units high; its width
+    /// follows the screen, down to 4:3. No game or Unity types.
     /// </summary>
     internal static class WideLayout
     {
         public const float BaseWidth = 1920f, BaseHeight = 1080f;
+        /// <summary>4:3, the narrowest shape every menu has to fit. A narrower screen shows that, smaller.</summary>
+        public const float LeastWidth = 1440f;
 
-        /// <summary>Canvas width for a screen: 1920 up to 16:9, more on a wider one (2580 on 3440x1440).</summary>
+        /// <summary>Canvas width for a screen: 1440 on 4:3, 1728 on 16:10, 1920 on 16:9, 2580 on 3440x1440.</summary>
         public static float Width(int screenW, int screenH)
         {
             if (screenW <= 0 || screenH <= 0) return BaseWidth;
             float w = (float)Math.Round(BaseHeight * screenW / screenH);
-            return w < BaseWidth * 1.005f ? BaseWidth : w; // 1366x768 and the like are 16:9, rounded
+            if (Math.Abs(w - BaseWidth) < BaseWidth * 0.005f) return BaseWidth; // 1366x768 and the like are 16:9, rounded
+            return Math.Max(LeastWidth, w);
         }
 
         /// <summary>

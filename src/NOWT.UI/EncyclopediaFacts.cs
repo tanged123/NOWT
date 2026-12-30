@@ -1,15 +1,17 @@
 using System.Collections.Generic;
+using static NOWT.UI.Compact;
 using static NOWT.UI.EncyclopediaKit;
 
 namespace NOWT.UI
 {
     /// <summary>
-    /// The aircraft page's FACTS: the game's own figures, and from the modpack's guide (AircraftFacts) the mod an aircraft
+    /// The aircraft page's facts: the game's own figures, and from the modpack's guide (AircraftFacts) the mod an aircraft
     /// comes from, what was changed for balance and why, and how many weapons each station can carry.
     /// </summary>
     internal static partial class EncyclopediaAircraft
     {
         private static FactSheet sheet;
+        private static VersionPicks versions; // made anew with the sheet
 
         /// <summary>Writes the page anew for another aircraft.</summary>
         private static void ShowFacts(Craft c)
@@ -21,6 +23,9 @@ namespace NOWT.UI
             string rank = d.aircraftParameters.rankRequired.ToString();
 
             float y = 0f;
+            versions = new VersionPicks(sheet.content, e => Pick((Craft)e));
+            List<ListEntry> family = list.Versions;
+            if (family.Count > 1) y = versions.Place(family, 0, sheet.Section("Versions", y - Gap), FactSheet.W) + Gap;
             void Figure(string key, string value) => y = sheet.Rich(key, value, y);
             Figure("Price", Change(f.PriceBefore is float p ? UnitConverter.ValueReading(p) : null, UnitConverter.ValueReading(d.value)));
             Figure("Rank", Change(f.RankBefore?.ToString("0"), rank));
@@ -34,7 +39,7 @@ namespace NOWT.UI
 
             if (f.Known)
             {
-                y = sheet.Section("WHERE IT COMES FROM", y);
+                y = sheet.Section("Where it comes from", y);
                 y = sheet.Row("Mod", f.Modded ? f.Mod : "None, it is the game's own", y);
                 y = sheet.Row(f.Modded ? "Author" : "Studio", f.Author, y);
                 y = sheet.Row("Flown by the AI", f.AiUse, y);
@@ -42,19 +47,19 @@ namespace NOWT.UI
             }
             if (f.Rebalanced || f.Why.Length > 0)
             {
-                y = sheet.Section("CHANGED FOR BALANCE", y);
+                y = sheet.Section("Changed for balance", y);
                 var changes = new List<string>();
                 if (f.PriceBefore is float price) changes.Add(FactSheet.ChangeNote("Price", UnitConverter.ValueReading(price), UnitConverter.ValueReading(d.value)));
                 if (f.RankBefore is float oldRank) changes.Add(FactSheet.ChangeNote("Rank", $"{oldRank:0}", rank));
                 if (f.RcsBefore is float rcs) changes.Add(FactSheet.ChangeNote("Radar signature", $"{rcs:0.####}", $"{d.radarSize:0.####}"));
-                string text = changes.Count > 0 ? $"<color=#F2C14E>{string.Join(" ", changes)}</color> " : "";
+                string text = changes.Count > 0 ? $"<color=#FFFFFF>{string.Join(" ", changes)}</color> " : "";
                 y = sheet.Paragraph(text + MissionsScreen.Esc(f.Why), y + 4f);
             }
 
             HardpointSet[] sets = shown != null && shown.weaponManager != null ? shown.weaponManager.hardpointSets : null;
             if (sets != null && sets.Length > 0)
             {
-                y = sheet.Section("WHAT IT CARRIES", y);
+                y = sheet.Section("What it carries", y);
                 foreach (HardpointSet set in sets)
                 {
                     int count = AircraftFitting.WeaponsFor(set).Count;
@@ -64,11 +69,17 @@ namespace NOWT.UI
             sheet.Finish(y);
         }
 
+        private static void DrawVersions() => versions.Paint(CraftOf(current), e =>
+        {
+            AircraftDefinition d = ((Craft)e).def;
+            string note = AircraftFamilies.Note(d.code, d.unitName);
+            return (note.Length > 0 ? note : UnitConverter.ValueReading(d.value), false);
+        });
+
         /// <summary>"Elite, Russia"; only what is known.</summary>
         private static string ClassOf(AircraftTags tags)
         {
-            string tier = tags.Tier >= 0 ? AircraftTags.TierLabels[tags.Tier] : "", nation = tags.Nation >= 0 ? AircraftTags.Nations[tags.Nation] : "";
-            if (tier.Length > 0) tier = tier.Substring(0, 1) + tier.Substring(1).ToLowerInvariant();
+            string tier = tags.Tier >= 0 ? AircraftTags.Tiers[tags.Tier] : "", nation = tags.Nation >= 0 ? AircraftTags.Nations[tags.Nation] : "";
             return tier.Length > 0 && nation.Length > 0 ? $"{tier}, {nation}" : tier + nation;
         }
     }

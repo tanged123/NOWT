@@ -46,7 +46,7 @@ namespace NOWT.UI
                 if (Time.unscaledTime < nextRead) return;
                 nextRead = Time.unscaledTime + Every;
                 VeilEmptyButtons(true);
-                title.text = $"SPECTATING  <color=#{ColorUtility.ToHtmlStringRGB(S.Gold)}>{MissionManager.CurrentMission?.Name?.ToUpperInvariant()}</color>";
+                title.text = $"Spectating  <color=#FFFFFF>{MissionManager.CurrentMission?.Name}</color>";
                 clock.text = UnitConverter.TimeOfDay(NetworkSceneSingleton<MissionManager>.i.MissionTime / 3600f, includeSeconds: true);
             }
             catch (Exception e)
@@ -133,9 +133,9 @@ namespace NOWT.UI
             root = MenuKit.Canvas("NOWT.SpectatorMap", 100, menu: false);
             Transform t = Ui.Place(Ui.Rect("Frame", root.transform), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(MenuKit.Wide, 1080));
             MenuKit.HeadStrip(t, HeadH);
-            title = SS.W(t, "Title", 13, S.Dim, Pad, 16, 800, BtnH, TextAlignmentOptions.MidlineLeft, 0.1f);
-            clock = SS.W(t, "Clock", 20, S.White, MenuKit.Wide / 2f - 200, 16, 400, BtnH, TextAlignmentOptions.Center, 0.16f);
-            join = HangarScreen.MakeBtn(t, "Join", 0, 16, BtnH, "JOIN A SIDE", true, () => SceneSingleton<GameplayUI>.i.ShowJoinMenu(), 0f, 14);
+            title = SS.W(t, "Title", 20, S.Dim, Pad, 16, 800, BtnH);
+            clock = SS.W(t, "Clock", 24, S.White, MenuKit.Wide / 2f - 200, 16, 400, BtnH, TextAlignmentOptions.Center);
+            join = HangarScreen.MakeBtn(t, "Join", 0, 16, BtnH, "Join a side", true, () => SceneSingleton<GameplayUI>.i.ShowJoinMenu(), 0f, 20);
             float w = join.rt.sizeDelta.x;
             MenuKit.Move(join.rt, MenuKit.Wide - Pad - w, 16, w, BtnH);
             Plugin.Log.LogInfo("Spectator's map header built.");

@@ -13,55 +13,56 @@ namespace NOWT.UI
     /// <summary>
     /// What the encyclopedia's two pages share, the aircraft's (EncyclopediaAircraft) and the other categories'
     /// (EncyclopediaUnits): where things stand, the header with the category tabs, the name bar under the unit and the
-    /// rows of a facts sheet. The unit gets the screen: the list and the facts are narrow columns at the sides (Compact).
+    /// rows of a facts sheet. The unit gets the screen: the list and the facts are columns at the sides (Compact).
     /// </summary>
     internal static class EncyclopediaKit
     {
-        public const float FactsW = 680f;
+        public const float FactsW = 720f;
         /// <summary>The unit's room, between the list and a panel this wide at the right.</summary>
         public const float MidX = Edge + ListPanel.PanelW + Edge;
         public static float MidW(float panelW) => ScreenW - Edge - panelW - Edge - MidX;
 
         // ---------- tabs and header ----------
 
-        public class Tab { public Image bg, line; public TextMeshProUGUI label; public Hit hit; }
+        /// <summary>A word to click, white when it is the page.</summary>
+        public class Tab { public Image bg; public TextMeshProUGUI label; public Hit hit; }
 
-        public static Tab MakeTab(Transform p, string text, float x, float y, float w, float h, Action click)
+        private const float TabSide = 22f;
+
+        /// <summary>A tab as wide as its word, the word at x; moves x to the next one.</summary>
+        public static Tab MakeTab(Transform p, string text, ref float x, float y, float h, Action click)
         {
-            var t = new Tab { bg = MenuKit.Box(p, "Tab " + text, x, y, w, h, Color.clear) };
-            t.line = MenuKit.Box(t.bg.transform, "Line", 0, h - 4f, w, 4f, S.Line);
-            t.label = S.Label(t.bg.transform, "L", Fc.Wide, Label, S.Dim, 0, 0, w, h, 0.05f, TextAlignmentOptions.Center);
+            var t = new Tab { bg = MenuKit.Box(p, "Tab " + text, x - TabSide, y, 10, h, Color.clear) };
+            t.label = S.Label(t.bg.transform, "L", Fc.TextMedium, Label, S.Dim, TabSide, 0, 10, h);
             t.label.text = text;
+            float w = Mathf.Ceil(S.Width(t.label)) + 2f;
+            t.label.rectTransform.sizeDelta = new Vector2(w, h);
+            t.bg.rectTransform.sizeDelta = new Vector2(w + 2f * TabSide, h);
             t.hit = MenuKit.Hit(t.bg, click);
+            x += w + 2f * TabSide;
             return t;
         }
 
-        public static void PaintTab(Tab t, bool on)
-        {
-            S.PaintTab(t.label, t.line, on, t.hit.hover);
-        }
+        public static void PaintTab(Tab t, bool on) => S.PaintTab(t.label, on, t.hit.hover);
 
         /// <summary>The strip at the top with the category tabs, and the one in the corner with the way back and the keys.</summary>
         public class Frame
         {
-            private const float TabW = 212f;
             private readonly Tab[] tabs = new Tab[EncyclopediaScreen.CatNames.Length];
             public readonly KeyStrip keys;
 
             public Frame(Transform t, Action back, Action<int> goTo, params (string key, string what)[] hints)
             {
-                keys = new KeyStrip(t, "‹ BACK", back, hints);
+                keys = new KeyStrip(t, "Back", back, hints);
                 MenuKit.HeadStrip(t, Strip);
-                TextMeshProUGUI title = S.Label(t, "Title", Fc.Wide, 24, S.White, Edge, 0, 10, Strip, 0.04f);
-                title.text = "ENCYCLOPEDIA";
-                float x = Edge + S.Width(title) + 48f;
+                float x = Edge;
                 for (int i = 0; i < tabs.Length; i++)
                 {
                     int cat = i;
-                    tabs[i] = MakeTab(t, EncyclopediaScreen.CatNames[i], x + i * TabW, 0, TabW, Strip - 2f, () => goTo(cat));
+                    tabs[i] = MakeTab(t, EncyclopediaScreen.CatNames[i], ref x, 0, Strip, () => goTo(cat));
                 }
-                S.Label(t, "Mouse", Fc.Wide, 19, S.Dim, ScreenW - Edge - 900f, 0, 900f, Strip, 0.04f, TextAlignmentOptions.MidlineRight).text =
-                    "DRAG TO TURN · WHEEL TO ZOOM";
+                S.Label(t, "Mouse", Fc.Text, Caption, S.Dim, ScreenW - Edge - 900f, 0, 900f, Strip, 0f, TextAlignmentOptions.MidlineRight).text =
+                    "Drag to turn, wheel to zoom";
             }
 
             public void Paint(int category)
@@ -71,7 +72,7 @@ namespace NOWT.UI
             }
         }
 
-        public static string ArrowKeys => S.Has(Fc.Wide, "←→") ? "← →" : "LEFT RIGHT";
+        public static string ArrowKeys => S.Has(Fc.TextMedium, "←→") ? "← →" : "Left Right";
 
         /// <summary>What the camera has for the unit: the room between the panels, or the whole screen without them.</summary>
         public static FreeArea UnitRoom(Curtain curtain, float panelW, float bottom) => curtain.Hidden
@@ -80,18 +81,18 @@ namespace NOWT.UI
         // ---------- the name bar, under the unit ----------
 
         /// <summary>
-        /// One line under the unit: its name between two arrows, what a page adds, and ABOUT, which opens the
-        /// description over the line. The bar grows upwards.
+        /// What stands under the unit: its name between two arrows, and under it About, which opens the description over the
+        /// name, and what a page adds. The panel grows upwards.
         /// </summary>
         public class NameCard
         {
-            public const float Most = 1340f, LineH = 84f, ButtonY = (LineH - ChipH) / 2f;
-            private const float AboutMost = 400f, Side = 16f;
+            public const float Most = 1100f, NameH = 104f, LineH = NameH + ButtonH + Side;
+            private const float AboutMost = 400f, Side = 20f;
             /// <summary>For the session, so leafing through reads one description after the other.</summary>
             private static bool aboutOpen;
 
             public readonly RectTransform rt;
-            /// <summary>The line itself, for buttons at <see cref="ButtonY"/>; and what a page has over it.</summary>
+            /// <summary>The name with its buttons; and what a page has over it.</summary>
             public readonly RectTransform line, extra;
             public readonly TextMeshProUGUI name;
             public readonly float width;
@@ -99,11 +100,10 @@ namespace NOWT.UI
             public float top;
             private readonly float x, bottom;
             private readonly H.SBtn prev, next, aboutBtn;
-            private readonly RectTransform rule;
             private readonly ScrollRect scroll;
             private readonly RectTransform content;
             private readonly TextMeshProUGUI about;
-            private float right, extraH;
+            private float taken = Side, extraH;
 
             /// <summary>panelW: the widest panel the page has at the right, so that the bar stays where it is.</summary>
             public NameCard(Transform t, Action<int> step, float panelW, KeyStrip keys)
@@ -116,34 +116,32 @@ namespace NOWT.UI
                 scroll = Scroller(rt, "About", Pad, Pad, width - 2f * Pad, 10f, out content);
                 about = S.Label(content, "Text", Fc.Text, Reading, S.Body, 0, 0, width - 2f * Pad, 10, 0f, TextAlignmentOptions.TopLeft);
                 about.enableWordWrapping = true;
-                about.lineSpacing = -8f;
                 line = MenuKit.TL(rt, "Line", 0, 0, width, LineH);
-                rule = MenuKit.Box(line, "Rule", 0, 0, width, 2, S.Line).rectTransform;
                 H.SBtn Arrow(string id, float at, bool left)
                 {
-                    H.SBtn b = H.MakeBtn(line, id, at, (LineH - ButtonH) / 2f, ButtonH, "", false, () => step(left ? -1 : 1), ButtonH);
-                    LineMark.Chevron(b.rt, ButtonH / 2f, ButtonH / 2f, S.Gold, left, 1.5f);
+                    H.SBtn b = H.MakeBtn(line, id, at, (NameH - ButtonH) / 2f, ButtonH, "", false, () => step(left ? -1 : 1), ButtonH);
+                    LineMark.Chevron(b.rt, ButtonH / 2f, ButtonH / 2f, S.White, left, 1.5f);
                     return b;
                 }
                 prev = Arrow("Prev", Side, true);
                 next = Arrow("Next", width - Side - ButtonH, false);
-                right = width - Side - ButtonH - Gap;
-                name = H.Cut(line, "UnitName", Fc.Wide, 38, S.White, Side + ButtonH + 20f, 0, 10, LineH);
-                name.characterSpacing = 2f;
-                H.ShrinkToFit(name, 18f);
-                aboutBtn = Button("About", "ABOUT", 128f, () => { aboutOpen = !aboutOpen; LayOut(); });
+                name = H.Cut(line, "UnitName", Fc.TextMedium, 56f, S.White, Side + ButtonH + 16f, 0, width - 2f * (Side + ButtonH + 16f), NameH, TextAlignmentOptions.Center);
+                H.ShrinkToFit(name, 26f);
+                aboutBtn = H.MakeBtn(line, "About", width - Side - AboutW, NameH, ButtonH, "About", false, () => { aboutOpen = !aboutOpen; LayOut(); }, AboutW);
             }
 
-            /// <summary>Takes room for something at the right end of the line; returns its left edge.</summary>
+            private const float AboutW = 150f;
+
+            /// <summary>Takes room for something in the line of buttons, from the left; returns its left edge.</summary>
             public float Take(float w)
             {
-                right -= w + TileGap;
-                name.rectTransform.sizeDelta = new Vector2(right - name.rectTransform.anchoredPosition.x - Gap, LineH);
-                return right + TileGap;
+                float x = taken;
+                taken += w + TileGap;
+                return x;
             }
 
             public H.SBtn Button(string id, string text, float w, Action click) =>
-                H.MakeBtn(line, id, Take(w), ButtonY, ChipH, text, false, click, w, 19f, 0.04f);
+                H.MakeBtn(line, id, Take(w), NameH, ButtonH, text, false, click, w);
 
             /// <summary>Another unit's description, and how much room the page needs for its own row over the line.</summary>
             public void SetText(string description, float extraHeight = 0f)
@@ -173,7 +171,6 @@ namespace NOWT.UI
                 extra.anchoredPosition = new Vector2(0f, -y);
                 y += extraH;
                 line.anchoredPosition = new Vector2(0f, -y);
-                rule.gameObject.SetActive(y > 0f);
                 top = bottom - y - LineH;
                 MenuKit.Move(rt, x, top, width, y + LineH);
             }
@@ -182,8 +179,8 @@ namespace NOWT.UI
             {
                 H.Paint(prev, canStep);
                 H.Paint(next, canStep);
+                aboutBtn.picked = aboutOpen && HasAbout;
                 H.Paint(aboutBtn, HasAbout);
-                if (HasAbout) aboutBtn.neon.SetGold(aboutOpen);
             }
         }
 
@@ -195,7 +192,7 @@ namespace NOWT.UI
         /// </summary>
         public class FactSheet
         {
-            private const float W = FactsW - 2f * Pad;
+            public const float W = FactsW - 2f * Pad;
             public readonly RectTransform content;
             private readonly ScrollRect scroll;
             private readonly float top;
@@ -232,8 +229,7 @@ namespace NOWT.UI
             /// <summary>As <see cref="Row"/>, for a value with colours of its own.</summary>
             public float Rich(string key, string value, float y)
             {
-                MenuKit.Box(content, "Line", 0, y + FactH - 2f, W, 2f, S.Line);
-                TextMeshProUGUI k = H.Cut(content, "K", Fc.Text, Reading, S.Body, 0, y, W, FactH);
+                TextMeshProUGUI k = H.Cut(content, "K", Fc.Text, Reading, S.Dim, 0, y, W, FactH);
                 k.text = key;
                 TextMeshProUGUI v = H.Cut(content, "V", Fc.Text, Reading, S.White, 0, y, W, FactH, TextAlignmentOptions.MidlineRight);
                 v.text = value;
@@ -247,15 +243,14 @@ namespace NOWT.UI
 
             public float Section(string title, float y)
             {
-                S.Label(content, "Section", Fc.Wide, Label, S.Gold, 0, y + 14f, W, HeadingH, 0.05f).text = title;
-                return y + 14f + HeadingH + 2f;
+                S.Label(content, "Section", Fc.TextMedium, Title, S.White, 0, y + Gap, W, HeadingH).text = title;
+                return y + Gap + HeadingH + 4f;
             }
 
             public float Paragraph(string text, float y)
             {
                 TextMeshProUGUI t = S.Label(content, "Text", Fc.Text, Reading, S.Body, 0, y, W, 10, 0f, TextAlignmentOptions.TopLeft);
                 t.enableWordWrapping = true;
-                t.lineSpacing = -8f;
                 t.text = text;
                 float h = Mathf.Ceil(MenuKit.Height(t, text, W)) + 4f;
                 t.rectTransform.sizeDelta = new Vector2(W, h);
@@ -264,7 +259,7 @@ namespace NOWT.UI
 
             private static string Arrow => S.Has(Fc.Text, "→") ? " → " : " > ";
             /// <summary>"before → now" with the old value dimmed, or only the new one.</summary>
-            public static string Change(string before, string now) => before == null ? now : $"<color=#8C9096>{before}{Arrow}</color>{now}";
+            public static string Change(string before, string now) => before == null ? now : $"{S.DimTag}{before}{Arrow}</color>{now}";
             /// <summary>"Price 5 → 6." for a paragraph.</summary>
             public static string ChangeNote(string what, string before, string now) => $"{what} {before}{Arrow}{now}.";
             /// <summary>A unit's length, width and height in one line.</summary>

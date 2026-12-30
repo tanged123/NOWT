@@ -8,24 +8,24 @@ namespace NOWT.Tests
 {
     public class ListPlanTests
     {
-        private static ListEntry E(string name, int group, float strength, string nation = "US", string family = null, float price = 0f, bool modded = false) =>
+        private static ListEntry E(string name, int group, float strength, string nation = "US", string family = null, float price = 0f) =>
             new ListEntry
             {
-                name = name, group = group, strength = strength, price = price, family = family, modded = modded,
+                name = name, group = group, strength = strength, price = price, family = family,
                 tags = AircraftTags.Read(new[] { "Elite", "", nation }), words = new[] { name, nation, null }
             };
 
-        private static readonly ListEntry Hog = E("A-10E", 1, 2, price: 40f), Frogfoot = E("Su-25", 1, 1, "Russia", price: 50f, modded: true),
-            Vortex = E("FS-20", 0, 3, "Boscali", "FS-20"), VortexC = E("FS-20C", 0, 1, "Boscali", "FS-20"), Felon = E("Su-57", 0, 4, "Russia", modded: true),
+        private static readonly ListEntry Hog = E("A-10E", 1, 2, price: 40f), Frogfoot = E("Su-25", 1, 1, "Russia", price: 50f),
+            Vortex = E("FS-20", 0, 3, "Boscali", "FS-20"), VortexC = E("FS-20C", 0, 1, "Boscali", "FS-20"), Felon = E("Su-57", 0, 4, "Russia"),
             Shrike = E("F-99", 0, 1, "Boscali");
         private static readonly ListEntry[] All = { Hog, Frogfoot, Vortex, VortexC, Felon, Shrike };
 
         private static int Nation(string name) => AircraftTags.Read(new[] { "", "", name }).Nation;
         private static string Names(IEnumerable<ListEntry> of) => string.Join(" ", of.Select(e => e.name));
-        /// <summary>"[1" is a folded heading of group 1, "[1:" an open one, ">" a variant, "*4" a family of four.</summary>
-        private static string Lines(ListFilter f, int openGroup = -1, ListEntry current = null) =>
-            string.Join(" ", ListPlan.Lines(ListPlan.Listed(All, f, ListOrder.Strength), f, openGroup, current).Select(l =>
-                l.entry == null ? $"[{l.group}{(l.open ? ":" : "")}{l.count}" : (l.variant ? ">" : "") + l.entry.name + (l.count > 1 ? "*" + l.count : "")));
+        /// <summary>"[1" is a caption, "*4" a family of four.</summary>
+        private static string Lines(ListFilter f, bool sections = false) =>
+            string.Join(" ", ListPlan.Lines(ListPlan.Listed(All, f, ListOrder.Strength), f, sections).Select(l =>
+                l.entry == null ? $"[{l.section}" : l.entry.name + (l.count > 1 ? "*" + l.count : "")));
 
         [Fact]
         public void Order_IsByGroup_AndAFamilyStandsWhereItsFirstDoes()
@@ -37,33 +37,51 @@ namespace NOWT.Tests
         }
 
         [Fact]
-        public void NothingFiltered_OnlyOneGroupIsOpen()
+        public void EveryGroup_StandsUnderItsName() => Assert.Equal("[0 F-99 FS-20*2 Su-57 [1 Su-25 A-10E", Lines(new ListFilter()));
+
+        [Fact]
+        public void Family_IsAlwaysOneItem()
         {
-            Assert.Equal("[03 [12", Lines(new ListFilter()));
-            Assert.Equal("[03 [1:2 Su-25 A-10E", Lines(new ListFilter(), 1));
+            var f = new ListFilter();
+            f.ShowGroup(0);
+            Assert.Equal("F-99 FS-20*2 Su-57", Lines(f));
+            Assert.True(ListPlan.Same(Vortex, VortexC));
+            Assert.True(ListPlan.Same(Shrike, Shrike));
+            Assert.False(ListPlan.Same(Shrike, Felon)); // neither has a family
+            Assert.False(ListPlan.Same(Vortex, null));
         }
 
         [Fact]
-        public void Family_IsOneLine_UntilOneOfItIsCurrent()
+        public void Family_HasTheOriginalFirst_AndASingleUnitItself()
         {
-            Assert.Equal("[0:3 F-99 FS-20*2 Su-57 [12", Lines(new ListFilter(), 0, Felon));
-            Assert.Equal("[0:3 F-99 FS-20*2 >FS-20C Su-57 [12", Lines(new ListFilter(), 0, VortexC));
+            Assert.Equal("FS-20 FS-20C", Names(ListPlan.Family(All, VortexC)));
+            Assert.Equal("F-99", Names(ListPlan.Family(All, Shrike)));
         }
 
         [Fact]
-        public void OneGroup_HasNoHeading()
+        public void OneGroup_HasCaptionsForItsRanks_WhenAsked()
         {
             var f = new ListFilter();
             f.ShowGroup(1);
-            Assert.Equal("Su-25 A-10E", Lines(f, 0));
+            Assert.Equal("Su-25 A-10E", Lines(f));
+            Assert.Equal("[1 Su-25 [2 A-10E", Lines(f, sections: true));
         }
 
         [Fact]
-        public void Filtered_EveryGroupIsOpen()
+        public void Widen_DropsAllButTheGroup()
         {
             var f = new ListFilter();
+            f.ShowGroup(1);
             f.Toggle(Kind.Nation, Nation("Russia"));
-            Assert.Equal("[0:1 Su-57 [1:1 Su-25", Lines(f));
+            Assert.True(f.Narrowed);
+            Assert.Equal("Su-25", Lines(f));
+            f.Search("a-10");
+            f.Widen();
+            Assert.False(f.Narrowed);
+            Assert.Equal(1, f.Group);
+            f.Toggle(Kind.Nation, 1);
+            f.Clear(Kind.Nation);
+            Assert.False(f.Narrowed);
         }
 
         [Fact]
@@ -72,7 +90,7 @@ namespace NOWT.Tests
             var f = new ListFilter();
             f.ShowGroup(1);
             f.Search(" russ");
-            Assert.Equal("[0:1 Su-57 [1:1 Su-25", Lines(f));
+            Assert.Equal("[0 Su-57 [1 Su-25", Lines(f));
             f.Search("russia");
             f.Search("");
             Assert.Equal(1, f.Group);
@@ -92,9 +110,8 @@ namespace NOWT.Tests
             f.Toggle(Kind.Nation, Nation("Russia"));
             f.Toggle(Kind.Nation, Nation("US"));
             Assert.Equal("Su-57 Su-25 A-10E", Names(ListPlan.Listed(All, f, ListOrder.Strength)));
-            f.Toggle(Kind.Modded, 1);
-            Assert.Equal("Su-57 Su-25", Names(ListPlan.Listed(All, f, ListOrder.Strength)));
-            Assert.True(f.Passes(Hog, Kind.Modded)); // what turning it off would show
+            Assert.True(f.Passes(Shrike, Kind.Nation)); // what choosing its nation too would show
+            f.Toggle(Kind.Rank, 4);
             f.Toggle(Kind.Nation, Nation("Russia")); // off again
             Assert.Empty(ListPlan.Listed(All, f, ListOrder.Strength));
             f.Clear();
@@ -110,15 +127,6 @@ namespace NOWT.Tests
             Assert.True(f.Passes(new ListEntry { rank = 4 }));
             Assert.False(f.Passes(new ListEntry { rank = 5 }));
             Assert.False(f.Passes(new ListEntry()));
-        }
-
-        [Fact]
-        public void Rebalanced_KeepsOnlyWhatTheModpackChanged()
-        {
-            var f = new ListFilter();
-            f.Toggle(Kind.Rebalanced, 1);
-            Assert.True(f.Passes(new ListEntry { rebalanced = true }));
-            Assert.False(f.Passes(Hog));
         }
 
         [Fact]

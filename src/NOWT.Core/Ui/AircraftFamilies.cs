@@ -21,6 +21,7 @@ namespace NOWT
             ["FQ-20"] = "FS-20", ["E/F-20"] = "FS-20",
             ["KRB-67"] = "KR-67",
             ["AC-75"] = "C-75", ["B-75"] = "C-75", ["KC-75"] = "C-75",
+            ["AH-90"] = "UH-90", // the Super Ibis is built on the Ibis
             ["BG-280"] = "JFD-28" // the Bastion bomber is built on the Courier
         };
 
@@ -29,12 +30,12 @@ namespace NOWT
         /// </summary>
         private static readonly Dictionary<string, string> Notes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["FS-20A"] = "Runway, more fuel", ["FS-20AHS"] = "Runway, tailplanes", ["FS-20B"] = "Original VTOL", ["FS-20C"] = "Carrier, wide wing",
+            ["FS-20"] = "Original VTOL", ["FS-20A"] = "Runway, more fuel", ["FS-20AHS"] = "Runway, tailplanes", ["FS-20B"] = "Original VTOL", ["FS-20C"] = "Carrier, wide wing",
             ["FS-20CHS"] = "Carrier, tailplanes", ["FS-20T"] = "Delta wing VTOL", ["FS-20NA"] = "Night attack", ["FS-20E"] = "Twin engine, two seats",
             ["FS-20EX"] = "More thrust, two seats", ["E/F-20G"] = "Electronic warfare", ["FQ-20A"] = "Unmanned",
-            ["KR-67A"] = "Original", ["KR-67B"] = "Two seats", ["KR-67NG"] = "Tailless", ["KRB-67A"] = "Delta wing", ["KRB-67B"] = "Delta, two seats",
+            ["KR-67"] = "Original", ["KR-67A"] = "Original", ["KR-67B"] = "Two seats", ["KR-67NG"] = "Tailless", ["KRB-67A"] = "Delta wing", ["KRB-67B"] = "Delta, two seats",
             ["KR-67U"] = "Unmanned", ["KR-67-X2"] = "Swing wing, two seats", ["KR-67EKT"] = "Forward-swept wing", ["KR-67Z"] = "Scramjet",
-            ["C-75V"] = "VTOL", ["C-75S"] = "Fast transport", ["AC-75"] = "Gunship", ["B-75"] = "Bomber", ["KC-75"] = "Tanker",
+            ["C-75"] = "Original", ["C-75V"] = "VTOL", ["C-75S"] = "Fast transport", ["AC-75"] = "Gunship", ["B-75"] = "Bomber", ["KC-75"] = "Tanker",
             ["BG-280"] = "Bomber"
         };
 

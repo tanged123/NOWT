@@ -150,13 +150,13 @@ namespace NOWT.UI
             Image track = Ui.Image(bar, "Track", MenuKit.A(SortieKit.White, 0.12f));
             Ui.Fill(track.rectTransform);
             track.raycastTarget = false;
-            Image f = Ui.Image(bar, "Fill", SortieKit.Gold);
+            Image f = Ui.Image(bar, "Fill", SortieKit.White);
             f.raycastTarget = false;
             fill = f.rectTransform;
             fill.anchorMin = new Vector2(0, 0); fill.anchorMax = new Vector2(0, 1); fill.pivot = new Vector2(0, 0.5f);
             fill.anchoredPosition = Vector2.zero; fill.sizeDelta = new Vector2(0, 0);
 
-            caption = SortieKit.Label(root.transform, "Caption", SortieKit.Face.Wide, 11, SortieKit.Body, 0, 0, BarW, 24, 0f, TextAlignmentOptions.Center);
+            caption = SortieKit.Label(root.transform, "Caption", SortieKit.Face.TextMedium, 17, SortieKit.Body, 0, 0, BarW, 24, 0f, TextAlignmentOptions.Center);
             RectTransform c = caption.rectTransform;
             c.anchorMin = c.anchorMax = new Vector2(0.5f, 0f);
             c.pivot = new Vector2(0.5f, 0f);

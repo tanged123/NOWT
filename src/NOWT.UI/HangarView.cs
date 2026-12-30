@@ -52,8 +52,8 @@ namespace NOWT.UI
             if (curtain.Hidden) { Add(0f, 0f, W, H); return; }
             switch (step)
             {
-                case 0: // right of the list, over the bar
-                    Add(BarRoomX, C.Strip, W - C.Edge, barTop - C.Edge);
+                case 0: // between the list and what is known about the aircraft
+                    Add(C.Edge + ListPanel.PanelW + C.Edge, C.Strip, InfoX - C.Edge, NextY - C.Edge);
                     break;
                 case 1: // between the weapons and the panel of one of them
                     Add(WListX + WListW + C.Edge, C.Strip, WPanelX - C.Edge, NextY - C.Edge);

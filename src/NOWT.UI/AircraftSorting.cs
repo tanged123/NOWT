@@ -52,8 +52,19 @@ namespace NOWT.UI
             return AircraftFamilies.Of(def.code, def.unitName, ownFamilies);
         }
 
+        /// <summary>What an aircraft goes by in a list: its code, or its name where it has none.</summary>
+        public static string CodeOf(AircraftDefinition def) => string.IsNullOrEmpty(def.code) ? def.unitName ?? "" : def.code;
+
+        /// <summary>What follows it: the rest of its name, and how many versions its row stands for.</summary>
+        public static string Nickname(AircraftDefinition def, int versions)
+        {
+            string rest = string.IsNullOrEmpty(def.code) ? "" : AircraftFamilies.WithoutCode(def.code, def.unitName);
+            string count = versions > 1 ? versions + " versions" : "";
+            return rest.Length > 0 && count.Length > 0 ? $"{rest}, {count}" : rest + count;
+        }
+
         /// <summary>The headings of an aircraft list, in the groups' order.</summary>
-        public static readonly string[] GroupNames = Enumerable.Range(0, AircraftGroups.Count).Select(g => ((AircraftGroup)g).ToString().ToUpperInvariant()).ToArray();
+        public static readonly string[] GroupNames = Enumerable.Range(0, AircraftGroups.Count).Select(g => ((AircraftGroup)g).ToString()).ToArray();
 
         /// <summary>
         /// Gives a list's entries their family and group, and puts each family's original first. A family stands where its

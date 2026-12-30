@@ -17,8 +17,8 @@ namespace NOWT.UI
         public static Color A(Color c, float a) { c.a = a; return c; }
 
         /// <summary>
-        /// The menu canvas's width at scale 1: 1920 up to 16:9, wider on an ultrawide screen, so the menus reach its
-        /// sides. Taken once, when the first menu is built: the screens are built for one width and stay that way. If
+        /// The menu canvas's width at scale 1: 1920 on 16:9, more on an ultrawide screen and less on a 4:3 one, so the
+        /// menus reach its sides and text keeps its size. Taken once, when the first menu is built: the screens are built for one width and stay that way. If
         /// the resolution changes later, AspectFit keeps them whole and centred until the game is started again.
         /// </summary>
         public static float Wide
@@ -103,6 +103,19 @@ namespace NOWT.UI
         }
 
         /// <summary>
+        /// A picture in the middle of a box, in its own proportions. Unity keeps those by shrinking towards the pivot, so
+        /// it has to be the box's middle; with <see cref="Box"/>'s the picture would stand in the top left corner.
+        /// </summary>
+        public static Image Picture(Transform parent, string name, float x, float y, float w, float h, Color c)
+        {
+            Image img = Box(parent, name, x, y, w, h, c);
+            img.preserveAspect = true;
+            img.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            img.rectTransform.anchoredPosition = new Vector2(x + w / 2f, -y - h / 2f);
+            return img;
+        }
+
+        /// <summary>
         /// What a full-screen menu has behind it: the world, untouched, with a clear layer over it that takes the clicks
         /// (except on a game or mod button that can be seen there: MenuClicks).
         /// </summary>
@@ -130,23 +143,12 @@ namespace NOWT.UI
 
         public static void HeadStrip(Transform parent, float h)
         {
-            Image img = Box(parent, "HeadStrip", -Far, -Far, 3 * Far, Far + h, SortieKit.Black);
-            Box(img.transform, "Line", 0, Far + h - 2f, 3 * Far, 2f, Neon.Line);
+            Box(parent, "HeadStrip", -Far, -Far, 3 * Far, Far + h, SortieKit.Panel);
         }
 
         public static RectTransform FootStrip(Transform parent, float y)
         {
-            Image img = Box(parent, "FootStrip", -Far, y, 3 * Far, Far, SortieKit.Black);
-            Box(img.transform, "Line", 0, 0, 3 * Far, 2f, Neon.Line);
-            return img.rectTransform;
-        }
-
-        /// <summary>A footer strip only as wide as what is on it, in the bottom left corner.</summary>
-        public static RectTransform CornerStrip(Transform parent, float y, float w)
-        {
-            Image img = Box(parent, "CornerStrip", -Far, y, Far + w, Far, SortieKit.Black);
-            Box(img.transform, "Line", 0, 0, Far + w, 2f, Neon.Line);
-            Box(img.transform, "Side", Far + w - 2f, 0, 2f, Far, Neon.Line);
+            Image img = Box(parent, "FootStrip", -Far, y, 3 * Far, Far, SortieKit.Panel);
             return img.rectTransform;
         }
 
@@ -209,7 +211,7 @@ namespace NOWT.UI
         /// <summary>A one-line text field (search box).</summary>
         public static TMP_InputField Field(Transform parent, float x, float y, float w, float h, string placeholder)
         {
-            Image bg = Box(parent, "Field", x, y, w, h, SortieKit.BoxBg);
+            Image bg = Box(parent, "Field", x, y, w, h, SortieKit.Field);
             bg.raycastTarget = true;
             RectTransform area = Ui.Rect("Text Area", bg.transform);
             Ui.Fill(area, 40, 4, 12, 4);
@@ -226,8 +228,8 @@ namespace NOWT.UI
             f.placeholder = ph;
             f.fontAsset = SortieKit.FontFor(SortieKit.Face.Text);
             f.pointSize = 19;
-            f.caretColor = SortieKit.Gold;
-            f.selectionColor = A(SortieKit.Gold, 0.35f);
+            f.caretColor = SortieKit.White;
+            f.selectionColor = A(SortieKit.White, 0.25f);
             f.lineType = TMP_InputField.LineType.SingleLine;
             return f;
         }

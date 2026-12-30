@@ -6,23 +6,19 @@ namespace NOWT
 {
     internal enum ListOrder { Strength, Price, Name }
 
-    /// <summary>One line of a list: a heading (no entry), a unit, or one of the variants under an opened family.</summary>
+    /// <summary>One item of a list: a caption (no entry), or a unit, which may stand for a family.</summary>
     internal struct ListLine
     {
         public ListEntry entry;
-        public int group;
-        /// <summary>Under a heading: how many lines it has when open. For a unit: how many variants it stands for, else 1.</summary>
+        /// <summary>What a caption says: a group, or within a group the units' common <see cref="ListEntry.strength"/>.</summary>
+        public int section;
+        /// <summary>For a unit: how many variants it stands for, else 1.</summary>
         public int count;
-        /// <summary>A heading or a family whose units are listed under it.</summary>
-        public bool open;
-        /// <summary>Set in under the family's first.</summary>
-        public bool variant;
     }
 
     /// <summary>
-    /// What the lines of a menu's list are. With nothing filtered the groups are folded but one, so that the list never
-    /// starts as a wall of units; with a filter or a search everything it finds shows. A family of variants is one line until
-    /// one of them is the current unit. No game or Unity types.
+    /// What a menu's list shows. Every group under its name, or one of them under captions for its ranks or classes. A family of variants is always one item, so that nothing moves
+    /// when one of them is picked (VersionPicks has them all). No game or Unity types.
     /// </summary>
     internal static class ListPlan
     {
@@ -45,37 +41,30 @@ namespace NOWT
             return sorted.ThenBy(u => u[0].name, StringComparer.OrdinalIgnoreCase).SelectMany(u => u).ToList();
         }
 
-        /// <summary>The lines for what <see cref="Listed{T}"/> returned.</summary>
-        /// <param name="openGroup">The group that is open while nothing is filtered, -1 for none.</param>
-        public static List<ListLine> Lines(IReadOnlyList<ListEntry> listed, ListFilter filter, int openGroup, ListEntry current)
+        /// <summary>The items for what <see cref="Listed{T}"/> returned.</summary>
+        /// <param name="sections">Captions within the picked group, where the list is in the order of strength.</param>
+        public static List<ListLine> Lines(IReadOnlyList<ListEntry> listed, ListFilter filter, bool sections)
         {
             var lines = new List<ListLine>();
-            for (int from = 0, to; from < listed.Count; from = to)
+            bool byGroup = filter.Group < 0;
+            int last = int.MinValue;
+            for (int at = 0, end; at < listed.Count; at = end)
             {
-                int group = listed[from].group;
-                bool open = filter.Any || group == openGroup;
-                int heading = lines.Count, units = 0;
-                if (filter.Group < 0) lines.Add(new ListLine { group = group, open = open });
-                for (to = from; to < listed.Count && listed[to].group == group;)
-                {
-                    int end = to + 1;
-                    while (end < listed.Count && SameFamily(listed[to], listed[end])) end++;
-                    units++;
-                    if (open)
-                    {
-                        bool unfolded = false;
-                        for (int i = to; i < end && end - to > 1; i++) unfolded |= listed[i] == current;
-                        lines.Add(new ListLine { entry = listed[to], group = group, count = end - to, open = unfolded });
-                        for (int i = to + 1; i < end && unfolded; i++) lines.Add(new ListLine { entry = listed[i], group = group, count = 1, variant = true });
-                    }
-                    to = end;
-                }
-                if (filter.Group < 0) lines[heading] = new ListLine { group = group, open = open, count = units };
+                ListEntry first = listed[at];
+                for (end = at + 1; end < listed.Count && Same(first, listed[end]);) end++;
+                int section = byGroup ? first.group : (int)first.strength;
+                if ((byGroup || sections) && section != last) lines.Add(new ListLine { section = last = section });
+                lines.Add(new ListLine { entry = first, section = section, count = end - at });
             }
             return lines;
         }
 
-        private static bool SameFamily(ListEntry a, ListEntry b) => a.family != null && a.group == b.group && a.family == b.family;
+        /// <summary>Whether two units share an item: the same unit, or variants of one family.</summary>
+        public static bool Same(ListEntry a, ListEntry b) =>
+            a == b || a != null && b != null && a.family != null && a.group == b.group && a.family == b.family;
+
+        /// <summary>A unit and its variants, in the order they came in: the original first.</summary>
+        public static List<ListEntry> Family(IEnumerable<ListEntry> all, ListEntry e) => all.Where(o => Same(o, e)).ToList();
 
         /// <summary>How many lines a group would have with the other filters: each family counts once.</summary>
         public static int[] GroupCounts(IEnumerable<ListEntry> all, ListFilter filter, int groups)

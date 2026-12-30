@@ -89,6 +89,7 @@ namespace NOWT.UI
             DrawCard();
             DrawTabs();
             if (onLoadout) DrawLoadout();
+            else DrawVersions();
             FitSide();
             frame.Paint(0);
             FrameView();
@@ -144,7 +145,7 @@ namespace NOWT.UI
 
         // ---------- build ----------
 
-        private const float LoadoutW = 960f, SideTabW = FactsW / 2f;
+        private const float LoadoutW = 1000f, HeadH = 84f;
         private static Curtain curtain;
         private static Frame frame;
         private static readonly Tab[] sideTabs = new Tab[2];
@@ -157,18 +158,19 @@ namespace NOWT.UI
             curtain = new Curtain(root.transform);
             Transform t = curtain.panels;
             BuildPylonMarks(t); // under the boxes
-            frame = new Frame(t, Leave, GoToCategory, (ArrowKeys, "PREVIOUS / NEXT"), ("TAB", "FACTS / LOADOUT"), ("H", "HIDE PANELS"));
+            frame = new Frame(t, Leave, GoToCategory, (ArrowKeys, "Previous / next"), ("Tab", "Facts / loadout"), ("H", "Hide panels"));
 
             BuildRoster(t);
             BuildCard(t);
 
             side = Panel(t, "Side", ScreenW - Edge - FactsW, PanelY, FactsW, PanelMost);
             factsPage = MenuKit.TL(side, "Facts", 0, 0, FactsW, PanelMost);
-            loadoutPage = MenuKit.TL(side, "Loadout", 0, TabH, LoadoutW, LoadoutH);
-            sideHead = MenuKit.TL(side, "Tabs", 0, 0, FactsW, TabH);
-            sideTabs[0] = MakeTab(sideHead, "FACTS", 0, 0, SideTabW, TabH, () => SetTab(false));
-            sideTabs[1] = MakeTab(sideHead, "LOADOUT", SideTabW, 0, SideTabW, TabH, () => SetTab(true));
-            sheet = new FactSheet(factsPage, TabH);
+            loadoutPage = MenuKit.TL(side, "Loadout", 0, HeadH, LoadoutW, LoadoutH);
+            sideHead = MenuKit.TL(side, "Tabs", 0, 0, FactsW, HeadH);
+            float x = Pad;
+            sideTabs[0] = MakeTab(sideHead, "Facts", ref x, 8f, HeadH - 8f, () => SetTab(false));
+            sideTabs[1] = MakeTab(sideHead, "Loadout", ref x, 8f, HeadH - 8f, () => SetTab(true));
+            sheet = new FactSheet(factsPage, HeadH - Gap);
             BuildLoadout(loadoutPage);
             loadoutPage.gameObject.SetActive(false);
 
@@ -179,7 +181,7 @@ namespace NOWT.UI
         private static void FitSide()
         {
             float w = onLoadout ? LoadoutW : FactsW;
-            MenuKit.Move(side, ScreenW - Edge - w, PanelY, w, !onLoadout ? sheet.panelH : TabH + (noStations ? NoStationsH : LoadoutH));
+            MenuKit.Move(side, ScreenW - Edge - w, PanelY, w, !onLoadout ? sheet.panelH : HeadH + (noStations ? NoStationsH : LoadoutH));
             sideHead.anchoredPosition = new Vector2(w - FactsW, 0f);
         }
 
@@ -207,13 +209,14 @@ namespace NOWT.UI
         private static void BuildCard(Transform t)
         {
             card = new NameCard(t, Step, LoadoutW, frame.keys);
-            const float paintW = 248f;
-            paintNext = card.Button("PaintNext", "", ChipH, () => Repaint(1));
-            LineMark.Chevron(paintNext.rt, ChipH / 2f, ChipH / 2f, S.Body, false, 1.3f);
-            paintText = H.Cut(card.line, "Paint", Fc.Text, 28, S.Body, card.Take(paintW), 0, paintW, NameCard.LineH, TextAlignmentOptions.Center);
-            paintPrev = card.Button("PaintPrev", "", ChipH, () => Repaint(-1));
-            LineMark.Chevron(paintPrev.rt, ChipH / 2f, ChipH / 2f, S.Body, true, 1.3f);
-            canopyBtn = card.Button("Canopy", "CANOPY", 152f, ToggleCanopy);
+            const float paintW = 226f;
+            canopyBtn = card.Button("Canopy", "Canopy", 150f, ToggleCanopy);
+            paintPrev = card.Button("PaintPrev", "", 60f, () => Repaint(-1));
+            LineMark.Chevron(paintPrev.rt, 30f, ButtonH / 2f, S.White, true, 1.3f);
+            paintText = H.Cut(card.line, "Paint", Fc.Text, Caption, S.Body, card.Take(paintW), NameCard.NameH, paintW, ButtonH, TextAlignmentOptions.Center);
+            H.ShrinkToFit(paintText, 20f);
+            paintNext = card.Button("PaintNext", "", 60f, () => Repaint(1));
+            LineMark.Chevron(paintNext.rt, 30f, ButtonH / 2f, S.White, false, 1.3f);
         }
 
         /// <summary>Fills the bar for a newly shown aircraft.</summary>
@@ -223,7 +226,7 @@ namespace NOWT.UI
             string code = d.code ?? "", rest = d.unitName ?? "";
             rest = AircraftFamilies.WithoutCode(code, rest);
             card.name.text = code.Length == 0 ? MissionsScreen.Esc(rest) : rest.Length == 0 ? MissionsScreen.Esc(code)
-                : $"{MissionsScreen.Esc(code)}<size=54%><cspace=0.1em><color=#F2C14E>   {MissionsScreen.Esc(rest.ToUpperInvariant())}</color></cspace></size>";
+                : $"{MissionsScreen.Esc(code)}  <size=62%>{S.DimTag}{MissionsScreen.Esc(rest)}</color></size>";
             card.SetText(d.description);
 
             liveries.Clear();
@@ -234,8 +237,8 @@ namespace NOWT.UI
         private static void DrawCard()
         {
             card.Paint(list.Listed.Count > 1);
+            canopyBtn.picked = canopyOpen;
             H.Paint(canopyBtn, HasCanopy);
-            canopyBtn.neon.SetGold(canopyOpen);
             bool many = liveries.Count > 1;
             H.Paint(paintPrev, many);
             H.Paint(paintNext, many);

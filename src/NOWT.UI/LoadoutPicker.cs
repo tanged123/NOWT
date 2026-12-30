@@ -262,7 +262,7 @@ namespace NOWT.UI
                 found |= on;
                 cards.Add(new Card
                 {
-                    Name = Esc(d.name), Summary = Esc(why.Length > 0 ? why : d.ReadyMade ? d.summary.Replace("Ready-made · ", "") : "Saved · " + d.summary),
+                    Name = Esc(d.name), Summary = Esc(why.Length > 0 ? why : d.ReadyMade ? d.summary.Replace("Ready-made: ", "") : "Saved: " + d.summary),
                     Warn = why.Length > 0, On = on, Mine = !d.ReadyMade, Sure = pendingDelete == d,
                     Price = UnitConverter.ValueReading(PriceOf(new Loadout(want.ToList()))),
                 });
@@ -283,7 +283,7 @@ namespace NOWT.UI
                 int blocked = fit.BlockedBy(row.first);
                 stations.Add(new Station
                 {
-                    Name = Esc(AircraftFitting.StationName(fit.sets, row).ToUpperInvariant()),
+                    Name = Esc(AircraftFitting.StationName(fit.sets, row)),
                     Weapon = Esc(blocked >= 0 ? $"Blocked by {fit.sets[blocked].name ?? "another station"}" : PrefabFitting.Describe(fit.mounts[row.first])),
                     Bare = blocked >= 0 || fit[row.first] == null, On = row.first == selected || row.second == selected, Pair = row.Pair,
                 });
@@ -473,7 +473,7 @@ namespace NOWT.UI
         {
             if (hoveredCard >= 0 && hoveredCard < cards.Count) { InspectCard(cards[hoveredCard]); return; }
             bool pointed = hovered >= 0 && hovered < offered.Count && offered[hovered] != null;
-            string tag = pointed && offered[hovered] != fit[SelectedRow.first] ? "UNDER THE POINTER" : Fitted;
+            string tag = pointed && offered[hovered] != fit[SelectedRow.first] ? "Under the pointer" : Fitted;
             WeaponMount m = hovered >= 0 && hovered < offered.Count && offered[hovered] != null ? offered[hovered] : fit[SelectedRow.first];
             if (m == inspected && m == described && m != null && tag == infoTag) return;
             if (m != inspected) inspectedAt = Time.unscaledTime;
@@ -492,15 +492,15 @@ namespace NOWT.UI
             infoName = Esc(w != null && !string.IsNullOrEmpty(w.weaponName) ? w.weaponName : m.mountName);
             if (w != null && !m.Cargo)
             {
-                if (w.costPerRound > 0f) info.Add((w.gun ? "EACH ROUND" : "EACH", UnitConverter.ValueReading(w.costPerRound)));
-                if (w.targetRequirements.maxRange > 0f && !w.cargo && !w.troops) info.Add(("RANGE", UnitConverter.DistanceReading(w.targetRequirements.maxRange)));
-                if (w.massPerRound > 0f && !w.gun) info.Add(("WEIGHT", UnitConverter.WeightReading(w.massPerRound)));
+                if (w.costPerRound > 0f) info.Add((w.gun ? "Each round" : "Each", UnitConverter.ValueReading(w.costPerRound)));
+                if (w.targetRequirements.maxRange > 0f && !w.cargo && !w.troops) info.Add(("Range", UnitConverter.DistanceReading(w.targetRequirements.maxRange)));
+                if (w.massPerRound > 0f && !w.gun) info.Add(("Weight", UnitConverter.WeightReading(w.massPerRound)));
                 float rate = w.gun ? WeaponFacts.RoundsPerMinute(m, aircraft.unitPrefab) : 0f, blast = WeaponFacts.Blast(m);
-                if (rate > 0f) info.Add(("RATE OF FIRE", $"{rate:#,0} / min"));
-                if (blast > 0f) info.Add(("WARHEAD", UnitConverter.YieldReading(blast) + " TNT"));
+                if (rate > 0f) info.Add(("Rate of fire", $"{rate:#,0} / min"));
+                if (blast > 0f) info.Add(("Warhead", UnitConverter.YieldReading(blast) + " TNT"));
             }
             bool guided = w != null && w.weaponPrefab != null && w.weaponPrefab.GetComponent<MissileSeeker>() != null;
-            info.Add((guided ? "GUIDED BY" : "TYPE", Esc(H.GroupOf(m))));
+            info.Add((guided ? "Guided by" : "Type", Esc(H.GroupOf(m))));
             DrawInfo();
         }
 
@@ -510,7 +510,7 @@ namespace NOWT.UI
             inspected = described = null;
             info.Clear();
             infoName = c.Name;
-            infoTag = c.On ? Fitted : "UNDER THE POINTER";
+            infoTag = c.On ? Fitted : "Under the pointer";
             infoWords = c.Summary;
             infoWarns = c.Warn;
             DrawInfo();

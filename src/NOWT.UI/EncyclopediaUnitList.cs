@@ -46,7 +46,6 @@ namespace NOWT.UI
             Entry e = ReadFacts(d, index);
             e.name = NameOf(d);
             e.group = e.kind.group;
-            e.modded = e.facts.Modded;
             e.words = new[] { d.unitName, d.code, e.kind.label, e.facts.Mod, e.facts.Author };
             return e;
         }
@@ -78,12 +77,12 @@ namespace NOWT.UI
         }
 
         private static void BuildList(Transform t) =>
-            list = new ListPanel(t, "Search name, type, mod or author", false, Look, e => Pick((Entry)e));
+            list = new ListPanel(t, "Search name, type, mod or author", false, false, Look, e => Pick((Entry)e));
 
         private static void Look(ListEntry e, ListLine line, ListLook look)
         {
             look.name = e.name;
-            look.figure = UnitConverter.ValueReading(e.price);
+            look.note = UnitConverter.ValueReading(e.price);
         }
     }
 }
