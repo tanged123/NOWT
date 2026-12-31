@@ -701,11 +701,6 @@ namespace NOWT.UI
             string type = unit.unitName ?? "";
             if (!called.Contains(type)) parts.Add((type, null));
             if (ace) parts.Add((squadron, null));
-            else if (unit is Aircraft ac)
-            {
-                AircraftTags t = ModCompat.ModpackBalance.TagsOf(ac.definition != null ? ac.definition.jsonKey : null);
-                if (t.Tier >= 0) parts.Add((AircraftTags.TierLabels[t.Tier].ToLowerInvariant(), null));
-            }
             if (price > 0f) parts.Add((UnitConverter.ValueReading(price), null));
             if (commanding) parts.Add((Head("note"), null));
 
