@@ -174,6 +174,7 @@ namespace NOWT.UI
                 case 1: DrawLoadout(loadout, selected); break;
                 default: DrawCheck(loadout, player, selected); break;
             }
+            WearLivery();
             UpdatePreview(selected);
         }
 
