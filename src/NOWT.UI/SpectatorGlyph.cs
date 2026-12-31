@@ -102,7 +102,7 @@ namespace NOWT.UI
         }
 
         /// <summary>The name of the aircraft whose picture this one carries; null when it is its own.</summary>
-        private static string Owner(AircraftDefinition kind)
+        internal static string Owner(AircraftDefinition kind)
         {
             List<AircraftDefinition> all = Encyclopedia.i.aircraft;
             int which = all.IndexOf(kind);

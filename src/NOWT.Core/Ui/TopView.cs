@@ -125,6 +125,58 @@ namespace NOWT
             return picture;
         }
 
+        /// <summary>A piece of the picture: its place in it, from the bottom left, and its points (white, 4 bytes each, the bottom row first).</summary>
+        internal sealed class Cut
+        {
+            public int X, Y, Width, Height;
+            public byte[] Pixels;
+        }
+
+        /// <summary>The lines of the whole view, cut to what is drawn; null for an empty one.</summary>
+        public Cut Outline() => Trim((column, row) =>
+        {
+            int number = parts[row * Size + column];
+            return number != 0 && (Edge(column, row, number) || Rim(column, row));
+        });
+
+        /// <summary>Near the edge of the whole unit. Between two parts each draws half of the line; here one has to draw all of it.</summary>
+        private bool Rim(int x, int y) => Ground(x - 2 * Line, y) || Ground(x + 2 * Line, y) || Ground(x, y - 2 * Line) || Ground(x, y + 2 * Line);
+
+        private bool Ground(int x, int y) => x < 0 || y < 0 || x >= Size || y >= Size || parts[y * Size + x] == 0;
+
+        /// <summary>One part filled in, cut to its own size; null when it can't be seen from above.</summary>
+        public Cut Filled(int part)
+        {
+            byte number = Number(part);
+            return Trim((column, row) => parts[row * Size + column] == number);
+        }
+
+        private static Cut Trim(Func<int, int, bool> on)
+        {
+            var light = new byte[PictureSize * PictureSize];
+            int left = PictureSize, right = -1, low = PictureSize, high = -1;
+            for (int y = 0; y < PictureSize; y++)
+                for (int x = 0; x < PictureSize; x++)
+                {
+                    int column = x * 2, row = (PictureSize - 1 - y) * 2, lit = 0;
+                    for (int s = 0; s < 4; s++) if (on(column + (s & 1), row + (s >> 1))) lit++;
+                    if (lit == 0) continue;
+                    light[y * PictureSize + x] = (byte)(lit * 255 / 4);
+                    left = Math.Min(left, x); right = Math.Max(right, x);
+                    low = Math.Min(low, y); high = Math.Max(high, y);
+                }
+            if (right < 0) return null;
+            var cut = new Cut { X = left, Y = low, Width = right - left + 1, Height = high - low + 1 };
+            cut.Pixels = new byte[cut.Width * cut.Height * 4];
+            for (int i = 0; i < cut.Pixels.Length; i += 4)
+            {
+                int at = i / 4;
+                cut.Pixels[i] = cut.Pixels[i + 1] = cut.Pixels[i + 2] = 255;
+                cut.Pixels[i + 3] = light[(low + at / cut.Width) * PictureSize + left + at % cut.Width];
+            }
+            return cut;
+        }
+
         private static void Mix(byte r, byte g, byte b, int opacity, ref int sumR, ref int sumG, ref int sumB, ref int sumA)
         {
             sumR += r * opacity;

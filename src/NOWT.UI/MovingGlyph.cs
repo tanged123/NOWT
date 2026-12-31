@@ -113,6 +113,7 @@ namespace NOWT.UI
             }
             if (building)
             {
+                if (!OwnDiagram.Ready(ac, background, PartsRef(sd), sd)) return;
                 // Redrawing its lines takes some 30 ms on another thread; until then the game's own picture shows.
                 Sprite even = background.sprite == null ? null : EvenGlyph.WhenReady(background.sprite);
                 if (even == null && background.sprite != null) return;
