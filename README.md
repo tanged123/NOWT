@@ -298,11 +298,12 @@ also rank and nation. One that would find nothing is grey. The list opens with e
 under its name; pick one to see only that. The search looks through all of them. Every time you open the encyclopedia it
 lists everything again.
 
-Aircraft have a page of their own: the list is grouped by role, and the search also finds a nation, a mod or an author.
-**Facts** shows the figures and, with Modpack Balance 1.11 or later, the mod an aircraft comes from and what was
-rebalanced and why. **Loadout** hangs real weapons on the aircraft: pick a station, then a weapon. Nothing is short of
-stock there, but what fits where is the same as in the hangar. Loadouts saved here appear in the hangar's list and the
-other way round.
+Aircraft have a page of their own: the list is grouped by role, and the search also finds a nation, a mod or an
+author. **Facts** shows the figures and, with Modpack Balance 1.11 or later, the mod an aircraft comes from and what
+was rebalanced and why. The aircraft carries no weapons there, but it wears what belongs to its shape, such as a
+radome or the YAL-1's laser turret, unless you took that off on the loadout page. **Loadout** hangs real weapons on
+the aircraft: pick a station, then a weapon. Nothing is short of stock there, but what fits where is the same as in
+the hangar. Loadouts saved here appear in the hangar's list and the other way round.
 
 Vehicles, ships, buildings and missiles are listed in groups (tanks, air defence, destroyers, bombs and so on), sorted by
 name or price. The search also finds a type, a mod or an author. Beside the unit are its figures and its weapons with

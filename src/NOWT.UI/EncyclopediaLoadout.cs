@@ -25,8 +25,9 @@ namespace NOWT.UI
         private const float SettleTime = 0.3f; // an aircraft stands this long before its weapons go on, so leafing through stays quick
 
         private static AircraftFitting fitting;
+        private static bool armed; // its whole loadout hangs on it, not only the parts of its own shape
         private static float fitAt;
-        private static bool noStations;
+        private static bool noStations, ownPartsDone;
         private static readonly Dictionary<AircraftDefinition, WeaponMount[]> lastFit = new Dictionary<AircraftDefinition, WeaponMount[]>(); // for the session
         private static readonly HashSet<int> split = new HashSet<int>();
         private static List<PylonRow> rows = new List<PylonRow>();
@@ -110,12 +111,12 @@ namespace NOWT.UI
 
         // ---------- the aircraft's weapons ----------
 
-        /// <summary>For a newly shown aircraft: nothing hangs on it until its loadout is open.</summary>
+        /// <summary>For a newly shown aircraft: only the parts of its own shape hang on it until its loadout is open.</summary>
         private static void StartLoadout()
         {
             selected = 0;
             split.Clear();
-            noStations = false;
+            noStations = ownPartsDone = false;
             fitAt = Time.unscaledTime + SettleTime;
             entriesFor = null;
             weaponSearch.text = "";
@@ -128,20 +129,39 @@ namespace NOWT.UI
             if (fitting == null) return;
             fitting.Clear();
             fitting = null;
+            armed = false;
         }
+
+        /// <summary>What the aircraft last carried here, or else its first loadout.</summary>
+        private static WeaponMount[] Wanted => lastFit.TryGetValue(current, out WeaponMount[] last) ? last : AircraftFitting.Default(shown);
 
         /// <summary>True once the aircraft stands there with its weapons.</summary>
         private static bool ReadyToFit()
         {
-            if (fitting != null) return true;
+            if (armed) return true;
             if (noStations || shown == null || Time.unscaledTime < fitAt) return false;
-            fitting = AircraftFitting.For(shown);
+            fitting ??= AircraftFitting.For(shown);
             if (fitting == null) { noStations = true; return false; }
+            armed = true;
             fitting.OpenBays(true);
-            if (!lastFit.TryGetValue(current, out WeaponMount[] want)) want = fitting.Default();
-            if (!fitting.Fit(want)) Say("The game couldn't mount its loadout", true);
+            if (!fitting.Fit(Wanted)) Say("The game couldn't mount its loadout", true);
             nextTotals = 0f;
             return true;
+        }
+
+        /// <summary>
+        /// Beside the facts the aircraft carries no weapons, but it has its radome or turret, which the game counts among
+        /// them. One that was taken off on the loadout page stays off.
+        /// </summary>
+        private static void WearOwnParts()
+        {
+            if (ownPartsDone || shown == null || Time.unscaledTime < fitAt) return;
+            ownPartsDone = true;
+            if (fitting != null) return;
+            WeaponMount[] parts = AircraftFitting.OwnParts(shown, Wanted);
+            if (parts == null) return;
+            fitting = AircraftFitting.For(shown);
+            fitting.Fit(parts); // a failure is in the log, and the aircraft stands there without them
         }
 
         private static PylonRow SelectedRow => rows.Find(r => r.first == selected || r.second == selected);
