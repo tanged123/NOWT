@@ -14,7 +14,7 @@ namespace NOWT.UI
     /// (airbase captures, nuclear launch warnings, donations, mission messages) for the whole mission (drawn on the
     /// Feeds layer). Chat stays in the game's box. Centred white words near the top of the screen (top 235, under
     /// the kill camera): newest on top, older ones under it, fainter. Long lines wrap. Alerts (the nuclear launch,
-    /// lines the game colours whole) show in the alert colour. What is said on the radio shows at the side
+    /// warnings, lines the game colours whole) show in the alert colour. A countdown can stand over them (<see cref="Stand"/>). What is said on the radio shows at the side
     /// instead (see <see cref="RadioCaptions"/>).
     /// </summary>
     internal class GameMessages
@@ -45,6 +45,11 @@ namespace NOWT.UI
         private readonly RectTransform root;
         private readonly List<Row> rows = new List<Row>();
         private List<Entry> current; // what the rows hold
+        private TextMeshProUGUI standing; // over the messages; null until one is needed
+        private float standingH; // what it takes, 0 without one
+
+        private static string stands = "";
+        private static float standsUntil;
 
         public GameMessages(Transform parent)
         {
@@ -85,6 +90,13 @@ namespace NOWT.UI
             entries.Add(new Entry { text = text, start = Time.time, life = seconds });
         }
 
+        /// <summary>What stands over the messages from now on, one or more lines; it goes unless it is renewed within this many seconds.</summary>
+        internal static void Stand(string text, float seconds)
+        {
+            stands = (text ?? "").Replace("\r", "").Trim();
+            standsUntil = Time.unscaledTime + seconds;
+        }
+
         /// <summary>One line without its tags, in its own letters; null if empty.</summary>
         internal static string Plain(string line, out bool warn)
         {
@@ -93,9 +105,9 @@ namespace NOWT.UI
             warn = false;
             if (plain.Length == 0) return null;
 
-            // Coloured whole by the game (chat command errors, warnings) or a nuclear launch: an alert.
+            // Coloured whole by the game (chat command errors, warnings), a nuclear launch or a line that calls itself a warning: an alert.
             warn = (raw.StartsWith("<color") && raw.EndsWith("</color>") && Regex.Matches(raw, "<color").Count == 1)
-                || plain.StartsWith("Nuclear weapon launched");
+                || plain.StartsWith("Nuclear weapon launched") || plain.StartsWith("Warning: ");
 
             Match cap = Captured.Match(plain);
             if (cap.Success) plain = cap.Groups[1].Value + " captured by " + cap.Groups[2].Value;
@@ -123,6 +135,7 @@ namespace NOWT.UI
         {
             if (root.gameObject.activeSelf) root.gameObject.SetActive(false);
             Bottom = 0f;
+            current = null; // laid out again when they are back, which also sets Bottom
         }
 
         public void Update()
@@ -130,6 +143,8 @@ namespace NOWT.UI
             if (!root.gameObject.activeSelf) root.gameObject.SetActive(true);
             float now = Time.time;
             entries.RemoveAll(e => now - e.start > e.life);
+
+            if (ShowStanding()) current = null; // the messages move
 
             // Shown: the messages that started, newest first.
             var shown = new List<Entry>();
@@ -147,10 +162,30 @@ namespace NOWT.UI
             }
         }
 
+        /// <summary>Writes the standing line. True when it takes more or less room than before.</summary>
+        private bool ShowStanding()
+        {
+            string text = Time.unscaledTime < standsUntil ? stands : "";
+            if (standing == null)
+            {
+                if (text.Length == 0) return false;
+                standing = HudB.Words(root, "Standing", Size, TextAlignmentOptions.Top);
+                standing.richText = false;
+                standing.enableWordWrapping = true;
+            }
+            if (standing.text == text) return false;
+            standing.text = text;
+            float h = text.Length > 0 ? Mathf.Max(LineH, standing.GetPreferredValues(text, W, 0f).y) + Gap : 0f;
+            HudB.At(standing.rectTransform, 0f, 0f, W, h);
+            if (h == standingH) return false;
+            standingH = h;
+            return true;
+        }
+
         private void Rebuild(List<Entry> shown)
         {
             current = shown;
-            float y = 0f;
+            float y = standingH;
             for (int i = 0; i < shown.Count; i++)
             {
                 if (i >= rows.Count) rows.Add(MakeRow(i));
@@ -166,7 +201,7 @@ namespace NOWT.UI
             }
             for (int i = shown.Count; i < rows.Count; i++)
                 if (rows[i].rt.gameObject.activeSelf) rows[i].rt.gameObject.SetActive(false);
-            Bottom = shown.Count > 0 ? Y + y : 0f;
+            Bottom = y > 0f ? Y + y : 0f;
         }
     }
 
