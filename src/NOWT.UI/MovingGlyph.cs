@@ -299,7 +299,10 @@ namespace NOWT.UI
         private static IEnumerable<Component> Rotors(UnitPart p) =>
             p.GetComponentsInChildren<ConstantSpeedProp>(true).Cast<Component>().Concat(p.GetComponentsInChildren<RotorShaft>(true));
 
-        /// <summary>The hinged parts of the game's swing wing and tilt wing systems.</summary>
+        /// <summary>
+        /// The hinged parts of the game's swing wing and tilt wing systems, and of a mod's own swing wing if it lists its
+        /// rotators as the game does (part, anchor, currentAngle).
+        /// </summary>
         private void FindPieces()
         {
             // The game models swing wings spread and draws them so. Tilting rotors are modelled pointing up, at 0°, but
@@ -309,6 +312,7 @@ namespace NOWT.UI
                 if (p != null) systems.AddRange(p.GetComponentsInChildren<SwingWingController>(true));
             systems.AddRange(aircraft.GetComponentsInChildren<SwingWingController>(true));
             systems.AddRange(aircraft.GetComponentsInChildren<TiltWingController>(true));
+            systems.AddRange(aircraft.GetComponents<IWingAngleGauge>().OfType<MonoBehaviour>());
             foreach (Component system in systems.Distinct())
             {
                 bool tilt = system is TiltWingController;
@@ -316,13 +320,14 @@ namespace NOWT.UI
                 foreach (object r in rotators)
                 {
                     Type t = r.GetType();
-                    var part = AccessTools.Field(t, "part").GetValue(r) as UnitPart;
-                    var anchor = AccessTools.Field(t, "anchor").GetValue(r) as Transform;
-                    if (part == null || anchor == null) continue;
+                    var part = AccessTools.Field(t, "part")?.GetValue(r) as UnitPart;
+                    var anchor = AccessTools.Field(t, "anchor")?.GetValue(r) as Transform;
+                    FieldInfo angle = AccessTools.Field(t, "currentAngle");
+                    if (part == null || anchor == null || angle == null) continue;
                     pieces.Add(new Piece
                     {
                         Rotator = r,
-                        AngleField = AccessTools.Field(t, "currentAngle"),
+                        AngleField = angle,
                         Part = part,
                         Hub = anchor,
                         Axis = aircraft.transform.InverseTransformDirection(anchor.forward),
