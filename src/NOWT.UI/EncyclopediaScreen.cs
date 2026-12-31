@@ -75,7 +75,7 @@ namespace NOWT.UI
                 if (root != null && root.activeSelf) root.SetActive(false);
                 return;
             }
-            if (root == null) Build();
+            if (MenuKit.Outdated(ref root)) Build();
             if (!root.activeSelf) root.SetActive(true);
             Keys(b);
             Sync(b);
@@ -177,6 +177,12 @@ namespace NOWT.UI
 
         private static void Build()
         {
+            // nothing of a page built before for another screen
+            cats.Clear();
+            units.Clear();
+            stats.Clear();
+            weaponRows.Clear();
+            lastMode = lastIndex = lastCount = -1;
             root = MenuKit.Canvas("NOWT.EncyclopediaScreen", 121);
             Transform t = root.transform;
             MenuKit.Strips(t, 108, 962); // the scene stays clear between them, and the game's camera still reads the mouse

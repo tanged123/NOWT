@@ -74,7 +74,7 @@ namespace NOWT.UI
             // the scene it was opened in is gone
             if (overMenu is null ? !MissionsScreen.CanShow : overMenu == null) { Close(); return; }
             NowtCore.EscOwnedFrame = Time.frameCount;
-            if (root == null) Build();
+            if (MenuKit.Outdated(ref root)) { Build(); fresh = true; }
             if (fresh) { fresh = false; Fill(); }
             if (!root.activeSelf) root.SetActive(true);
             if (Time.frameCount != openedFrame && Keys()) return;

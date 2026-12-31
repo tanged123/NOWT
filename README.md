@@ -199,8 +199,8 @@ KaceyTronic RWR's scope, redrawn in NOWT's style.
 ## Screen shapes (ultrawide, 16:10, 4:3)
 
 The menus (hangar, spawn map, settings, missions, Workshop and the rest) reach the sides of a wider screen too, and
-their panels keep their size there, so the aircraft gets the extra room. They take the width when the game starts, so restart it after changing the
-resolution.
+their panels keep their size there, so the aircraft gets the extra room. They follow the screen when its resolution
+changes, also while the game runs.
 
 The pause menu is one narrow column on the left, so the mission stays in view: the menu's entries, and under them the
 score of both sides with their players. In multiplayer, right-click a player for their profile, mute, block and kick.

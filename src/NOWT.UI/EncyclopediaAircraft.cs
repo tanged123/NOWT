@@ -32,7 +32,7 @@ namespace NOWT.UI
             if (failed) return false;
             try
             {
-                if (root == null) Build();
+                if (MenuKit.Outdated(ref root)) { Hide(); Build(); }
                 if (!visible)
                 {
                     visible = true;
@@ -154,6 +154,15 @@ namespace NOWT.UI
 
         private static void Build()
         {
+            // nothing of a page built before for another screen
+            pylons.Clear();
+            weaponRows.Clear();
+            savedRows.Clear();
+            dots.Clear();
+            entriesFor = null;
+            infoFor = null;
+            savedVersion = -1;
+            onLoadout = false;
             root = MenuKit.Canvas("NOWT.EncyclopediaAircraft", 121, Scale);
             curtain = new Curtain(root.transform);
             Transform t = curtain.panels;
