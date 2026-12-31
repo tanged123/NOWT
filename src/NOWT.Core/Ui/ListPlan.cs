@@ -14,11 +14,14 @@ namespace NOWT
         public int section;
         /// <summary>For a unit: how many variants it stands for, else 1.</summary>
         public int count;
+        /// <summary>The item of a family whose versions stand under it; and one of these versions.</summary>
+        public bool open, version;
     }
 
     /// <summary>
-    /// What a menu's list shows. Every group under its name, or one of them under captions for its ranks. A family of variants is always one item, so that nothing moves
-    /// when one of them is picked (VersionPicks has them all). No game or Unity types.
+    /// What a menu's list shows. Every group under its name, or one of them under captions for its ranks. A family of
+    /// variants is one item, and one family at a time may be open, with its versions under it like the branches of a tree.
+    /// No game or Unity types.
     /// </summary>
     internal static class ListPlan
     {
@@ -43,7 +46,8 @@ namespace NOWT
 
         /// <summary>The items for what <see cref="Listed{T}"/> returned.</summary>
         /// <param name="sections">Captions within the picked group, where the list is in the order of strength.</param>
-        public static List<ListLine> Lines(IReadOnlyList<ListEntry> listed, ListFilter filter, bool sections)
+        /// <param name="opened">Any member of the family that is open, if one is.</param>
+        public static List<ListLine> Lines(IReadOnlyList<ListEntry> listed, ListFilter filter, bool sections, ListEntry opened = null)
         {
             var lines = new List<ListLine>();
             bool byGroup = filter.Group < 0;
@@ -54,7 +58,9 @@ namespace NOWT
                 for (end = at + 1; end < listed.Count && Same(first, listed[end]);) end++;
                 int section = byGroup ? first.group : (int)first.strength;
                 if ((byGroup || sections) && section != last) lines.Add(new ListLine { section = last = section });
-                lines.Add(new ListLine { entry = first, section = section, count = end - at });
+                bool open = end - at > 1 && Same(first, opened);
+                lines.Add(new ListLine { entry = first, section = section, count = end - at, open = open });
+                for (int i = at; open && i < end; i++) lines.Add(new ListLine { entry = listed[i], section = section, count = 1, version = true });
             }
             return lines;
         }
@@ -62,9 +68,6 @@ namespace NOWT
         /// <summary>Whether two units share an item: the same unit, or variants of one family.</summary>
         public static bool Same(ListEntry a, ListEntry b) =>
             a == b || a != null && b != null && a.family != null && a.group == b.group && a.family == b.family;
-
-        /// <summary>A unit and its variants, in the order they came in: the original first.</summary>
-        public static List<ListEntry> Family(IEnumerable<ListEntry> all, ListEntry e) => all.Where(o => Same(o, e)).ToList();
 
         /// <summary>How many lines a group would have with the other filters: each family counts once.</summary>
         public static int[] GroupCounts(IEnumerable<ListEntry> all, ListFilter filter, int groups)

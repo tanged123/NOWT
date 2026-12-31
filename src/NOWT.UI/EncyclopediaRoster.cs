@@ -5,7 +5,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// The aircraft page's list (ListPanel): every aircraft the game's encyclopedia has, in the hangar's groups, one row
-    /// for each family of variants. The search also finds a nation, a mod or its author.
+    /// for each family of variants, which opens to its versions. The search also finds a nation, a mod or its author.
     /// </summary>
     internal static partial class EncyclopediaAircraft
     {
@@ -66,6 +66,13 @@ namespace NOWT.UI
         private static void Look(ListEntry e, ListLine line, ListLook look)
         {
             var c = (Craft)e;
+            if (line.version)
+            {
+                look.name = c.name;
+                look.more = AircraftFamilies.Note(c.def.code, c.def.unitName);
+                look.note = UnitConverter.ValueReading(c.def.value);
+                return;
+            }
             look.icon = c.icon;
             look.name = c.name;
             look.more = AircraftSorting.Nickname(c.def, line.count);

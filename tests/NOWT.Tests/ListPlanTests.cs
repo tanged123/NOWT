@@ -22,10 +22,10 @@ namespace NOWT.Tests
 
         private static int Nation(string name) => AircraftTags.Read(new[] { "", "", name }).Nation;
         private static string Names(IEnumerable<ListEntry> of) => string.Join(" ", of.Select(e => e.name));
-        /// <summary>"[1" is a caption, "*4" a family of four.</summary>
-        private static string Lines(ListFilter f, bool sections = false) =>
-            string.Join(" ", ListPlan.Lines(ListPlan.Listed(All, f, ListOrder.Strength), f, sections).Select(l =>
-                l.entry == null ? $"[{l.section}" : l.entry.name + (l.count > 1 ? "*" + l.count : "")));
+        /// <summary>"[1" is a caption, "*4" a family of four, "*4:" an open one, "-" stands before its versions.</summary>
+        private static string Lines(ListFilter f, bool sections = false, ListEntry opened = null) =>
+            string.Join(" ", ListPlan.Lines(ListPlan.Listed(All, f, ListOrder.Strength), f, sections, opened).Select(l =>
+                l.entry == null ? $"[{l.section}" : (l.version ? "-" : "") + l.entry.name + (l.count > 1 ? "*" + l.count : "") + (l.open ? ":" : "")));
 
         [Fact]
         public void Order_IsByGroup_AndAFamilyStandsWhereItsFirstDoes()
@@ -40,7 +40,7 @@ namespace NOWT.Tests
         public void EveryGroup_StandsUnderItsName() => Assert.Equal("[0 F-99 FS-20*2 Su-57 [1 Su-25 A-10E", Lines(new ListFilter()));
 
         [Fact]
-        public void Family_IsAlwaysOneItem()
+        public void Family_IsOneItem()
         {
             var f = new ListFilter();
             f.ShowGroup(0);
@@ -52,10 +52,21 @@ namespace NOWT.Tests
         }
 
         [Fact]
-        public void Family_HasTheOriginalFirst_AndASingleUnitItself()
+        public void OpenFamily_HasItsVersionsUnderIt()
         {
-            Assert.Equal("FS-20 FS-20C", Names(ListPlan.Family(All, VortexC)));
-            Assert.Equal("F-99", Names(ListPlan.Family(All, Shrike)));
+            var f = new ListFilter();
+            const string open = "[0 F-99 FS-20*2: -FS-20 -FS-20C Su-57 [1 Su-25 A-10E";
+            Assert.Equal(open, Lines(f, opened: Vortex));
+            Assert.Equal(open, Lines(f, opened: VortexC)); // any member opens it
+            Assert.Equal(Lines(f), Lines(f, opened: Shrike)); // nothing to open
+        }
+
+        [Fact]
+        public void OpenFamily_WithOneMatch_IsThatVersionAlone()
+        {
+            var f = new ListFilter();
+            f.Search("fs-20c");
+            Assert.Equal("[0 FS-20C", Lines(f, opened: Vortex));
         }
 
         [Fact]
