@@ -40,10 +40,11 @@ namespace NOWT.Tests
         public void Menus_have_no_wide_lettering() =>
             Assert.Empty(Offenders(@"\b(Fc|F|Face)\.Wide\b", "SortieKit.cs", "BootCurtain.cs"));
 
-        /// <summary>Tiers of aircraft and ace squadrons are for the pack's rules, not for players: no screen names one.</summary>
+        /// <summary>Tiers of aircraft and ace squadrons are for the pack's rules, not for players: no screen names one.
+        /// Armour tier is the game's own figure for a vehicle's armour, and AcesBridge writes nothing on a screen.</summary>
         [Fact]
         public void No_screen_names_a_balance_tier() =>
-            Assert.Empty(Offenders("(?i)\"[^\"]*\\b(fodder|workhorse|(?-i:tier))\\b"));
+            Assert.Empty(Offenders("(?i)\"[^\"]*\\b(fodder|workhorse|(?<!armour )(?-i:tier))\\b", "AcesBridge.cs"));
 
         /// <summary>On the flight HUD gauges are green, and what is said or named is white and a sentence (HudB.Words).</summary>
         [Fact]
