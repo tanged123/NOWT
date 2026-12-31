@@ -2,7 +2,7 @@ namespace NOWT
 {
     /// <summary>
     /// Whether a recording that was started is really playing. One that the sound system has lost (it does that to
-    /// recordings read from files when the PC's sound output changes) starts without an error and never moves
+    /// recordings read from files when it starts anew) starts without an error and never moves
     /// (game-free, unit tested).
     /// </summary>
     internal sealed class LineWatch
@@ -15,8 +15,8 @@ namespace NOWT
 
         private float left; // until the line is judged; 0 with none to judge
 
-        /// <summary>A line of this many seconds was started.</summary>
-        public void Start(float length) => left = length >= Shortest ? Patience : 0f;
+        /// <summary>A line of this many seconds was started. A lost recording can say it has no length at all.</summary>
+        public void Start(float length) => left = length >= Shortest || length <= 0f ? Patience : 0f;
 
         /// <summary>It was cut off on purpose.</summary>
         public void Stop() => left = 0f;

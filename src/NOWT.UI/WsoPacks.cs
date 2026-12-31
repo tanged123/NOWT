@@ -79,7 +79,7 @@ namespace NOWT.UI
                 sample.Stop();
                 if (clip) UnityEngine.Object.Destroy(clip);
                 sample.clip = clip = next;
-                sample.volume = volume;
+                sample.volume = volume * RadioLevels.Wso * RadioVolume.Share;
                 sample.Play();
                 return true;
             }
