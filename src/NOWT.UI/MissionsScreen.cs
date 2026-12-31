@@ -267,6 +267,7 @@ namespace NOWT.UI
             tagWords.Clear();
             rows.Clear();
             facts.Clear();
+            selected = null; // its id stays, so the scan picks it again and fills the new panel
             needScan = true;
             root = MenuKit.Canvas("NOWT.MissionsScreen", 121, Scale);
             Transform t = root.transform;
@@ -286,6 +287,7 @@ namespace NOWT.UI
             hostFoot = Foot(t, "Servers", out hostKeys);
             startB = H.MakeBtn(t, "Start", 0, GoY, GoH, StartText, true, () => HandOver(true), padding: 48f, loose: true);
             custB = H.MakeBtn(t, "Customize", 0, GoY, GoH, "Customize", false, Customize, padding: 48f, loose: true);
+            ShowDetail(); // for a list with nothing to pick
             Relabel();
             Plugin.Log.LogInfo("Missions screen built.");
         }
