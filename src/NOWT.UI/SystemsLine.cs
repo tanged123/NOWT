@@ -35,6 +35,7 @@ namespace NOWT.UI
         private float total;
 
         private float upSince = -1f, warnUntil;
+        private int limitFrame;
         private float speedLimit; // m/s, from the game's GearIndicator; 0 = unknown
         private Aircraft limitFor;
         private static readonly AccessTools.FieldRef<GearIndicator, float> SpeedLimitRef =
@@ -119,10 +120,16 @@ namespace NOWT.UI
 
             if (limitFor != ac)
             {
-                // Once per aircraft: one with only a 3D HUD has no such gauge, and looking again each frame took 11 ms.
                 limitFor = ac;
                 speedLimit = 0f;
-                var gi = UnityEngine.Object.FindObjectOfType<GearIndicator>(true);
+                limitFrame = Time.frameCount + 3;
+            }
+            if (limitFrame > 0 && Time.frameCount >= limitFrame)
+            {
+                // Once per aircraft (one with only a 3D HUD has no such gauge), and not in its first frame: the gauge
+                // turns its limit from km/h into m/s when it starts, and the last aircraft's gauge is still there.
+                limitFrame = 0;
+                var gi = GameHudParts.First<GearIndicator>();
                 if (gi != null) { try { speedLimit = SpeedLimitRef(gi); } catch { /* renamed in an update */ } }
             }
 

@@ -87,6 +87,7 @@ namespace NOWT.UI
         private readonly Dictionary<Sprite, Painting> paintings = new Dictionary<Sprite, Painting>(); // while building
         private float lastJets = float.NaN;
         private bool shown = true;
+        private bool building;           // a new aircraft's diagram isn't made yet
 
         /// <summary>The diagram shows the wings or rotors moving; the reading needs no picture of its own.</summary>
         public bool ShowsWings { get; private set; }
@@ -108,7 +109,15 @@ namespace NOWT.UI
                 aircraft = ac;
                 background = BackgroundRef(sd);
                 if (background == null) { forSd = null; return; }
-                background.sprite = EvenGlyph.Now(background.sprite);
+                building = true;
+            }
+            if (building)
+            {
+                // Redrawing its lines takes some 30 ms on another thread; until then the game's own picture shows.
+                Sprite even = background.sprite == null ? null : EvenGlyph.WhenReady(background.sprite);
+                if (even == null && background.sprite != null) return;
+                building = false;
+                background.sprite = even;
                 try { Build(sd); }
                 catch (Exception e)
                 {
@@ -149,6 +158,7 @@ namespace NOWT.UI
         private void Restore()
         {
             Clear();
+            building = false;
             forSd = null;
             background = null;
             aircraft = null;
