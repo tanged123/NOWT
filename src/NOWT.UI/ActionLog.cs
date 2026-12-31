@@ -7,11 +7,11 @@ using UnityEngine;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Aircraft status messages in style B (board "Flight HUD · B Collimated"): "Stability Assist Enabled",
+    /// Aircraft status messages: "Stability Assist Enabled",
     /// "Cleared to taxi to Runway 23", "Flares rearmed by ...", system failures ... Replaces the game's green box at
-    /// the top centre (AircraftActionsReport) while the new HUD shows: 13px capitals centred over the minimap (board
+    /// the top centre (AircraftActionsReport) while the new HUD shows: white words centred over the minimap (board
     /// 1567..1907, bottom line at 742), newest at the bottom, at 75%, each staying as long as the game asked.
-    /// Failures (the game colours them as alerts) show inverse at full strength. Lives in the bottom dock.
+    /// Failures (the game colours them as alerts) show in the alert colour at full strength. Lives in the bottom dock.
     /// </summary>
     internal class ActionLog
     {
@@ -26,11 +26,11 @@ namespace NOWT.UI
         {
             public RectTransform rt;
             public CanvasGroup group;
-            public HudB.Tag tag;
+            public TextMeshProUGUI text;
         }
 
         private const int Max = 4;
-        private const float X = 1567f, Y = 742f, W = 340f, H = 20f, Fade = 0.5f, Faint = 0.75f, MaxLife = 12f;
+        private const float X = 1567f, Y = 742f, W = 340f, H = 22f, Fade = 0.5f, Faint = 0.85f, MaxLife = 12f;
         private static readonly Regex AnyTag = new Regex(@"<[^>]*>"); // every rich-text tag (0.35 sends <b> too)
         private static readonly List<Entry> entries = new List<Entry>();
         private static bool dirty;
@@ -96,9 +96,9 @@ namespace NOWT.UI
         private Row MakeRow(int i)
         {
             var r = new Row();
-            r.tag = new HudB.Tag(root, "Row" + i, 13, TextAlignmentOptions.Midline);
-            r.tag.Text.richText = false;
-            r.rt = HudB.At(r.tag.Rect, 0, 0, 10, H);
+            r.text = HudB.Words(root, "Row" + i, BarLook.Caption, TextAlignmentOptions.Midline);
+            r.text.richText = false;
+            r.rt = HudB.At(r.text.rectTransform, 0, 0, 10, H);
             r.group = r.rt.gameObject.AddComponent<CanvasGroup>();
             r.group.blocksRaycasts = false;
             return r;
@@ -130,7 +130,10 @@ namespace NOWT.UI
                 Row r = rows[i];
                 Entry e = entries[entries.Count - 1 - i];
                 if (!r.rt.gameObject.activeSelf) r.rt.gameObject.SetActive(true);
-                float w = r.tag.Set(e.text.ToUpperInvariant(), e.warn);
+                r.text.color = e.warn ? HudB.AlertWords : SortieKit.White;
+                r.text.text = e.text;
+                float w = r.text.GetPreferredValues(e.text).x + 2f;
+                r.rt.sizeDelta = new Vector2(w, H);
                 // Centred over the map; a line longer than the map ends at its right edge, short of the screen's.
                 r.rt.anchoredPosition = new Vector2(Mathf.Min((W - w) / 2f, W - w), y);
                 y += H;

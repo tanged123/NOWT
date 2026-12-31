@@ -10,11 +10,10 @@ using UnityEngine.UI;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Kill feed in style B (board "Flight HUD · B Collimated"): replaces the game's top-left kill feed while the
-    /// new HUD shows. Top-left at (32, 32), 15px lines. <see cref="KillBook"/> decides what shows, in which order and
-    /// for how long: important kills on top with a bar beside them (in the enemy's colour when your side lost
-    /// something), missiles shot down as a running count at the bottom. Names and counts in capitals, the words
-    /// between them fainter, enemy names in the game's enemy colour. Everything the game sends to its kill feed (kills, captures,
+    /// Kill feed: replaces the game's top-left kill feed while the
+    /// new HUD shows. Top-left at (32, 32), white words. <see cref="KillBook"/> decides what shows, in which order and
+    /// for how long: important kills on top, missiles shot down as a running count at the bottom. The words between names
+    /// and counts are fainter, enemy names in the game's enemy colour. Everything the game sends to its kill feed (kills, captures,
     /// repairs) shows here, filtered by the game's own kill feed settings.
     /// </summary>
     internal class KillLog
@@ -24,13 +23,12 @@ namespace NOWT.UI
             public RectTransform rt;
             public CanvasGroup group;
             public TextMeshProUGUI text;
-            public Image bar;
         }
 
         private const int Max = 7;
-        private const float Fade = 1f, H = 25.5f, Gap = 0f; // 15px at line-height 1.7
+        private const float Fade = 1f, H = 25.5f, Gap = 0f;
         private const float Widest = 640f; // a longer line would reach the game messages in the middle
-        private const float WordsAlpha = 0.6f, NormalAlpha = 0.85f, MinorAlpha = 0.7f;
+        private const float WordsAlpha = 0.7f, NormalAlpha = 0.85f, MinorAlpha = 0.7f;
         private static readonly Regex ColorTag = new Regex(@"<color=#?([0-9A-Fa-f]{6,8})>(.*?)</color>");
 
         private static readonly KillBook book = new KillBook(Max);
@@ -65,7 +63,7 @@ namespace NOWT.UI
             foreach (Match m in ColorTag.Matches(message))
             {
                 Words(parts, message.Substring(last, m.Index - last));
-                parts.Add(new FeedPart(StripTags(m.Groups[2].Value).ToUpperInvariant(), true, SideOf(m.Groups[1].Value)));
+                parts.Add(new FeedPart(StripTags(m.Groups[2].Value), true, SideOf(m.Groups[1].Value)));
                 last = m.Index + m.Length;
             }
             Words(parts, message.Substring(last));
@@ -77,7 +75,7 @@ namespace NOWT.UI
         private static void Words(List<FeedPart> parts, string s)
         {
             s = StripTags(s).Trim();
-            if (s.Length > 0) parts.Add(new FeedPart(s.ToUpperInvariant()));
+            if (s.Length > 0) parts.Add(new FeedPart(s));
         }
 
         private static string StripTags(string s) => Regex.Replace(s, "<[^>]*>", "");
@@ -100,11 +98,10 @@ namespace NOWT.UI
             r.rt = Ui.Place(Ui.Rect("Row" + i, root), new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(100, H));
             r.group = r.rt.gameObject.AddComponent<CanvasGroup>();
             r.group.blocksRaycasts = false;
-            r.text = HudB.Label(r.rt, "Text", 15, TextAlignmentOptions.MidlineLeft);
+            r.text = HudB.Words(r.rt, "Text", BarLook.Text);
             r.text.richText = true;
             r.text.overflowMode = TextOverflowModes.Ellipsis; // a line longer than the room beside the big map
             Ui.Fill(r.text.rectTransform);
-            r.bar = HudB.Fill(r.rt, "Bar", -10f, 5f, 3f, H - 10f);
             return r;
         }
 
@@ -143,7 +140,7 @@ namespace NOWT.UI
         private void Rebuild()
         {
             dirty = false;
-            Color ink = HudB.Ink, hostile = Plugin.Cfg.HudKillLogSides.Value ? Ui.HudHostile : ink;
+            Color ink = SortieKit.White, hostile = Plugin.Cfg.HudKillLogSides.Value ? Ui.HudHostile : ink;
             IReadOnlyList<FeedLine> lines = book.Lines;
             for (int i = 0; i < lines.Count; i++)
             {
@@ -155,8 +152,6 @@ namespace NOWT.UI
                 r.text.text = text;
                 r.rt.sizeDelta = new Vector2(Mathf.Min(r.text.GetPreferredValues(text).x + 8f, Mathf.Min(room, Widest)), H);
                 r.rt.anchoredPosition = new Vector2(0f, -i * (H + Gap));
-                r.bar.enabled = line.Rank == FeedRank.Major;
-                r.bar.color = line.Loss ? hostile : ink;
             }
             for (int i = lines.Count; i < rows.Count; i++)
                 if (rows[i].rt.gameObject.activeSelf) rows[i].rt.gameObject.SetActive(false);

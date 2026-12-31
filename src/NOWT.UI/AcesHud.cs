@@ -59,16 +59,17 @@ namespace NOWT.UI
     /// NO Aces High's threat gauge and squadron health bars as one block of NOWT's HUD, in style B: under the
     /// countermeasures line at the bottom right, as wide as that line (340). The minimap's column rises to make room
     /// (<see cref="Room"/>); nothing else moves.
-    /// • One line: what is going on ("ACE THREAT", "ACES INBOUND", "ACES ENGAGED"; inverse once aces are up or about to
+    /// • One line: what is going on ("Ace threat", "Aces inbound", "Aces engaged"; inverse once aces are up or about to
     ///   be), the squadron's name, and on the right the reading ("62%", "3/4 +1" = aces left, other squadrons).
     /// • Under it a thin outlined bar like the capacitor's: the threat, or with aces up one bar each, filled to its
     ///   health, eight to a row. An ace that is leaving is faded.
     /// While an ace of either side is up, the line is split in two halves instead: ours on the left, theirs on the right,
     /// each with its aces up and in all ("3/4") and its bars. With several squadrons on a side its label counts them
-    /// ("THEIR ACES x3") and each bar is one squadron, so the block keeps its size (<see cref="AcesWatch"/>). Only if NO Aces
+    /// ("Their aces x3") and each bar is one squadron, so the block keeps its size (<see cref="AcesWatch"/>). Only if NO Aces
     /// High's squadrons can't be read does the hunting squadron show alone, as above.
     /// Around the big map (<see cref="MapHud"/>) the same block sits in the middle of the bottom edge, under the map.
     /// In the RTS command view (<see cref="CommandHud"/>) it sits under the top edge while a squadron hunts your side.
+    /// Without the flight HUD (shot down, ejected, another view, watching) <see cref="Feeds"/> shows it.
     /// Pulses while NO Aces High's gauge does (threat high, aces inbound).
     /// NO Aces High draws in OnGUI, after this runs, so the block shows the previous frame's readings; a reading
     /// older than <see cref="Stale"/> seconds is dropped.
@@ -125,7 +126,7 @@ namespace NOWT.UI
             {
                 try
                 {
-                    return ok && Plugin.Cfg.HudRestyleAces.Value && NowtCore.Cfg.AcesHighIntegration.Value && (HudRoot.Visible || MapHud.Visible || CommandHud.Visible)
+                    return ok && Plugin.Cfg.HudRestyleAces.Value && NowtCore.Cfg.AcesHighIntegration.Value && (HudRoot.Visible || MapHud.Visible || CommandHud.Visible || Feeds.Visible)
                            && !(bool)editing.GetValue(null);
                 }
                 catch { return false; }
@@ -156,7 +157,7 @@ namespace NOWT.UI
             {
                 aces.Clear();
                 foreach (object e in entries) aces.Add(((float)eHealth.GetValue(e), (bool)eLeft.GetValue(e)));
-                squadron = (name ?? "").ToUpperInvariant();
+                squadron = name ?? "";
                 healthTime = Time.unscaledTime;
                 return true;
             }
@@ -210,8 +211,11 @@ namespace NOWT.UI
             return t;
         }
 
-        /// <summary>space: height free at the bottom edge; the block shrinks to fit it.</summary>
-        public void Update(float space = float.MaxValue)
+        /// <summary>
+        /// space: height free at the bottom edge; the block shrinks to fit it. sidesElsewhere: the spectator band has the
+        /// aces of both sides, so the block only shows the rest.
+        /// </summary>
+        public void Update(float space = float.MaxValue, bool sidesElsewhere = false)
         {
             down?.Update();
             float now = Time.unscaledTime;
@@ -219,7 +223,7 @@ namespace NOWT.UI
             bool hasThreat = on && now - threat.Time < Stale;
             bool hasAces = on && now - healthTime < Stale && aces.Count > 0;
             bool both = on && AcesWatch.Update();
-            bool show = hasThreat || hasAces || both;
+            bool show = both ? !sidesElsewhere : hasThreat || hasAces;
             if (root.gameObject.activeSelf != show) { root.gameObject.SetActive(show); shownText = null; } // measured hidden, text can come out too narrow
             if (!show) { Room = 0f; return; }
 
@@ -259,14 +263,22 @@ namespace NOWT.UI
         {
             int alive = 0;
             foreach ((float health, bool _) in aces) if (health > 0f) alive++;
-            int more = squadron.IndexOf("  \u00B7  +", StringComparison.Ordinal); // "NAME  ·  +1 MORE SQUADRON"
-            string name = more >= 0 ? squadron.Substring(0, more) : squadron;
-            return $"ACES ENGAGED \u00B7 {name} {alive}/{aces.Count}";
+            return $"ACES ENGAGED \u00B7 {SquadronName()} {alive}/{aces.Count}";
+        }
+
+        private static string SquadronName()
+        {
+            int more = squadron.IndexOf("  \u00B7  +", StringComparison.Ordinal); // "Name  ·  +1 more squadron"
+            return more >= 0 ? squadron.Substring(0, more) : squadron;
         }
 
         private void Text(string text, bool alert)
         {
             ForeignHudMath.AcesThreatParts(text, out string s, out string d, out string r);
+            s = ForeignHudMath.Sentence(s);
+            r = ForeignHudMath.Sentence(r);
+            string name = SquadronName(); // the threat gauge has it in capitals
+            d = string.Equals(d, name, StringComparison.OrdinalIgnoreCase) ? name : ForeignHudMath.Sentence(d);
             float left = state.Set(s, alert, false, Pad) + Gap; // also turns inverse when only the alert changed
             if (text == shownText && left == shownLeft) return;
             shownText = text;
@@ -299,7 +311,7 @@ namespace NOWT.UI
 
             public void Show(AcesWatch.Side side, bool alert)
             {
-                label.Set(side.Label.ToUpperInvariant(), alert, side.Up == 0, Pad);
+                label.Set(side.Label, alert, side.Up == 0, Pad);
                 Ui.SetText(reading, side.Reading);
                 reading.color = side.Up > 0 ? HudB.Ink : HudB.InkDim;
                 bars.Show(side.Bars.Count > 0 ? side.Bars : null, 0f);

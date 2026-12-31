@@ -127,12 +127,12 @@ namespace NOWT.UI
             side.Bars.Add((sum / size, false));
         }
 
-        /// <summary>"Boscali Defense Force" → "BOSCALI".</summary>
+        /// <summary>"Boscali Defense Force" → "Boscali".</summary>
         private static string NameOf(FactionHQ hq)
         {
             string name = hq != null && hq.faction != null ? hq.faction.factionName ?? "" : "";
             int space = name.IndexOf(' ');
-            return (space > 0 ? name.Substring(0, space) : name).ToUpperInvariant();
+            return space > 0 ? name.Substring(0, space) : name;
         }
 
         private static bool Look()

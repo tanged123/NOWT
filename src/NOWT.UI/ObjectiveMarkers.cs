@@ -11,7 +11,7 @@ namespace NOWT.UI
     /// <summary>
     /// In-world markers in style B (board "Flight HUD · B Collimated"), replacing the game's green floating text:
     /// an outlined diamond at the point (a small filled diamond inside it for mission objectives), and to its right
-    /// two 14px lines, "CAPTURE AIRSTRIP" over the distance.
+    /// two lines of white words, "Capture Airstrip" over the distance.
     ///
     /// The game still works out every marker (which objectives, where, pinned to the screen edge); the
     /// patches below copy its result each frame and switch its own images/text off while this HUD shows.
@@ -40,7 +40,7 @@ namespace NOWT.UI
             public float alpha = 1f;
         }
 
-        private const float D = 26f, TextX = 13f + 12f, Size = 14f;
+        private const float D = 26f, TextX = 13f + 12f, Size = BarLook.Caption;
 
         private readonly Transform parent;
         private readonly List<Marker> pool = new List<Marker>();
@@ -70,7 +70,7 @@ namespace NOWT.UI
             Ui.Place(m.dot.rectTransform, mid, mid, Vector2.zero, new Vector2(6, 6));
             m.dot.rectTransform.localRotation = Quaternion.Euler(0, 0, 45);
 
-            m.text = HudB.Label(m.rt, "Text", Size, TextAlignmentOptions.MidlineLeft);
+            m.text = HudB.Words(m.rt, "Text", Size);
             m.text.lineSpacing = -10f; // line-height 1.4
             Ui.Place(m.text.rectTransform, mid, new Vector2(0, 0.5f), new Vector2(TextX, 0), new Vector2(400, 44));
             return m;
@@ -128,8 +128,8 @@ namespace NOWT.UI
 
                 if (m.dot.enabled != d.Mission) m.dot.enabled = d.Mission;
                 string first = (string.IsNullOrEmpty(d.Verb) ? "" : d.Verb + " ") + (d.Target ?? "");
-                string text = first.Trim().ToUpperInvariant();
-                if (!string.IsNullOrEmpty(d.Dist)) text += "\n" + d.Dist.ToUpperInvariant();
+                string text = first.Trim();
+                if (!string.IsNullOrEmpty(d.Dist)) text += "\n" + d.Dist;
                 Ui.SetText(m.text, "<noparse>" + text + "</noparse>");
                 float tw = m.text.GetPreferredValues(m.text.text).x;
 
@@ -235,15 +235,15 @@ namespace NOWT.UI
             mission = type.HasValue;
             switch (type)
             {
-                case ObjectiveType.CaptureAirbase: verb = "CAPTURE"; break;
-                case ObjectiveType.DestroyUnits: verb = "DESTROY"; break;
-                case ObjectiveType.SpotUnit: verb = "SCOUT"; break;
+                case ObjectiveType.CaptureAirbase: verb = "Capture"; break;
+                case ObjectiveType.DestroyUnits: verb = "Destroy"; break;
+                case ObjectiveType.SpotUnit: verb = "Scout"; break;
                 case ObjectiveType.ReachUnits:
-                case ObjectiveType.ReachWaypoints: verb = "REACH"; break;
+                case ObjectiveType.ReachWaypoints: verb = "Reach"; break;
                 default: verb = ""; break;
             }
             target = name ?? "";
-            // "Capture Airstrip" with verb CAPTURE → "Airstrip"; a name that is only the verb stays.
+            // "Capture Airstrip" with verb Capture → "Airstrip"; a name that is only the verb stays.
             if (verb.Length > 0 && target.Length > verb.Length + 1
                 && target.StartsWith(verb, StringComparison.OrdinalIgnoreCase) && target[verb.Length] == ' ')
                 target = target.Substring(verb.Length + 1);
@@ -275,6 +275,7 @@ namespace NOWT.UI
 
         private static void Postfix(ObjectiveOverlay __instance, MissionPosition.PositionResult result)
         {
+            if (Plugin.Cfg.NewHud.Value) HudB.AsWhiteWords(InfoRef(__instance)); // the game's pointer stays green
             bool ours = HudRoot.Visible && Plugin.Cfg.NewHud.Value;
             if (!ours && Plugin.Cfg.ShowObjectiveMarkers.Value) return; // game draws its own
             try
@@ -326,6 +327,7 @@ namespace NOWT.UI
         private static void Postfix(AirbaseOverlay __instance, bool __runOriginal)
         {
             if (!__runOriginal) return; // held back by Hud.AfterCamera; runs again after the camera
+            if (Plugin.Cfg.NewHud.Value) HudB.AsWhiteWords(LabelRef(__instance));
             bool ours = HudRoot.Visible && Plugin.Cfg.NewHud.Value;
             if (!ours && Plugin.Cfg.ShowObjectiveMarkers.Value) return; // game draws its own
             try
@@ -339,13 +341,13 @@ namespace NOWT.UI
                 string verb, target, dist;
                 if (text.StartsWith(Taxi, StringComparison.Ordinal))
                 {
-                    verb = "TAXI";
+                    verb = "Taxi to";
                     target = RunwayRef(__instance) ?? "";
                     dist = Rest(text, Taxi + target);
                 }
                 else
                 {
-                    verb = "BASE";
+                    verb = "";
                     Airbase ab = AirbaseRef(__instance);
                     target = ab != null && ab.SavedAirbase != null ? ab.SavedAirbase.DisplayName ?? "" : "";
                     dist = Rest(text, target);

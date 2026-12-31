@@ -32,10 +32,9 @@ namespace NOWT.Tests
             b.Add(Intercept("Shard Class Corvette", "Eyeball Mk.II"), 4f);
             Assert.Equal(new[]
             {
-                "SHARD CLASS CORVETTE SHOT DOWN A-19 BRAWLER",
-                "2 ENEMY UNITS INTERCEPTED AGM-48 ×2, EYEBALL MK.II ×2"
+                "Shard Class Corvette shot down A-19 Brawler",
+                "2 enemy units intercepted AGM-48 ×2, Eyeball Mk.II ×2"
             }, Texts(b));
-            Assert.True(b.Lines[0].Loss);
         }
 
         [Fact]
@@ -53,7 +52,7 @@ namespace NOWT.Tests
         {
             var b = new KillBook(7);
             foreach (string m in new[] { "AGM-48", "AGM-48", "AGM-48", "Bomb", "Rocket", "Shell" }) b.Add(Intercept("Corvette", m), 0f);
-            Assert.Equal("CORVETTE INTERCEPTED AGM-48 ×3, BOMB +2 MORE", Texts(b).Single());
+            Assert.Equal("Corvette intercepted AGM-48 ×3, Bomb +2 more", Texts(b).Single());
         }
 
         [Fact]
@@ -61,7 +60,7 @@ namespace NOWT.Tests
         {
             var b = new KillBook(7);
             for (float t = 0f; t <= KillBook.CountFor + 1f; t += 1f) b.Add(Intercept("Corvette", "AGM-48"), t);
-            Assert.Equal("CORVETTE INTERCEPTED AGM-48", Texts(b).Single());
+            Assert.Equal("Corvette intercepted AGM-48", Texts(b).Single());
         }
 
         [Fact]
@@ -72,7 +71,7 @@ namespace NOWT.Tests
             KillReport yours = Intercept("Corvette", "AGM-48");
             yours.YourWeapon = true;
             b.Add(yours, 0f);
-            Assert.Equal(new[] { "CORVETTE INTERCEPTED YOUR AGM-48", "CORVETTE INTERCEPTED AGM-48" }, Texts(b));
+            Assert.Equal(new[] { "Corvette intercepted your AGM-48", "Corvette intercepted AGM-48" }, Texts(b));
             Assert.True(b.Lines[0].Yours);
         }
 
@@ -84,9 +83,8 @@ namespace NOWT.Tests
             k.YouKiller = true;
             b.Add(k, 0f);
             b.Add(k, 1f);
-            Assert.Equal("YOU DESTROYED TRUCK ×2", Texts(b).Single());
+            Assert.Equal("You destroyed Truck ×2", Texts(b).Single());
             Assert.Equal(FeedRank.Major, b.Lines[0].Rank);
-            Assert.False(b.Lines[0].Loss);
         }
 
         [Fact]
@@ -101,7 +99,7 @@ namespace NOWT.Tests
             you.YouVictim = true;
             you.KillerAce = true;
             b.Add(you, 2f);
-            Assert.Equal(new[] { "ACE SU-57 SHOT DOWN YOU", "F-15C SHOT DOWN ACE SU-57", "F-15C SHOT DOWN ACE SU-57" }, Texts(b));
+            Assert.Equal(new[] { "Ace Su-57 shot down you", "F-15C shot down ace Su-57", "F-15C shot down ace Su-57" }, Texts(b));
         }
 
         [Fact]
@@ -120,7 +118,7 @@ namespace NOWT.Tests
             var b = new KillBook(7);
             b.Add(Kill(KillSort.Aircraft, null, "crashed", "A-19 Brawler"), 0f);
             b.Add(Kill(KillSort.Munition, null, "", "AGM-48"), 0f);
-            Assert.Equal(new[] { "A-19 BRAWLER CRASHED", "AGM-48 WAS DESTROYED" }, Texts(b));
+            Assert.Equal(new[] { "A-19 Brawler crashed", "AGM-48 was destroyed" }, Texts(b));
         }
 
         [Fact]
@@ -131,7 +129,7 @@ namespace NOWT.Tests
             b.Add(Kill(KillSort.Vehicle, "B", "destroyed", "X"), 1f);
             b.Add(Kill(KillSort.Vehicle, "C", "destroyed", "X"), 2f);
             b.Add(Kill(KillSort.Vehicle, "D", "destroyed", "X"), 3f);
-            Assert.Equal(new[] { "A SHOT DOWN X", "D DESTROYED X", "C DESTROYED X" }, Texts(b));
+            Assert.Equal(new[] { "A shot down X", "D destroyed X", "C destroyed X" }, Texts(b));
         }
 
         [Fact]
@@ -145,7 +143,7 @@ namespace NOWT.Tests
             Assert.True(b.Expire(7f));
             Assert.Equal(2, b.Lines.Count);
             Assert.True(b.Expire(10f));
-            Assert.Equal("A SHOT DOWN X", Texts(b).Single());
+            Assert.Equal("A shot down X", Texts(b).Single());
             Assert.True(b.Expire(16f));
             Assert.Empty(b.Lines);
         }
@@ -154,8 +152,8 @@ namespace NOWT.Tests
         public void Repeated_messages_fold()
         {
             var b = new KillBook(7);
-            for (int i = 0; i < 3; i++) b.Add(new List<FeedPart> { new FeedPart("RADAR", true, FeedSide.Friendly), new FeedPart("WAS REPAIRED") }, i);
-            Assert.Equal("RADAR WAS REPAIRED ×3", Texts(b).Single());
+            for (int i = 0; i < 3; i++) b.Add(new List<FeedPart> { new FeedPart("Radar", true, FeedSide.Friendly), new FeedPart("was repaired") }, i);
+            Assert.Equal("Radar was repaired ×3", Texts(b).Single());
         }
     }
 }
