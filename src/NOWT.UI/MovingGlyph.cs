@@ -201,6 +201,7 @@ namespace NOWT.UI
             var stillPictures = new List<Image>();
             var byMiddle = new List<GlyphMath.Pair>();
             var byOrigin = new List<GlyphMath.Pair>();
+            var byShape = new List<GlyphMath.Pair>();
             foreach (UnitPart part in aircraft.partLookup)
             {
                 if (part == null || !pictures.TryGetValue(part.name, out Image picture)) continue;
@@ -212,14 +213,18 @@ namespace NOWT.UI
                 byMiddle.Add(new GlyphMath.Pair(at.x, at.z, uv.x, uv.y));
                 at = aircraft.transform.InverseTransformPoint(part.transform.position);
                 byOrigin.Add(new GlyphMath.Pair(at.x, at.z, uv.x, uv.y));
+                at = aircraft.transform.InverseTransformPoint(HitMiddle(part));
+                byShape.Add(new GlyphMath.Pair(at.x, at.z, uv.x, uv.y));
             }
             float size = Mathf.Max(frame.width, frame.height);
             string trouble = GlyphMath.Unusable(byMiddle);
             if (trouble != null) { Still(trouble); return; }
             bool fits = GlyphMath.Fit(byMiddle, out float scale, out float offsetU, out float offsetV, out float miss);
-            // Some mods' parts carry a model that isn't just theirs; their origins may sit better then.
-            if (GlyphMath.Fit(byOrigin, out float scale2, out float offsetU2, out float offsetV2, out float miss2) && (!fits || miss2 < miss))
+            // Some mods' parts carry a model that isn't just theirs; their origins may sit better then. A mod that dresses
+            // one of the game's aircraft as another keeps the old origins, and only the shapes that shots hit are its own.
+            foreach (List<GlyphMath.Pair> other in new[] { byOrigin, byShape })
             {
+                if (!GlyphMath.Fit(other, out float scale2, out float offsetU2, out float offsetV2, out float miss2) || (fits && miss2 >= miss)) continue;
                 fits = true;
                 scale = scale2; offsetU = offsetU2; offsetV = offsetV2; miss = miss2;
             }
@@ -332,6 +337,14 @@ namespace NOWT.UI
         {
             var filter = part.GetComponent<MeshFilter>();
             Mesh mesh = filter != null ? filter.sharedMesh : null;
+            return mesh != null ? part.transform.TransformPoint(mesh.bounds.center) : part.transform.position;
+        }
+
+        /// <summary>The middle of the shape that shots hit; the part's origin if it has none of its own.</summary>
+        private static Vector3 HitMiddle(UnitPart part)
+        {
+            var shape = part.GetComponent<MeshCollider>();
+            Mesh mesh = shape != null ? shape.sharedMesh : null;
             return mesh != null ? part.transform.TransformPoint(mesh.bounds.center) : part.transform.position;
         }
 
