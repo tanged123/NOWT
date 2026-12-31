@@ -41,6 +41,23 @@ namespace NOWT.Tests
             Assert.Equal(-1, FittingRules.BlockedBy(0, new[] { null, "gun", "big" }, NeedsEmpty));
         }
 
+        /// <summary>Set 1 offers a choice, the others one thing each.</summary>
+        private static string OwnParts(params string[] loadout) =>
+            string.Join(" ", FittingRules.OwnParts(loadout, 3, w => w == "radome" || w == "laser", set => set == 1 ? 2 : 1).Select(w => w ?? "-"));
+
+        [Fact]
+        public void OwnParts_AreThoseWithoutAnAlternative() => Assert.Equal("radome - laser", OwnParts("radome", "laser", "laser"));
+
+        [Fact]
+        public void OwnParts_LeaveOutWeaponsAndWhatWasTakenOff() => Assert.Equal("- - -", OwnParts("aam", null, null));
+
+        [Fact]
+        public void OwnParts_TakeAShortOrLongList()
+        {
+            Assert.Equal("radome - -", OwnParts("radome"));
+            Assert.Equal("- - laser", OwnParts(null, null, "laser", "laser"));
+        }
+
         [Fact]
         public void BlockedBy_IgnoresSetsTheAircraftDoesNotHave() =>
             Assert.Equal(-1, FittingRules.BlockedBy(0, new[] { "gun" }, _ => new byte[] { 7 }));
