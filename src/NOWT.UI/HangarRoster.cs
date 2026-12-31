@@ -9,7 +9,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// The aircraft list of hangar step 1 (ListPanel): the game's aircraft in the encyclopedia's groups, one row for each
-    /// family of variants (AircraftFamilies), which opens to its versions, with the price, or how many the player has.
+    /// family of variants (AircraftFamilies), which opens to its versions, with the price and under it how many the player has, or that none is in stock.
     /// What the player can't have now is faint.
     /// </summary>
     internal static partial class HangarScreen
@@ -82,7 +82,7 @@ namespace NOWT.UI
 
         private static Craft CraftOf(AircraftDefinition def) => def != null && crafts.TryGetValue(def, out Craft c) ? c : null;
 
-        /// <summary>A family's row speaks for all of it: how many the player has, and whether any is in reach.</summary>
+        /// <summary>A family's row speaks for all of it: how many the player has, and whether any is in reach or in stock.</summary>
         private static void Look(ListEntry e, ListLine line, ListLook look)
         {
             var c = (Craft)e;
@@ -105,18 +105,19 @@ namespace NOWT.UI
             look.faint = !reach;
             look.more = AircraftSorting.Nickname(c.def, line.count);
             AddRank(c, line, look);
-            look.note = Mine(have, reserved) ?? (stock ? UnitConverter.ValueReading(c.def.value) : "None in stock");
+            look.note = UnitConverter.ValueReading(c.def.value);
+            look.state = State(have, reserved, stock);
         }
 
-        /// <summary>One version under its family's row: what sets it apart, and its own price or how many the player has.</summary>
+        /// <summary>One version under its family's row: what sets it apart, and its own price and state.</summary>
         private static void LookVersion(Craft c, ListLine line, ListLook look)
         {
             look.name = c.name;
             look.faint = !InReach(c);
             look.more = AircraftFamilies.Note(c.def.code, c.def.unitName);
             AddRank(c, line, look);
-            look.note = Mine(rosterPlayer.OwnedAirframeTypeCount(c.def, includeReserved: true), rosterPlayer.PossessesReservedAirframe(c.def))
-                ?? (InStock(c.def) > 0 ? UnitConverter.ValueReading(c.def.value) : "None in stock");
+            look.note = UnitConverter.ValueReading(c.def.value);
+            look.state = State(rosterPlayer.OwnedAirframeTypeCount(c.def, includeReserved: true), rosterPlayer.PossessesReservedAirframe(c.def), InStock(c.def) > 0);
         }
 
         /// <summary>The rank, unless the caption over the row says the same.</summary>
@@ -126,7 +127,9 @@ namespace NOWT.UI
             if (!said) look.more += (look.more.Length > 0 ? ", rank " : "Rank ") + c.rank;
         }
 
-        private static string Mine(int have, bool reserved) => reserved && have <= 1 ? "Requested" : have > 0 ? $"You own {have}" : null;
+        /// <summary>The line under the price, or null for one that is simply for sale.</summary>
+        private static string State(int have, bool reserved, bool stock) =>
+            reserved && have <= 1 ? "Requested" : have > 0 ? $"You own {have}" : stock ? null : "None in stock";
 
         private static int InStock(AircraftDefinition def) => rosterPlayer.HQ != null ? rosterPlayer.HQ.GetUnitSupply(def) : 0;
 

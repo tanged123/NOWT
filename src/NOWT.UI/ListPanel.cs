@@ -19,13 +19,15 @@ namespace NOWT.UI
         public string name;
         /// <summary>Quiet words after the name, and at the row's end.</summary>
         public string more, note;
+        /// <summary>A small line under the note, or null: "None in stock" under the price.</summary>
+        public string state;
         /// <summary>The unit is out of the player's reach now.</summary>
         public bool faint;
 
         public void Reset()
         {
             icon = null;
-            name = more = note = null;
+            name = more = note = state = null;
             faint = false;
         }
     }
@@ -465,7 +467,7 @@ namespace NOWT.UI
         /// </summary>
         private sealed class Row
         {
-            private const float Side = ListWord.Side, IconW = 84f, IconH = 76f, NoteMost = 220f, SetIn = 28f, ArrowW = 34f;
+            private const float Side = ListWord.Side, IconW = 84f, IconH = 76f, NoteMost = 220f, SetIn = 28f, ArrowW = 34f, NoteH = 34f, StateH = 30f;
             public readonly RectTransform rt;
             public float h;
             public ListLine line;
@@ -477,7 +479,7 @@ namespace NOWT.UI
             private readonly Plate plate;
             private readonly LineMark closed, open; // the arrow: to the right, or down
             private readonly Image icon;
-            private readonly TextMeshProUGUI name, more, note;
+            private readonly TextMeshProUGUI name, more, note, state;
             private readonly Hit hit;
             private bool faint;
 
@@ -492,6 +494,7 @@ namespace NOWT.UI
                 name = H.Cut(rt, "Name", Fc.TextMedium, icon != null ? 36f : 32f, S.White, 0, 0, 10, h);
                 more = H.Cut(rt, "More", Fc.Text, 30f, S.Dim, 0, 0, 10, h);
                 note = H.Cut(rt, "Note", Fc.Text, icon != null ? 30f : Caption, S.Dim, 0, 0, 10, h, TextAlignmentOptions.MidlineRight);
+                state = H.Cut(rt, "State", Fc.Text, 26f, S.Dim, 0, 0, 10, StateH, TextAlignmentOptions.MidlineRight);
                 closed = LineMark.Chevron(rt, 0, 0, S.Dim, false, 1.5f);
                 open = LineMark.Down(rt, 0, 0, S.Dim, 1.5f);
             }
@@ -520,9 +523,13 @@ namespace NOWT.UI
                 Ui.SetText(name, MissionsScreen.Esc(d.name));
                 Ui.SetText(more, MissionsScreen.Esc(d.more));
                 Ui.SetText(note, MissionsScreen.Esc(d.note));
-                float x = (icon != null ? Side + IconW + 22f : Side) + (line.version ? SetIn : 0f), noteW = Mathf.Min(Mathf.Ceil(S.Width(note)) + 2f, NoteMost), end = RowW - Side - noteW;
+                Ui.SetText(state, MissionsScreen.Esc(d.state));
+                bool two = !string.IsNullOrEmpty(d.state);
+                float x = (icon != null ? Side + IconW + 22f : Side) + (line.version ? SetIn : 0f), noteW = Mathf.Min(Mathf.Ceil(Mathf.Max(S.Width(note), two ? S.Width(state) : 0f)) + 2f, NoteMost), end = RowW - Side - noteW;
                 float nameW = Mathf.Min(Mathf.Ceil(S.Width(name)) + 2f, end - 16f - x), moreX = x + nameW + 18f;
-                MenuKit.Move(note.rectTransform, end, 0, noteW, h);
+                float noteY = (h - NoteH - StateH) / 2f;
+                MenuKit.Move(note.rectTransform, end, two ? noteY : 0f, noteW, two ? NoteH : h);
+                MenuKit.Move(state.rectTransform, end, noteY + NoteH, noteW, StateH);
                 MenuKit.Move(name.rectTransform, x, 0, nameW, h);
                 float moreW = Mathf.Max(0f, end - 16f - moreX - (line.count > 1 ? ArrowW : 0f));
                 MenuKit.Move(more.rectTransform, moreX, 0, moreW, h);
@@ -536,7 +543,7 @@ namespace NOWT.UI
                 plate.SetPicked(on);
                 plate.SetFill(hit.hover ? S.Hover : Color.clear);
                 name.color = faint && !on ? S.Faint : S.White;
-                more.color = note.color = closed.color = open.color = faint && !on ? S.Faint : S.Dim;
+                more.color = note.color = state.color = closed.color = open.color = faint && !on ? S.Faint : S.Dim;
                 if (icon != null) icon.color = faint && !on ? S.Faint : on ? S.White : S.Body;
             }
         }
