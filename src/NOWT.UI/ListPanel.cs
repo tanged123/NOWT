@@ -50,7 +50,7 @@ namespace NOWT.UI
         private readonly ScrollRect scroll;
         private readonly TextMeshProUGUI found;
         private readonly ListWord sort, clear, everything;
-        private readonly bool byRank, pictures;
+        private readonly bool pictures;
         private readonly float itemH;
         private readonly Action<ListEntry, ListLine, ListLook> look;
         private readonly Action<ListEntry> pick;
@@ -76,12 +76,10 @@ namespace NOWT.UI
         /// <summary>What is listed, in its order, for previous and next.</summary>
         public IReadOnlyList<ListEntry> Listed { get; private set; } = Array.Empty<ListEntry>();
 
-        /// <param name="byRank">Ranks instead of classes, as a filter and as captions.</param>
         /// <param name="pictures">Whether the units have an outline, which makes the rows taller.</param>
         /// <param name="look">Says what a row shows about its unit.</param>
-        public ListPanel(Transform t, string placeholder, bool byRank, bool pictures, Action<ListEntry, ListLine, ListLook> look, Action<ListEntry> pick)
+        public ListPanel(Transform t, string placeholder, bool pictures, Action<ListEntry, ListLine, ListLook> look, Action<ListEntry> pick)
         {
-            this.byRank = byRank;
             this.pictures = pictures;
             itemH = pictures ? PictureRowH : RowH;
             this.look = look;
@@ -91,7 +89,7 @@ namespace NOWT.UI
             search.onValueChanged.AddListener(s => { Filter.Search(s); Changed(); });
             filters = new[]
             {
-                byRank ? new FilterWord(this, "Any rank", Kind.Rank) : new FilterWord(this, "Any class", Kind.Tier),
+                new FilterWord(this, "Any rank", Kind.Rank),
                 new FilterWord(this, "Any nation", Kind.Nation)
             };
             sort = new ListWord(rt, "Sort", NextOrder);
@@ -215,7 +213,7 @@ namespace NOWT.UI
             {
                 List<string> on = kinds.SelectMany(k => f.Chosen(k).Select(v => NameOf(k, v))).ToList();
                 if (on.Count == 0) return any;
-                if (on.Count > 2) return $"{on.Count} {(kinds[0] == Kind.Nation ? "nations" : kinds[0] == Kind.Rank ? "ranks" : "classes")}";
+                if (on.Count > 2) return $"{on.Count} {(kinds[0] == Kind.Nation ? "nations" : "ranks")}";
                 return (kinds[0] == Kind.Rank ? "Rank " : "") + string.Join(", ", on);
             }
         }
@@ -223,7 +221,7 @@ namespace NOWT.UI
         /// <summary>The values of a kind that some unit has.</summary>
         private List<int> Values(Kind kind)
         {
-            int n = kind == Kind.Rank ? AircraftRanks.Count : kind == Kind.Tier ? AircraftTags.Tiers.Length : AircraftTags.Nations.Length;
+            int n = kind == Kind.Rank ? AircraftRanks.Count : AircraftTags.Nations.Length;
             return Enumerable.Range(0, n).Where(v => all.Any(e => ListFilter.Value(e, kind) == v)).ToList();
         }
 
@@ -232,7 +230,6 @@ namespace NOWT.UI
             switch (kind)
             {
                 case Kind.Rank: return value.ToString();
-                case Kind.Tier: return AircraftTags.Tiers[value];
                 default: return AircraftTags.Nations[value];
             }
         }
@@ -402,8 +399,7 @@ namespace NOWT.UI
         private string SectionName(int section)
         {
             if (Filter.Group < 0) return ListPlan.Plain(groups[section]);
-            if (byRank) return "Rank " + section;
-            return section > 0 && section <= AircraftTags.Tiers.Length ? AircraftTags.Tiers[section - 1] : "Other";
+            return section >= 0 ? "Rank " + section : "Other";
         }
 
         private bool Whole(float top, float bottom) => ListPlan.Whole(top, bottom, content.anchoredPosition.y, scroll.viewport.sizeDelta.y);

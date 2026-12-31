@@ -29,7 +29,7 @@ namespace NOWT.UI
             void Figure(string key, string value) => y = sheet.Rich(key, value, y);
             Figure("Price", Change(f.PriceBefore is float p ? UnitConverter.ValueReading(p) : null, UnitConverter.ValueReading(d.value)));
             Figure("Rank", Change(f.RankBefore?.ToString("0"), rank));
-            y = sheet.Row("Class", ClassOf(c.tags), y);
+            y = sheet.Row("Nation", c.tags.NationName, y);
             Figure("Top speed", UnitConverter.SpeedReading(d.aircraftInfo.maxSpeed / 3.6f));
             Figure("Stall speed", UnitConverter.SpeedReading(d.aircraftInfo.stallSpeed / 3.6f));
             Figure("Turn", d.aircraftInfo.maneuverability.ToString("0.0") + " g");
@@ -75,12 +75,5 @@ namespace NOWT.UI
             string note = AircraftFamilies.Note(d.code, d.unitName);
             return (note.Length > 0 ? note : UnitConverter.ValueReading(d.value), false);
         });
-
-        /// <summary>"Elite, Russia"; only what is known.</summary>
-        private static string ClassOf(AircraftTags tags)
-        {
-            string tier = tags.Tier >= 0 ? AircraftTags.Tiers[tags.Tier] : "", nation = tags.Nation >= 0 ? AircraftTags.Nations[tags.Nation] : "";
-            return tier.Length > 0 && nation.Length > 0 ? $"{tier}, {nation}" : tier + nation;
-        }
     }
 }

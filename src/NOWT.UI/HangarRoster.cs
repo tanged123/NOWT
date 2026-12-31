@@ -33,7 +33,7 @@ namespace NOWT.UI
         private static ListPanel list;
 
         private static void BuildRoster(RectTransform p) =>
-            list = new ListPanel(p, "Search name, nation, mod or author", true, true, Look, PickCraft);
+            list = new ListPanel(p, "Search name, nation, mod or author", true, Look, PickCraft);
 
         private static void PickCraft(ListEntry e) => F<AircraftInventoryMenu>(menu, "aircraftInventoryMenu")?.SetSelectedType(((Craft)e).def);
 

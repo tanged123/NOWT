@@ -187,7 +187,7 @@ namespace NOWT.UI
             factVals[5].color = player.PlayerRank < rank ? S.Red : S.White;
         }
 
-        /// <summary>The code big, then the rest of the name, the nation and the class; and the description.</summary>
+        /// <summary>The code big, then the rest of the name, and the nation; and the description.</summary>
         private static void DrawInfoText(AircraftDefinition selected)
         {
             string code = selected != null ? selected.code ?? "" : "";
@@ -199,7 +199,6 @@ namespace NOWT.UI
             var parts = new System.Collections.Generic.List<string>();
             if (rest.Length > 0) parts.Add(rest);
             if (tags.Nation >= 0) parts.Add(AircraftTags.Nations[tags.Nation]);
-            if (tags.Tier >= 0) parts.Add(AircraftTags.Tiers[tags.Tier]);
             Ui.SetText(acName, MissionsScreen.Esc(code));
             Ui.SetText(acSub, MissionsScreen.Esc(string.Join(", ", parts)));
 
