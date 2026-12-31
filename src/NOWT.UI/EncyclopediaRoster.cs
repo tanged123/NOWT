@@ -19,12 +19,15 @@ namespace NOWT.UI
 
         private static readonly string[] Orders = { "class", "price", "name" };
         private static readonly Dictionary<AircraftDefinition, Craft> crafts = new Dictionary<AircraftDefinition, Craft>();
-        private static readonly ListFilter filter = new ListFilter(); // for the session
+        private static readonly ListFilter filter = new ListFilter(); // for the visit
         private static int rosterFor = -1; // the length of the game's list it was read from
         private static ListPanel list;
 
         private static void BuildRoster(Transform t) =>
             list = new ListPanel(t, "Search name, nation, mod or author", false, true, Look, e => Pick((Craft)e));
+
+        /// <summary>The encyclopedia was opened: it lists everything again.</summary>
+        internal static void StartVisit() => ListPanel.StartVisit(list, filter);
 
         private static Craft CraftOf(AircraftDefinition def) =>
             // shown by the game although the list leaves it out (a variant switched off in its mod's settings)

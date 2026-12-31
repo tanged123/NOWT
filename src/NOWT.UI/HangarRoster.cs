@@ -26,7 +26,7 @@ namespace NOWT.UI
         private const float LookRefresh = 0.2f; // s; stock, funds and rank
         private static readonly string[] RosterOrders = { "rank", "price", "name" };
         private static readonly Dictionary<AircraftDefinition, Craft> crafts = new Dictionary<AircraftDefinition, Craft>();
-        private static readonly ListFilter rosterFilter = new ListFilter(); // for the session
+        private static readonly ListFilter rosterFilter = new ListFilter(); // for the visit
         private static readonly List<AircraftDefinition> offered = new List<AircraftDefinition>(), offeredNow = new List<AircraftDefinition>();
         private static float nextRosterRead, nextLook;
         private static Player rosterPlayer;

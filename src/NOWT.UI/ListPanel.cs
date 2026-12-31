@@ -122,10 +122,7 @@ namespace NOWT.UI
             if (Filter != keep)
             {
                 Filter = keep;
-                open = null;
-                search.SetTextWithoutNotify(keep.Query);
-                search.onValueChanged.Invoke(keep.Query); // for the field's ✕
-                ToTop();
+                ReadFilter();
             }
             while (groupWords.Count < groups.Length)
             {
@@ -133,6 +130,24 @@ namespace NOWT.UI
                 groupWords.Add(new ListWord(rt, "Group" + g, () => PickGroup(g)));
             }
             dirty = true;
+        }
+
+        /// <summary>
+        /// A new visit to the page: no search and no filter, everything from the top. How it is sorted stays.
+        /// </summary>
+        /// <param name="kept">The filters of the page's units. A page has one before its list exists, or while another's is on show.</param>
+        public static void StartVisit(ListPanel list, params ListFilter[] kept)
+        {
+            foreach (ListFilter f in kept) f.Clear();
+            if (list != null && list.rt != null) list.ReadFilter();
+        }
+
+        /// <summary>Shows what a filter changed elsewhere says.</summary>
+        private void ReadFilter()
+        {
+            open = null;
+            search.SetTextWithoutNotify(Filter.Query);
+            search.onValueChanged.Invoke(Filter.Query); // for the field's ✕, and lists anew
         }
 
         /// <summary>

@@ -6,7 +6,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// The unit page's list (ListPanel): the category's units under the headings of UnitGroups, each with its price. The
-    /// search also finds a class, a mod or its author. Every category keeps its own filters for the session.
+    /// search also finds a class, a mod or its author. Every category keeps its own filters for the visit.
     /// </summary>
     internal static partial class EncyclopediaUnits
     {
@@ -24,6 +24,9 @@ namespace NOWT.UI
         private static readonly Dictionary<int, ListFilter> filters = new Dictionary<int, ListFilter>();
         private static int listFor = -1; // the length of the game's list it was read from
         private static ListPanel list;
+
+        /// <summary>The encyclopedia was opened: every category lists everything again.</summary>
+        internal static void StartVisit() => ListPanel.StartVisit(list, filters.Values.ToArray());
 
         private static string NameOf(UnitDefinition d) => string.IsNullOrEmpty(d.unitName) ? d.name : d.unitName.Replace("  ", " ");
 
