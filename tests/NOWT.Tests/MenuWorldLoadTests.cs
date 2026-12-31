@@ -21,6 +21,23 @@ namespace NOWT.Tests
             Assert.Equal(Step.TakenOver, MenuWorldLoad.Next(inMainMenu: false, worldThere: false, loading: false, waited: 12f));
         }
 
+        /// <summary>Dec 31: a slow frame between two steps of Blueprinter let the world start, and a hundred units were missing.</summary>
+        [Theory]
+        [InlineData("NotStarted")]
+        [InlineData("LoadingBundles")]
+        [InlineData("ApplyingPatches")]
+        [InlineData("ApplyingOps")]
+        public void WhileBlueprinterLoads_NoWorldStarts(string state) =>
+            Assert.Equal(MenuWorldLoad.Mods.Loading, MenuWorldLoad.ModsFrom(state));
+
+        [Theory]
+        [InlineData("Ready", MenuWorldLoad.Mods.Done)]
+        [InlineData("Failed", MenuWorldLoad.Mods.Failed)]
+        [InlineData("a state of a later version", MenuWorldLoad.Mods.Done)]
+        [InlineData(null, MenuWorldLoad.Mods.Done)]
+        internal void AfterThat_ItMayStart_AndAFailureIsTold(string state, MenuWorldLoad.Mods expected) =>
+            Assert.Equal(expected, MenuWorldLoad.ModsFrom(state));
+
         [Fact]
         public void AHostThatNeverStarts_IsGivenUpAfterAWhile()
         {
