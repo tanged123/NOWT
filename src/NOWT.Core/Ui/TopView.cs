@@ -43,15 +43,27 @@ namespace NOWT
         /// <summary>Adds a model piece: points as x, y (up), z triples, corners as triples of point numbers.</summary>
         public void Add(float[] points, int[] corners, int part)
         {
-            byte number = (byte)(Math.Max(0, Math.Min(MaxParts - 1, part)) + 1);
+            byte number = Number(part);
             for (int i = 0; i + 2 < corners.Length; i += 3)
                 Triangle(points, corners[i] * 3, corners[i + 1] * 3, corners[i + 2] * 3, number);
+        }
+
+        /// <summary>
+        /// Adds one piece that several parts share: at each point the ground (x to the right, z to the front) says whose it is.
+        /// Unlike a model cut up triangle by triangle, that gives straight borders.
+        /// </summary>
+        public void Add(float[] points, int[] corners, Func<float, float, int> partAt)
+        {
+            for (int i = 0; i + 2 < corners.Length; i += 3)
+                Triangle(points, corners[i] * 3, corners[i + 1] * 3, corners[i + 2] * 3, 0, partAt);
         }
 
         /// <summary>Everything is added: lets go of what only the adding needed.</summary>
         public void Finish() => tops = null;
 
-        private void Triangle(float[] p, int a, int b, int c, byte number)
+        private static byte Number(int part) => (byte)(Math.Max(0, Math.Min(MaxParts - 1, part)) + 1);
+
+        private void Triangle(float[] p, int a, int b, int c, byte number, Func<float, float, int> partAt = null)
         {
             float ax = Column(p[a]), ay = Row(p[a + 2]), bx = Column(p[b]), by = Row(p[b + 2]), cx = Column(p[c]), cy = Row(p[c + 2]);
             float area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
@@ -69,7 +81,7 @@ namespace NOWT
                     int at = y * Size + x;
                     if (height <= tops[at]) continue;
                     tops[at] = height;
-                    parts[at] = number;
+                    parts[at] = partAt == null ? number : Number(partAt(midX + (x - (Size - 1) / 2f) / scale, midZ + ((Size - 1) / 2f - y) / scale));
                 }
         }
 
