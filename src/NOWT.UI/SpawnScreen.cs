@@ -82,6 +82,7 @@ namespace NOWT.UI
         private static Airbase home;
         private static int tab, view;
         private static bool overPanel, pressOnPanel, failed, mapMoved, gameBitsHidden;
+        private static readonly Color MapPanel = HudB.WithAlpha(S.Panel, 1f); // the panels let a little of the world through
         private static Color mapBack; // the game's own colour behind its map
         private static float nextRefresh;
         private static VirtualMFD mfd;
@@ -252,7 +253,7 @@ namespace NOWT.UI
                 && RectTransformUtility.ScreenPointToWorldPointInRectangle(map.maximizedMapAnchor, have.center, cam, out Vector3 from))
                 map.transform.position += to - from;
             if (!mapMoved) mapBack = map.mapBackground.color;
-            if (map.mapBackground.color != S.Panel) map.mapBackground.color = S.Panel; // solid, so the world doesn't show through
+            if (map.mapBackground.color != MapPanel) map.mapBackground.color = MapPanel; // solid, so the world doesn't show through
             mapMoved = true;
         }
 
@@ -263,7 +264,7 @@ namespace NOWT.UI
             mapMoved = false;
             var map = SceneSingleton<DynamicMap>.i;
             if (map == null) return;
-            if (map.mapBackground != null && map.mapBackground.color == (Color)S.Panel) map.mapBackground.color = mapBack; // unless the game has set its own
+            if (map.mapBackground != null && map.mapBackground.color == MapPanel) map.mapBackground.color = mapBack; // unless the game has set its own
             if (!DynamicMap.mapMaximized || map.maximizedMapAnchor == null) return;
             map.transform.localScale = Vector3.one;
             map.transform.position = map.maximizedMapAnchor.position;
@@ -1076,7 +1077,7 @@ namespace NOWT.UI
             {
                 int n = sel.counts[i];
                 Ui.SetText(cardVals[i], n.ToString());
-                cardVals[i].color = n > 0 ? S.White : S.Faint;
+                cardVals[i].color = n > 0 ? S.White : S.Dim;
             }
 
             // ring and card follow the picked base's icon; with the icon off the map the card waits in the corner
