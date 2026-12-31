@@ -12,12 +12,12 @@ namespace NOWT.Tests
         [InlineData("F-15EX", "F-15EX/MTD", "F-15")]
         [InlineData("F-15C", "F-15C Eagle", "F-15")]
         [InlineData("KR-67-X2", "KR-67-X2 Ifrit", "KR-67")]
-        [InlineData("KRB-67B", "KRB-67B Ifrit", "KR-67")]
+        [InlineData("KRB-67B", "KRB-67B Ifrit", "KRB-67")] // a bomber: not with the fighters
         [InlineData("E/F-20G", "E/F-20G", "FS-20")]
-        [InlineData("FQ-20A", "FQ-20A", "FS-20")]
+        [InlineData("FQ-20AN", "FQ-20AN Vortex", "FQ-20")] // a drone
         [InlineData("KC-75T", "KC-75T Mercator", "C-75")]
         [InlineData("B-75", "B-75 Mercator", "B-75")] // a bomber: not with the transports
-        [InlineData("BG-280", "BG-280 Bastion", "JFD-28")]
+        [InlineData("BG-280", "BG-280 Bastion", "BG-280")]
         [InlineData("UH-90", "UH-90 Ibis", "UH-90")]
         [InlineData("AH-90", "AH-90 Super Ibis", "UH-90")]
         [InlineData("T/A-30", "T/A-30 Compass", "T/A-30")]
@@ -41,7 +41,7 @@ namespace NOWT.Tests
         public void OwnList_WinsOverTheRest()
         {
             var bad = new List<string>();
-            var own = AircraftFamilies.Parse("Su-35 = Su-33M; F-16XL = None, KC-75 = KRB-67, F-99, F-22 = Raptor", bad);
+            var own = AircraftFamilies.Parse("Su-35 = Su-33M; F-16XL = None, KC-75 = KR-67, F-99, F-22 = Raptor", bad);
             Assert.Equal(new[] { "F-99", "F-22 = Raptor" }, bad);
             Assert.Equal("SU-33", AircraftFamilies.Of("Su-35S", "Su-35S Flanker-E", own));
             Assert.Equal(AircraftFamilies.Of("Su-33M", null), AircraftFamilies.Of("Su-35S", null, own));
