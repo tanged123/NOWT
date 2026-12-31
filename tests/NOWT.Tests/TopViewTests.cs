@@ -57,6 +57,17 @@ namespace NOWT.Tests
         }
 
         [Fact]
+        public void A_shared_piece_is_divided_by_where_it_is()
+        {
+            var v = new TopView(-4f, 4f, -4f, 4f);
+            v.Add(Plate(-4f, 4f, -4f, 4f, 0f), Square, (x, z) => x > 2f ? 2 : z > 0f ? 1 : 0);
+            Assert.Equal(2, v.PartAt(400, 400));
+            Assert.Equal(1, v.PartAt(370, 100));
+            Assert.Equal(0, v.PartAt(100, 400));
+            Assert.Equal(0, v.PartAt(370, 400));
+        }
+
+        [Fact]
         public void Each_part_gets_the_colour_of_its_own_health()
         {
             byte[] p = Two(1f).Paint(new[] { 1f, 0.05f }, 255, 255, 255);
