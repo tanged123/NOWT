@@ -21,7 +21,7 @@ namespace NOWT
         /// <summary>What a line of the middle needs: a stock with its three buttons, or a few words and what can be done about them.</summary>
         public const float LineW = 688f;
 
-        public const float HeadX = 18f, HeadGap = 24f;                 // from the first column to the name; between two texts of a line
+        public const float HeadGap = 24f;                              // between the name and what stands beside it
         public const float AceY = 57f, AceH = 20f;                     // an ace's squadron, on a line of its own below the type
 
         /// <summary>The most a name may widen the bar to; what is longer than that is cut.</summary>
@@ -95,12 +95,10 @@ namespace NOWT
 
         /// <summary>
         /// The width the lines above the readings need so that none runs into another: the name with what is beside it, the
-        /// type with its tags at the other end, an ace's squadron. 0 for a text that isn't there.
+        /// line under it, an ace's squadron. 0 for a text that isn't there.
         /// </summary>
-        public static float Head(float name, float beside, float type, float tags, float squadron) =>
-            Math.Min(HeadMax, HeadX + Math.Max(Math.Max(Line(name, beside), Line(type, tags)), squadron));
-
-        private static float Line(float left, float right) => left + right + (left > 0f && right > 0f ? HeadGap : 0f);
+        public static float Head(float name, float beside, float who, float squadron) =>
+            Math.Min(HeadMax, Math.Max(Math.Max(name + (beside > 0f ? HeadGap + beside : 0f), who), squadron));
 
         private void Close(float inner)
         {

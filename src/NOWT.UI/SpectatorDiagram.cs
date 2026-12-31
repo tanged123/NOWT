@@ -86,6 +86,12 @@ namespace NOWT.UI
             for (int i = 0; i < Names; i++) names[i].rectTransform.localScale = plates[i].rectTransform.localScale = new Vector3(1f / scale, 1f / scale, 1f);
         }
 
+        /// <summary>A unit without a picture of its own has no ring either.</summary>
+        public void Show(bool on)
+        {
+            if (root.gameObject.activeSelf != on) root.gameObject.SetActive(on);
+        }
+
         public void Watch(Unit u)
         {
             unit = u;

@@ -93,5 +93,26 @@ namespace NOWT.Tests
             Assert.Equal(expected, SpectatorText.Work(text, out float done));
             Assert.Equal(expectedDone, done, 3);
         }
+
+        [Fact]
+        public void The_line_under_a_name_reads_as_one_sentence()
+        {
+            Assert.Equal("MiG-29 Fulcrum, elite, $48m, <color=#FF0000>enemy, no damage seen</color>",
+                SpectatorText.Line(new[] { ("MiG-29 Fulcrum", null), ("elite", null), ("", null), ("$48m", null), ("Enemy, no damage seen", "#FF0000") }));
+            Assert.Equal("<color=#00FF00>Friendly</color>", SpectatorText.Line(new[] { ((string)null, (string)null), ("friendly", "#00FF00") }));
+            Assert.Equal("$4m, Primeva", SpectatorText.Line(new[] { ("$4m", (string)null), ("Primeva", null) })); // a name keeps its capital
+            Assert.Equal("$4m, Groupe Lune", SpectatorText.Line(new[] { ("$4m", (string)null), ("Groupe Lune", null) }));
+            Assert.Equal("", SpectatorText.Line(new (string, string)[0]));
+        }
+
+        [Theory]
+        [InlineData("HOME", "Home")]
+        [InlineData("Shift + END", "Shift + End")]
+        [InlineData("PAGE DOWN", "Page Down")]
+        [InlineData("M", "M")]
+        [InlineData("F10", "F10")]
+        [InlineData("UP", "Up")]
+        [InlineData(null, "")]
+        public void Keys_are_written_as_in_the_menus(string name, string expected) => Assert.Equal(expected, SpectatorText.Key(name));
     }
 }

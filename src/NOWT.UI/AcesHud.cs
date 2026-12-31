@@ -299,7 +299,7 @@ namespace NOWT.UI
 
             public void Show(AcesWatch.Side side, bool alert)
             {
-                label.Set(side.Label, alert, side.Up == 0, Pad);
+                label.Set(side.Label.ToUpperInvariant(), alert, side.Up == 0, Pad);
                 Ui.SetText(reading, side.Reading);
                 reading.color = side.Up > 0 ? HudB.Ink : HudB.InkDim;
                 bars.Show(side.Bars.Count > 0 ? side.Bars : null, 0f);
