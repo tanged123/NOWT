@@ -243,8 +243,8 @@ the hangar it lists every aircraft under its role, superplanes last; one click l
 the word at the right sorts by price or name instead. What you can't
 have now, for lack of rank and money or because this base doesn't offer it, is dim.
 
-Variants of one aircraft share a row, and no row ever moves: the versions are buttons at the right, under the aircraft's
-name. Those with the same letters and number, like the F-16M and F-16XL, find each other whichever mod they come from. In
+Variants of one aircraft share a row with a small arrow. A click opens it like a tree, with the versions under it, each with
+its own price; a second click closes it. One family is open at a time. Those with the same letters and number, like the F-16M and F-16XL, find each other whichever mod they come from. In
 `nowt.ui.cfg`:
 
 | Setting | What it does |
@@ -252,7 +252,7 @@ name. Those with the same letters and number, like the F-16M and F-16XL, find ea
 | Aircraft Groups | Moves aircraft to another role, for the filters here and the groups in the encyclopedia: `KR-44 = Attack`. |
 | Aircraft Families | Adds a relative with another designation, or gives one a line of its own: `Su-35 = Su-33, F-16XL = none`. |
 
-Under the versions a dropdown says which loadout the aircraft carries. It opens a list of all there are for this aircraft:
+At the right a dropdown says which loadout the aircraft carries. It opens a list of all there are for this aircraft:
 the ones you saved, which have a ✕ to delete them, and ready-made ones named by their job (*Air to air*, *Strike*,
 *Anti-ship* and so on). One click puts one on; its weapons stand under the dropdown.
 The arrows under it step through the aircraft's liveries, and the aircraft wears each at once.

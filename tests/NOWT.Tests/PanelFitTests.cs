@@ -33,18 +33,5 @@ namespace NOWT.Tests
         [InlineData(-5f, 0f)]
         public void A_panel_grows_with_its_content_up_to_the_limit(float content, float height) =>
             Assert.Equal(height, PanelFit.Height(content, 640f));
-
-        [Theory]
-        [InlineData(0, 2, 0)]
-        [InlineData(2, 2, 1)]
-        [InlineData(3, 3, 1)]
-        [InlineData(4, 2, 2)]
-        [InlineData(5, 3, 2)]
-        [InlineData(11, 3, 4)]
-        public void Buttons_to_choose_from_stand_two_or_three_on_a_line(int n, int columns, int rows)
-        {
-            Assert.Equal(columns, PanelFit.Columns(n));
-            Assert.Equal(rows, PanelFit.Rows(n, columns));
-        }
     }
 }

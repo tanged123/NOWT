@@ -9,8 +9,8 @@ namespace NOWT.UI
 {
     /// <summary>
     /// The aircraft list of hangar step 1 (ListPanel): the game's aircraft in the encyclopedia's groups, one row for each
-    /// family of variants (AircraftFamilies), with its price, or how many the player has. What the player can't have now
-    /// is faint.
+    /// family of variants (AircraftFamilies), which opens to its versions, with the price, or how many the player has.
+    /// What the player can't have now is faint.
     /// </summary>
     internal static partial class HangarScreen
     {
@@ -86,6 +86,11 @@ namespace NOWT.UI
         private static void Look(ListEntry e, ListLine line, ListLook look)
         {
             var c = (Craft)e;
+            if (line.version)
+            {
+                LookVersion(c, line, look);
+                return;
+            }
             bool reach = false, reserved = false, stock = false;
             int have = 0;
             foreach (Craft of in line.count > 1 ? crafts.Values.Where(o => ListPlan.Same(o, c) && rosterFilter.Passes(o)) : new[] { c })
@@ -99,9 +104,26 @@ namespace NOWT.UI
             look.name = c.name;
             look.faint = !reach;
             look.more = AircraftSorting.Nickname(c.def, line.count);
-            // the captions have the rank only while they are ranks
-            if (list.Order != ListOrder.Strength || rosterFilter.Group < 0) look.more += (look.more.Length > 0 ? ", rank " : "Rank ") + c.rank;
+            AddRank(c, line, look);
             look.note = Mine(have, reserved) ?? (stock ? UnitConverter.ValueReading(c.def.value) : "None in stock");
+        }
+
+        /// <summary>One version under its family's row: what sets it apart, and its own price or how many the player has.</summary>
+        private static void LookVersion(Craft c, ListLine line, ListLook look)
+        {
+            look.name = c.name;
+            look.faint = !InReach(c);
+            look.more = AircraftFamilies.Note(c.def.code, c.def.unitName);
+            AddRank(c, line, look);
+            look.note = Mine(rosterPlayer.OwnedAirframeTypeCount(c.def, includeReserved: true), rosterPlayer.PossessesReservedAirframe(c.def))
+                ?? (InStock(c.def) > 0 ? UnitConverter.ValueReading(c.def.value) : "None in stock");
+        }
+
+        /// <summary>The rank, unless the caption over the row says the same.</summary>
+        private static void AddRank(Craft c, ListLine line, ListLook look)
+        {
+            bool said = list.Order == ListOrder.Strength && rosterFilter.Group >= 0 && line.section == c.rank;
+            if (!said) look.more += (look.more.Length > 0 ? ", rank " : "Rank ") + c.rank;
         }
 
         private static string Mine(int have, bool reserved) => reserved && have <= 1 ? "Requested" : have > 0 ? $"You own {have}" : null;
@@ -110,14 +132,6 @@ namespace NOWT.UI
 
         private static bool InReach(Craft c) => AircraftRanks.InReach(menu.CanFlyAircraft(c.def), rosterPlayer.OwnedAirframeTypeCount(c.def, includeReserved: true) > 0,
             rosterPlayer.PlayerRank, c.def.aircraftParameters.rankRequired, rosterPlayer.Allocation, c.def.value);
-
-        /// <summary>What a version's button says under its name.</summary>
-        private static (string note, bool faint) VersionLook(ListEntry e)
-        {
-            var c = (Craft)e;
-            int have = rosterPlayer.OwnedAirframeTypeCount(c.def, includeReserved: true);
-            return (Mine(have, rosterPlayer.PossessesReservedAirframe(c.def)) ?? UnitConverter.ValueReading(c.def.value), !InReach(c));
-        }
 
         /// <summary>
         /// Fades a row in while it is whole, else out, so that a list that scrolls never rests on half a row.

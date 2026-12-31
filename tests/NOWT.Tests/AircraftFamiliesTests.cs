@@ -16,7 +16,7 @@ namespace NOWT.Tests
         [InlineData("E/F-20G", "E/F-20G", "FS-20")]
         [InlineData("FQ-20A", "FQ-20A", "FS-20")]
         [InlineData("KC-75T", "KC-75T Mercator", "C-75")]
-        [InlineData("B-75", "B-75 Mercator", "C-75")]
+        [InlineData("B-75", "B-75 Mercator", "B-75")] // a bomber: not with the transports
         [InlineData("BG-280", "BG-280 Bastion", "JFD-28")]
         [InlineData("UH-90", "UH-90 Ibis", "UH-90")]
         [InlineData("AH-90", "AH-90 Super Ibis", "UH-90")]

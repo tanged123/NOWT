@@ -39,6 +39,7 @@ namespace NOWT.Tests
         [InlineData("Su-25", "Su-25 Frogfoot", "Attack")]
         [InlineData("Su-34", "Su-34 Fullback", "Attack")]
         [InlineData("B-52J", "B-52J Stratofortress", "Bombers")]
+        [InlineData("B-75", "B-75 Mercator", "Bombers")]
         [InlineData("MS-17", "MS-17 Poacher", "Drones")]
         [InlineData("VL-85", "VL-85 Goliath", "Helicopters")]
         [InlineData("P220", "P220 Primrose", "Support")]
