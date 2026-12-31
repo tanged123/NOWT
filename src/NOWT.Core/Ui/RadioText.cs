@@ -9,7 +9,7 @@ namespace NOWT
     internal static class RadioText
     {
         /// <summary>Who announces NO Aces High's squadrons when Overwatch is the AWACS already.</summary>
-        public const string CentralCommand = "CENTRAL COMMAND";
+        public const string CentralCommand = "Central Command";
 
         /// <summary>Captions on screen at once; more would reach down to the speed and throttle readouts.</summary>
         public const int CaptionRows = 3;
@@ -30,15 +30,14 @@ namespace NOWT
         public const float UnderAces = 0.12f;
 
         /// <summary>
-        /// The speaker in front of a caption: capitals, "You / Falcon 1-1" cut to "YOU", and the channel's short name
-        /// when the call came in on a channel you only monitor ("ARROW 2-1 [TAC]").
+        /// The speaker in front of a caption: "You / Falcon 1-1" cut to "You", and the channel's short name
+        /// when the call came in on a channel you only monitor ("Arrow 2-1 [TAC]").
         /// </summary>
         public static string Speaker(string speaker, string net, bool monitored)
         {
             string who = (speaker ?? "").Trim();
             if (who.StartsWith("You /", StringComparison.OrdinalIgnoreCase)) who = "You";
             if (who.Length == 0) who = "Radio";
-            who = who.ToUpperInvariant();
             return monitored && !string.IsNullOrEmpty(net) ? $"{who} [{net}]" : who;
         }
 

@@ -76,7 +76,11 @@ namespace NOWT.UI
         [HarmonyPatch(typeof(AllyInfo), "UpdateAllyInfoOnHover")]
         internal static class FlatLabel
         {
-            private static void Postfix(TextMeshProUGUI ___hoveredAllyInfo, Aircraft ___hoveredAlly) => AddCallsign(___hoveredAllyInfo, ___hoveredAlly);
+            private static void Postfix(TextMeshProUGUI ___hoveredAllyInfo, Aircraft ___hoveredAlly)
+            {
+                if (___hoveredAllyInfo != null && Plugin.Cfg.NewHud.Value) HudB.AsWords(___hoveredAllyInfo);
+                AddCallsign(___hoveredAllyInfo, ___hoveredAlly);
+            }
         }
 
         [HarmonyPatch(typeof(PhysicalAllyInfo), "UpdateAllyInfoOnHover")]
@@ -179,12 +183,15 @@ namespace NOWT.UI
             return style != null;
         }
 
+        private static float CanvasScale => Mathf.Max(0.01f, HudCanvas.Rect.lossyScale.x);
+        private float madeFor; // the canvas scale the marks were sized for
+
         private Marker Make()
         {
             Vector2 mid = new Vector2(0.5f, 0.5f);
             Image icon = GameIcon(style);
             TextMeshProUGUI label = GameLabel(style);
-            float canvas = Mathf.Max(0.01f, HudCanvas.Rect.lossyScale.x);
+            float canvas = CanvasScale;
             var m = new Marker { Rect = Ui.Place(Ui.Rect("OverwatchPoint", parent), mid, mid, Vector2.zero, Vector2.zero) };
             m.Rect.SetAsFirstSibling(); // under every other HUD element
 
@@ -195,9 +202,7 @@ namespace NOWT.UI
             m.Icon.rectTransform.localRotation = icon.rectTransform.localRotation;
 
             m.Label = Ui.Rect("Label", m.Rect).gameObject.AddComponent<TextMeshProUGUI>();
-            m.Label.font = label.font;
-            m.Label.fontSharedMaterial = label.fontSharedMaterial;
-            m.Label.fontStyle = label.fontStyle;
+            HudB.AsWords(m.Label);
             m.Label.alignment = label.alignment;
             m.Label.enableWordWrapping = false;
             m.Label.richText = false; // names from the mission
@@ -217,6 +222,12 @@ namespace NOWT.UI
             Camera cam = SceneSingleton<CameraStateManager>.i?.mainCamera;
             if (points.Count > 0 && cam != null && Plugin.Cfg.ShowObjectiveMarkers.Value && FindStyle())
             {
+                if (madeFor != CanvasScale) // the resolution or HUD scale changed: make them again at the right size
+                {
+                    madeFor = CanvasScale;
+                    foreach (Marker old in pool) UnityEngine.Object.Destroy(old.Rect.gameObject);
+                    pool.Clear();
+                }
                 foreach (var kv in points)
                 {
                     Vector3 world = kv.Value.At.ToLocalPosition();
@@ -231,7 +242,7 @@ namespace NOWT.UI
                     m.Icon.color = color;
                     m.Label.color = color;
                     TextMeshProUGUI game = GameLabel(style);
-                    m.Label.fontSize = PlayerSettings.overlayTextSize * game.rectTransform.lossyScale.x / Mathf.Max(0.01f, HudCanvas.Rect.lossyScale.x);
+                    m.Label.fontSize = PlayerSettings.overlayTextSize * game.rectTransform.lossyScale.x / CanvasScale;
                     Ui.SetText(m.Label, kv.Key + " " + UnitConverter.DistanceReading(Vector3.Distance(cam.transform.position, world)));
                 }
             }

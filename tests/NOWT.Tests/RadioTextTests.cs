@@ -6,12 +6,12 @@ namespace NOWT.Tests
     public class RadioTextTests
     {
         [Theory]
-        [InlineData("Larix Tower", "TWR", false, "LARIX TOWER")]
-        [InlineData("Arrow 2-1", "TAC", true, "ARROW 2-1 [TAC]")]
-        [InlineData("You / Falcon 1-1", "CMD", false, "YOU")]
-        [InlineData("Radio", "", true, "RADIO")] // no channel of its own
-        [InlineData(" ", "CMD", false, "RADIO")]
-        [InlineData(null, null, false, "RADIO")]
+        [InlineData("Larix Tower", "TWR", false, "Larix Tower")]
+        [InlineData("Arrow 2-1", "TAC", true, "Arrow 2-1 [TAC]")]
+        [InlineData("You / Falcon 1-1", "CMD", false, "You")]
+        [InlineData("Radio", "", true, "Radio")] // no channel of its own
+        [InlineData(" ", "CMD", false, "Radio")]
+        [InlineData(null, null, false, "Radio")]
         public void Speaker_NamesWhoAndWhere(string speaker, string net, bool monitored, string expected)
         {
             Assert.Equal(expected, RadioText.Speaker(speaker, net, monitored));
@@ -27,8 +27,8 @@ namespace NOWT.Tests
         [Fact]
         public void Controller_OnlyRenamesAwacs()
         {
-            Assert.Equal("CENTRAL COMMAND", RadioText.Controller("AWACS"));
-            Assert.Equal("CENTRAL COMMAND", RadioText.Controller(" Awacs"));
+            Assert.Equal("Central Command", RadioText.Controller("AWACS"));
+            Assert.Equal("Central Command", RadioText.Controller(" Awacs"));
             Assert.Equal("MISTER X", RadioText.Controller("MISTER X"));
             Assert.Null(RadioText.Controller(null));
         }

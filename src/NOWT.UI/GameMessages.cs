@@ -10,11 +10,11 @@ using UnityEngine;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Game messages in style B (board "Flight HUD · B Collimated"): replaces the game's grey top-left message box
+    /// Game messages: replaces the game's grey top-left message box
     /// (airbase captures, nuclear launch warnings, donations, mission messages) for the whole mission (drawn on the
-    /// Feeds layer). Chat stays in the game's box. Centred 15px capitals near the top of the screen (top 235, under
+    /// Feeds layer). Chat stays in the game's box. Centred white words near the top of the screen (top 235, under
     /// the kill camera): newest on top, older ones under it, fainter. Long lines wrap. Alerts (the nuclear launch,
-    /// lines the game colours whole) show inverse (green block, dark text). What is said on the radio shows at the side
+    /// lines the game colours whole) show in the alert colour. What is said on the radio shows at the side
     /// instead (see <see cref="RadioCaptions"/>).
     /// </summary>
     internal class GameMessages
@@ -30,12 +30,12 @@ namespace NOWT.UI
         {
             public RectTransform rt;
             public CanvasGroup group;
-            public HudB.Tag tag;
+            public TextMeshProUGUI text;
         }
 
         private const int Max = 3;
         internal const float Y = 235f;
-        private const float W = 900f, Size = 15f, LineH = 24f, Gap = 2f, Fade = 0.5f;
+        private const float W = 900f, Size = BarLook.Text, LineH = 26f, Gap = 2f, Fade = 0.5f;
         private static readonly float[] StackFade = { 1f, 0.75f, 0.55f };
         private static readonly Regex AnyTag = new Regex("<[^>]*>");
         private static readonly Regex Captured = new Regex(@"^(.+?) has been captured by (.+)$");
@@ -67,7 +67,7 @@ namespace NOWT.UI
             string[] lines = message.Split('\n');
             for (int i = 0; i < lines.Length; i++)
             {
-                string text = Format(lines[i], out bool warn);
+                string text = Plain(lines[i], out bool warn);
                 if (text == null) continue;
                 float start = now + (lineDelay > 0f ? lineDelay * (i + 1) : 0f);
                 entries.RemoveAll(e => e.text == text); // the same line again: refresh it
@@ -79,14 +79,11 @@ namespace NOWT.UI
         /// <summary>A short note about what you just did, such as a weapon released: one line, for as long as asked.</summary>
         internal static void AddNote(string text, float seconds)
         {
-            text = Format(text, out _);
+            text = Plain(text ?? "", out _);
             if (text == null) return;
             entries.RemoveAll(e => e.text == text);
             entries.Add(new Entry { text = text, start = Time.time, life = seconds });
         }
-
-        /// <summary>One line to plain capitals; null if empty.</summary>
-        internal static string Format(string line, out bool warn) => Plain(line, out warn)?.ToUpperInvariant();
 
         /// <summary>One line without its tags, in its own letters; null if empty.</summary>
         internal static string Plain(string line, out bool warn)
@@ -114,11 +111,10 @@ namespace NOWT.UI
             r.rt = Ui.Place(Ui.Rect("Row" + i, root), tc, tc, Vector2.zero, new Vector2(W, LineH));
             r.group = r.rt.gameObject.AddComponent<CanvasGroup>();
             r.group.blocksRaycasts = false;
-            r.tag = new HudB.Tag(r.rt, "Line", Size, TextAlignmentOptions.Top);
-            HudB.At(r.tag.Rect, 0f, 0f, W, LineH);
-            r.tag.Text.richText = false; // game text (player and unit names) shown as typed
-            r.tag.Text.enableWordWrapping = true;
-            Ui.Fill(r.tag.Text.rectTransform, 6, 2, 6, 0);
+            r.text = HudB.Words(r.rt, "Line", Size, TextAlignmentOptions.Top);
+            r.text.richText = false; // game text (player and unit names) shown as typed
+            r.text.enableWordWrapping = true;
+            Ui.Fill(r.text.rectTransform);
             return r;
         }
 
@@ -161,12 +157,9 @@ namespace NOWT.UI
                 Row r = rows[i];
                 Entry e = shown[i];
                 if (!r.rt.gameObject.activeSelf) r.rt.gameObject.SetActive(true);
-                r.tag.SetInverse(e.warn);
-                r.tag.Text.text = e.text;
-                // One line: the block hugs the text; wrapped: full width.
-                float w = Mathf.Min(W, r.tag.Text.GetPreferredValues(e.text).x + 12f);
-                float h = Mathf.Max(LineH, r.tag.Text.GetPreferredValues(e.text, W - 12f, 0f).y + 4f);
-                HudB.At(r.tag.Rect, (W - w) / 2f, 0f, w, h);
+                r.text.color = e.warn ? HudB.AlertWords : SortieKit.White;
+                r.text.text = e.text;
+                float h = Mathf.Max(LineH, r.text.GetPreferredValues(e.text, W, 0f).y);
                 r.rt.sizeDelta = new Vector2(W, h);
                 r.rt.anchoredPosition = new Vector2(0f, -y);
                 y += h + Gap;

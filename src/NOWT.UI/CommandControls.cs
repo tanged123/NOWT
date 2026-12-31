@@ -10,7 +10,7 @@ using SS = NOWT.UI.SettingsScreen;
 namespace NOWT.UI
 {
     /// <summary>
-    /// What the unit bar has more in the RTS mod's command view: the row of orders with the altitude slider, the FIRE
+    /// What the unit bar has more in the RTS mod's command view: the row of orders with the altitude slider, the Fire
     /// buttons, a card per type when several units are selected, a building's stocks and upgrades, and the panel over the
     /// bar with the rarer orders. <see cref="SpectatorPanel"/> draws the unit itself and places everything.
     /// The mouse is read here directly: the HUD's canvas takes no clicks, so that it is never in the way of others.
@@ -106,19 +106,19 @@ namespace NOWT.UI
             foot.Parent = Whole("Orders", footRoot);
             mainRoot = main.Parent = Whole("Main", panel);
             side.Parent = Whole("Fire", panel);
-            moreBox = SS.NBox(band, "More", 0, 0, 100, 100).rectTransform;
+            moreBox = SS.NBox(band, "More", 0, 0, 100, 100, BarLook.Back).rectTransform;
             more.Parent = Whole("Buttons", moreBox);
             slot = MenuKit.TL(footRoot, "Slot", CommandShape.X0, 0, SlotW, 56);
-            slotCaption = SS.L(slot, "Caption", 15, S.Dim, 0, 8, 84, 20);
-            slotValue = HangarScreen.Cut(slot, "Value", Fc.TextMedium, 17, S.Gold, 84, 5, SlotW - 84, 26, TextAlignmentOptions.MidlineRight);
-            slotText = HangarScreen.Cut(slot, "Text", Fc.TextMedium, 17, S.Body, 0, 11, SlotW, 34);
+            slotCaption = SS.L(slot, "Caption", BarLook.Caption, S.Dim, 0, 8, 84, 20);
+            slotValue = HangarScreen.Cut(slot, "Value", Fc.TextMedium, BarLook.Text, S.White, 84, 5, SlotW - 84, 26, TextAlignmentOptions.MidlineRight);
+            slotText = HangarScreen.Cut(slot, "Text", Fc.TextMedium, BarLook.Text, S.Body, 0, 11, SlotW, 34);
             track = MenuKit.Box(slot, "Track", 0, 39, SlotW, 3, S.Edge).rectTransform;
             now = MenuKit.Box(track, "Now", 0, -6, 3, 15, Ui.HudInk);
-            thumb = MenuKit.Box(track, "Thumb", 0, -8, 10, 19, S.Gold);
+            thumb = MenuKit.Box(track, "Thumb", 0, -8, 10, 19, S.White);
 
-            moreCards = HangarScreen.Cut(mainRoot, "MoreTypes", Fc.TextMedium, 17, S.Dim, 0, 0, 200, CardH);
-            tipBox = SS.NBox(band, "Tip", 0, 0, 400, TipH).rectTransform;
-            tipText = HangarScreen.Cut(tipBox, "Text", Fc.Text, 17, S.Body, 14, 0, 372, TipH);
+            moreCards = HangarScreen.Cut(mainRoot, "MoreTypes", Fc.TextMedium, BarLook.Text, S.Dim, 0, 0, 200, CardH);
+            tipBox = SS.NBox(band, "Tip", 0, 0, 400, TipH, BarLook.Back).rectTransform;
+            tipText = HangarScreen.Cut(tipBox, "Text", Fc.Text, BarLook.Text, S.Body, 14, 0, 372, TipH);
             Hide();
         }
 
@@ -142,7 +142,7 @@ namespace NOWT.UI
         {
             var b = new Button { Root = MenuKit.TL(parent, "Button", 0, 0, 0, 0) };
             b.Frame = Plate.Add(b.Root, S.Button);
-            b.Label = S.Label(b.Root, "Label", Fc.TextMedium, 17, S.White, 0, 0, 100, ButtonH, 0f, TextAlignmentOptions.Center);
+            b.Label = S.Label(b.Root, "Label", Fc.TextMedium, BarLook.Text, S.White, 0, 0, 100, ButtonH, 0f, TextAlignmentOptions.Center);
             b.Label.rectTransform.pivot = new Vector2(0.5f, 0.5f);
             return b;
         }
@@ -176,7 +176,7 @@ namespace NOWT.UI
             void Add(CommandKind kind, CommandPlace place, int times)
             {
                 for (int i = 0; i < times; i++)
-                    rows.Add(new CommandRow { Kind = kind, Place = place, Key = kind.ToString(), Label = "HOLD FIRE", Text = "120 / 200 m", Tip = "", Enabled = true, Value = 1f, Max = 2f });
+                    rows.Add(new CommandRow { Kind = kind, Place = place, Key = kind.ToString(), Label = "Hold fire", Text = "120 / 200 m", Tip = "", Enabled = true, Value = 1f, Max = 2f });
             }
             Add(CommandKind.Button, CommandPlace.Order, 6);
             Add(CommandKind.Slider, CommandPlace.Slot, 1);
@@ -224,8 +224,8 @@ namespace NOWT.UI
             Ui.SetText(slotCaption, slider.Label);
             Ui.SetText(slotValue, slider.Text);
             if (dragging) return; // the thumb is under the mouse
-            slotValue.color = slider.Enabled ? S.Gold : S.Dim;
-            thumb.color = slider.Enabled ? S.Gold : S.Dim;
+            slotValue.color = slider.Enabled ? S.White : S.Dim;
+            thumb.color = slider.Enabled ? S.White : S.Dim;
             thumb.rectTransform.anchoredPosition = new Vector2(slider.Share * (SlotW - 10f), 8f);
             bool flies = !float.IsNaN(slider.Now) && slider.Max > slider.Min;
             Active(now, flies);
@@ -244,12 +244,12 @@ namespace NOWT.UI
                 float y = top + i++ * rowH + (rowH - FireH) / 2f;
                 if (!r.Enabled || r.Key.Length == 0) continue;
                 Button b = side.Next();
-                Put(b, r, right - FireW, y, FireW, FireH, "FIRE");
+                Put(b, r, right - FireW, y, FireW, FireH, "Fire");
                 b.Fires = true;
             }
         }
 
-        /// <summary>Room a weapon's row must leave for its FIRE button.</summary>
+        /// <summary>Room a weapon's row must leave for its Fire button.</summary>
         public static float FireRoom => FireW + 8f;
 
         private void ShowMore(List<CommandRow> rows)
@@ -295,7 +295,7 @@ namespace NOWT.UI
                 c.AmmoTrack.sizeDelta = new Vector2(bar, 4);
                 ((RectTransform)c.Condition.transform.parent).sizeDelta = new Vector2(bar, 4);
                 c.Ammo.rectTransform.sizeDelta = new Vector2(bar * Mathf.Clamp01(r.Max), 4);
-                c.Ammo.color = r.Max < 0.25f ? S.Red : S.Gold;
+                c.Ammo.color = r.Max < 0.25f ? S.Red : S.White;
                 i++;
             }
             for (int j = i; j < cards.Count; j++) Active(cards[j].Button.Root, false);
@@ -316,7 +316,7 @@ namespace NOWT.UI
             c.Count = S.Label(b.Root, "Count", Fc.TextMedium, 21, S.White, 0, 4, 50, 30, 0f, TextAlignmentOptions.MidlineRight);
             c.Condition = MenuKit.Box(MenuKit.Box(b.Root, "Condition", 12, 39, 10, 4, S.Line).transform, "Fill", 0, 0, 10, 4, Ui.HudInk);
             c.AmmoTrack = MenuKit.Box(b.Root, "Ammunition", 12, 39, 10, 4, S.Line).rectTransform;
-            c.Ammo = MenuKit.Box(c.AmmoTrack, "Fill", 0, 0, 10, 4, S.Gold);
+            c.Ammo = MenuKit.Box(c.AmmoTrack, "Fill", 0, 0, 10, 4, S.White);
             return c;
         }
 
@@ -331,7 +331,7 @@ namespace NOWT.UI
                 middle.Add(r);
                 widths.Add(r.Kind == CommandKind.Stock ? StockW
                     : r.Kind == CommandKind.Text ? S.Width(Line(CountOf(CommandKind.Text) - 1), r.Text) + 14f
-                    : Mathf.Max(MinButton, S.Width(slotCaption, r.Label) * 11f / 9f + 30f));
+                    : Mathf.Max(MinButton, S.Width(slotText, r.Label) + 30f));
             }
             int taken = CommandLayout.Flow(middle, widths, width, Gap, spots);
             int s = 0, t = 0;
@@ -349,7 +349,7 @@ namespace NOWT.UI
                     Ui.SetText(k.Value, r.Text);
                     float share = r.Share;
                     k.Fill.rectTransform.sizeDelta = new Vector2(StockBar * share, 4);
-                    k.Fill.color = share < 0.25f ? S.Red : S.Gold;
+                    k.Fill.color = share < 0.25f ? S.Red : S.White;
                 }
                 else if (r.Kind == CommandKind.Text)
                 {
@@ -380,16 +380,16 @@ namespace NOWT.UI
 
         private TextMeshProUGUI Line(int i)
         {
-            while (lines.Count <= i) lines.Add(HangarScreen.Cut(mainRoot, "Text", Fc.TextMedium, 17, S.Body, 0, 0, 100, ButtonH));
+            while (lines.Count <= i) lines.Add(HangarScreen.Cut(mainRoot, "Text", Fc.TextMedium, BarLook.Text, S.Body, 0, 0, 100, ButtonH));
             return lines[i];
         }
 
         private Stock MakeStock()
         {
             var k = new Stock { Root = MenuKit.TL(mainRoot, "Stock", 0, 0, StockW, ButtonH) };
-            k.Caption = SS.W(k.Root, "Caption", 9, S.Dim, 0, -3, StockW - StockBar - 6f, 16);
+            k.Caption = SS.L(k.Root, "Caption", BarLook.Caption, S.Dim, 0, -4, StockW - StockBar - 6f, 18);
             k.Value = HangarScreen.Cut(k.Root, "Value", Fc.TextMedium, 18, S.White, 0, 11, StockW, 26);
-            k.Fill = MenuKit.Box(MenuKit.Box(k.Root, "Bar", StockW - StockBar, 4, StockBar, 4, S.Line).transform, "Fill", 0, 0, 0, 4, S.Gold);
+            k.Fill = MenuKit.Box(MenuKit.Box(k.Root, "Bar", StockW - StockBar, 4, StockBar, 4, S.Line).transform, "Fill", 0, 0, 0, 4, S.White);
             return k;
         }
 

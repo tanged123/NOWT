@@ -183,7 +183,7 @@ namespace NOWT.UI
             {
                 ShowHover();
                 hoverFor = ac;
-                hover = UnityEngine.Object.FindObjectsOfType<HoverIndicator>(true);
+                hover = GameHudParts.All<HoverIndicator>().ToArray();
             }
             foreach (HoverIndicator h in hover)
             {

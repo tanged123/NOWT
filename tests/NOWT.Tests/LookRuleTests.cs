@@ -34,13 +34,24 @@ namespace NOWT.Tests
         public void Picked_things_are_lighter_and_never_gold() =>
             Assert.Empty(Offenders(@"\b(on|sel|picked|changed|listening) \? S\.Gold", "SortieKit.cs"));
 
-        // The unit bar and the HUD's lines are instruments, with captions as the game's own HUD has them. The boot curtain
-        // writes the game's name when its logo can't be found.
-        private static readonly string[] Instruments = { "SortieKit.cs", "SpectatorPanel.cs", "AcesLine.cs", "BootCurtain.cs" };
+        // The boot curtain writes the game's name when its logo can't be found.
 
         [Fact]
         public void Menus_have_no_wide_lettering() =>
-            Assert.Empty(Offenders(@"\b(Fc|F|Face)\.Wide\b", Instruments));
+            Assert.Empty(Offenders(@"\b(Fc|F|Face)\.Wide\b", "SortieKit.cs", "BootCurtain.cs"));
+
+        /// <summary>On the flight HUD gauges are green, and what is said or named is white and a sentence (HudB.Words).</summary>
+        [Fact]
+        public void Words_on_the_flight_hud_are_white_sentences()
+        {
+            string[] files = { "RadioCaptions.cs", "GameMessages.cs", "ActionLog.cs", "KillFeed.cs", "KillLog.cs", "ObjectiveMarkers.cs" };
+            foreach (string file in files)
+            {
+                string code = File.ReadAllText(Path.Combine(Ui(), file));
+                Assert.Contains("HudB.Words(", code);
+                Assert.DoesNotMatch(@"ToUpper|HudB\.(Label|LabelAt|Tag)\b", code);
+            }
+        }
 
         /// <summary>Capitals are for the one button that leads on; everything else is written as a sentence.</summary>
         [Fact]
@@ -48,9 +59,9 @@ namespace NOWT.Tests
         {
             string[] main = { "RESUME", "NEXT", "START MISSION", "START FIGHT", "CALL ACES", "TO HANGAR", "SUBSCRIBE", "APPLY", "JOIN", "DONE", "HOST" };
             var words = from file in Directory.GetFiles(Ui(), "*.cs")
-                        where Regex.IsMatch(Path.GetFileName(file), @"^(Hangar|Encyclopedia|Settings|Missions|Workshop|Aces(Screen)|Customize|TestRange|Servers|Pause|Spawn|Faction|HostDialog|MainMenuScreen)")
+                        where Regex.IsMatch(Path.GetFileName(file), @"^(Hangar|Encyclopedia|Settings|Missions|Workshop|Aces(Screen)|Customize|TestRange|Servers|Pause|Spawn|Faction|HostDialog|MainMenuScreen|SpectatorPanel|CommandControls)")
                         from line in File.ReadAllLines(file)
-                        where Regex.IsMatch(line, @"\.text = |SetText\(|MakeBtn\(|GoButton\(|FixedButton\(|Caps\(") && !line.TrimStart().StartsWith("//")
+                        where Regex.IsMatch(line, @"\.text = |SetText\(|MakeBtn\(|GoButton\(|FixedButton\(|Caps\(|Hint\(|MakeCell\(|Use\(|Set\(") && !line.TrimStart().StartsWith("//")
                         from Match m in Regex.Matches(line, "\"([A-Z]{4,}[A-Z ]*)[\"{:]")
                         where !main.Any(w => m.Groups[1].Value.StartsWith(w))
                         select $"{Path.GetFileName(file)}: {m.Groups[1].Value}";

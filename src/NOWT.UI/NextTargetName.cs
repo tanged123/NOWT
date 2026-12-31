@@ -37,10 +37,9 @@ namespace NOWT.UI
 
         public NextTargetName(Transform parent)
         {
-            label = HudB.Label(parent, "NextTarget", 14f, TextAlignmentOptions.Top);
+            label = HudB.Words(parent, "NextTarget", 16f, TextAlignmentOptions.Top);
             Vector2 mid = new Vector2(0.5f, 0.5f);
             Ui.Place(label.rectTransform, mid, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(320f, 20f));
-            HudB.Shadowed(label);
             label.gameObject.SetActive(false);
         }
 

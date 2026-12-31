@@ -384,12 +384,7 @@ namespace NOWT.UI
 
                 var lv = F<TMP_Dropdown>(loadout, "liveryDropdown");
                 int li = lv != null ? lv.options.FindIndex(o => o.text == d.livery) : -1;
-                if (li >= 0)
-                {
-                    lv.SetValueWithoutNotify(li);
-                    lv.RefreshShownValue();
-                    loadout.SelectLivery();
-                }
+                if (li >= 0) ChooseLivery(li);
                 if (d.fuel >= 0f) SetFuelValue(d.fuel);
                 loadout.SaveDefaults();
 

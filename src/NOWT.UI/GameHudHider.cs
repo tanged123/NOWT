@@ -250,7 +250,7 @@ namespace NOWT.UI
             }
             Add(weaponGroups, CmBackgroundRef(hud));
             // The top-right capacitor bar, replaced by CapacitorCard.
-            var charge = UnityEngine.Object.FindObjectOfType<ChargeIndicator>(true);
+            var charge = GameHudParts.First<ChargeIndicator>() ?? UnityEngine.Object.FindObjectOfType<ChargeIndicator>(true);
             if (charge != null) Add(weaponGroups, charge.gameObject);
             foreach (string f in CmParts)
                 Add(weaponGroups, (AccessTools.Field(typeof(CombatHUD), f)?.GetValue(hud) as Component)?.gameObject);
@@ -271,7 +271,7 @@ namespace NOWT.UI
             threatGroups.Clear();
             ThreatList list = null;
             try { list = ThreatListRef(hud); } catch { /* renamed in an update */ }
-            if (list == null) list = UnityEngine.Object.FindObjectOfType<ThreatList>(true);
+            if (list == null) list = GameHudParts.First<ThreatList>() ?? UnityEngine.Object.FindObjectOfType<ThreatList>(true);
             if (list != null) Add(threatGroups, list.gameObject);
             Log("missile warning list", threatGroups);
         }
@@ -284,7 +284,7 @@ namespace NOWT.UI
             cursorGroups.Clear();
             try
             {
-                foreach (HUDApp app in UnityEngine.Object.FindObjectsOfType<HUDApp>(true))
+                foreach (HUDApp app in GameHudParts.All<HUDApp>())
                 {
                     if (app == null || !ReplacedApps.Contains(app.GetType().Name)) continue;
                     if (AppTypeField != null && Convert.ToInt32(AppTypeField.GetValue(app)) == 2) continue; // MFD: cockpit screen, keep

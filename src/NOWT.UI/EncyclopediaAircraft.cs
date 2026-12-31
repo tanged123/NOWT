@@ -252,7 +252,7 @@ namespace NOWT.UI
             H.Paint(paintPrev, many);
             H.Paint(paintNext, many);
             Ui.SetText(paintText, liveries.Count == 0 ? "One paint scheme"
-                : $"{paint + 1}/{liveries.Count}  {MissionsScreen.Esc(liveries[Mathf.Min(paint, liveries.Count - 1)].label)}");
+                : $"{paint + 1}/{liveries.Count}  {MissionsScreen.Esc(HangarText.Livery(liveries[Mathf.Min(paint, liveries.Count - 1)].label))}");
         }
 
         // ---------- canopy and paint ----------

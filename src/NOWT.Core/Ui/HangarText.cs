@@ -42,6 +42,17 @@ namespace NOWT
             return string.Join(" ", words);
         }
 
+        /// <summary>
+        /// A livery's name for the player: without the "(app data)" the game puts after liveries it read from its own folder
+        /// on the PC. Saved loadouts keep the game's full label, by which they find the livery again.
+        /// </summary>
+        public static string Livery(string label)
+        {
+            const string note = " (app data)";
+            if (string.IsNullOrEmpty(label)) return "";
+            return label.EndsWith(note, StringComparison.OrdinalIgnoreCase) ? label.Substring(0, label.Length - note.Length) : label;
+        }
+
         private static readonly char[] Digits = "0123456789".ToCharArray();
     }
 }

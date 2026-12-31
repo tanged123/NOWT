@@ -8,10 +8,11 @@ namespace NOWT.UI
 {
     /// <summary>
     /// How loud Overwatch's calls are among the other voices. Friendly pilots, ground units and ships talking among
-    /// themselves are background, at "Radio Chatter Volume"; the controller and the tower, who talk to you, keep
+    /// themselves are background, at "Radio Background Volume"; the controller and the tower, who talk to you, keep
     /// Overwatch's own volume. While WSO Yappinator's back-seater talks all of it drops to <see cref="RadioText.UnderWso"/>
     /// of that, and to <see cref="RadioText.UnderAces"/> when an ace or a mission's story starts
-    /// over it, so they don't talk over each other. Overwatch eases the change itself. Without Overwatch nothing is patched.
+    /// over it, so they don't talk over each other. All of it takes its
+    /// <see cref="RadioVolume"/>. Overwatch eases the change itself. Without Overwatch nothing is patched.
     /// </summary>
     [HarmonyPatch]
     internal static class OverwatchVolume
@@ -44,7 +45,7 @@ namespace NOWT.UI
         private static void Postfix(object[] __args, ref float __result)
         {
             if (!ModCompat.Overwatch.Installed) return;
-            __result *= RadioText.Share(__args[0].Equals(chatter), Plugin.Cfg.RadioChatterVolume.Value, LeadVoice.Talking, WsoVoice.Talking);
+            __result *= RadioLevels.Overwatch * RadioVolume.Share * RadioText.Share(__args[0].Equals(chatter), Plugin.Cfg.RadioChatterVolume.Value, LeadVoice.Talking, WsoVoice.Talking);
         }
     }
 

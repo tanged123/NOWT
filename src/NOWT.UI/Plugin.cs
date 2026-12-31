@@ -43,6 +43,7 @@ namespace NOWT.UI
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
             StoryVoice.Connect();
             WsoReload.Connect();
+            RadioVolume.Connect();
 
             Bridge.HudVisible = () => HudRoot.Visible;
             Bridge.HeliNoseShown = () => HudRoot.Visible && HeliHud.Active;
@@ -66,6 +67,7 @@ namespace NOWT.UI
             Hooks.OnLateUpdate("Hide HUD key", 90, HudToggle.LateUpdate); // before anything draws its HUD
             Hooks.OnLateUpdate("Kill feed + game messages", 95, Feeds.LateUpdate); // before the HUD: it lifts the damage diagram above the messages
             Hooks.OnLateUpdate("WSO under the aces", 96, WsoVoice.LateUpdate);
+            Hooks.OnLateUpdate("Radio volume", 96, RadioVolume.LateUpdate);
             Hooks.OnLateUpdate("HUD", 100, HudRoot.LateUpdate);
             Hooks.OnLateUpdate("Spectator panel", 105, SpectatorPanel.LateUpdate);
             Hooks.OnLateUpdate("Spectator's map header", 106, SpectatorMap.LateUpdate);

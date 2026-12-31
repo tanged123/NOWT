@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Text;
 
 namespace NOWT
 {
@@ -97,6 +99,49 @@ namespace NOWT
             if (tier > 0) s += $", tier {tier}";
             if (total > 1) s += $", {left} of {total} left";
             return s;
+        }
+
+        /// <summary>
+        /// What is said about a unit under its name, as one line: "MiG-29 Fulcrum, elite, $48m, enemy". Empty parts are
+        /// left out. A part may have a colour (as #RRGGBB). The first begins with a capital; a word further on that only
+        /// had one because it stood alone loses it.
+        /// </summary>
+        public static string Line(IEnumerable<(string text, string colour)> parts)
+        {
+            var line = new StringBuilder();
+            foreach ((string text, string colour) in parts)
+            {
+                if (string.IsNullOrEmpty(text)) continue;
+                bool first = line.Length == 0;
+                string word = first ? char.ToUpperInvariant(text[0]) + text.Substring(1) : Plain(text) ? char.ToLowerInvariant(text[0]) + text.Substring(1) : text;
+                if (!first) line.Append(", ");
+                if (string.IsNullOrEmpty(colour)) line.Append(word);
+                else line.Append("<color=").Append(colour).Append('>').Append(word).Append("</color>");
+            }
+            return line.ToString();
+        }
+
+        private static readonly string[] PlainWords = { "Ace", "Enemy", "Friendly", "Neutral", "Group", "Level", "Upkeep" };
+
+        /// <summary>It begins with an ordinary word and not with a name.</summary>
+        private static bool Plain(string text)
+        {
+            foreach (string w in PlainWords)
+                if (text.StartsWith(w, StringComparison.Ordinal) && (text.Length == w.Length || !char.IsLetter(text[w.Length]))) return true;
+            return false;
+        }
+
+        /// <summary>A key's name as the menus write it: "HOME" gives "Home", "SHIFT + END" gives "Shift + End"; "F5" stays.</summary>
+        public static string Key(string name)
+        {
+            string[] words = (name ?? "").Split(' ');
+            for (int i = 0; i < words.Length; i++)
+            {
+                string w = words[i];
+                if (w.Length > 1 && Array.TrueForAll(w.ToCharArray(), char.IsLetter))
+                    words[i] = w[0] + w.Substring(1).ToLowerInvariant();
+            }
+            return string.Join(" ", words);
         }
 
         /// <summary>Splits "Fuel Exchange 60%" into the words and the share done (0 to 1); -1 without a percentage at the end.</summary>

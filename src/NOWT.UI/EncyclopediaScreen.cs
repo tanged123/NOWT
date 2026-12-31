@@ -103,6 +103,8 @@ namespace NOWT.UI
         private static void Bind(EncyclopediaBrowser b)
         {
             bound = b;
+            EncyclopediaAircraft.StartVisit();
+            EncyclopediaUnits.StartVisit();
             tr = Traverse.Create(b);
             browseList = tr.Field("browseList").GetValue<List<UnitDefinition>>();
             TMP_Text T(string f) => tr.Field(f).GetValue<TMP_Text>();

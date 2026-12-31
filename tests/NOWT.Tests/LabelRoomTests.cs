@@ -78,5 +78,25 @@ namespace NOWT.Tests
             Assert.Equal(0f, dx);
             Assert.Equal(0f, dy);
         }
+
+        [Fact]
+        public void Join_MakesARowOnePiece()
+        {
+            // the last one closes the gap between the first two
+            var boxes = new List<ScreenRect> { new ScreenRect(0f, 5f, 0f, 5f), new ScreenRect(0f, 15f, 100f, 115f), new ScreenRect(40f, 55f, 100f, 115f), new ScreenRect(20f, 35f, 100f, 115f) };
+            LabelRoom.Join(boxes, 1, 8f);
+            Assert.Equal(2, boxes.Count);
+            Assert.Equal(5f, boxes[0].Right);
+            Assert.Equal(0f, boxes[1].Left);
+            Assert.Equal(55f, boxes[1].Right);
+        }
+
+        [Fact]
+        public void Join_LeavesBoxesApartAndThoseBeforeTheStart()
+        {
+            var boxes = new List<ScreenRect> { new ScreenRect(0f, 15f, 0f, 15f), new ScreenRect(0f, 15f, 0f, 15f), new ScreenRect(30f, 45f, 0f, 15f) };
+            LabelRoom.Join(boxes, 1, 8f);
+            Assert.Equal(3, boxes.Count);
+        }
     }
 }

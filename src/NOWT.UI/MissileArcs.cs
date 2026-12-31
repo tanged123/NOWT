@@ -29,7 +29,6 @@ namespace NOWT.UI
                 rt.gameObject.SetActive(false);
                 kinds[i] = HudB.Label(parent, "MissileKind" + i, 17f, TextAlignmentOptions.Center);
                 Ui.Place(kinds[i].rectTransform, mid, mid, Vector2.zero, new Vector2(60f, 22f));
-                HudB.Shadowed(kinds[i]);
                 kinds[i].gameObject.SetActive(false);
             }
         }

@@ -12,7 +12,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// Hangar step 1, Aircraft: the list at the left (HangarRoster), and at the right what there is to know about the
-    /// picked one: its name, its versions (VersionPicks), the loadout it starts with (HangarSavedLoadouts), its figures,
+    /// picked one: its name, its versions (VersionPicks), the loadout and livery it starts with (HangarSavedLoadouts, HangarLivery), its figures,
     /// what it is, and Buy, Sell and Request. The aircraft has the room between them.
     /// </summary>
     internal static partial class HangarScreen
@@ -71,6 +71,7 @@ namespace NOWT.UI
             buyBtn = PanelBtn(infoBuy, "Buy", 0, 0, "Buy", false, () => Press(F<Button>(inv(), "buyButton")));
             sellBtn = PanelBtn(infoBuy, "Sell", 0, 0, "Sell", false, () => Press(F<Button>(inv(), "sellButton")));
             requestBtn = PanelBtn(infoBuy, "Request", 0, 0, "Request", false, () => Press(F<Button>(inv(), "requestButton")));
+            BuildLiveryRow(infoPanel);
             BuildLoadoutMenu(infoPanel);
 
             aircraftKeys = new C.KeyStrip(p, "Back", () => menu.ReturnToMap(), 300f, ("H", "Hide panels"));
@@ -88,10 +89,12 @@ namespace NOWT.UI
             DrawRoster(inv, player, selected);
             DrawInfoText(selected);
 
-            // from the top down: the versions, the loadout, the figures, the text about it, the buttons
+            // from the top down: the versions, the loadout, the livery, the figures, the text about it, the buttons
             float y = DrawVersions(selected, C.Pad + NameH + SubH) + C.Gap;
             DrawLoadoutField(selected, y);
             y += LoadTileH + 8f + NoteH;
+            DrawLiveryRow(y);
+            y += LiveryRowH + C.Gap;
 
             bool any = about.text.Length > 0, longer = any && aboutH > AboutShort + 4f;
             float aboutShown = any ? Mathf.Min(aboutH, AboutShort) : 0f;

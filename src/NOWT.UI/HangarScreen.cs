@@ -78,9 +78,10 @@ namespace NOWT.UI
                     return;
                 }
                 if (MenuKit.Outdated(ref root)) { if (Visible) Hide(); Build(); }
-                if (!Visible) // every visit starts at the aircraft, with everything in view
+                if (!Visible) // every visit starts at the aircraft, with everything in view and listed
                 {
                     step = 0;
+                    ListPanel.StartVisit(list, rosterFilter);
                     curtain.Set(false);
                 }
                 if (!root.activeSelf) root.SetActive(true);
@@ -176,6 +177,7 @@ namespace NOWT.UI
                 case 1: DrawLoadout(loadout, selected); break;
                 default: DrawCheck(loadout, player, selected); break;
             }
+            WearLivery();
             UpdatePreview(selected);
         }
 

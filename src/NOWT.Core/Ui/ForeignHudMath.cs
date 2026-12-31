@@ -118,7 +118,11 @@ namespace NOWT
             detail = string.Join(" \u00B7 ", parts.GetRange(1, parts.Count - 1));
         }
 
-        /// <summary>A side's name on the aces line, with its squadrons once there are several: "THEIR ACES", "THEIR ACES x3".</summary>
+        /// <summary>Another mod's words in capitals as a sentence: "ACES INBOUND" → "Aces inbound".</summary>
+        public static string Sentence(string text) =>
+            string.IsNullOrEmpty(text) ? "" : char.ToUpperInvariant(text[0]) + text.Substring(1).ToLowerInvariant();
+
+        /// <summary>A side's name on the aces line, with its squadrons once there are several: "Their aces", "Their aces x3".</summary>
         public static string AcesLabel(string side, int squadrons) => squadrons > 1 ? $"{side} x{squadrons}" : side;
 
         /// <summary>Aces side by side in one row of NOWT's aces block; more wrap onto further rows.</summary>
