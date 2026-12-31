@@ -10,8 +10,8 @@ namespace NOWT.UI
     /// Everything said on the radio as captions in the top left corner, under Overwatch's radio panel: Overwatch's
     /// calls for as long as it shows them (see <see cref="OverwatchCaptions"/>), then the lines of NO
     /// Aces High's pilots (see <see cref="AcesRadio"/>), the missions' stories (see
-    /// <see cref="StoryVoice"/>) and WSO Yappinator's back-seater (see <see cref="WsoVoice"/>), newest first. Each is a small callsign with the words under it. Over the flight HUD they are green with a dark
-    /// shadow, an enemy's callsign inverse; while you watch or command, each stands on a dark panel, in white with the
+    /// <see cref="StoryVoice"/>) and WSO Yappinator's back-seater (see <see cref="WsoVoice"/>), newest first. Each is a small callsign with the words under it. Over the flight HUD they look like the rest
+    /// of it, an enemy's callsign inverse; while you watch or command, each stands on a dark panel, in white with the
     /// callsign in its side's colour. In the RTS command view the last ones stay below for a while. They show and hide with NOWT's game messages (on the Feeds layer, for the whole mission).
     /// </summary>
     internal class RadioCaptions
@@ -97,11 +97,6 @@ namespace NOWT.UI
             }
             r.who.richText = r.text.richText = false; // names from the mission and other players
             r.text.enableWordWrapping = true;
-            if (!panel)
-            {
-                HudB.Shadowed(r.who);
-                HudB.Shadowed(r.text);
-            }
             return r;
         }
 
