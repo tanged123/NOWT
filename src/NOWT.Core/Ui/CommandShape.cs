@@ -26,7 +26,7 @@ namespace NOWT
 
         /// <summary>The most a name may widen the bar to; what is longer than that is cut.</summary>
         private const float HeadMax = 640f;
-        private const float Low = 122f, Narrow = 420f, GunGap = 28f, CardMin = 200f, CardMax = 224f, ButtonsW = 548f;
+        private const float Low = 122f, Narrow = 420f, Least = 176f, ReadH = 52f, GunGap = 28f, CardMin = 200f, CardMax = 224f, ButtonsW = 548f;
 
         /// <summary>The bar's width, and the height above its row of orders.</summary>
         public float W { get; private set; }
@@ -38,11 +38,13 @@ namespace NOWT
         /// <summary>The weapons' column; 0 without one.</summary>
         public float GunX { get; private set; }
         public float Right => W - Pad;
-        public float H => FootY + FootH;
+        /// <summary>Without orders it ends below the readings, but not above the words under the damage picture.</summary>
+        public float H => hasFoot ? FootY + FootH : Math.Max(FootY + 8f, Least);
 
         public int Columns { get; private set; } = CardColumns;
         public float CardW { get; private set; }
 
+        private bool hasFoot;
         private float[] cells = new float[0];
 
         /// <summary>Where a reading starts and how wide it is; the last of several has what room is left.</summary>
@@ -69,6 +71,8 @@ namespace NOWT
             if (guns > 0) s.GunX = s.HeadEnd + GunGap;
             if (ace) s.ReadY += AceH;
             s.FootY = Math.Max(Low + s.ReadY - RowY, guns > 0 ? GunY + guns * GunRow + 4f : 0f);
+            s.hasFoot = foot > 0f;
+            if (!s.hasFoot && !lines) s.ReadY += (s.H - s.ReadY - ReadH) / 3f; // they share what room the orders left
             return s;
         }
 
@@ -82,6 +86,7 @@ namespace NOWT
             s.Close(inner);
             int lines = (cards + s.Columns - 1) / s.Columns;
             s.FootY = Math.Max(Low, CardY + lines * (CardH + CardGap) + 4f);
+            s.hasFoot = foot > 0f;
             return s;
         }
 
@@ -90,6 +95,7 @@ namespace NOWT
         {
             var s = new CommandShape { cells = new[] { StoreX - X0 - Gap } };
             s.Close(Math.Max(StoreX - X0 + (stocks ? LineW : ButtonsW), foot));
+            s.hasFoot = foot > 0f;
             return s;
         }
 

@@ -53,11 +53,11 @@ namespace NOWT.Tests
         public void Time_to_impact(float distance, float closing, string expected) => Assert.Equal(expected, SpectatorText.Impact(distance, closing));
 
         [Theory]
-        [InlineData("Vermilion Team", 3, 2, 4, "Ace, Vermilion Team, tier 3, 2 of 4 left")]
-        [InlineData("Lone Wolf", 5, 1, 1, "Ace, Lone Wolf, tier 5")]
-        [InlineData(null, 0, 0, 0, "Ace")]
-        public void An_aces_line_leaves_out_what_is_not_known(string squadron, int tier, int left, int total, string expected) =>
-            Assert.Equal(expected, SpectatorText.Ace(squadron, tier, left, total));
+        [InlineData("Vermilion Team", 2, 4, "Ace, Vermilion Team, 2 of 4 left")]
+        [InlineData("Lone Wolf", 1, 1, "Ace, Lone Wolf")]
+        [InlineData(null, 0, 0, "Ace")]
+        public void An_aces_line_leaves_out_what_is_not_known(string squadron, int left, int total, string expected) =>
+            Assert.Equal(expected, SpectatorText.Ace(squadron, left, total));
 
         [Theory]
         [InlineData("Patrol", true, false, 52f, "Patrolling")]

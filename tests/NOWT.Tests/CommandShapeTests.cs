@@ -94,10 +94,22 @@ namespace NOWT.Tests
         [Fact]
         public void An_aces_squadron_stands_between_the_type_and_the_readings()
         {
-            CommandShape plain = CommandShape.One(new[] { 104f }, 0, 0f, 0f), ace = CommandShape.One(new[] { 104f }, 0, 0f, 0f, ace: true);
+            CommandShape plain = CommandShape.One(new[] { 104f }, 0, 0f, SixOrders), ace = CommandShape.One(new[] { 104f }, 0, 0f, SixOrders, ace: true);
             Assert.Equal(CommandShape.RowY, plain.ReadY);
             Assert.True(ace.ReadY >= CommandShape.AceY + CommandShape.AceH);
             Assert.Equal(ace.ReadY - plain.ReadY, ace.H - plain.H, 3);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void A_unit_that_takes_no_orders_has_no_empty_row(bool ace)
+        {
+            CommandShape orders = CommandShape.One(new[] { 104f }, 3, 250f, SixOrders, ace: ace), none = CommandShape.One(new[] { 104f }, 3, 250f, 0f, ace: ace);
+            Assert.True(none.H < orders.H);
+            Assert.True(none.H >= CommandShape.Ring + 24f); // the missiles' line under the damage picture
+            Assert.True(none.ReadY > orders.ReadY);
+            Assert.True(none.ReadY + 52f < none.H - 10f);
         }
 
         [Fact]

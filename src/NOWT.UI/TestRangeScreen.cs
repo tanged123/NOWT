@@ -197,14 +197,14 @@ namespace NOWT.UI
         private static List<Row> SquadronRows()
         {
             List<object> named = AcesBridge.Squadrons.Where(d => AcesBridge.Airframe(d) != null).ToList();
-            Row Tier(int tier, string tag) => new Row { name = "Tier " + tier, tag = tag, start = () => TestRange.CallAces(AcesBridge.NewSquadron(tier, null)) };
+            Row Tier(int tier, string called) => new Row { name = called, start = () => TestRange.CallAces(AcesBridge.NewSquadron(tier, null)) };
             var rows = new List<Row>
             {
                 new Row { name = "Random" },
                 new Row { name = "Any squadron", start = () => TestRange.CallAces(null) },
-                Tier(1, "easiest"), Tier(2, ""), Tier(3, "hardest"),
+                Tier(1, "Easy"), Tier(2, "Medium"), Tier(3, "Hard"),
                 new Row { name = "Modded jets", start = () => TestRange.CallRandomAces(false, opponents) },
-                new Row { name = "Superplanes", tag = "tier 3", start = () => TestRange.CallRandomAces(true, opponents) },
+                new Row { name = "Superplanes", tag = "hard", start = () => TestRange.CallRandomAces(true, opponents) },
             };
             // the ones switched off in the Aces menu can still be picked by hand, but never come up at random
             List<object> on = named.Where(AcesBridge.InRotation).ToList(), off = named.Except(on).ToList();

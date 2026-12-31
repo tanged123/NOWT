@@ -176,7 +176,7 @@ amber when it has it targeted or locked, red when it guides a missile. Beside it
 with their last half minute, target and what it is doing, and for your own side (or everyone's, without a side) its
 weapons, fuel and flares. Submarines show their depth, the state of the hull, flooding and what the crew is up to. A pilot who bailed out has only speed and height, and no picture. Missiles show their motor, time to impact and who fired them; ships, vehicles and buildings
 their condition. With NO Aces High an ace is gold, with its
-name in the squadron ("Ochre II"), pilot, squadron and tier; the kill feed and Overwatch's labels call it the same. In a Theater Command match the band
+name in the squadron ("Ochre II"), pilot and squadron; the kill feed and Overwatch's labels call it the same. In a Theater Command match the band
 shows the unit's order, price and what a builder is working on, once that mod's version reports them.
 In that mod's command view the same band stands for the units you select, with a version of the mod that takes part. It is
 smaller there, only as large as what the unit has to show, without the graphs and with its type under its call sign, and an ace's squadron
@@ -340,7 +340,7 @@ Its pause menu has a **TEST RANGE** entry:
 - **Dogfight**: every installed aircraft, grouped as in the hangar: pick one, how many (up to four) and how good their pilots are. The list says which ones the game's AI can't fly and which have no air-to-air weapons. Or take a random fight: a modded jet, a superplane, a mixed group, a superplane or a bomber with escorts, or anything at all. Random picks avoid the aircraft you met lately. They come at you head-on from 12 km (6 km for slow ones), up to eight in the air at once. With the Submarine Pack installed you can hunt its submarines too: they start in the nearest deep water ahead of you, are marked once, and dive. They carry conventional weapons and shoot back.
 - **Naval groups**: enemy warships to fight, also in the dogfight list: three patrol boats, a destroyer with a frigate, a cruiser with three escorts, or a battleship fleet of six. They start about 15 km ahead of you, shoot, and make for your side. Up to eight ships at once, and "End fights" takes them away. The types are picked from the mission's own enemy ships.
 - **Submarines** (with the Submarine Pack): two patrol at the marker of that name, back a while after you sink them and unarmed like the other targets. "Submarine" in the dogfight list starts one ahead of you that shoots back.
-- **Aces**: call in a NO Aces High squadron: by tier, in random modded jets or superplanes, or a named one. Squadrons you switched off in the Aces menu never come at random; the list keeps them at the end, unless another squadron of the same name is on. In this mission aces come only when called.
+- **Aces**: call in a NO Aces High squadron: easy, medium or hard, in random modded jets or superplanes, or a named one. Squadrons you switched off in the Aces menu never come at random; the list keeps them at the end, unless another squadron of the same name is on. In this mission aces come only when called.
 - **Targets**: turn respawning off, let every target shoot back, put damaged targets back, or end all fights.
 
 Destroyed targets return after 30 seconds. Areas far behind you are cleared away and return when you do, so the whole

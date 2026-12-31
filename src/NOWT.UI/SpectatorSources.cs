@@ -40,7 +40,7 @@ namespace NOWT.UI
                     pilot = AcesBridge.Get<string>(m, "PilotName");
                     if (string.IsNullOrEmpty(pilot)) pilot = AcesBridge.Get<string>(m, "Callsign") ?? "";
                 }
-            line = SpectatorText.Ace(AcesBridge.Get<string>(encounter, "SquadronName"), AcesBridge.Get<int>(encounter, "Tier"), left, total);
+            line = SpectatorText.Ace(AcesBridge.Get<string>(encounter, "SquadronName"), left, total);
             return true;
         }
     }
