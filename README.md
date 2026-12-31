@@ -233,8 +233,8 @@ In `nowt.core.cfg` (or the NOWT settings page, "HUD Layout"):
 ## Aircraft list (hangar)
 
 The list is the encyclopedia's (see below): one aircraft to a row, with its outline from above, its name and its price, or
-how many you have. The search and the filters for role, rank and nation stay in view over it. It opens with every
-aircraft under its role, superplanes last, and one click leaves a single role. Within a role the lowest rank comes first;
+how many you have. The search and the filters for role, rank and nation stay in view over it. Every time you open
+the hangar it lists every aircraft under its role, superplanes last; one click leaves a single role. Within a role the lowest rank comes first;
 the word at the right sorts by price or name instead. What you can't
 have now, for lack of rank and money or because this base doesn't offer it, is dim.
 
@@ -288,7 +288,8 @@ as in the main menu.
 
 Every page has the same list. The search and the filters stay in view over it, one click each: the groups, and for aircraft
 also class and nation. One that would find nothing is grey. The list opens with every group
-under its name; pick one to see only that. The search looks through all of them. What is chosen stays until you quit the game.
+under its name; pick one to see only that. The search looks through all of them. Every time you open the encyclopedia it
+lists everything again.
 
 Aircraft have a page of their own: the list is grouped by role, and the search also finds a nation, a mod or an author.
 **Facts** shows the figures and, with Modpack Balance 1.11 or later, the mod an aircraft comes from and what was
