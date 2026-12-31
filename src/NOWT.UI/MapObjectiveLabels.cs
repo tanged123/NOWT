@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.UI;
@@ -26,6 +27,9 @@ namespace NOWT.UI
         private static readonly List<MapIcon> units = new List<MapIcon>();
         private static readonly List<ScreenRect> unitBoxes = new List<ScreenRect>();
         private static float nextLook;
+        /// <summary>Where Theater Command draws a group of vehicles as one row of shapes, in screen pixels (y up).</summary>
+        private static Func<List<Rect>> groups;
+        private static bool lookedForGroups;
         private static readonly Vector3[] corners = new Vector3[4];
         private static bool failed;
 
@@ -105,10 +109,34 @@ namespace NOWT.UI
             foreach (MapIcon icon in units)
             {
                 if (icon == null || !icon.isActiveAndEnabled || icon.iconImage == null || !icon.iconImage.enabled) continue;
+                if (icon.iconImage.canvasRenderer.GetAlpha() == 0f) continue; // stands for a group, which is drawn over it
                 icon.iconImage.rectTransform.GetWorldCorners(corners); // turned with the unit, so in any order
                 Vector3 min = Vector3.Min(Vector3.Min(corners[0], corners[1]), Vector3.Min(corners[2], corners[3]));
                 Vector3 max = Vector3.Max(Vector3.Max(corners[0], corners[1]), Vector3.Max(corners[2], corners[3]));
+                if (max.x - min.x < 1f) continue; // in a group, which is drawn elsewhere
                 unitBoxes.Add(Box(min, max, scale));
+            }
+            FindGroups(scale);
+        }
+
+        private static void FindGroups(float scale)
+        {
+            if (!lookedForGroups)
+            {
+                lookedForGroups = true;
+                Type rows = LoadedTypes.Find("GroundControlRts.CommanderMapBlocks");
+                MethodInfo areas = rows == null ? null : AccessTools.Method(rows, "ScreenAreas", Type.EmptyTypes);
+                if (areas != null) groups = (Func<List<Rect>>)Delegate.CreateDelegate(typeof(Func<List<Rect>>), areas, false);
+            }
+            if (groups == null) return;
+            try
+            {
+                foreach (Rect row in groups()) unitBoxes.Add(Box(row.min, row.max, scale));
+            }
+            catch (Exception e)
+            {
+                groups = null;
+                Plugin.Log.LogWarning($"Map: names don't keep clear of Theater Command's groups: {e.Message}");
             }
         }
 
