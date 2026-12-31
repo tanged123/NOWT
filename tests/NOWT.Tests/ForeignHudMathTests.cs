@@ -21,6 +21,14 @@ namespace NOWT.Tests
             Assert.Equal(expected, ForeignHudMath.AcesLabel("OURS", squadrons));
         }
 
+        [Theory]
+        [InlineData("ACES INBOUND", "Aces inbound")]
+        [InlineData("62%", "62%")]
+        [InlineData("", "")]
+        [InlineData(null, "")]
+        public void Sentence_TakesTheCapitalsOff(string text, string expected) =>
+            Assert.Equal(expected, ForeignHudMath.Sentence(text));
+
         [Fact]
         public void AcesHealthTop_GrowsPerRow()
         {

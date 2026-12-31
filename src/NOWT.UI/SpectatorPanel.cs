@@ -238,6 +238,9 @@ namespace NOWT.UI
             veiled = on;
         }
 
+        /// <summary>Board pixels the band takes at the bottom edge while you watch a unit, 0 without it.</summary>
+        internal static float Taken => unit != null && !commanding && layer != null && layer.gameObject.activeSelf ? Bottom + WatchShape.H * band.localScale.x : 0f;
+
         /// <summary>You have an aircraft and look at it, not at somebody else's.</summary>
         internal static bool Flying => OwnAircraft() && Watched() == null;
 
