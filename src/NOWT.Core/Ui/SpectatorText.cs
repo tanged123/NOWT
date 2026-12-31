@@ -91,18 +91,17 @@ namespace NOWT
             return seconds > 300f ? "" : seconds < 10f ? $"{seconds.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)} s" : $"{(int)Math.Round(seconds)} s";
         }
 
-        /// <summary>An ace's line: "Ace, Vermilion Team, tier 3, 2 of 4 left". Leaves out what isn't known.</summary>
-        public static string Ace(string squadron, int tier, int left, int total)
+        /// <summary>An ace's line: "Ace, Vermilion Team, 2 of 4 left". Leaves out what isn't known.</summary>
+        public static string Ace(string squadron, int left, int total)
         {
             string s = "Ace";
             if (!string.IsNullOrEmpty(squadron)) s += $", {squadron}";
-            if (tier > 0) s += $", tier {tier}";
             if (total > 1) s += $", {left} of {total} left";
             return s;
         }
 
         /// <summary>
-        /// What is said about a unit under its name, as one line: "MiG-29 Fulcrum, elite, $48m, enemy". Empty parts are
+        /// What is said about a unit under its name, as one line: "MiG-29 Fulcrum, $48m, enemy". Empty parts are
         /// left out. A part may have a colour (as #RRGGBB). The first begins with a capital; a word further on that only
         /// had one because it stood alone loses it.
         /// </summary>
