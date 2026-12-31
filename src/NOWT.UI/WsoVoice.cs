@@ -61,8 +61,12 @@ namespace NOWT.UI
             if (!(__args[0] is AudioClip clip) || !clip) return;
             until = Time.unscaledTime + clip.length;
             source = sourceOf?.GetValue(__instance) as AudioSource;
-            if (source) loud = source.volume;
-            WsoReload.LineStarted(clip.length);
+            if (source)
+            {
+                loud = source.volume * RadioLevels.Wso;
+                source.volume = loud * RadioVolume.Share;
+            }
+            WsoReload.LineStarted(clip);
             if (!GameMessages.Replacing) return;
             string words = Captions()?.Words(clip.name);
             if (words != null) RadioCaptions.Add("WSO", words, false, clip.length + 1f);
@@ -73,7 +77,7 @@ namespace NOWT.UI
         {
             WsoReload.LateUpdate(source);
             if (!Talking || !source) return;
-            float want = LeadVoice.Talking ? loud * RadioText.UnderAces : loud;
+            float want = loud * RadioVolume.Share * (LeadVoice.Talking ? RadioText.UnderAces : 1f);
             if (source.volume != want) source.volume = Mathf.MoveTowards(source.volume, want, loud * 6f * Time.unscaledDeltaTime);
         }
 

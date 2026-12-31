@@ -39,6 +39,13 @@ namespace NOWT.Tests
         }
 
         [Fact]
+        public void ALineWithoutLength_IsALostRecording()
+        {
+            watch.Start(0f);
+            Assert.False(Run(false, false, 1f));
+        }
+
+        [Fact]
         public void WhileTheGameHoldsTheSound_TheLineWaits()
         {
             watch.Start(3f);

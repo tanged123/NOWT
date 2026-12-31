@@ -9,10 +9,11 @@ using UnityEngine;
 namespace NOWT.UI
 {
     /// <summary>
-    /// WSO Yappinator reads its recordings once, when the game starts. When the PC's sound output changes later (Steam
-    /// streaming connects, a headset is plugged in), Unity starts its sound system again, and recordings read from files
-    /// can be lost: the lines still "play", without a sound. So the pack is read again after such a change, and also
-    /// when a line turns out silent for any other reason.
+    /// WSO Yappinator reads its recordings once, as it loads. When Unity's sound system starts anew after that, the
+    /// recordings are lost: the lines still "play", without a sound. That happens when a mod that loads later changes the
+    /// sound setup (Theater Command asks for more voices) and when the PC's sound output changes (Steam streaming, a
+    /// headset). So the pack is read again once all mods have loaded, after every such change, and also when a line turns
+    /// out silent for any other reason.
     /// </summary>
     internal static class WsoReload
     {
@@ -21,6 +22,7 @@ namespace NOWT.UI
 
         private static readonly LineWatch watch = new LineWatch();
         private static MethodInfo read;
+        private static AudioClip line;
         private static float due = float.PositiveInfinity, lastRepair = float.NegativeInfinity;
         private static bool saidHeard;
 
@@ -36,6 +38,7 @@ namespace NOWT.UI
                 return;
             }
             AudioSettings.OnAudioConfigurationChanged += Changed;
+            due = 0f; // a mod that loaded before NOWT may have changed the setup already
         }
 
         private static void Changed(bool device)
@@ -44,7 +47,11 @@ namespace NOWT.UI
             due = Time.unscaledTime + SettleFor;
         }
 
-        internal static void LineStarted(float length) => watch.Start(length);
+        internal static void LineStarted(AudioClip clip)
+        {
+            line = clip;
+            watch.Start(clip.length);
+        }
 
         internal static void LineStopped() => watch.Stop();
 
@@ -62,7 +69,7 @@ namespace NOWT.UI
             if (heard == false && Time.unscaledTime - lastRepair > BetweenRepairs)
             {
                 lastRepair = Time.unscaledTime;
-                Plugin.Log.LogWarning("A line of the WSO made no sound.");
+                Plugin.Log.LogWarning($"A line of the WSO made no sound: {(line ? $"{line.name}, {line.length:0.0} s, {line.loadState}" : "its recording is gone")}.");
                 due = 0f;
             }
             if (Time.unscaledTime >= due) Read();

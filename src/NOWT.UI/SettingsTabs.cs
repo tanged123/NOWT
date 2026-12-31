@@ -156,14 +156,23 @@ namespace NOWT.UI
                 Def = 0.75f, Min = 0, Max = 1, Step = 0.01f, Fmt = v => $"{v * 100f:F0}%",
                 Label = label, Desc = desc, Kind = Kind.Slider, Indent = sub,
             };
+            FuncOpt radio = null;
+            bool radioThere = RadioVolume.Present;
+            if (radioThere)
+            {
+                radio = FF(() => Plugin.Cfg.RadioVolume.Value, v => Plugin.Cfg.RadioVolume.Value = v, 0.7f, 0f, 1f, 0.01f, v => $"{v * 100f:F0}%",
+                    "Radio chatter", "Every voice on the radio: friendly pilots, controllers, aces and your WSO. Master volume leaves it alone.");
+                radio.Live = v => Plugin.Cfg.RadioVolume.Value = (float)v;
+            }
             AddGroup(list, "Volume", "Changes play as you move them",
-                V("MasterVolume", "Master volume", "Everything."),
+                V("MasterVolume", "Master volume", radioThere ? "Everything but the radio." : "Everything."),
                 V("MusicVolume", "Music volume", "The soundtrack."),
                 V("EffectsVolume", "Effects volume", "Engines, weapons, explosions and the world."),
                 V("InterfaceVolume", "Interface volume", "Menus, cockpit tones and warnings."),
                 V("RadarWarningVolume", "Radar warning", "The radar warning receiver's tones.", true),
                 V("MissileAlertVolume", "Missile alert", "The missile launch warning.", true),
-                V("JammedNoiseVolume", "Jammed noise", "The static when your radar is jammed.", true));
+                V("JammedNoiseVolume", "Jammed noise", "The static when your radar is jammed.", true),
+                radio);
             BuildWso(list);
         }
 
@@ -178,7 +187,7 @@ namespace NOWT.UI
                 "Who talks to you from the back seat." + (makers.Length > 0 ? $" Voice packs by {makers}." : ""));
             pack.Def = pack.Read(); // Reset leaves your choice alone: the mod's own default is just the first folder
             FuncOpt volume = WsoPacks.HasVolume
-                ? FF(() => WsoPacks.Volume, v => WsoPacks.Volume = v, 1f, 0f, 1f, 0.01f, v => $"{v * 100f:F0}%", "WSO volume", "How loud the back-seater is.") : null;
+                ? FF(() => WsoPacks.Volume, v => WsoPacks.Volume = v, 1f, 0f, 1f, 0.01f, v => $"{v * 100f:F0}%", "WSO volume", "How loud the back-seater is, as a share of the radio chatter.") : null;
             AddGroup(list, "WSO Voice", "The back-seater's voice pack, from WSO Yappinator", pack,
                 Btn("Hear the WSO", "One of the lines of the WSO picked above.", "Play", () =>
                 {
