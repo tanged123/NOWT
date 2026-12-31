@@ -67,7 +67,7 @@ namespace NOWT.UI
             sellBtn = PanelBtn(infoBuy, "Sell", 0, 0, "Sell", false, () => Press(F<Button>(inv(), "sellButton")));
             requestBtn = PanelBtn(infoBuy, "Request", 0, 0, "Request", false, () => Press(F<Button>(inv(), "requestButton")));
             BuildLiveryRow(infoPanel);
-            BuildLoadoutMenu(infoPanel);
+            BuildLoadoutMenu(p);
 
             aircraftKeys = new C.KeyStrip(p, "Back", () => menu.ReturnToMap(), 300f, ("H", "Hide panels"));
             toLoadoutBtn = CornerBtn(p, "ToLoadout", "NEXT: LOADOUT", NextH, () => GoTo(1));
@@ -86,8 +86,12 @@ namespace NOWT.UI
 
             // from the top down: the loadout, the livery, the figures, the text about it, the buttons
             float y = C.Pad + NameH + SubH + C.Gap;
-            DrawLoadoutField(selected, y);
-            y += LoadTileH + 8f + NoteH;
+            SavedLoadout carried = ReadLoadouts(selected);
+            Show(loadField.gameObject, true);
+            DrawLoadoutField(infoPanel, carried, C.Pad, y, InfoIn, roomy: true);
+            y += LoadTileH + 8f;
+            DrawLoadoutNote(selected, carried, y);
+            y += NoteH;
             DrawLiveryRow(y);
             y += LiveryRowH + C.Gap;
 
