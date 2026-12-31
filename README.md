@@ -247,8 +247,9 @@ name. Those with the same letters and number, like the F-16M and F-16XL, find ea
 | Aircraft Groups | Moves aircraft to another role, for the filters here and the groups in the encyclopedia: `KR-44 = Attack`. |
 | Aircraft Families | Adds a relative with another designation, or gives one a line of its own: `Su-35 = Su-33, F-16XL = none`. |
 
-**Quick loadouts** at the right are your saved loadouts and ready-made ones, named by their job (*Air to air*, *Strike*,
-*Anti-ship* and so on). One click puts one on; the one the aircraft carries is lit, and its weapons stand under the list.
+Under the versions a dropdown says which loadout the aircraft carries. It opens a list of all there are for this aircraft:
+the ones you saved, which have a ✕ to delete them, and ready-made ones named by their job (*Air to air*, *Strike*,
+*Anti-ship* and so on). One click puts one on; its weapons stand under the dropdown.
 With Modpack Balance 1.31 or later every armed aircraft has some and comes loaded for what it does best, until you
 change its weapons yourself. Loadouts with cargo or troops bring them along. Vehicles come out of the base's supply, so a base
 without a depot leaves them out. **FLY NOW** beside **NEXT** takes off with what hangs on the aircraft, without the other two

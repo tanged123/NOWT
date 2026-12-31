@@ -12,7 +12,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// Hangar step 1, Aircraft: the list at the left (HangarRoster), and at the right what there is to know about the
-    /// picked one: its name, its versions (VersionPicks), the loadouts to start from (HangarSavedLoadouts), its figures,
+    /// picked one: its name, its versions (VersionPicks), the loadout it starts with (HangarSavedLoadouts), its figures,
     /// what it is, and Buy, Sell and Request. The aircraft has the room between them.
     /// </summary>
     internal static partial class HangarScreen
@@ -22,7 +22,7 @@ namespace NOWT.UI
         private static float InfoX => W - C.Edge - InfoW;
 
         private static RectTransform infoPanel, infoBuy;
-        private static TextMeshProUGUI acName, acSub, about, loadoutNote, loadoutsHead, versionsHead, versionNote;
+        private static TextMeshProUGUI acName, acSub, about, loadoutNote, versionsHead, versionNote;
         private static VersionPicks versions;
         private static RectTransform aboutContent;
         private static ScrollRect aboutScroll;
@@ -61,9 +61,7 @@ namespace NOWT.UI
                 ShrinkToFit(factVals[i], 22f);
             }
 
-            loadoutsHead = S.Label(infoPanel, "LoadoutsHead", Fc.TextMedium, C.Title, S.White, C.Pad, 0, InfoIn, C.HeadingH);
-            loadoutsHead.text = "Quick loadouts";
-            BuildSavedList(infoPanel);
+            BuildLoadoutField(infoPanel);
             loadoutNote = S.Label(infoPanel, "Note", Fc.Text, C.Caption, S.Dim, C.Pad, 0, InfoIn, NoteH, 0f, TextAlignmentOptions.TopLeft);
             loadoutNote.enableWordWrapping = true;
             loadoutNote.overflowMode = TextOverflowModes.Ellipsis;
@@ -73,6 +71,7 @@ namespace NOWT.UI
             buyBtn = PanelBtn(infoBuy, "Buy", 0, 0, "Buy", false, () => Press(F<Button>(inv(), "buyButton")));
             sellBtn = PanelBtn(infoBuy, "Sell", 0, 0, "Sell", false, () => Press(F<Button>(inv(), "sellButton")));
             requestBtn = PanelBtn(infoBuy, "Request", 0, 0, "Request", false, () => Press(F<Button>(inv(), "requestButton")));
+            BuildLoadoutMenu(infoPanel);
 
             aircraftKeys = new C.KeyStrip(p, "Back", () => menu.ReturnToMap(), 300f, ("H", "Hide panels"));
             toLoadoutBtn = CornerBtn(p, "ToLoadout", "NEXT: LOADOUT", NextH, () => GoTo(1));
@@ -89,34 +88,26 @@ namespace NOWT.UI
             DrawRoster(inv, player, selected);
             DrawInfoText(selected);
 
-            // from the top down: the versions, the loadouts, the figures, the text about it, the buttons
+            // from the top down: the versions, the loadout, the figures, the text about it, the buttons
             float y = DrawVersions(selected, C.Pad + NameH + SubH) + C.Gap;
-            loadoutsHead.rectTransform.anchoredPosition = new Vector2(C.Pad, -y);
-            y += C.HeadingH + 4f;
+            DrawLoadoutField(selected, y);
+            y += LoadTileH + 8f + NoteH;
 
-            // the loadouts get the room the rest leaves, and the opened text all but one of theirs
             bool any = about.text.Length > 0, longer = any && aboutH > AboutShort + 4f;
             float aboutShown = any ? Mathf.Min(aboutH, AboutShort) : 0f;
-            float rest = NoteH + FactNames.Length * FactLine + (any ? 14f : 0f) + (longer ? C.ChipH : 14f) + C.Gap + C.ButtonH + C.Pad;
-            float room = PanelMostH - y - rest - aboutShown;
-            if (longer && aboutOpen)
-            {
-                float more = Mathf.Clamp(room - LoadStep, 0f, aboutH - aboutShown);
-                aboutShown += more;
-                room -= more;
-            }
-            y += DrawSavedList(selected, y, room);
-            loadoutNote.rectTransform.anchoredPosition = new Vector2(C.Pad, -y);
-            y += NoteH;
+            float rest = FactNames.Length * FactLine + (any ? 14f : 0f) + (longer ? C.ChipH : 14f) + C.Gap + C.ButtonH + C.Pad;
+            float room = PanelMostH - y - rest - aboutShown; // for the opened text
+            if (longer && aboutOpen) aboutShown += Mathf.Clamp(room, 0f, aboutH - aboutShown);
             DrawFacts(player, selected, ref y);
 
-            if (aboutScroll.viewport.gameObject.activeSelf != any) aboutScroll.viewport.gameObject.SetActive(any);
+            bool shown = any && !loadMenuOpen; // the open list would cut its lines
+            if (aboutScroll.viewport.gameObject.activeSelf != shown) aboutScroll.viewport.gameObject.SetActive(shown);
             if (any)
             {
                 C.MoveScroller(aboutScroll, C.Pad, y + 14f, InfoIn, aboutShown);
                 y += 14f + aboutShown;
             }
-            else if (aboutScroll.verticalScrollbar.gameObject.activeSelf) aboutScroll.verticalScrollbar.gameObject.SetActive(false);
+            if (!shown && aboutScroll.verticalScrollbar.gameObject.activeSelf) aboutScroll.verticalScrollbar.gameObject.SetActive(false);
             if (longer)
             {
                 moreBtn.Place(C.Pad - ListWord.Side, y, moreBtn.Say(aboutOpen ? "Less" : "More"));
