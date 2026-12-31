@@ -103,7 +103,7 @@ namespace NOWT.UI
                 if (root != null && root.activeSelf) root.SetActive(false);
                 return;
             }
-            if (root == null) Build();
+            if (MenuKit.Outdated(ref root)) Build();
             if (!root.activeSelf) root.SetActive(true);
             if (needScan) Scan();
             if (labelledFor != Hosting) Relabel();
@@ -262,6 +262,12 @@ namespace NOWT.UI
 
         private static void Build()
         {
+            // nothing of a page built before for another screen
+            groupRows.Clear();
+            tagWords.Clear();
+            rows.Clear();
+            facts.Clear();
+            needScan = true;
             root = MenuKit.Canvas("NOWT.MissionsScreen", 121, Scale);
             Transform t = root.transform;
             backdrop = ServersScreen.Backdrop(t);
@@ -319,6 +325,7 @@ namespace NOWT.UI
             listBox = Panel(t, "List", Edge, PanelY, PanelW, 200f);
             search = H.SearchField(listBox, "Search", Pad, Pad, PanelW - 2f * Pad, ButtonH, "Search missions", Reading, clear: true);
             search.onValueChanged.AddListener(s => { query = s ?? ""; dirty = true; });
+            search.text = query;
 
             groupsLbl = Caption(listBox, "Groups");
             tagsLbl = Caption(listBox, "Tags");

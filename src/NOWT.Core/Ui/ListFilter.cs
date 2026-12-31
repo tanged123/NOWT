@@ -11,7 +11,6 @@ namespace NOWT
         /// <summary>The rank it needs, or -1 where ranks don't matter.</summary>
         public int rank = -1;
         public AircraftTags tags;
-        public bool rebalanced, modded;
         /// <summary>Variants share one entry of the list: the same text here. Null for a unit without any.</summary>
         public string family;
         public string name = "";
@@ -23,14 +22,14 @@ namespace NOWT
     }
 
     /// <summary>
-    /// What a menu's list lets through: a search, one group, and any of the chosen ranks, tiers, nations and origins.
+    /// What a menu's list lets through: a search, one group, and any of the chosen ranks, tiers and nations.
     /// Within one kind any chosen value will do; a unit has to pass every kind. Nothing chosen lets everything through.
     /// </summary>
     internal sealed class ListFilter
     {
-        public enum Kind { None = -1, Rank, Tier, Nation, Rebalanced, Modded, Group }
+        public enum Kind { None = -1, Rank, Tier, Nation, Group }
 
-        private const int Sets = (int)Kind.Modded + 1;
+        private const int Sets = (int)Kind.Nation + 1;
         private readonly SortedSet<int>[] chosen = new SortedSet<int>[Sets];
         private int beforeSearch = -1;
 
@@ -111,7 +110,7 @@ namespace NOWT
             return true;
         }
 
-        /// <summary>An entry's value of a kind: its rank, a place in AircraftTags' lists, or 1 for rebalanced or modded.</summary>
+        /// <summary>An entry's value of a kind: its rank, its group, or a place in AircraftTags' lists.</summary>
         public static int Value(ListEntry e, Kind kind)
         {
             switch (kind)
@@ -119,8 +118,6 @@ namespace NOWT
                 case Kind.Rank: return e.rank;
                 case Kind.Tier: return e.tags.Tier;
                 case Kind.Nation: return e.tags.Nation;
-                case Kind.Rebalanced: return e.rebalanced ? 1 : 0;
-                case Kind.Modded: return e.modded ? 1 : 0;
                 default: return e.group;
             }
         }

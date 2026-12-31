@@ -32,7 +32,11 @@ namespace NOWT.UI
 
         internal static bool MenuOpen => MenuMark.Open.Count > 0;
 
-        internal static void Register(Image layer) => layers.Add(layer);
+        internal static void Register(Image layer)
+        {
+            layers.RemoveAll(l => l == null); // of pages built again for another screen
+            layers.Add(layer);
+        }
 
         public static void LateUpdate()
         {

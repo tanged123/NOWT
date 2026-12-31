@@ -46,7 +46,6 @@ namespace NOWT.UI
             Entry e = ReadFacts(d, index);
             e.name = NameOf(d);
             e.group = e.kind.group;
-            e.modded = e.facts.Modded;
             e.words = new[] { d.unitName, d.code, e.kind.label, e.facts.Mod, e.facts.Author };
             return e;
         }

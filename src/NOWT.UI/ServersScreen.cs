@@ -75,6 +75,7 @@ namespace NOWT.UI
                 if (list == null) return;
                 Enter();
             }
+            if (MenuKit.Outdated(ref root)) Build();
             NowtCore.EscOwnedFrame = Time.frameCount; // also for the pages opened from here
             bool show = !MissionsScreen.IsOpen && !GameLoading;
             if (!show)
@@ -99,7 +100,7 @@ namespace NOWT.UI
             foreach (GameObject g in list.gameObject.scene.GetRootGameObjects())
                 foreach (Canvas c in g.GetComponentsInChildren<Canvas>(true))
                     if (c.isRootCanvas && c.enabled) { c.enabled = false; hidden.Add(c); }
-            if (root == null) Build();
+            if (MenuKit.Outdated(ref root)) Build();
             servers.Clear();
             Pick(null);
             nextRead = 0f;
@@ -239,6 +240,13 @@ namespace NOWT.UI
 
         private static void Build()
         {
+            // nothing of a page built before for another screen
+            rows.Clear();
+            heads.Clear();
+            chips.Clear();
+            facts.Clear();
+            pictureOf = describedAs = null;
+            dirty = true;
             root = MenuKit.Canvas("NOWT.Servers", 121);
             Transform t = root.transform;
             Backdrop(t);
@@ -286,6 +294,7 @@ namespace NOWT.UI
             LineMark.Lens(search.transform, 21f, 18f, 18f, S.Dim);
             SS.FieldLook(search);
             search.onValueChanged.AddListener(s => { filter.Search = s ?? ""; dirty = true; });
+            search.text = filter.Search;
 
             float x = Pad + 220 + 16, y = 76;
             void Add(string text, Func<bool> on, Action click)

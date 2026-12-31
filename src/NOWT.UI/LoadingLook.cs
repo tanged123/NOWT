@@ -43,7 +43,7 @@ namespace NOWT.UI
             {
                 if (root != null && root.activeSelf && game == screen) return; // shown again while it was still up
                 game = screen;
-                if (root == null) Build();
+                if (MenuKit.Outdated(ref root)) Build();
                 shown = 0f;
                 toldOnce = false;
                 Sprite s = Picture(screen).sprite;
@@ -62,6 +62,7 @@ namespace NOWT.UI
             try
             {
                 if (game == null || !game.gameObject.activeInHierarchy) { root.SetActive(false); told = null; return; }
+                if (MenuKit.Outdated(ref root)) Raise(game); // the screen has changed
                 Refresh();
             }
             catch (Exception e) { Fail(e); }

@@ -120,7 +120,7 @@ namespace NOWT.UI
                     if (Visible) Hide();
                     return;
                 }
-                if (root == null) Build();
+                if (MenuKit.Outdated(ref root)) { if (Visible) Hide(); Build(); }
                 if (!root.activeSelf) root.SetActive(true);
                 if (!Visible) { nextRefresh = 0f; gridCache.Clear(); }
                 Visible = true;
@@ -420,6 +420,15 @@ namespace NOWT.UI
 
         private static void Build()
         {
+            // nothing of a page built before for another screen
+            rows.Clear();
+            viewChips.Clear();
+            facRows.Clear();
+            objRows.Clear();
+            posRows.Clear();
+            optSegs.Clear();
+            tipSegs.Clear();
+            sizeSegs.Clear();
             root = MenuKit.Canvas("NOWT.SpawnScreen", 100, C.Scale);
             frame = Ui.Place(Ui.Rect("Frame", root.transform), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, C.ScreenH));
 
@@ -429,7 +438,7 @@ namespace NOWT.UI
             BuildMapBox(frame);
             BuildPanels(frame);
             BuildFooter(frame);
-            SelectTab(0);
+            SelectTab(tab);
             Plugin.Log.LogInfo("Spawn screen built.");
         }
 

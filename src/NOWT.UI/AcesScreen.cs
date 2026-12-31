@@ -69,7 +69,7 @@ namespace NOWT.UI
                 if (root != null && root.activeSelf) root.SetActive(false);
                 return;
             }
-            if (root == null) Build();
+            if (MenuKit.Outdated(ref root)) { Build(); dirty = true; }
             if (!root.activeSelf) root.SetActive(true);
             // Settings or its own menu may be up over this screen: then the key is theirs
             bool covered = AcesBridge.OwnMenuOpen || NowtCore.EscOwned;

@@ -70,7 +70,7 @@ namespace NOWT.UI
                 "Style C aircraft selection / loadout screen (hangar). Replaces the game's panels; every button still uses the game's own buy, sell, requisition, loadout and fly logic.");
             AircraftGroups = cfg.Bind(h, "Aircraft Groups", "",
                 "Moves aircraft to another role, for the hangar's filters and the encyclopedia's groups, by designation, e.g. \"KR-44 = Attack, F-16M = Fighters\". " +
-                "Groups: Fighters, Superplanes, Attack, Bombers, Drones, Superheavies, Helicopters, Support, Subs. Empty: NOWT sorts them, modded ones too.");
+                "Groups: Fighters, Attack, Bombers, Drones, Superheavies, Helicopters, Support, Subs, Superplanes. Empty: NOWT sorts them, modded ones too.");
             AircraftFamilies = cfg.Bind(h, "Aircraft Families", "",
                 "Hangar screen: variants of one aircraft share a tile. Those with the same letters and number (F-16M, F-16XL) do so by themselves. Add relatives with another " +
                 "designation, or give one a tile of its own, e.g. \"Su-35 = Su-33, F-16XL = none\".");

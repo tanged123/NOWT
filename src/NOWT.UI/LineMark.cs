@@ -9,7 +9,7 @@ namespace NOWT.UI
     /// </summary>
     internal sealed class LineMark : MaskableGraphic
     {
-        private enum Shape { Lens, Cross, Left, Right, Star }
+        private enum Shape { Lens, Cross, Left, Right, Down, Star }
 
         private Shape shape;
         private float width;
@@ -30,6 +30,10 @@ namespace NOWT.UI
 
         /// <summary>A five-pointed star.</summary>
         public static LineMark Star(Transform parent, float cx, float cy, float size, Color c) => Make(parent, "Star", Shape.Star, cx, cy, size, size * 0.075f, c);
+
+        /// <summary>The same chevron pointing down: this opens a list.</summary>
+        public static LineMark Down(Transform parent, float cx, float cy, Color c, float scale = 1f) =>
+            Make(parent, "Chevron", Shape.Down, cx, cy, 12f * scale, 2.6f * scale, c);
 
         private static LineMark Make(Transform parent, string name, Shape shape, float cx, float cy, float size, float width, Color c)
         {
@@ -82,6 +86,9 @@ namespace NOWT.UI
                         for (int i = 0; i < star.Length; i++) vh.AddTriangle(hub, hub + 1 + i, hub + 1 + (i + 1) % star.Length);
                     }
                     Stroke(vh, star, true);
+                    break;
+                case Shape.Down:
+                    Stroke(vh, new[] { P(-0.5f, 0.25f), P(0f, -0.25f), P(0.5f, 0.25f) }, false);
                     break;
                 default:
                     float tip = shape == Shape.Left ? -0.25f : 0.25f;

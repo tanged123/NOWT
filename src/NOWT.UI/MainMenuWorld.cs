@@ -101,6 +101,7 @@ namespace NOWT.UI
 
         public static void LateUpdate()
         {
+            PutSettingsCanvasAway();
             if (failed) { StopOnceLoaded(); return; }
             try { Tick(); }
             catch (Exception e)
@@ -507,9 +508,18 @@ namespace NOWT.UI
         internal static void OpenSettings()
         {
             if (settings != null || GameAssets.i == null || GameAssets.i.settingsMenu == null) { Leave(Dest.Settings); return; }
-            if (settingsCanvas == null) settingsCanvas = MenuKit.Canvas("NOWT.MenuWorldSettings", 150);
+            if (settingsCanvas == null) settingsCanvas = MenuKit.Canvas("NOWT.MenuWorldSettings", 150, follow: true);
             settingsCanvas.SetActive(true);
             settings = UnityEngine.Object.Instantiate(GameAssets.i.settingsMenu, settingsCanvas.transform);
+        }
+
+        /// <summary>
+        /// The settings menu destroys itself when it closes and leaves our canvas behind. An active canvas counts as an
+        /// open menu (<see cref="MenuMark"/>), which would keep an RTS mod's command view shut in every later mission.
+        /// </summary>
+        private static void PutSettingsCanvasAway()
+        {
+            if (settings == null && settingsCanvas != null && settingsCanvas.activeSelf) settingsCanvas.SetActive(false);
         }
 
         // ---------- placeholder menu ----------

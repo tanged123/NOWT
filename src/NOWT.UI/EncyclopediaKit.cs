@@ -192,7 +192,7 @@ namespace NOWT.UI
         /// </summary>
         public class FactSheet
         {
-            private const float W = FactsW - 2f * Pad;
+            public const float W = FactsW - 2f * Pad;
             public readonly RectTransform content;
             private readonly ScrollRect scroll;
             private readonly float top;

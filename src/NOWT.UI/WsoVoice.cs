@@ -62,6 +62,7 @@ namespace NOWT.UI
             until = Time.unscaledTime + clip.length;
             source = sourceOf?.GetValue(__instance) as AudioSource;
             if (source) loud = source.volume;
+            WsoReload.LineStarted(clip.length);
             if (!GameMessages.Replacing) return;
             string words = Captions()?.Words(clip.name);
             if (words != null) RadioCaptions.Add("WSO", words, false, clip.length + 1f);
@@ -70,6 +71,7 @@ namespace NOWT.UI
         /// <summary>Every frame: the line drops under an ace or a story that starts over it, and comes back after.</summary>
         internal static void LateUpdate()
         {
+            WsoReload.LateUpdate(source);
             if (!Talking || !source) return;
             float want = LeadVoice.Talking ? loud * RadioText.UnderAces : loud;
             if (source.volume != want) source.volume = Mathf.MoveTowards(source.volume, want, loud * 6f * Time.unscaledDeltaTime);
@@ -80,6 +82,7 @@ namespace NOWT.UI
         {
             if (Talking && source) source.Stop();
             until = 0f;
+            WsoReload.LineStopped();
         }
 
         /// <summary>The captions of the voice pack in use, read when the pack changes; null without any.</summary>
