@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
+using System.Linq;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -11,7 +13,8 @@ namespace NOWT.UI
     /// The names of the objectives on the full-screen map (M). The game writes each one over its marker, so those of
     /// markers close together are printed over each other, and over the airbases. Here each takes the shortest way clear of
     /// the markers, the airbases, vehicles and ships by them and the names before it. Pins and names are drawn a little
-    /// smaller than the game's, and a short name stays on one line, so they cover less of the units around them.
+    /// smaller than the game's, and a short name stays on one line, so they cover less of the units around them. The words are in
+    /// the menus' font.
     /// </summary>
     [HarmonyPatch(typeof(ObjectiveMarkerManager), "UpdateObjectiveMarkers")]
     internal static class MapObjectiveLabels
@@ -35,13 +38,48 @@ namespace NOWT.UI
 
         private static void Postfix(List<ObjectiveMarker> ___objectiveMarkers)
         {
-            if (failed || !DynamicMap.mapMaximized) return;
-            try { Place(___objectiveMarkers); }
+            if (failed) return;
+            try
+            {
+                foreach (ObjectiveMarker m in ___objectiveMarkers) if (m != null) Write(NameOf(m));
+                if (DynamicMap.mapMaximized) Place(___objectiveMarkers);
+            }
             catch (Exception e)
             {
                 failed = true;
                 Plugin.Log.LogWarning($"Map: objective names stay where the game puts them: {e.Message}");
             }
+        }
+
+        private static readonly Dictionary<Text, TextMeshProUGUI> written = new Dictionary<Text, TextMeshProUGUI>();
+
+        /// <summary>
+        /// Writes a name in NOWT's font. The game's label can't: a font made from a file has no letters for that older
+        /// kind of text. So the game's turns clear and keeps the place, and a label inside it shows the words.
+        /// </summary>
+        private static void Write(Text name)
+        {
+            if (name == null) return;
+            if (!written.TryGetValue(name, out TextMeshProUGUI words) || words == null)
+            {
+                foreach (Text gone in written.Keys.Where(t => t == null).ToList()) written.Remove(gone);
+                words = HudB.Words(name.transform, "Words", name.fontSize, Hanging(name.alignment));
+                words.richText = false; // names from the mission
+                Ui.Fill(words.rectTransform);
+                written[name] = words;
+                name.color = HudB.WithAlpha(name.color, 0f);
+            }
+            if (words.enabled != name.enabled) words.enabled = name.enabled;
+            if (!name.enabled) return;
+            Ui.SetText(words, name.text);
+            bool wrap = name.text.Length > OneLine;
+            if (words.enableWordWrapping != wrap) words.enableWordWrapping = wrap;
+        }
+
+        private static TextAlignmentOptions Hanging(TextAnchor a)
+        {
+            Vector2 at = Text.GetTextAnchorPivot(a);
+            return at.y > 0.75f ? TextAlignmentOptions.Top : at.y < 0.25f ? TextAlignmentOptions.Bottom : TextAlignmentOptions.Center;
         }
 
         private static void Place(List<ObjectiveMarker> markers)

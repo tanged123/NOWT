@@ -76,7 +76,11 @@ namespace NOWT.UI
         [HarmonyPatch(typeof(AllyInfo), "UpdateAllyInfoOnHover")]
         internal static class FlatLabel
         {
-            private static void Postfix(TextMeshProUGUI ___hoveredAllyInfo, Aircraft ___hoveredAlly) => AddCallsign(___hoveredAllyInfo, ___hoveredAlly);
+            private static void Postfix(TextMeshProUGUI ___hoveredAllyInfo, Aircraft ___hoveredAlly)
+            {
+                if (___hoveredAllyInfo != null && Plugin.Cfg.NewHud.Value) HudB.AsWords(___hoveredAllyInfo);
+                AddCallsign(___hoveredAllyInfo, ___hoveredAlly);
+            }
         }
 
         [HarmonyPatch(typeof(PhysicalAllyInfo), "UpdateAllyInfoOnHover")]
@@ -198,9 +202,7 @@ namespace NOWT.UI
             m.Icon.rectTransform.localRotation = icon.rectTransform.localRotation;
 
             m.Label = Ui.Rect("Label", m.Rect).gameObject.AddComponent<TextMeshProUGUI>();
-            m.Label.font = label.font;
-            m.Label.fontSharedMaterial = label.fontSharedMaterial;
-            m.Label.fontStyle = label.fontStyle;
+            HudB.AsWords(m.Label);
             m.Label.alignment = label.alignment;
             m.Label.enableWordWrapping = false;
             m.Label.richText = false; // names from the mission

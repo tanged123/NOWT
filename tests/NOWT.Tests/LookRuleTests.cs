@@ -40,6 +40,19 @@ namespace NOWT.Tests
         public void Menus_have_no_wide_lettering() =>
             Assert.Empty(Offenders(@"\b(Fc|F|Face)\.Wide\b", "SortieKit.cs", "BootCurtain.cs"));
 
+        /// <summary>On the flight HUD gauges are green, and what is said or named is white and a sentence (HudB.Words).</summary>
+        [Fact]
+        public void Words_on_the_flight_hud_are_white_sentences()
+        {
+            string[] files = { "RadioCaptions.cs", "GameMessages.cs", "ActionLog.cs", "KillFeed.cs", "KillLog.cs", "ObjectiveMarkers.cs" };
+            foreach (string file in files)
+            {
+                string code = File.ReadAllText(Path.Combine(Ui(), file));
+                Assert.Contains("HudB.Words(", code);
+                Assert.DoesNotMatch(@"ToUpper|HudB\.(Label|LabelAt|Tag)\b", code);
+            }
+        }
+
         /// <summary>Capitals are for the one button that leads on; everything else is written as a sentence.</summary>
         [Fact]
         public void Capitals_are_only_on_main_buttons()

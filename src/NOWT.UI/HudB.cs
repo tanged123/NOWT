@@ -10,6 +10,10 @@ namespace NOWT.UI
     /// and "Heli HUD · B Collimated"): no panels, one phosphor green for everything, Saira like the menus, thin stroked shapes
     /// with a soft green glow. Selected or warning items show in inverse (green block, dark text).
     /// Positions are the boards' 1920x1080 pixels, top-left origin.
+    ///
+    /// GREEN GAUGES, WHITE WORDS. Green is for what the aircraft measures and for the map: <see cref="Label"/> and
+    /// <see cref="Tag"/>. What somebody says and what something is called (radio, messages, kills, objective names) is
+    /// white and written as a sentence, in every view: <see cref="Words"/>. No panels while you fly.
     /// </summary>
     internal static class HudB
     {
@@ -76,15 +80,64 @@ namespace NOWT.UI
             return t;
         }
 
-        /// <summary>Dark outline for legibility over bright sky, and the TMP glow if the shader has it.</summary>
-        public static void Glow(TextMeshProUGUI t)
+        /// <summary>What the game reports as an alert, in words: its alert colour, light enough to read over the sky.</summary>
+        public static Color AlertWords => Color.Lerp(Ui.HudAlert, SortieKit.White, 0.3f);
+
+        /// <summary>A side's colour for the name of who speaks.</summary>
+        public static Color SideInk(bool enemy) => enemy ? Ui.HudHostile : Ink;
+
+        /// <summary>White label for words over the view: the menus' font with a dark edge, no glow.</summary>
+        public static TextMeshProUGUI Words(Transform parent, string name, float size,
+            TextAlignmentOptions align = TextAlignmentOptions.MidlineLeft)
+        {
+            var t = Ui.Label(parent, name, size, SortieKit.White, align);
+            t.font = SortieKit.FontFor(SortieKit.Face.TextMedium);
+            t.overflowMode = TextOverflowModes.Overflow;
+            Edge(t);
+            return t;
+        }
+
+        /// <summary>Gives a label, also one of the game's, the font and edge of <see cref="Words"/>. Its colour stays.</summary>
+        public static void AsWords(TextMeshProUGUI t)
+        {
+            TMP_FontAsset font = SortieKit.FontFor(SortieKit.Face.TextMedium);
+            if (t.font == font) return;
+            t.font = font;
+            t.fontStyle = FontStyles.Normal;
+            Edge(t);
+        }
+
+        /// <summary>
+        /// The same for a label of the game's that names a place, in white. For every frame: the font is only set once.
+        /// </summary>
+        public static void AsWhiteWords(TextMeshProUGUI t)
+        {
+            if (t == null) return;
+            AsWords(t);
+            Color white = WithAlpha(SortieKit.White, t.color.a);
+            if (t.color != white) t.color = white;
+        }
+
+        /// <summary>Thin dark outline for legibility over bright sky.</summary>
+        private static void Edge(TextMeshProUGUI t)
         {
             try
             {
                 t.extraPadding = true;
-                Material m = t.fontMaterial; // the label's own instance
                 t.outlineColor = new Color32(0, 0, 0, 200);
                 t.outlineWidth = 0.12f;
+                t.UpdateMeshPadding();
+            }
+            catch { }
+        }
+
+        /// <summary>The dark outline, and the TMP glow if the shader has it.</summary>
+        public static void Glow(TextMeshProUGUI t)
+        {
+            Edge(t);
+            try
+            {
+                Material m = t.fontMaterial; // the label's own instance
                 if (m.HasProperty(ShaderUtilities.ID_GlowColor))
                 {
                     m.EnableKeyword(ShaderUtilities.Keyword_Glow);

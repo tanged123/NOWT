@@ -6,11 +6,11 @@ using UnityEngine;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Hit and kill notifications in style B (board "Flight HUD · B Collimated"): 16px lines right of the sight
+    /// Hit and kill notifications: lines of white words right of the sight
     /// at (1247, 518), newest on top, older lines fainter.
-    ///  - HIT (your gun hits; repeats on the same target stack as "HIT x3"),
-    ///  - CRITICAL HIT (a part breaks off a target you just hit; shows the part),
-    ///  - DESTROYED (inverse) with the target and the cash reward (the game's kill credit),
+    ///  - Hit (your gun hits; repeats on the same target stack as "Hit x3"),
+    ///  - Critical hit (a part breaks off a target you just hit; shows the part),
+    ///  - Destroyed, brighter than the rest, with the target and the cash reward (the game's kill credit),
     ///  - other rewards the game pays for (recon, jamming, resupply ...), with their cash.
     /// The game's own kill text is hidden while this shows; its sounds still play.
     /// </summary>
@@ -31,13 +31,13 @@ namespace NOWT.UI
         {
             public RectTransform rt;
             public CanvasGroup group;
-            public HudB.Tag title;
-            public TextMeshProUGUI rest;
+            public TextMeshProUGUI text;
         }
 
         private const int Max = 4;
         private const float Life = 4.5f, Fade = 1f;
-        private const float X = 1247, Y = 518, W = 360, Size = 16, LineH = 27.2f; // 16px at line-height 1.7
+        private const float X = 1247, Y = 518, W = 360, Size = BarLook.Text, LineH = 27.2f;
+        private const float HitAlpha = 0.8f; // of a line that isn't a kill
         private static readonly List<Entry> entries = new List<Entry>();
         private static bool dirty;
 
@@ -64,7 +64,7 @@ namespace NOWT.UI
                 top.target = "x" + top.count;
                 top.time = Time.time;
             }
-            else Add(new Entry { kind = Kind.Hit, title = "HIT", target = "", cash = "", unit = unit });
+            else Add(new Entry { kind = Kind.Hit, title = "Hit", target = "", cash = "", unit = unit });
             dirty = true;
         }
 
@@ -73,7 +73,7 @@ namespace NOWT.UI
             if (!Enabled || unit == null) return;
             foreach (Entry e in entries)
                 if (e.kind == Kind.Crit && e.unit == unit && e.target == part && Time.time - e.time < 2f) return;
-            Add(new Entry { kind = Kind.Crit, title = "CRITICAL HIT", target = part, cash = "", unit = unit });
+            Add(new Entry { kind = Kind.Crit, title = "Critical hit", target = part, cash = "", unit = unit });
         }
 
         public static void OnCredit(PersistentUnit killed, float credit, FactionHQ.RewardType type)
@@ -87,8 +87,8 @@ namespace NOWT.UI
                 Add(new Entry
                 {
                     kind = air ? Kind.Kill : Kind.Ground,
-                    title = "DESTROYED",
-                    target = (name ?? "").ToUpperInvariant(),
+                    title = "Destroyed",
+                    target = name ?? "",
                     cash = cash,
                     unit = killed.unit
                 });
@@ -97,14 +97,14 @@ namespace NOWT.UI
             string what;
             switch (type)
             {
-                case FactionHQ.RewardType.Recon: what = "DETECTED UNITS"; break;
-                case FactionHQ.RewardType.Jamming: what = "JAMMING RADAR"; break;
+                case FactionHQ.RewardType.Recon: what = "Detected units"; break;
+                case FactionHQ.RewardType.Jamming: what = "Jamming radar"; break;
                 case FactionHQ.RewardType.Supply:
-                case FactionHQ.RewardType.Refuel: what = "RESUPPLIED UNITS"; break;
-                case FactionHQ.RewardType.Repair: what = "REPAIRED UNIT"; break;
-                case FactionHQ.RewardType.RescuePilots: what = "RESCUED PILOTS"; break;
-                case FactionHQ.RewardType.CapturePilots: what = "CAPTURED PILOTS"; break;
-                case FactionHQ.RewardType.CaptureLocation: what = "CAPTURED LOCATION"; break;
+                case FactionHQ.RewardType.Refuel: what = "Resupplied units"; break;
+                case FactionHQ.RewardType.Repair: what = "Repaired unit"; break;
+                case FactionHQ.RewardType.RescuePilots: what = "Rescued pilots"; break;
+                case FactionHQ.RewardType.CapturePilots: what = "Captured pilots"; break;
+                case FactionHQ.RewardType.CaptureLocation: what = "Captured location"; break;
                 default: return;
             }
             Add(new Entry { kind = Kind.Hit, title = what, target = "", cash = cash });
@@ -126,10 +126,9 @@ namespace NOWT.UI
             r.rt = HudB.Box(root, "Row" + i, 0, 0, W, LineH);
             r.group = r.rt.gameObject.AddComponent<CanvasGroup>();
             r.group.blocksRaycasts = false;
-            r.title = new HudB.Tag(r.rt, "Title", Size, TextAlignmentOptions.Midline);
-            HudB.At(r.title.Rect, -6, 1, 10, LineH - 2);
-            r.rest = HudB.LabelAt(r.rt, "Rest", Size, 0, 0, W, TextAlignmentOptions.MidlineLeft);
-            r.rest.rectTransform.sizeDelta = new Vector2(W, LineH);
+            r.text = HudB.Words(r.rt, "Text", Size);
+            r.text.richText = false; // names of players
+            Ui.Fill(r.text.rectTransform);
             return r;
         }
 
@@ -146,7 +145,8 @@ namespace NOWT.UI
                 float age = now - entries[i].time;
                 float fade = Mathf.Clamp01((Life - age) / Fade);
                 float stackFade = i == 0 ? 1f : i == 1 ? 0.9f : i == 2 ? 0.75f : 0.6f;
-                rows[i].group.alpha = fade * stackFade;
+                bool kill = entries[i].kind == Kind.Kill || entries[i].kind == Kind.Ground;
+                rows[i].group.alpha = fade * stackFade * (kill ? 1f : HitAlpha);
             }
         }
 
@@ -161,23 +161,21 @@ namespace NOWT.UI
                 if (!r.rt.gameObject.activeSelf) r.rt.gameObject.SetActive(true);
                 r.rt.anchoredPosition = new Vector2(0, -i * LineH);
 
-                bool kill = e.kind == Kind.Kill || e.kind == Kind.Ground;
-                float tw = r.title.Set(e.title, kill);
-                string rest = e.target;
-                if (!string.IsNullOrEmpty(e.cash)) rest = string.IsNullOrEmpty(rest) ? e.cash : rest + " " + e.cash;
-                Ui.SetText(r.rest, rest);
-                r.rest.rectTransform.anchoredPosition = new Vector2(kill ? tw + 4f : tw - 12f + 9.6f, 0f); // after the block, or one space after the text
+                string text = e.title;
+                if (!string.IsNullOrEmpty(e.target)) text += " " + e.target;
+                if (!string.IsNullOrEmpty(e.cash)) text += " " + e.cash;
+                Ui.SetText(r.text, text);
             }
             for (int i = entries.Count; i < rows.Count; i++)
                 if (rows[i].rt.gameObject.activeSelf) rows[i].rt.gameObject.SetActive(false);
         }
 
-        /// <summary>"wing_L(Clone)" → "WING L".</summary>
+        /// <summary>"wing_L(Clone)" → "wing L".</summary>
         internal static string PartName(string raw)
         {
             if (string.IsNullOrEmpty(raw)) return "";
             raw = raw.Replace("(Clone)", "").Replace('_', ' ').Replace('-', ' ').Trim();
-            return raw.ToUpperInvariant();
+            return raw;
         }
     }
 

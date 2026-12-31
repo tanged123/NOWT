@@ -50,7 +50,7 @@ namespace NOWT.UI
                 "In-world objective, waypoint and airbase/taxi markers. The toggle key flips this in game; the minimap keeps showing objectives either way.");
             // Off by default: the game's own markers (a small circle and "Capture airbase 19km"), as in vanilla.
             RestyleObjectiveMarkers = cfg.Bind(h, "Restyle Objective Markers", false,
-                "On: draw objective, waypoint and airbase/taxi markers in the HUD's style (a diamond with \"CAPTURE AIRBASE\" over the distance). Off: the game's own markers, as in vanilla.");
+                "On: draw objective, waypoint and airbase/taxi markers in the HUD's style (a diamond with \"Capture Airbase\" over the distance). Off: the game's own markers, as in vanilla.");
             ObjectiveMarkersKey = cfg.Bind(h, "Objective Markers Key", KeyCode.H, "Turns the in-world objective markers on and off. None = no key.");
             HideHudKey = cfg.Bind(h, "Hide HUD Key", KeyCode.I,
                 "Hides everything drawn over the view while you fly (NOWT's HUD, the game's and other mods'); the same key brings it back. " +
@@ -136,7 +136,7 @@ namespace NOWT.UI
             HudKillLog = cfg.Bind(h, "Kill Feed", true,
                 "Replace the game's top-left kill feed with one that keeps aircraft, ships, aces and your own kills on top for longer, and folds missiles shot down into a running count per side (still uses the game's kill feed filter settings).");
             HudKillLogSides = cfg.Bind(h, "Kill Feed Side Colours", true,
-                "In NOWT's kill feed, show enemy units in the colour the game's HUD marks them with. Off: everything in the HUD's green.");
+                "In NOWT's kill feed, show enemy units in the colour the game's HUD marks them with. Off: everything in white.");
             HudSpectator = cfg.Bind(h, "Spectator Panel", true,
                 "While the camera follows another unit, show NOWT's telemetry about it (damage diagram, speed, height, target, what it is doing, missiles on their way to it, weapons) in place of the game's row of boxes along the bottom.");
             SpectateNextKey = cfg.Bind(h, "Watch Next Aircraft Key", KeyCode.End, "Watch the next aircraft of the same side, or with Shift the next ace, while you have no aircraft yourself. Only works with the Spectator Panel on. None = no key.");

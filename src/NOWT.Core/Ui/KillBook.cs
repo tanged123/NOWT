@@ -27,7 +27,7 @@ namespace NOWT
         public bool KillerAce, VictimAce;
     }
 
-    /// <summary>A stretch of a feed line. Bright: unit names, counts and ACE, coloured by side; the rest are the words between them.</summary>
+    /// <summary>A stretch of a feed line. Bright: unit names, counts and "ace", coloured by side; the rest are the words between them.</summary>
     internal struct FeedPart
     {
         public string Text;
@@ -48,8 +48,6 @@ namespace NOWT
         public FeedRank Rank;
         /// <summary>You, or a weapon of yours, are in it.</summary>
         public bool Yours;
-        /// <summary>Your side lost something in it.</summary>
-        public bool Loss;
         public float First, Last;
 
         internal KillReport Kill;
@@ -71,8 +69,20 @@ namespace NOWT
             Counts[victim] = n + 1;
         }
 
-        /// <summary>The line's words, in capitals.</summary>
+        /// <summary>The line as a sentence: names as they are written, the first letter a capital.</summary>
         public List<FeedPart> Parts()
+        {
+            List<FeedPart> parts = Words();
+            if (Message == null && parts.Count > 0 && parts[0].Text.Length > 0)
+            {
+                FeedPart first = parts[0];
+                first.Text = char.ToUpperInvariant(first.Text[0]) + first.Text.Substring(1);
+                parts[0] = first;
+            }
+            return parts;
+        }
+
+        private List<FeedPart> Words()
         {
             var parts = new List<FeedPart>();
             if (Message != null)
@@ -84,23 +94,23 @@ namespace NOWT
 
             if (Kill.Killer != null)
             {
-                string who = Kill.YouKiller ? "YOU"
+                string who = Kill.YouKiller ? "you"
                     : KillerNames.Count == 1 ? Kill.Killer
-                    : Killers.Count + (Kill.KillerSide == FeedSide.Friendly ? " FRIENDLY UNITS" : Kill.KillerSide == FeedSide.Hostile ? " ENEMY UNITS" : " UNITS");
-                if (Kill.KillerAce && Rank == FeedRank.Major) parts.Add(new FeedPart("ACE", true));
-                parts.Add(new FeedPart(who.ToUpperInvariant(), true, Kill.KillerSide));
-                parts.Add(new FeedPart((Kill.Verb ?? "").ToUpperInvariant()));
+                    : Killers.Count + (Kill.KillerSide == FeedSide.Friendly ? " friendly units" : Kill.KillerSide == FeedSide.Hostile ? " enemy units" : " units");
+                if (Kill.KillerAce && Rank == FeedRank.Major) parts.Add(new FeedPart("ace", true));
+                parts.Add(new FeedPart(who, true, Kill.KillerSide));
+                parts.Add(new FeedPart(Kill.Verb ?? ""));
             }
 
-            if (Kill.YourWeapon) parts.Add(new FeedPart("YOUR", true));
-            if (Kill.VictimAce) parts.Add(new FeedPart("ACE", true));
+            if (Kill.YourWeapon) parts.Add(new FeedPart("your", true));
+            if (Kill.VictimAce) parts.Add(new FeedPart("ace", true));
             AddVictims(parts);
 
             if (Kill.Killer == null)
             {
                 // The game has no verb for a munition nobody shot down, and would show its bare name.
                 string verb = string.IsNullOrEmpty(Kill.Verb) ? "was destroyed" : Kill.Verb;
-                parts.Add(new FeedPart(verb.ToUpperInvariant()));
+                parts.Add(new FeedPart(verb));
             }
             return parts;
         }
@@ -109,7 +119,7 @@ namespace NOWT
         {
             if (Kill.YouVictim)
             {
-                parts.Add(new FeedPart("YOU", true, Kill.VictimSide));
+                parts.Add(new FeedPart("you", true, Kill.VictimSide));
                 return;
             }
             // The most numerous first; OrderBy keeps the order they came in for the rest.
@@ -120,10 +130,10 @@ namespace NOWT
             {
                 string v = names[i], comma = i < shown - 1 ? "," : "";
                 bool several = Counts[v] > 1;
-                parts.Add(new FeedPart(v.ToUpperInvariant() + (several ? "" : comma), true, Kill.VictimSide));
+                parts.Add(new FeedPart(v + (several ? "" : comma), true, Kill.VictimSide));
                 if (several) parts.Add(new FeedPart("×" + Counts[v] + comma, true));
             }
-            if (more > 0) parts.Add(new FeedPart("+" + more + " MORE", true));
+            if (more > 0) parts.Add(new FeedPart("+" + more + " more", true));
         }
     }
 
@@ -175,8 +185,7 @@ namespace NOWT
                 line = new FeedLine
                 {
                     Kill = k, Rank = rank, First = now,
-                    Yours = k.YouKiller || k.YouVictim || k.YourWeapon,
-                    Loss = k.VictimSide == FeedSide.Friendly
+                    Yours = k.YouKiller || k.YouVictim || k.YourWeapon
                 };
                 lines.Add(line);
             }

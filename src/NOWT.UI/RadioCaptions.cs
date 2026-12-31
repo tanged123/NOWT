@@ -10,9 +10,8 @@ namespace NOWT.UI
     /// Everything said on the radio as captions in the top left corner, under Overwatch's radio panel: Overwatch's
     /// calls for as long as it shows them (see <see cref="OverwatchCaptions"/>), then the lines of NO
     /// Aces High's pilots (see <see cref="AcesRadio"/>), the missions' stories (see
-    /// <see cref="StoryVoice"/>) and WSO Yappinator's back-seater (see <see cref="WsoVoice"/>), newest first. Each is a small callsign with the words under it. Over the flight HUD they look like the rest
-    /// of it, an enemy's callsign inverse; while you watch or command, each stands on a dark panel, in white with the
-    /// callsign in its side's colour. In the RTS command view the last ones stay below for a while. They show and hide with NOWT's game messages (on the Feeds layer, for the whole mission).
+    /// <see cref="StoryVoice"/>) and WSO Yappinator's back-seater (see <see cref="WsoVoice"/>), newest first. Each is a small callsign with the words under it. The words are
+    /// white, the callsign has its side's colour; while you watch or command, each stands on a dark panel. In the RTS command view the last ones stay below for a while. They show and hide with NOWT's game messages (on the Feeds layer, for the whole mission).
     /// </summary>
     internal class RadioCaptions
     {
@@ -29,12 +28,11 @@ namespace NOWT.UI
             public RectTransform rt;
             public CanvasGroup group;
             public TextMeshProUGUI who, text;
-            public HudB.Tag enemy; // over the flight HUD: an enemy's callsign, in place of who
             public Image back; // on a panel: its fill
         }
 
-        internal const float W = LeftColumn.W, Size = 14f;
-        private const float WhoSize = 12f, WhoH = 18f, LineH = 20f, Gap = 6f, Fade = 0.5f;
+        internal const float W = LeftColumn.W, Size = BarLook.Text;
+        private const float WhoH = 18f, LineH = 20f, Gap = 6f, Fade = 0.5f;
         private const float PadX = 12f, PadY = 7f; // the panel
         private const float PastLife = 20f;
 
@@ -86,13 +84,9 @@ namespace NOWT.UI
             }
             else
             {
-                r.enemy = new HudB.Tag(r.rt, "Enemy", WhoSize, TextAlignmentOptions.MidlineLeft);
-                r.enemy.SetInverse(true);
-                r.enemy.Text.enableWordWrapping = false;
-                r.enemy.Text.richText = false;
-                r.who = HudB.LabelAt(r.rt, "Speaker", WhoSize, 0f, 0f, W, TextAlignmentOptions.MidlineLeft);
-                r.who.enableWordWrapping = false;
-                r.text = HudB.LabelAt(r.rt, "Words", Size, 0f, WhoH + 1f, WordsW, TextAlignmentOptions.TopLeft);
+                r.who = HudB.Words(r.rt, "Speaker", BarLook.Caption);
+                HudB.At(r.who.rectTransform, 0f, 0f, W, WhoH);
+                r.text = HudB.Words(r.rt, "Words", Size, TextAlignmentOptions.TopLeft);
             }
             r.who.richText = r.text.richText = false; // names from the mission and other players
             r.text.enableWordWrapping = true;
@@ -188,26 +182,26 @@ namespace NOWT.UI
             Height = y;
         }
 
-        /// <summary>Green words on the view, an enemy's callsign inverse. Returns the height.</summary>
+        /// <summary>Straight on the view. Returns the height.</summary>
         private static float LayFlight(Row r, Entry e)
         {
-            TextMeshProUGUI who = e.enemy ? r.enemy.Text : r.who;
-            r.enemy.Rect.gameObject.SetActive(e.enemy);
-            r.who.text = "";
-            who.text = (e.speaker ?? "").ToUpperInvariant();
-            if (e.enemy) HudB.At(r.enemy.Rect, 0f, 0f, r.enemy.Fit(), WhoH);
-            r.text.text = e.text;
+            Fill(r, e);
             float h = Mathf.Max(LineH, r.text.GetPreferredValues(e.text, WordsW, 0f).y);
             HudB.At(r.text.rectTransform, 0f, WhoH + 1f, WordsW, h);
             return WhoH + 1f + h;
         }
 
-        /// <summary>White words on a dark panel, the callsign in the side's colour. Returns the height.</summary>
-        private static float LayPanel(Row r, Entry e)
+        private static void Fill(Row r, Entry e)
         {
-            r.who.color = e.enemy ? Ui.HudHostile : HudB.Ink;
+            r.who.color = HudB.SideInk(e.enemy);
             r.who.text = e.speaker ?? "";
             r.text.text = e.text;
+        }
+
+        /// <summary>On a dark panel. Returns the height.</summary>
+        private static float LayPanel(Row r, Entry e)
+        {
+            Fill(r, e);
             float words = Mathf.Max(LineH, r.text.GetPreferredValues(e.text, WordsW, 0f).y);
             HudB.At(r.text.rectTransform, PadX, PadY + WhoH, WordsW, words);
             float h = PadY + WhoH + words + PadY;
