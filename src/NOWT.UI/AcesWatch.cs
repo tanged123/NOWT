@@ -17,7 +17,7 @@ namespace NOWT.UI
         /// <summary>One side's aces, all its squadrons together.</summary>
         internal sealed class Side
         {
-            /// <summary>"OUR ACES", or the side's name for someone who watches without a side; with the squadrons if there are several.</summary>
+            /// <summary>"Our aces", or the side's name for someone who watches without a side; with the squadrons if there are several.</summary>
             public string Label = "";
             /// <summary>Aces up and aces in all, "3/4".</summary>
             public string Reading = "";
@@ -101,8 +101,8 @@ namespace NOWT.UI
                 else if (theirs == null) theirs = hunted;
                 Add(side == ours ? Ours : Theirs, (IEnumerable)eMembers.GetValue(squadron));
             }
-            Ours.Finish(HasSide ? "OUR ACES" : NameOf(ours));
-            Theirs.Finish(HasSide ? "THEIR ACES" : NameOf(theirs));
+            Ours.Finish(HasSide ? "Our aces" : NameOf(ours));
+            Theirs.Finish(HasSide ? "Their aces" : NameOf(theirs));
         }
 
         /// <summary>A squadron with nobody left up is over, so it isn't counted.</summary>

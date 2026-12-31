@@ -30,12 +30,12 @@ namespace NOWT.UI
             public CanvasGroup group;
             public TextMeshProUGUI who, text;
             public HudB.Tag enemy; // over the flight HUD: an enemy's callsign, in place of who
-            public Image back, bar; // on a panel: its fill, and the side's colour down its edge
+            public Image back; // on a panel: its fill
         }
 
         internal const float W = LeftColumn.W, Size = 14f;
         private const float WhoSize = 12f, WhoH = 18f, LineH = 20f, Gap = 6f, Fade = 0.5f;
-        private const float PadX = 12f, PadY = 5f, BarW = 3f, PanelAlpha = 0.85f; // the panel
+        private const float PadX = 12f, PadY = 7f; // the panel
         private const float PastLife = 20f;
 
         /// <summary>The widest a line of words gets, the same in both looks.</summary>
@@ -66,7 +66,7 @@ namespace NOWT.UI
         {
             string text = GameMessages.Plain((line ?? "").Replace('\n', ' '), out _);
             if (text == null) return;
-            string who = (speaker ?? "").Trim().ToUpperInvariant();
+            string who = (speaker ?? "").Trim();
             entries.RemoveAll(e => e.speaker == who && e.text == text); // the same line again: refresh it
             entries.Add(new Entry { speaker = who, text = text, enemy = enemy, start = Time.time, life = Mathf.Max(seconds, RadioText.ReadingTime(text)) });
             while (entries.Count > RadioText.CaptionRows) entries.RemoveAt(0);
@@ -79,10 +79,9 @@ namespace NOWT.UI
             r.group.blocksRaycasts = false;
             if (panel)
             {
-                r.back = HudB.Fill(r.rt, "Back", 0f, 0f, W, WhoH + LineH, MenuKit.A(SortieKit.BoxBg, PanelAlpha));
-                r.bar = HudB.Fill(r.rt, "Side", 0f, 0f, BarW, WhoH + LineH);
-                r.who = SortieKit.Label(r.rt, "Speaker", SortieKit.Face.TextMedium, WhoSize + 1f, SortieKit.White, PadX, PadY, WordsW, WhoH);
-                r.text = SortieKit.Label(r.rt, "Words", SortieKit.Face.Text, Size + 1f, SortieKit.White, PadX, PadY + WhoH, WordsW, LineH,
+                r.back = HudB.Fill(r.rt, "Back", 0f, 0f, W, WhoH + LineH, BarLook.Back);
+                r.who = SortieKit.Label(r.rt, "Speaker", SortieKit.Face.TextMedium, BarLook.Caption, SortieKit.White, PadX, PadY, WordsW, WhoH);
+                r.text = SortieKit.Label(r.rt, "Words", SortieKit.Face.Text, BarLook.Text, SortieKit.White, PadX, PadY + WhoH, WordsW, LineH,
                     a: TextAlignmentOptions.TopLeft);
             }
             else
@@ -194,8 +193,8 @@ namespace NOWT.UI
         {
             TextMeshProUGUI who = e.enemy ? r.enemy.Text : r.who;
             r.enemy.Rect.gameObject.SetActive(e.enemy);
-            r.who.text = e.enemy ? "" : e.speaker ?? "";
-            who.text = e.speaker ?? "";
+            r.who.text = "";
+            who.text = (e.speaker ?? "").ToUpperInvariant();
             if (e.enemy) HudB.At(r.enemy.Rect, 0f, 0f, r.enemy.Fit(), WhoH);
             r.text.text = e.text;
             float h = Mathf.Max(LineH, r.text.GetPreferredValues(e.text, WordsW, 0f).y);
@@ -203,17 +202,16 @@ namespace NOWT.UI
             return WhoH + 1f + h;
         }
 
-        /// <summary>White words on a dark panel, the callsign and the bar in the side's colour. Returns the height.</summary>
+        /// <summary>White words on a dark panel, the callsign in the side's colour. Returns the height.</summary>
         private static float LayPanel(Row r, Entry e)
         {
-            r.bar.color = r.who.color = e.enemy ? Ui.HudHostile : HudB.Ink;
+            r.who.color = e.enemy ? Ui.HudHostile : HudB.Ink;
             r.who.text = e.speaker ?? "";
             r.text.text = e.text;
             float words = Mathf.Max(LineH, r.text.GetPreferredValues(e.text, WordsW, 0f).y);
             HudB.At(r.text.rectTransform, PadX, PadY + WhoH, WordsW, words);
             float h = PadY + WhoH + words + PadY;
             HudB.At(r.back.rectTransform, 0f, 0f, W, h);
-            HudB.At(r.bar.rectTransform, 0f, 0f, BarW, h);
             return h;
         }
 
