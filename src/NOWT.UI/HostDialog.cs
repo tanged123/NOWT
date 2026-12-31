@@ -78,7 +78,7 @@ namespace NOWT.UI
         {
             if (modal == null || !MissionsScreen.IsOpen) { Close(); return; }
             if (ServersScreen.GameLoading) { if (root != null) root.SetActive(false); return; }
-            if (root == null) Build();
+            if (MenuKit.Outdated(ref root)) { Build(); fresh = true; }
             if (fresh) { fresh = false; Fill(); }
             if (!root.activeSelf) root.SetActive(true);
             if (creating && !GameBusy(modal).activeSelf) { creating = false; modal.Hide(); } // it failed; the game has said why
@@ -111,6 +111,8 @@ namespace NOWT.UI
 
         private static void Build()
         {
+            // nothing of a page built before for another screen
+            chips.Clear();
             root = MenuKit.Canvas("NOWT.HostGame", 126, Scale);
             Image block = Ui.Image(root.transform, "Block", Color.clear); // only the dialog can be clicked
             Ui.Fill(block.rectTransform);

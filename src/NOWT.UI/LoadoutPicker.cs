@@ -90,7 +90,7 @@ namespace NOWT.UI
                 inspected = described = null;
                 pendingDelete = null;
                 cost.Clear();
-                if (root == null) root = MenuKit.Canvas("NOWT.LoadoutPicker", 90, S.Scale, menu: false);
+                if (root == null) root = MenuKit.Canvas("NOWT.LoadoutPicker", 90, S.Scale, menu: false, follow: true);
                 root.SetActive(true);
                 loadoutsVersion = SavedLoadouts.Version;
                 loadouts = SavedLoadouts.ReadyMade(aircraft).Concat(SavedLoadouts.Read(aircraft)).ToList();

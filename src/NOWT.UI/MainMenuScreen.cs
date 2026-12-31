@@ -62,7 +62,7 @@ namespace NOWT.UI
         private const float SlideTime = 0.3f;
 
         private static GameObject root;
-        private static bool failed, hidden;
+        private static bool failed, hidden, wasUp;
         private static int sel;
         private static bool quitHot;
         private static float itemPad = ItemPad;
@@ -109,11 +109,12 @@ namespace NOWT.UI
             {
                 if (KeyCapture.Active && KeyCapture.Target is KeyBtn) KeyCapture.Cancel();
                 if (root != null && root.activeSelf) root.SetActive(false);
+                wasUp = false;
                 pending = null;
                 return;
             }
-            if (root == null) Build();
-            if (!root.activeSelf) { root.SetActive(true); hidden = false; bands = 0f; } // slide in on every return
+            if (MenuKit.Outdated(ref root)) Build();
+            if (!wasUp) { wasUp = true; root.SetActive(true); hidden = false; bands = 0f; } // slide in on every return
 
             if (KeyCapture.Active && KeyCapture.Target is KeyBtn)
             {
@@ -194,6 +195,14 @@ namespace NOWT.UI
 
         private static void Build()
         {
+            // nothing of a page built before for another screen
+            entries.Clear();
+            linkBtns.Clear();
+            clashRows.Clear();
+            itemPad = ItemPad;
+            clashShown = -1;
+            clashSig = null;
+            if (KeyCapture.Active && KeyCapture.Target is KeyBtn) KeyCapture.Cancel();
             Items = AllItems.Where(i => i.item != Item.Aces || AcesBridge.HasMenu).ToArray();
             root = MenuKit.Canvas("NOWT.MainMenu", 120, Scale);
             Transform t = root.transform;

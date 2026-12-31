@@ -181,7 +181,7 @@ namespace NOWT.UI
 
         private static void Build()
         {
-            root = MenuKit.Canvas("NOWT.GameNotice", Order, S.Scale, menu: false);
+            root = MenuKit.Canvas("NOWT.GameNotice", Order, S.Scale, menu: false, follow: true);
             Image clicks = Ui.Image(root.transform, "Clicks", Color.clear); // only the notice can be clicked
             Ui.Fill(clicks.rectTransform);
             clicks.raycastTarget = true;

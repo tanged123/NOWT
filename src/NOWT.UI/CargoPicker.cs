@@ -114,7 +114,7 @@ namespace NOWT.UI
                 group = -1;
                 loadedScroll = addScroll = 0;
                 note = null;
-                if (root == null) root = MenuKit.Canvas("NOWT.CargoPicker", 90, S.Scale, menu: false);
+                if (root == null) root = MenuKit.Canvas("NOWT.CargoPicker", 90, S.Scale, menu: false, follow: true);
                 root.SetActive(true);
                 Build(PanelRoom.Size(room));
                 PanelRoom.Place(panel, room);

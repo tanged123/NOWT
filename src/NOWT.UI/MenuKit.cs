@@ -18,22 +18,39 @@ namespace NOWT.UI
 
         /// <summary>
         /// The menu canvas's width at scale 1: 1920 on 16:9, more on an ultrawide screen and less on a 4:3 one, so the
-        /// menus reach its sides and text keeps its size. Taken once, when the first menu is built: the screens are built for one width and stay that way. If
-        /// the resolution changes later, AspectFit keeps them whole and centred until the game is started again.
+        /// menus reach its sides and text keeps its size. It changes with the screen (<see cref="Tick"/>), never within a
+        /// frame. A page is built for one width: <see cref="Outdated"/> tells it when to build itself again.
         /// </summary>
         public static float Wide
         {
             get
             {
-                if (wide <= 0f)
-                {
-                    wide = WideLayout.Width(Screen.width, Screen.height);
-                    Plugin.Log.LogInfo($"Menus laid out {wide:0} wide for a {Screen.width}x{Screen.height} screen.");
-                }
-                return wide;
+                if (width.Current <= 0f) Tick();
+                return width.Current;
             }
         }
-        private static float wide;
+        private static readonly LayoutWidth width = new LayoutWidth();
+
+        /// <summary>Once a frame, before the menus: takes the width of a screen that has changed.</summary>
+        public static void Tick()
+        {
+            if (width.Follow(Screen.width, Screen.height, Time.unscaledTime))
+                Plugin.Log.LogInfo($"Menus laid out {width.Current:0} wide for a {Screen.width}x{Screen.height} screen.");
+        }
+
+        /// <summary>
+        /// True when a page has to be built: it never was, or it was for another width. The old one is thrown away, so
+        /// its Build has to forget every piece it kept in a list.
+        /// </summary>
+        public static bool Outdated(ref GameObject root)
+        {
+            if (root == null) return true;
+            if (root.GetComponent<AspectFit>().builtFor == Wide) return false;
+            root.SetActive(false); // Destroy waits for the end of the frame
+            UnityEngine.Object.Destroy(root);
+            root = null;
+            return true;
+        }
 
         /// <summary>What the screen has over 16:9, in canvas units.</summary>
         public static float Extra => Wide - WideLayout.BaseWidth;
@@ -44,8 +61,9 @@ namespace NOWT.UI
         /// <summary>
         /// A menu canvas, as wide as the screen; wide: false keeps it 1920 (built before the resolution is settled).
         /// menu: false for one that isn't a menu itself, so the game's popups aren't handled for it (MenuMark).
+        /// follow: for a canvas that holds the game's own window, which can't be built again: it takes each new width.
         /// </summary>
-        public static GameObject Canvas(string name, int order, float scale = 1f, bool wide = true, bool menu = true)
+        public static GameObject Canvas(string name, int order, float scale = 1f, bool wide = true, bool menu = true, bool follow = false)
         {
             var root = new GameObject(name);
             UnityEngine.Object.DontDestroyOnLoad(root);
@@ -58,7 +76,9 @@ namespace NOWT.UI
             scaler.referenceResolution = new Vector2((wide ? Wide : WideLayout.BaseWidth) / scale, WideLayout.BaseHeight / scale);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
-            root.AddComponent<AspectFit>();
+            var fit = root.AddComponent<AspectFit>();
+            fit.builtFor = Wide;
+            fit.follow = follow;
             root.AddComponent<GraphicRaycaster>();
             if (menu) root.AddComponent<MenuMark>();
             return root;
@@ -67,12 +87,20 @@ namespace NOWT.UI
         /// <summary>Scales by height, or by width on a screen narrower than the canvas was built for (nothing is cut off).</summary>
         internal sealed class AspectFit : MonoBehaviour
         {
+            internal float builtFor; // MenuKit.Wide when the canvas was made
+            internal bool follow;
             private CanvasScaler scaler;
             private void Awake() { scaler = GetComponent<CanvasScaler>(); Fit(); }
             private void LateUpdate() => Fit();
             private void Fit()
             {
                 if (scaler == null) return;
+                if (follow && builtFor != Wide)
+                {
+                    Vector2 was = scaler.referenceResolution;
+                    scaler.referenceResolution = new Vector2(was.x * Wide / builtFor, was.y);
+                    builtFor = Wide;
+                }
                 float m = MatchFor(scaler.referenceResolution);
                 if (scaler.matchWidthOrHeight != m) scaler.matchWidthOrHeight = m;
             }

@@ -40,6 +40,7 @@ namespace NOWT.UI
             {
                 bool show = ShouldShow();
                 if (show) Find();
+                if (show && MenuKit.Outdated(ref root)) { Build(); nextRead = 0f; }
                 if (show != shown) Show(show);
                 if (!show) return;
                 HangarScreen.Paint(join, true);
@@ -122,7 +123,6 @@ namespace NOWT.UI
         private static void Show(bool on)
         {
             shown = on;
-            if (on && root == null) Build();
             if (root != null) root.SetActive(on);
             Veil(on);
             nextRead = 0f;

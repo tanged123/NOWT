@@ -365,7 +365,7 @@ namespace NOWT.UI
                 query = "";
                 selected = null;
                 page = Page.Controls;
-                if (root == null) Build();
+                if (MenuKit.Outdated(ref root)) Build();
                 if (search != null) search.SetTextWithoutNotify("");
                 root.SetActive(true);
                 CursorManager.SetFlag(CursorFlags.GameMenu, value: true);
@@ -509,6 +509,14 @@ namespace NOWT.UI
                 if (!root.activeSelf) return;
                 if (hadHost && host == null) { Discard(); Close(false); return; } // its scene went away
                 if (armed != null && Time.unscaledTime > armedUntil) armed = null;
+
+                if (MenuKit.Outdated(ref root)) // the resolution was changed, most likely right here
+                {
+                    KeyCapture.Cancel();
+                    Build();
+                    search.text = query;
+                    root.SetActive(true);
+                }
 
                 NowtCore.EscOwnedFrame = Time.frameCount;
                 bool used = KeyCapture.Tick();
@@ -701,6 +709,14 @@ namespace NOWT.UI
 
         private static void Build()
         {
+            // nothing of a page built before for another screen
+            bindGroupRows.Clear();
+            bindRows.Clear();
+            groupRows.Clear();
+            optRows.Clear();
+            tabs.Clear();
+            devTabs.Clear();
+            tabsStale = layoutDirty = true;
             root = MenuKit.Canvas("NOWT.SettingsScreen", 210, Scale);
             Transform t = root.transform;
             MenuKit.Clicks(t); // the world stays clear behind the boxes

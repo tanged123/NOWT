@@ -91,7 +91,7 @@ namespace NOWT.UI
                 LeaderboardVeil.Want(LeaderboardVeil.Join, underSettings ? menu : null);
                 return;
             }
-            if (root == null) Build();
+            if (MenuKit.Outdated(ref root)) Build();
             if (!root.activeSelf) root.SetActive(true);
             LeaderboardVeil.Want(LeaderboardVeil.Join, menu);
             Refresh();
@@ -102,6 +102,9 @@ namespace NOWT.UI
 
         private static void Build()
         {
+            // nothing of a page built before for another screen
+            cards.Clear();
+            shownHqs.Clear();
             root = MenuKit.Canvas("NOWT.FactionSelect", 100, Scale);
             Transform t = root.transform;
             MenuKit.Clicks(t); // the world stays clear round the cards
