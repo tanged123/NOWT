@@ -250,6 +250,7 @@ name. Those with the same letters and number, like the F-16M and F-16XL, find ea
 Under the versions a dropdown says which loadout the aircraft carries. It opens a list of all there are for this aircraft:
 the ones you saved, which have a ✕ to delete them, and ready-made ones named by their job (*Air to air*, *Strike*,
 *Anti-ship* and so on). One click puts one on; its weapons stand under the dropdown.
+The arrows under it step through the aircraft's liveries, and the aircraft wears each at once.
 With Modpack Balance 1.31 or later every armed aircraft has some and comes loaded for what it does best, until you
 change its weapons yourself. Loadouts with cargo or troops bring them along. Vehicles come out of the base's supply, so a base
 without a depot leaves them out. **FLY NOW** beside **NEXT** takes off with what hangs on the aircraft, without the other two

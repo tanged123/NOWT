@@ -178,7 +178,7 @@ namespace NOWT.UI
             string cm = CountermeasureSummary(loadout);
             if (cm != null) items.Add(("Countermeasures", cm));
             var lv = F<TMP_Dropdown>(loadout, "liveryDropdown");
-            if (lv != null && lv.options.Count > 0) items.Add(("Livery", lv.options[Mathf.Clamp(lv.value, 0, lv.options.Count - 1)].text));
+            if (lv != null && lv.options.Count > 0) items.Add(("Livery", LiveryName(lv)));
             if (Bridge.PilotLevel != null && HasLivingPilot()) items.Add(("Pilot", PilotSkills.Short(Bridge.PilotLevel(player))));
 
             const float top = HeadY + C.HeadingH + 10f;

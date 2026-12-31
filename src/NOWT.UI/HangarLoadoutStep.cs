@@ -202,7 +202,7 @@ namespace NOWT.UI
                     Ui.SetText(s.label, label);
                 }
                 string value = dd != null && dd.options.Count > 0 ? dd.options[Mathf.Clamp(dd.value, 0, dd.options.Count - 1)].text : "-";
-                s.valueText = i == 0 ? value : Pretty(value);
+                s.valueText = i == 0 ? LiveryName(dd) : Pretty(value);
             }
 
             // countermeasures and livery under the cards, which share what those leave
@@ -462,7 +462,7 @@ namespace NOWT.UI
                 }
                 int o = en.option;
                 bool fitted = o == dd.value, empty = !livery && optNames[o] == "Empty";
-                Split(optNames[o], !livery, out string name, out string qty);
+                Split(livery ? HangarText.Livery(optNames[o]) : optNames[o], !livery, out string name, out string qty);
                 Ui.SetText(row.name, name);
                 row.name.rectTransform.sizeDelta = new Vector2(nameW, C.RowH);
                 Ui.SetText(row.qty, qty.Length > 0 ? "×" + qty : "");
@@ -507,8 +507,8 @@ namespace NOWT.UI
         {
             TMP_Dropdown dd = SlotDropdown(selSlot);
             if (dd == null || option < 0 || option >= dd.options.Count || !slots[selSlot].usable) return;
-            if (dd.value != option) dd.value = option; // fires the game's own change handler
-            if (selSlot == 0) F<LoadoutSelector>(menu, "loadoutSelector")?.SelectLivery();
+            if (selSlot == 0) ChooseLivery(option);
+            else if (dd.value != option) dd.value = option; // fires the game's own change handler
         }
 
         // ---------- grouping by guidance ----------

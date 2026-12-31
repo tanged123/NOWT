@@ -34,5 +34,13 @@ namespace NOWT.Tests
         [InlineData("", "")]
         [InlineData(null, "")]
         public void Sentence_KeepsNamesInCapitals(string name, string expected) => Assert.Equal(expected, HangarText.Sentence(name));
+
+        [Theory]
+        [InlineData("Heavy Rescue (app data)", "Heavy Rescue")]
+        [InlineData("BDF Navy", "BDF Navy")]
+        [InlineData("Shark mouth (workshop)", "Shark mouth (workshop)")]
+        [InlineData("", "")]
+        [InlineData(null, "")]
+        public void Livery_LeavesOutWhereTheGameFoundIt(string label, string expected) => Assert.Equal(expected, HangarText.Livery(label));
     }
 }
