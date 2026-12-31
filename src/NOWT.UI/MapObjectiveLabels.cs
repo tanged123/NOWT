@@ -9,15 +9,22 @@ namespace NOWT.UI
     /// <summary>
     /// The names of the objectives on the full-screen map (M). The game writes each one over its marker, so those of
     /// markers close together are printed over each other, and over the airbases. Here each takes the shortest way clear of
-    /// the markers, the airbases by them and the names before it.
+    /// the markers, the airbases and ships by them and the names before it. Pins and names are drawn a little smaller than
+    /// the game's, and a short name stays on one line, so they cover less of the units around them.
     /// </summary>
     [HarmonyPatch(typeof(ObjectiveMarkerManager), "UpdateObjectiveMarkers")]
     internal static class MapObjectiveLabels
     {
+        private const float Size = 0.8f; // of the game's pin and name
+        private const int OneLine = 40; // letters
+        private const int MostShips = 12; // around one name; with more, the map is zoomed out too far to keep clear of them
         private const float IconPart = 0.5f; // how much of a marker's square its picture fills
 
         private static readonly AccessTools.FieldRef<ObjectiveMarker, Text> NameOf = AccessTools.FieldRefAccess<ObjectiveMarker, Text>("objName");
         private static readonly List<ScreenRect> taken = new List<ScreenRect>();
+        private static readonly List<MapIcon> ships = new List<MapIcon>();
+        private static readonly List<ScreenRect> shipBoxes = new List<ScreenRect>();
+        private static float nextLook;
         private static readonly Vector3[] corners = new Vector3[4];
         private static bool failed;
 
@@ -39,6 +46,7 @@ namespace NOWT.UI
             foreach (ObjectiveMarker m in markers)
             {
                 if (m == null || !m.shown || m.markerImg == null) continue;
+                m.transform.localScale *= Size; // the game sets it anew before each call
                 m.markerImg.rectTransform.GetWorldCorners(corners);
                 Vector3 middle = (corners[0] + corners[2]) / 2f, half = (corners[2] - corners[0]) / 2f * IconPart;
                 taken.Add(Box(middle - half, middle + half, scale));
@@ -50,16 +58,21 @@ namespace NOWT.UI
                 foreach (AirbaseMapIcon icon in SpawnScreen.AirbaseIconsRef(map).Values) AddBase(icon, pins, scale);
                 AddBase(SpawnScreen.AirIcon, pins, scale);
             }
+            FindShips(map, scale);
             foreach (ObjectiveMarker m in markers)
             {
                 if (m == null || !m.shown || m.markerImg == null) continue;
                 Text name = NameOf(m);
                 if (name == null || !name.enabled || string.IsNullOrEmpty(name.text)) continue;
+                name.horizontalOverflow = name.text.Length <= OneLine ? HorizontalWrapMode.Overflow : HorizontalWrapMode.Wrap;
                 RectTransform rt = name.rectTransform;
                 rt.localPosition = new Vector3(0f, m.markerImg.rectTransform.sizeDelta.x, 0f); // where the game puts it, once
                 Written(name, out Vector2 min, out Vector2 max);
                 ScreenRect box = Box(rt.TransformPoint(min), rt.TransformPoint(max), scale);
+                int fixedCount = taken.Count;
+                AddShips(box);
                 LabelRoom.Move(box, taken, Screen.width / scale, 1080f, out float dx, out float dy);
+                taken.RemoveRange(fixedCount, taken.Count - fixedCount);
                 taken.Add(box.Moved(dx, dy));
                 if (dx != 0f || dy != 0f) rt.position += new Vector3(dx * scale, -dy * scale, 0f);
             }
@@ -74,6 +87,40 @@ namespace NOWT.UI
             ScreenRect disc = Box(corners[0], corners[2], scale);
             for (int i = 0; i < pins; i++)
                 if (disc.Touches(taken[i], Near)) { taken.Add(disc); return; }
+        }
+
+        /// <summary>Where the ships' icons are. Which icons are ships is looked up once a second.</summary>
+        private static void FindShips(DynamicMap map, float scale)
+        {
+            shipBoxes.Clear();
+            if (map == null) return;
+            if (Time.unscaledTime >= nextLook)
+            {
+                nextLook = Time.unscaledTime + 1f;
+                ships.Clear();
+                foreach (MapIcon icon in map.mapIcons)
+                    if (icon is UnitMapIcon mark && mark.unit is Ship) ships.Add(icon);
+            }
+            foreach (MapIcon icon in ships)
+            {
+                if (icon == null || !icon.isActiveAndEnabled || icon.iconImage == null || !icon.iconImage.enabled) continue;
+                icon.iconImage.rectTransform.GetWorldCorners(corners); // turned with the ship, so in any order
+                Vector3 min = Vector3.Min(Vector3.Min(corners[0], corners[1]), Vector3.Min(corners[2], corners[3]));
+                Vector3 max = Vector3.Max(Vector3.Max(corners[0], corners[1]), Vector3.Max(corners[2], corners[3]));
+                shipBoxes.Add(Box(min, max, scale));
+            }
+        }
+
+        private static void AddShips(ScreenRect name)
+        {
+            const float Near = 60f; // board pixels
+            int before = taken.Count;
+            foreach (ScreenRect ship in shipBoxes)
+            {
+                if (!name.Touches(ship, Near)) continue;
+                if (taken.Count - before == MostShips) { taken.RemoveRange(before, MostShips); return; }
+                taken.Add(ship);
+            }
         }
 
         /// <summary>From screen pixels (y up) to board pixels (y down).</summary>
