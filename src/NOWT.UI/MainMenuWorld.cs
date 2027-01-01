@@ -31,6 +31,7 @@ namespace NOWT.UI
         private static bool classicThisVisit; // stay on the game's menu until the main menu scene is left
         private static bool failed;
         private static float menuSince = -1f, startedAt;
+        private static float waited; // s since the start, a long frame counts as a short one
 
         private static Ship carrier;
         private static float orbit;
@@ -139,6 +140,7 @@ namespace NOWT.UI
                     return;
 
                 case Phase.Starting:
+                    waited += Mathf.Min(Time.unscaledDeltaTime, MenuPatience.LongestFrame);
                     MenuWorldLoad.Step step = LoadStep(inMainMenu);
                     if (step == MenuWorldLoad.Step.TakenOver) { GiveWay(); return; }
                     if (step == MenuWorldLoad.Step.Up)
@@ -196,7 +198,7 @@ namespace NOWT.UI
 
         private static MenuWorldLoad.Step LoadStep(bool inMainMenu) => MenuWorldLoad.Next(inMainMenu,
             GameManager.gameState == GameState.SinglePlayer && SceneSingleton<CameraStateManager>.i != null,
-            NetworkManagerNuclearOption.IsLoadingScene, Time.unscaledTime - startedAt);
+            NetworkManagerNuclearOption.IsLoadingScene, waited);
 
         /// <summary>
         /// Something opened another scene while the world loaded. Out through the main menu, as with any pick, and on to the
@@ -216,7 +218,7 @@ namespace NOWT.UI
             if (MainMenu.State != MainMenu.LoadingState.Loaded || GameManager.gameState != GameState.Menu) return false;
             if (NetworkActive() || Restarting) return false;
             if (BlueprinterCompat.State() == MenuWorldLoad.Mods.Loading) return false; // however long a pause in its loading lasts
-            return menuSince >= 0f && Time.unscaledTime - menuSince > 1f;
+            return menuSince >= 0f && MenuWorldLoad.MayStart(NetworkManagerNuclearOption.IsLoadingScene, Time.unscaledTime - menuSince);
         }
 
         private static readonly System.Reflection.FieldInfo restartRunning = AccessTools.Field(typeof(MissionManager), "restartRunning");
@@ -266,6 +268,7 @@ namespace NOWT.UI
             loadingDest = Dest.None;
             phase = Phase.Starting;
             startedAt = Time.unscaledTime;
+            waited = 0f;
             staged = MenuBattle.Running;
             MissionManager.SetMission(mission, checkIfSame: false);
             NetworkManagerNuclearOption.i.StartHost(new HostOptions(SocketType.Offline, GameState.SinglePlayer, mission.MapKey));
