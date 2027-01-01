@@ -129,6 +129,7 @@ namespace NOWT.UI
         {
             if (list != null && list.search.isFocused) list.search.DeactivateInputField();
             if (weaponSearch != null && weaponSearch.isFocused) weaponSearch.DeactivateInputField();
+            if (cargoSearch != null && cargoSearch.isFocused) cargoSearch.DeactivateInputField();
         }
 
         internal static bool Owns(Canvas c) => root != null && c != null && c.gameObject == root;
