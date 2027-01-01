@@ -116,6 +116,7 @@ namespace NOWT.UI
             Visible = false;
             previewHover = null;
             CloseCargo();
+            EndDrag();
             OpenLoadouts(false);
             NameLoadout(false);
             LeaveSearch();
@@ -145,6 +146,7 @@ namespace NOWT.UI
             LeaveSearch();
             previewHover = null;
             CloseCargo();
+            EndDrag();
             OpenLoadouts(false);
             NameLoadout(false);
             step = s;

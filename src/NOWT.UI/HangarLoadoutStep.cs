@@ -15,6 +15,7 @@ namespace NOWT.UI
     /// Hangar step 2, Loadout: at the left the dropdown for a whole loadout (HangarSavedLoadouts) over the stations, with
     /// CNO-EVIL's countermeasures and the livery under them; beside them the weapons of the open station, and at the right the weapon under the pointer with its figures
     /// (HangarWeaponPanel). Every type of weapon (guidance) is a word over the list, and the search looks through all types.
+    /// The liveries are searched the same way, those with a star stand first.
     /// Each panel is as tall as what is in it, so the aircraft stands free between them.
     /// </summary>
     internal static partial class HangarScreen
@@ -68,6 +69,8 @@ namespace NOWT.UI
             public GameObject optPart, headPart;
             public TextMeshProUGUI name, qty, price, head, count;
             public Hit hit;
+            public LineMark star; // liveries only
+            public Hit starHit;
             public int option;
         }
 
@@ -97,22 +100,23 @@ namespace NOWT.UI
             listTitle = S.Label(listBox, "Title", Fc.TextMedium, C.Title, S.White, C.Pad, HeadY, ListIn, C.HeadingH);
             ShrinkToFit(listTitle, 22f); // some mods give a station a long name
             listSide = S.Label(listBox, "Side", Fc.Text, 28, S.Dim, C.Pad, HeadY, ListIn, C.HeadingH, 0f, TextAlignmentOptions.MidlineRight);
-            weaponSearch = SearchField(listBox, "Search", C.Pad, SearchY, ListIn, C.ButtonH, "Search every weapon for this station", C.Reading, clear: true);
+            weaponSearch = SearchField(listBox, "Search", C.Pad, SearchY, ListIn, C.ButtonH, SearchWeapons, C.Reading, clear: true);
             weaponSearch.onValueChanged.AddListener(s => { weaponQuery = (s ?? "").Trim(); listScroll = 0; });
             listRows = MenuKit.TL(listBox, "Rows", RowsX, 60, RowsW, 100);
             listRows.gameObject.AddComponent<RectMask2D>();
             listBar = MakeScrollbar(listBox, "RowsBar", BarX, 60, 100);
             listBar.onValueChanged.AddListener(v => listScroll = Mathf.RoundToInt((1f - v) * MaxListScroll()));
             listNone = S.Label(listBox, "NoMatch", Fc.Text, C.Reading, S.Dim, C.Pad, 0, ListIn, C.RowH);
-            listNone.text = "No weapons match";
 
             BuildCargo(p);
             BuildWeaponPanel(p);
+            BuildWeaponDrag(p);
 
-            loadoutKeys = new C.KeyStrip(p, "Aircraft", () => GoTo(0), 340f, ("H", "Hide panels"));
+            loadoutKeys = new C.KeyStrip(p, "Aircraft", () => GoTo(0), 340f, ("Drag", "Copy weapon"), ("Right click", "Empty"), ("H", "Hide panels"));
             toCheckBtn = CornerBtn(p, "ToCheck", "NEXT: FUEL & CHECK", NextH, () => GoTo(2));
         }
 
+        private const string SearchWeapons = "Search every weapon for this station", SearchLiveries = "Search liveries";
         private const float HeadY = C.Pad - 8f, SearchY = HeadY + C.HeadingH + 16f, TypesY = SearchY + C.ButtonH + 12f;
 
         /// <summary>A one-line text field on a plate, with a magnifier and/or a clear ✕ (weapon search, loadout names).</summary>
@@ -218,10 +222,10 @@ namespace NOWT.UI
                 MenuKit.Move(s.rt, CardX, top + (i - 1) * (ch + CardGap), CardW, ch);
                 bool on = i == selSlot;
                 Ui.SetText(s.value, s.valueText);
-                s.label.color = S.Dim;
-                s.value.color = !s.usable || s.valueText == "Empty" || s.valueText == "-" ? S.Faint : S.White;
-                s.plate.SetPicked(on);
-                s.plate.SetFill(s.hit.hover && s.usable ? S.Hover : Color.clear);
+                s.label.color = Refuses(i) ? S.Faint : S.Dim;
+                s.value.color = !s.usable || Refuses(i) || s.valueText == "Empty" || s.valueText == "-" ? S.Faint : S.White;
+                s.plate.SetPicked(Dragging ? WouldTake(i) : on);
+                s.plate.SetFill(s.hit.hover && s.usable && !Refuses(i) ? S.Hover : Color.clear);
                 float stripRight = DrawSlotSplit(s);
                 float bodyRight = DrawSlotCargo(s, ch, ref stripRight);
                 MenuKit.Move(s.label.rectTransform, CardIn, 6f, stripRight - CardIn, CardStripH);
@@ -242,6 +246,7 @@ namespace NOWT.UI
             DrawList();
             DrawCargo(); // over the weapons while it is open
             DrawWeaponPanel();
+            DrawWeaponDrag();
 
             string code = selected != null ? selected.code : "";
             Ui.SetText(loadoutKeys.info, $"{code}, {Txt(menu, "loadoutWeight")}");
@@ -256,6 +261,7 @@ namespace NOWT.UI
             s.plate = s.rt.gameObject.AddComponent<Plate>();
             int idx = i;
             s.hit = MenuKit.Hit(s.plate, () => SelectSlot(idx));
+            WireWeaponDrag(s, idx);
             // the station's name, under it the fitted weapon
             s.label = Cut(s.rt, "Label", Fc.Text, C.Caption, S.Dim, CardIn, 2, CardW - 2f * CardIn, CardStripH);
             ShrinkToFit(s.label, 22f);
@@ -380,12 +386,9 @@ namespace NOWT.UI
         private static void DrawList()
         {
             bool livery = selSlot == 0, searching = !livery && weaponQuery.Length > 0, all = !livery && (searching || selType == AllTypes);
-            if (weaponSearch.gameObject.activeSelf == livery)
-            {
-                if (livery && weaponSearch.isFocused) weaponSearch.DeactivateInputField();
-                weaponSearch.gameObject.SetActive(!livery);
-            }
-            float top = livery ? SearchY : TypesY + typesH + 12f;
+            Ui.SetText((TextMeshProUGUI)weaponSearch.placeholder, livery ? SearchLiveries : SearchWeapons);
+            Ui.SetText(listNone, livery ? "No liveries match" : "No weapons match");
+            float top = livery ? TypesY : TypesY + typesH + 12f;
 
             TMP_Dropdown dd = SlotDropdown(selSlot);
             bool none = dd == null || selSlot >= slots.Count;
@@ -394,7 +397,7 @@ namespace NOWT.UI
             if (none) entries.Clear();
             else
             {
-                foreach (TMP_Dropdown.OptionData o in dd.options) optNames.Add(o.text);
+                foreach (TMP_Dropdown.OptionData o in dd.options) optNames.Add(livery ? HangarText.Livery(o.text) : o.text);
                 shown = BuildEntries(dd, all);
             }
 
@@ -410,7 +413,7 @@ namespace NOWT.UI
             if (listBar.gameObject.activeSelf != scrolls) listBar.gameObject.SetActive(scrolls);
 
             Ui.SetText(listTitle, none ? "" : livery ? "Livery" : slots[selSlot].label.text);
-            Ui.SetText(listSide, none ? "" : livery ? entries.Count.ToString() : $"{shown} of {weaponTotal}");
+            Ui.SetText(listSide, none ? "" : $"{shown} of {(livery ? optNames.Count : weaponTotal)}");
             listTitle.rectTransform.sizeDelta = new Vector2(ListIn - S.Width(listSide) - C.Pad, C.HeadingH);
             if (none)
             {
@@ -438,7 +441,7 @@ namespace NOWT.UI
 
             IList mounts = !livery && slots[selSlot].sel != null ? F<IList>(slots[selSlot].sel, "dropdownOptions") : null;
             int hardpoints = Hardpoints(selSlot);
-            float nameW = RowsW - 2f * RowPad - (livery ? 0f : ValueW + QtyW + 2f * C.TileGap);
+            float nameW = RowsW - 2f * RowPad - (livery ? StarW : ValueW + QtyW + 2f * C.TileGap);
             int r = 0;
             float y = 0f;
             for (int e = listScroll; e < entries.Count && y < listViewH; e++, r++)
@@ -464,7 +467,7 @@ namespace NOWT.UI
                 }
                 int o = en.option;
                 bool fitted = o == dd.value, empty = !livery && optNames[o] == "Empty";
-                Split(livery ? HangarText.Livery(optNames[o]) : optNames[o], !livery, out string name, out string qty);
+                Split(optNames[o], !livery, out string name, out string qty);
                 Ui.SetText(row.name, name);
                 row.name.rectTransform.sizeDelta = new Vector2(nameW, C.RowH);
                 Ui.SetText(row.qty, qty.Length > 0 ? "×" + qty : "");
@@ -472,6 +475,10 @@ namespace NOWT.UI
                 row.name.color = empty && !fitted ? S.Dim : S.White;
                 row.plate.SetPicked(fitted);
                 row.plate.SetFill(row.hit.hover ? S.Hover : Color.clear);
+                if (row.starHit.gameObject.activeSelf != livery) row.starHit.gameObject.SetActive(livery);
+                if (!livery) continue;
+                row.star.Filled = StarredLiveries.Names.Has(slotsFor.name, optNames[o]);
+                row.star.color = row.star.Filled || row.starHit.hover ? S.White : S.Faint;
             }
             for (; r < optRows.Count; r++)
                 if (optRows[r].rt.gameObject.activeSelf) optRows[r].rt.gameObject.SetActive(false);
@@ -483,6 +490,8 @@ namespace NOWT.UI
             var set = F<HardpointSet>(slots[slot].sel, "hardpointSet");
             return set != null && set.hardpoints != null ? Mathf.Max(set.hardpoints.Count, 1) : 1;
         }
+
+        private const float StarW = 56f;
 
         private static OptRow MakeOptRow(int r)
         {
@@ -497,6 +506,10 @@ namespace NOWT.UI
             ShrinkToFit(row.name, 22f);
             row.qty = Cut(op, "Qty", Fc.Text, C.Reading, S.Dim, valueX - C.TileGap - QtyW, 0, QtyW, C.RowH, TextAlignmentOptions.MidlineRight);
             row.price = Cut(op, "Price", Fc.Text, C.Reading, S.Body, valueX, 0, ValueW, C.RowH, TextAlignmentOptions.MidlineRight);
+            Image star = MenuKit.Box(op, "StarButton", RowsW - StarW, 0, StarW, C.RowH, Color.clear);
+            row.star = LineMark.Star(star.transform, StarW / 2f, C.RowH / 2f, 28f, S.Faint);
+            row.starHit = MenuKit.Hit(star, () => StarredLiveries.Toggle(slotsFor.name, optNames[row.option]));
+            star.gameObject.SetActive(false);
             RectTransform hp = MenuKit.TL(row.rt, "Heading", 0, 0, RowsW, C.HeadingH);
             row.headPart = hp.gameObject;
             row.head = S.Label(hp, "Group", Fc.Text, C.Caption, S.Dim, RowPad, 0, 500, C.HeadingH);
@@ -573,8 +586,8 @@ namespace NOWT.UI
         }
 
         /// <summary>
-        /// The list as shown. Livery: the game's list. A type: Empty, then its weapons in the game's A-Z order. ALL or a
-        /// search: the weapons under their types' headings, only those the search finds. Returns how many weapons are listed.
+        /// The list as shown. Livery: those the search finds, in the game's order with the starred ones first. A type: Empty, then its weapons in the game's A-Z order. ALL or a
+        /// search: the weapons under their types' headings, only those the search finds. Returns how many weapons or liveries are listed.
         /// </summary>
         private static int BuildEntries(TMP_Dropdown dd, bool all)
         {
@@ -582,8 +595,8 @@ namespace NOWT.UI
             int n = dd.options.Count;
             if (selSlot == 0)
             {
-                for (int i = 0; i < n; i++) entries.Add(new Entry { option = i });
-                return n;
+                foreach (int i in StarredLiveries.Names.Order(slotsFor.name, optNames, weaponQuery)) entries.Add(new Entry { option = i });
+                return entries.Count;
             }
             if (emptyOption >= 0 && (!all || weaponQuery.Length == 0)) entries.Add(new Entry { option = emptyOption });
             var picked = new List<(int rank, string group, int option)>();

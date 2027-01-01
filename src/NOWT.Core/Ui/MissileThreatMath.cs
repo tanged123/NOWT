@@ -76,6 +76,17 @@ namespace NOWT
             }
         }
 
+        /// <summary>The sort of missile in a word: IR (flares), RDR (notch and jam), or the seeker's own short tag.</summary>
+        public static string KindTag(string seeker)
+        {
+            switch (GuidanceOf(seeker))
+            {
+                case Guidance.Heat: return "IR";
+                case Guidance.Radar: return "RDR";
+                default: return ShortSeeker(seeker);
+            }
+        }
+
         /// <summary>
         /// True while a radar missile's radar looks for you and gets no usable return: jammed, notched, hidden, or
         /// not yet found you. The missile still flies at your last known place and can lock again.

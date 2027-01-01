@@ -66,6 +66,13 @@ to point the gun so the rounds meet the target. Put the nose marker on it and fi
 good. While it shows, the nose marker sits on the gun line at the target's range so the two line up from behind the
 aircraft ("Gun Lead Pip" in `nowt.ui.cfg`).
 
+The enemy your lock button would take has its name under its marker, so you know what you lock when several stand close
+together ("Next Target Name" in `nowt.ui.cfg`).
+
+A thin arc around your aircraft points toward each missile aimed at you: the top is ahead of the view, the bottom behind
+it. It is faint and green while the missile is far, and longer and brighter as it comes: yellow while it closes in, red
+when it is about to hit. The letters beside it say what it is: IR for a heat seeker, RDR for a radar missile ("Missile Arcs" in `nowt.ui.cfg`).
+
 When a radar missile is aimed at you, the chase view shows the game's notch cue: a tall box where to put the flight
 path marker to beam the missile's radar (the launching radar for a semi-active missile). The one whose radar is on you
 is bright, with its seeker and distance; up to two more show dim. Like the game's, the box pulses yellow and red
@@ -197,8 +204,9 @@ label sits on a ring by how dangerous that radar is right now, not by its range:
 it has you targeted or its radar missile locked on you (**Radar Lock Warning** in `nowt.tweaks.cfg`); inner, it is guiding a missile at you. The radar guiding the most urgent radar missile
 also gets dashed beam lines through you, 90 degrees to it. Under the scope, four lights: SEEN (a radar has detected
 you), TGT (one targets or locks you), MSL (a missile is coming) and HI / LO (the most urgent threat is well above or
-below you). Heat-seeking (IR) missiles are amber, with a pulsing amber arc on the rim toward each one, so they never
-look like radar missiles; the header names the nearest missile's seeker. The threat rings and lights follow
+below you). A missile's colour is the danger, on the scope and on the arcs around the aircraft: green far away, yellow at
+about 4 km, red from 1 km. Its letters say what it is: IR for a heat seeker, ARH or SARH for a radar missile. The header
+names the nearest missile's seeker. The threat rings and lights follow
 KaceyTronic RWR's scope, redrawn in NOWT's style.
 
 ## Screen shapes (ultrawide, 16:10, 4:3)
@@ -275,6 +283,17 @@ weapons with their pictures and figures, the aircraft from above with a dot at e
 saved loadouts: what you save here is in the hangar and the encyclopedia too, and the other way round. A weapon the side
 can't get is dim, with the reason beside its name. Every change goes to the Buy window at once, and the battle keeps running. The panel is as large as the
 aircraft's loadouts, stations and weapons need, and its box about one weapon says whether that one is fitted or only pointed at.
+
+## Stations and liveries (hangar)
+
+Drag a station's card onto another to fit the same weapon there. The stations that can carry it stay bright; one that has
+it only in another number gets the nearest. Right-click a card to empty it. Both work on a linked left and right pair too.
+
+The livery list has a search field, and a star on each livery: the starred ones stand first. Stars are kept per aircraft
+in `Starred liveries.txt`, beside the saved loadouts.
+
+These, the name of the next target and the missile arcs are ideas from [UI Plus](https://github.com/deworadityapanji-ai/UIPlus) (MIT),
+written anew for NOWT.
 
 ## Cargo (hangar)
 
