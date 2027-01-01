@@ -2,13 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace NOWT.UI
 {
     /// <summary>
     /// The outline of an aircraft's damage picture with its lines at the strength and weight all aircraft share
-    /// (<see cref="EvenLines"/>). Made once per picture. The redrawing takes some 30 ms, so it happens on
-    /// another thread, and the old lines show until then.
+    /// (<see cref="EvenLines"/>). One that is only an outline gets the seams between the aircraft's parts as well
+    /// (<see cref="PartLines"/>). Made once per picture. The redrawing takes 30 to 500 ms, so it happens on
+    /// another thread, and the old picture shows until then.
     /// </summary>
     internal sealed class EvenGlyph
     {
@@ -16,8 +18,15 @@ namespace NOWT.UI
 
         private readonly Sprite original;
         private readonly int width, height;
-        private Task<(byte[] Pixels, int Width, int Height)> work;
+        private Task<Redrawn> work;
         private Sprite result; // the original's own when it can't be redrawn
+
+        private sealed class Redrawn
+        {
+            public byte[] Pixels; // null: as it was
+            public int Width, Height;
+            public byte[] Empty;  // the picture as it was, when its parts are needed to draw it
+        }
 
         private EvenGlyph(Sprite sprite)
         {
@@ -28,17 +37,65 @@ namespace NOWT.UI
             byte[] pixels = Read(sprite, width, height);
             work = Task.Run(() =>
             {
+                if (PartLines.Empty(pixels, width, height)) return new Redrawn { Empty = pixels };
                 byte[] made = EvenLines.Redraw(pixels, width, height, out int w, out int h);
-                return (made, w, h);
+                return new Redrawn { Pixels = made, Width = w, Height = h };
             });
         }
 
         /// <summary>The redrawn picture, or null while it is being made.</summary>
-        public static Sprite WhenReady(Sprite sprite)
+        /// <param name="picture">Shows the damage picture.</param>
+        /// <param name="parts">Show the filled pictures of the aircraft's parts, laid out over it.</param>
+        public static Sprite WhenReady(Image picture, IEnumerable<Image> parts)
         {
-            EvenGlyph g = Of(sprite);
-            if (g == null) return sprite;
-            return g.result != null || g.work.IsCompleted ? g.Finish() : null;
+            EvenGlyph g = Of(picture.sprite);
+            if (g == null) return picture.sprite;
+            if (g.result != null) return g.result;
+            if (!g.work.IsCompleted) return null;
+            if (g.work.Status == TaskStatus.RanToCompletion && g.work.Result.Empty != null)
+            {
+                g.DrawParts(g.work.Result.Empty, picture, parts);
+                return null;
+            }
+            return g.Finish();
+        }
+
+        private void DrawParts(byte[] pixels, Image picture, IEnumerable<Image> images)
+        {
+            var parts = new List<PartLines.Part>();
+            try
+            {
+                foreach (Image i in images)
+                    if (i != null && i.sprite != null && i.enabled) parts.Add(PartOf(i, picture));
+            }
+            catch (Exception e)
+            {
+                parts.Clear(); // the outline alone
+                Plugin.Log.LogWarning($"HUD: the damage picture {original.name} gets no lines between its parts: {e.Message}");
+            }
+            work = Task.Run(() =>
+            {
+                byte[] made = PartLines.Draw(pixels, width, height, parts, out int w, out int h);
+                return new Redrawn { Pixels = made, Width = w, Height = h };
+            });
+        }
+
+        /// <summary>A part's picture, and how to get from a point of the whole picture to one of its own.</summary>
+        private static PartLines.Part PartOf(Image image, Image whole)
+        {
+            var part = new PartLines.Part();
+            part.Lit = MovingGlyph.Filled(image.sprite, out part.Width, out part.Height);
+            Rect all = MovingGlyph.Frame(whole), own = MovingGlyph.Drawn(image);
+            Matrix4x4 to = image.rectTransform.worldToLocalMatrix * whole.rectTransform.localToWorldMatrix;
+            Vector2 At(float x, float y)
+            {
+                Vector3 p = to.MultiplyPoint3x4(new Vector3(all.x + x * all.width, all.y + y * all.height, 0f));
+                return new Vector2((p.x - own.x) / own.width, (p.y - own.y) / own.height);
+            }
+            Vector2 origin = At(0f, 0f), across = At(1f, 0f) - origin, up = At(0f, 1f) - origin;
+            part.Ux = across.x; part.Uy = up.x; part.U0 = origin.x;
+            part.Vx = across.y; part.Vy = up.y; part.V0 = origin.y;
+            return part;
         }
 
         private static EvenGlyph Of(Sprite sprite)
@@ -60,8 +117,8 @@ namespace NOWT.UI
             if (result != null) return result;
             try
             {
-                (byte[] pixels, int w, int h) = work.GetAwaiter().GetResult();
-                result = pixels == null ? original : Make(pixels, w, h);
+                Redrawn made = work.GetAwaiter().GetResult();
+                result = made.Pixels == null ? original : Make(made.Pixels, made.Width, made.Height);
             }
             catch (Exception e)
             {
