@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using NuclearOption.SavedMission;
 using TMPro;
@@ -183,38 +184,86 @@ namespace NOWT.UI
         /// <summary>
         /// The game's own marker labels: each goes clear of the HUD's pieces and of the labels before it. One that would run through the text in the top left corner (radio, captions,
         /// kill feed) or the damage diagram and speed under it goes to the right of them, and one that runs off the
-        /// screen's edge comes back onto it; past the others, such as the weapons, it takes the shortest way. The arrow or dot stays on its point. The game places its labels anew
-        /// before this each frame, so nothing has to be put back.
+        /// screen's edge comes back onto it; past the others, such as the weapons, it takes the shortest way. The arrow or dot stays on its point; an arrow at
+        /// the screen's edge beside the corner's text gets smaller (<see cref="EdgeArrow"/>). The game places its labels
+        /// anew before this each frame, so only the arrows' size has to be put back.
         /// </summary>
         internal static void KeepGameLabelsClear()
         {
-            if (Feeds.CornerBottom <= 0f && !HudRoot.Visible) return;
             Vector2 corner = Feeds.Corner(out float scale);
             if (scale <= 0f) return;
+            foreach (object key in Live.Keys)
+                if (key is ObjectiveOverlay o && o != null) FitArrow(ObjectiveOverlayPatch.Pointer(o), corner, scale);
+            TextMeshProUGUI target = TargetArrow.Fit(corner, scale);
+            if (Feeds.CornerBottom <= 0f && !HudRoot.Visible) return;
             FindTaken(corner, scale);
+            if (target != null) KeepClear(target, corner, scale, besideColumn: false); // the shortest way: it stays near its arrow
             foreach (object key in Live.Keys)
             {
                 TextMeshProUGUI label = key is ObjectiveOverlay o && o != null ? ObjectiveOverlayPatch.Label(o)
                     : key is AirbaseOverlay a && a != null ? AirbaseOverlayPatch.Label(a) : null;
-                if (label == null || !label.enabled) continue;
-                Bounds b = label.textBounds;
-                if (b.size.x <= 0f || b.size.x > 10000f) continue; // nothing drawn yet
-                Vector3 min = label.transform.TransformPoint(b.min), max = label.transform.TransformPoint(b.max);
-                float left = (min.x - corner.x) / scale, right = (max.x - corner.x) / scale;
-                // a long name at the edge of the screen comes back whole first, then moves clear of what is there
-                float shift = MarkerText.ShiftOnScreen(left, right, WidthOf(scale), EdgeMargin);
-                shift += ShiftClear(left + shift, right + shift, (corner.y - max.y) / scale, (corner.y - min.y) / scale);
-                var box = new ScreenRect(left + shift, right + shift, (corner.y - max.y) / scale, (corner.y - min.y) / scale);
-                float height = Screen.height / scale;
-                // back onto the screen at the top and bottom too, so it can be read there
-                float drop = MarkerText.ShiftOnScreen(box.Top, box.Bottom, height, LabelRoom.Gap);
-                box = box.Moved(0f, drop);
-                LabelRoom.Move(box, taken, WidthOf(scale), height, out float dx, out float dy);
-                taken.Add(box.Moved(dx, dy));
-                shift += dx;
-                drop += dy;
-                if (shift != 0f || drop != 0f) label.transform.position += new Vector3(shift * scale, -drop * scale, 0f);
+                if (label != null && label.enabled) KeepClear(label, corner, scale, besideColumn: true);
             }
+        }
+
+        /// <param name="besideColumn">Out of the left column always to its right, else the shortest way.</param>
+        private static void KeepClear(TextMeshProUGUI label, Vector2 corner, float scale, bool besideColumn)
+        {
+            Bounds b = label.textBounds;
+            if (b.size.x <= 0f || b.size.x > 10000f) return; // nothing drawn yet
+            Vector3 min = label.transform.TransformPoint(b.min), max = label.transform.TransformPoint(b.max);
+            float left = (min.x - corner.x) / scale, right = (max.x - corner.x) / scale;
+            // a long name at the edge of the screen comes back whole first, then moves clear of what is there
+            float shift = MarkerText.ShiftOnScreen(left, right, WidthOf(scale), EdgeMargin);
+            if (besideColumn) shift += ShiftClear(left + shift, right + shift, (corner.y - max.y) / scale, (corner.y - min.y) / scale);
+            var box = new ScreenRect(left + shift, right + shift, (corner.y - max.y) / scale, (corner.y - min.y) / scale);
+            float height = Screen.height / scale;
+            // back onto the screen at the top and bottom too, so it can be read there
+            float drop = MarkerText.ShiftOnScreen(box.Top, box.Bottom, height, LabelRoom.Gap);
+            box = box.Moved(0f, drop);
+            LabelRoom.Move(box, taken, WidthOf(scale), height, out float dx, out float dy);
+            taken.Add(box.Moved(dx, dy));
+            shift += dx;
+            drop += dy;
+            if (shift != 0f || drop != 0f) label.transform.position += new Vector3(shift * scale, -drop * scale, 0f);
+        }
+
+        /// <summary>The arrows' own size in the game, kept while the arrow exists.</summary>
+        private static readonly ConditionalWeakTable<Image, ArrowSize> arrowSizes = new ConditionalWeakTable<Image, ArrowSize>();
+
+        private sealed class ArrowSize
+        {
+            public Vector3 Full;
+            public float Share = 1f;
+        }
+
+        /// <summary>Makes one of the game's arrows small enough to stay out of the corner's text, or gives it its size back.</summary>
+        internal static void FitArrow(Image arrow, Vector2 corner, float scale)
+        {
+            if (arrow == null || !arrow.enabled) return;
+            RectTransform rt = arrow.rectTransform;
+            if (!arrowSizes.TryGetValue(arrow, out ArrowSize size))
+                arrowSizes.Add(arrow, size = new ArrowSize { Full = rt.localScale });
+
+            float want = 1f;
+            if (Feeds.CornerBottom > LeftColumn.Top)
+            {
+                // its box at full size, about the tip, which is the point the game places it by
+                rt.GetWorldCorners(corners);
+                float x = (rt.position.x - corner.x) / scale, y = (corner.y - rt.position.y) / scale;
+                float left = x, right = x, top = y, bottom = y;
+                foreach (Vector3 c in corners)
+                {
+                    float cx = x + (c.x - rt.position.x) / scale / size.Share, cy = y - (c.y - rt.position.y) / scale / size.Share;
+                    left = Mathf.Min(left, cx); right = Mathf.Max(right, cx);
+                    top = Mathf.Min(top, cy); bottom = Mathf.Max(bottom, cy);
+                }
+                want = EdgeArrow.Fit(x, y, new ScreenRect(left, right, top, bottom),
+                    new ScreenRect(LeftColumn.X, LeftColumn.X + LeftColumn.W, LeftColumn.Top, Feeds.CornerBottom));
+            }
+            if (want == size.Share) return;
+            size.Share = want;
+            rt.localScale = size.Full * want;
         }
 
         private const float EdgeMargin = 12f;
@@ -250,6 +299,31 @@ namespace NOWT.UI
         }
     }
 
+    /// <summary>The game's arrow to the selected target while it is off the screen, with its word "TARGET".</summary>
+    internal static class TargetArrow
+    {
+        private static readonly AccessTools.FieldRef<CombatHUD, Image> ArrowRef = AccessTools.FieldRefAccess<CombatHUD, Image>("targetArrow");
+        private static readonly AccessTools.FieldRef<CombatHUD, Transform> TailRef = AccessTools.FieldRefAccess<CombatHUD, Transform>("targetArrowTail");
+        private static readonly AccessTools.FieldRef<CombatHUD, TextMeshProUGUI> TextRef = AccessTools.FieldRefAccess<CombatHUD, TextMeshProUGUI>("targetText");
+
+        /// <summary>
+        /// Fits the arrow beside the corner's text and puts the word at its tail. The game places the word before it
+        /// moves the arrow, so with several targets it stood at another one's arrow. Null while neither shows.
+        /// </summary>
+        internal static TextMeshProUGUI Fit(Vector2 corner, float scale)
+        {
+            CombatHUD hud = SceneSingleton<CombatHUD>.i;
+            if (hud == null) return null;
+            Image arrow = ArrowRef(hud);
+            TextMeshProUGUI text = TextRef(hud);
+            if (arrow == null || text == null || !arrow.enabled || !text.enabled) return null;
+            ObjectiveMarkers.FitArrow(arrow, corner, scale);
+            Transform tail = TailRef(hud);
+            if (tail != null) text.transform.position = tail.position;
+            return text;
+        }
+    }
+
     /// <summary>Mission objective / waypoint markers ("Capture Airstrip 21km").</summary>
     [HarmonyPatch(typeof(ObjectiveOverlay), nameof(ObjectiveOverlay.UpdateOverlay))]
     internal static class ObjectiveOverlayPatch
@@ -262,6 +336,7 @@ namespace NOWT.UI
         private static readonly AccessTools.FieldRef<ObjectiveOverlay, bool> HiddenRef = AccessTools.FieldRefAccess<ObjectiveOverlay, bool>("hidden");
 
         internal static TextMeshProUGUI Label(ObjectiveOverlay o) => InfoRef(o);
+        internal static Image Pointer(ObjectiveOverlay o) => PointerRef(o);
 
         /// <summary>False once the game has hidden the overlay (HideOverlay); else where its pointer sits on screen.</summary>
         internal static bool Shown(ObjectiveOverlay o, out Vector3 screen)
