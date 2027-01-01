@@ -130,7 +130,8 @@ namespace NOWT.UI
 
             // On the aircraft's root, where the game looks: the Alkyon has a second swing wing controller, for its tail.
             wing = ac.GetComponent<IWingAngleGauge>() ?? ac.GetComponentInChildren<IWingAngleGauge>(true);
-            sweep = wing is SwingWingController;
+            // A mod's own swing wing has the game's gauge too, but isn't the game's class.
+            sweep = wing is SwingWingController || wing != null && !(wing is TiltWingController) && wing.GetUpperAngleLimit() < 80f;
             wingMode = ModeField(wing);
 
             pusher = ac.GetComponentInChildren<CompoundHeloController>(true);
@@ -188,7 +189,8 @@ namespace NOWT.UI
             float a = wing.GetWingAngle();
             float lo = wing.GetLowerAngleLimit(), hi = wing.GetUpperAngleLimit();
             if (Mathf.Approximately(lo, hi)) return; // nothing to read
-            float told = Mathf.Lerp(lo, hi, inputs.customAxis1);
+            // Wings that sweep by themselves follow no axis.
+            float told = sweep && !(wing is SwingWingController) ? a : Mathf.Lerp(lo, hi, inputs.customAxis1);
             string mode = GadgetText.Mode(wingMode?.GetValue(wing)?.ToString());
             Row r = Next();
             // At rest for forward flight: wings spread, or rotors facing forward.

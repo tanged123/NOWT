@@ -12,8 +12,8 @@ namespace NOWT.UI
 {
     /// <summary>
     /// Hangar step 1, Aircraft: the list at the left (HangarRoster), and at the right what there is to know about the
-    /// picked one: its name, its versions (VersionPicks), the loadout and livery it starts with (HangarSavedLoadouts, HangarLivery), its figures,
-    /// what it is, and Buy, Sell and Request. The aircraft has the room between them.
+    /// picked one: its name, the loadout and livery it starts with (HangarSavedLoadouts, HangarLivery), its figures, what it is,
+    /// and Buy, Sell and Request. The aircraft has the room between them.
     /// </summary>
     internal static partial class HangarScreen
     {
@@ -22,8 +22,7 @@ namespace NOWT.UI
         private static float InfoX => W - C.Edge - InfoW;
 
         private static RectTransform infoPanel, infoBuy;
-        private static TextMeshProUGUI acName, acSub, about, loadoutNote, versionsHead, versionNote;
-        private static VersionPicks versions;
+        private static TextMeshProUGUI acName, acSub, about, loadoutNote;
         private static RectTransform aboutContent;
         private static ScrollRect aboutScroll;
         private static bool aboutOpen; // for the session
@@ -44,10 +43,6 @@ namespace NOWT.UI
             ShrinkToFit(acName, 34f);
             acSub = Cut(infoPanel, "Sub", Fc.Text, C.Reading, S.Body, C.Pad, C.Pad + NameH - 8f, InfoIn, SubH);
             ShrinkToFit(acSub, 24f);
-            versionsHead = S.Label(infoPanel, "VersionsHead", Fc.TextMedium, C.Title, S.White, C.Pad, 0, InfoIn, C.HeadingH);
-            versionsHead.text = "Versions";
-            versions = new VersionPicks(infoPanel, PickCraft);
-            versionNote = Cut(infoPanel, "VersionNote", Fc.Text, C.Caption, S.Dim, C.Pad, 0, InfoIn, VersionNoteH);
             aboutScroll = C.Scroller(infoPanel, "About", C.Pad, C.Pad, InfoIn, 10f, out aboutContent);
             about = S.Label(aboutContent, "Text", Fc.Text, 30f, S.Body, 0, 0, InfoIn, 10, 0f, TextAlignmentOptions.TopLeft);
             about.enableWordWrapping = true;
@@ -72,7 +67,7 @@ namespace NOWT.UI
             sellBtn = PanelBtn(infoBuy, "Sell", 0, 0, "Sell", false, () => Press(F<Button>(inv(), "sellButton")));
             requestBtn = PanelBtn(infoBuy, "Request", 0, 0, "Request", false, () => Press(F<Button>(inv(), "requestButton")));
             BuildLiveryRow(infoPanel);
-            BuildLoadoutMenu(infoPanel);
+            BuildLoadoutMenu(p);
 
             aircraftKeys = new C.KeyStrip(p, "Back", () => menu.ReturnToMap(), 300f, ("H", "Hide panels"));
             toLoadoutBtn = CornerBtn(p, "ToLoadout", "NEXT: LOADOUT", NextH, () => GoTo(1));
@@ -82,17 +77,21 @@ namespace NOWT.UI
             flyNowReason = new Reason(p, flyNowBtn);
         }
 
-        private const float FactLine = 54f, NoteH = 88f, VersionNoteH = 48f;
+        private const float FactLine = 54f, NoteH = 88f;
 
         private static void DrawAircraft(AircraftInventoryMenu inv, Player player, AircraftDefinition selected)
         {
             DrawRoster(inv, player, selected);
             DrawInfoText(selected);
 
-            // from the top down: the versions, the loadout, the livery, the figures, the text about it, the buttons
-            float y = DrawVersions(selected, C.Pad + NameH + SubH) + C.Gap;
-            DrawLoadoutField(selected, y);
-            y += LoadTileH + 8f + NoteH;
+            // from the top down: the loadout, the livery, the figures, the text about it, the buttons
+            float y = C.Pad + NameH + SubH + C.Gap;
+            SavedLoadout carried = ReadLoadouts(selected);
+            Show(loadField.gameObject, true);
+            DrawLoadoutField(infoPanel, carried, C.Pad, y, InfoIn, roomy: true);
+            y += LoadTileH + 8f;
+            DrawLoadoutNote(selected, carried, y);
+            y += NoteH;
             DrawLiveryRow(y);
             y += LiveryRowH + C.Gap;
 
@@ -135,32 +134,6 @@ namespace NOWT.UI
             DrawFly(flyNowBtn, flyNowReason, player, selected, "Buy or request it first");
         }
 
-        /// <summary>The versions of a family, and what sets the picked one apart where its name doesn't say. Returns where they end.</summary>
-        private static float DrawVersions(AircraftDefinition selected, float y)
-        {
-            System.Collections.Generic.List<ListEntry> family = list.Versions;
-            bool several = family.Count > 1;
-            versionsHead.gameObject.SetActive(several);
-            float end = versions.Place(family, C.Pad, y + C.Gap + C.HeadingH + 4f, InfoIn);
-            versions.Paint(CraftOf(selected), VersionLook);
-            // the line keeps its room for all of the family, so that picking another version moves nothing
-            bool notes = several && family.Exists(e => VersionNote(((Craft)e).def).Length > 0);
-            versionNote.gameObject.SetActive(notes);
-            if (!several) return y;
-            versionsHead.rectTransform.anchoredPosition = new Vector2(C.Pad, -(y + C.Gap));
-            if (!notes) return end;
-            Ui.SetText(versionNote, MissionsScreen.Esc(VersionNote(selected)));
-            versionNote.rectTransform.anchoredPosition = new Vector2(C.Pad, -end - 6f);
-            return end + 6f + VersionNoteH;
-        }
-
-        /// <summary>A few words on a version, unless they are only the rest of its name, which stands over it already.</summary>
-        private static string VersionNote(AircraftDefinition def)
-        {
-            string note = AircraftFamilies.Note(def.code, def.unitName);
-            return note == AircraftFamilies.WithoutCode(def.code, def.unitName) ? "" : note;
-        }
-
         private static void DrawFacts(Player player, AircraftDefinition selected, ref float y)
         {
             int rank = selected != null ? selected.aircraftParameters.rankRequired : 0, owned = 0;
@@ -187,7 +160,7 @@ namespace NOWT.UI
             factVals[5].color = player.PlayerRank < rank ? S.Red : S.White;
         }
 
-        /// <summary>The code big, then the rest of the name, the nation and the class; and the description.</summary>
+        /// <summary>The code big, then the rest of the name, and the nation; and the description.</summary>
         private static void DrawInfoText(AircraftDefinition selected)
         {
             string code = selected != null ? selected.code ?? "" : "";
@@ -199,7 +172,6 @@ namespace NOWT.UI
             var parts = new System.Collections.Generic.List<string>();
             if (rest.Length > 0) parts.Add(rest);
             if (tags.Nation >= 0) parts.Add(AircraftTags.Nations[tags.Nation]);
-            if (tags.Tier >= 0) parts.Add(AircraftTags.Tiers[tags.Tier]);
             Ui.SetText(acName, MissionsScreen.Esc(code));
             Ui.SetText(acSub, MissionsScreen.Esc(string.Join(", ", parts)));
 

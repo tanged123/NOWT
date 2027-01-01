@@ -19,6 +19,31 @@ namespace NOWT
             NotStarted
         }
 
+        /// <summary>What the mod loader Blueprinter is doing.</summary>
+        internal enum Mods
+        {
+            /// <summary>Still loading: it hosts a mission of its own for that, so no other may start.</summary>
+            Loading,
+            /// <summary>Finished, or not installed.</summary>
+            Done,
+            /// <summary>It gave up. Its message stands on the game's main menu and goes away with that scene.</summary>
+            Failed
+        }
+
+        /// <param name="state">The name of Blueprinter's state; one that isn't known doesn't hold the menu up.</param>
+        public static Mods ModsFrom(string state)
+        {
+            switch (state)
+            {
+                case "NotStarted":
+                case "LoadingBundles":
+                case "ApplyingPatches":
+                case "ApplyingOps": return Mods.Loading;
+                case "Failed": return Mods.Failed;
+                default: return Mods.Done;
+            }
+        }
+
         /// <summary>Longest wait (s) on the main menu while nothing loads.</summary>
         public const float ForHost = 5f;
 

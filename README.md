@@ -183,7 +183,7 @@ amber when it has it targeted or locked, red when it guides a missile. Beside it
 with their last half minute, target and what it is doing, and for your own side (or everyone's, without a side) its
 weapons, fuel and flares. Submarines show their depth, the state of the hull, flooding and what the crew is up to. A pilot who bailed out has only speed and height, and no picture. Missiles show their motor, time to impact and who fired them; ships, vehicles and buildings
 their condition. With NO Aces High an ace is gold, with its
-name in the squadron ("Ochre II"), pilot, squadron and tier; the kill feed and Overwatch's labels call it the same. In a Theater Command match the band
+name in the squadron ("Ochre II"), pilot and squadron; the kill feed and Overwatch's labels call it the same. In a Theater Command match the band
 shows the unit's order, price and what a builder is working on, once that mod's version reports them.
 In that mod's command view the same band stands for the units you select, with a version of the mod that takes part. It is
 smaller there, only as large as what the unit has to show, without the graphs and with its type under its call sign, and an ace's squadron
@@ -251,8 +251,8 @@ the hangar it lists every aircraft under its role, superplanes last; one click l
 the word at the right sorts by price or name instead. What you can't
 have now, for lack of rank and money or because this base doesn't offer it, is dim.
 
-Variants of one aircraft share a row, and no row ever moves: the versions are buttons at the right, under the aircraft's
-name. Those with the same letters and number, like the F-16M and F-16XL, find each other whichever mod they come from. In
+Variants of one aircraft share a row with a small arrow. A click opens it like a tree, with the versions under it, each with
+its own price; a second click closes it. One family is open at a time. Those with the same letters and number, like the F-16M and F-16XL, find each other whichever mod they come from. In
 `nowt.ui.cfg`:
 
 | Setting | What it does |
@@ -260,10 +260,12 @@ name. Those with the same letters and number, like the F-16M and F-16XL, find ea
 | Aircraft Groups | Moves aircraft to another role, for the filters here and the groups in the encyclopedia: `KR-44 = Attack`. |
 | Aircraft Families | Adds a relative with another designation, or gives one a line of its own: `Su-35 = Su-33, F-16XL = none`. |
 
-Under the versions a dropdown says which loadout the aircraft carries. It opens a list of all there are for this aircraft:
+At the right a dropdown says which loadout the aircraft carries. It opens a list of all there are for this aircraft:
 the ones you saved, which have a ✕ to delete them, and ready-made ones named by their job (*Air to air*, *Strike*,
 *Anti-ship* and so on). One click puts one on; its weapons stand under the dropdown.
 The arrows under it step through the aircraft's liveries, and the aircraft wears each at once.
+The same dropdown stands over the stations of the **Loadout** step. Change a station there and it says *Custom loadout*,
+with **Save** beside it to keep that under a name.
 With Modpack Balance 1.31 or later every armed aircraft has some and comes loaded for what it does best, until you
 change its weapons yourself. Loadouts with cargo or troops bring them along. Vehicles come out of the base's supply, so a base
 without a depot leaves them out. **FLY NOW** beside **NEXT** takes off with what hangs on the aircraft, without the other two
@@ -311,15 +313,16 @@ right, each only as tall as its content. **ABOUT** opens the description, and **
 as in the main menu.
 
 Every page has the same list. The search and the filters stay in view over it, one click each: the groups, and for aircraft
-also class and nation. One that would find nothing is grey. The list opens with every group
+also rank and nation. One that would find nothing is grey. The list opens with every group
 under its name; pick one to see only that. The search looks through all of them. Every time you open the encyclopedia it
 lists everything again.
 
-Aircraft have a page of their own: the list is grouped by role, and the search also finds a nation, a mod or an author.
-**Facts** shows the figures and, with Modpack Balance 1.11 or later, the mod an aircraft comes from and what was
-rebalanced and why. **Loadout** hangs real weapons on the aircraft: pick a station, then a weapon. Nothing is short of
-stock there, but what fits where is the same as in the hangar. Loadouts saved here appear in the hangar's list and the
-other way round.
+Aircraft have a page of their own: the list is grouped by role, and the search also finds a nation, a mod or an
+author. **Facts** shows the figures and, with Modpack Balance 1.11 or later, the mod an aircraft comes from and what
+was rebalanced and why. The aircraft carries no weapons there, but it wears what belongs to its shape, such as a
+radome or the YAL-1's laser turret, unless you took that off on the loadout page. **Loadout** hangs real weapons on
+the aircraft: pick a station, then a weapon. Nothing is short of stock there, but what fits where is the same as in
+the hangar. Loadouts saved here appear in the hangar's list and the other way round.
 
 Vehicles, ships, buildings and missiles are listed in groups (tanks, air defence, destroyers, bombs and so on), sorted by
 name or price. The search also finds a type, a mod or an author. Beside the unit are its figures and its weapons with
@@ -359,7 +362,7 @@ Its pause menu has a **TEST RANGE** entry:
 - **Dogfight**: every installed aircraft, grouped as in the hangar: pick one, how many (up to four) and how good their pilots are. The list says which ones the game's AI can't fly and which have no air-to-air weapons. Or take a random fight: a modded jet, a superplane, a mixed group, a superplane or a bomber with escorts, or anything at all. Random picks avoid the aircraft you met lately. They come at you head-on from 12 km (6 km for slow ones), up to eight in the air at once. With the Submarine Pack installed you can hunt its submarines too: they start in the nearest deep water ahead of you, are marked once, and dive. They carry conventional weapons and shoot back.
 - **Naval groups**: enemy warships to fight, also in the dogfight list: three patrol boats, a destroyer with a frigate, a cruiser with three escorts, or a battleship fleet of six. They start about 15 km ahead of you, shoot, and make for your side. Up to eight ships at once, and "End fights" takes them away. The types are picked from the mission's own enemy ships.
 - **Submarines** (with the Submarine Pack): two patrol at the marker of that name, back a while after you sink them and unarmed like the other targets. "Submarine" in the dogfight list starts one ahead of you that shoots back.
-- **Aces**: call in a NO Aces High squadron: by tier, in random modded jets or superplanes, or a named one. Squadrons you switched off in the Aces menu never come at random; the list keeps them at the end, unless another squadron of the same name is on. In this mission aces come only when called.
+- **Aces**: call in a NO Aces High squadron: easy, medium or hard, in random modded jets or superplanes, or a named one. Squadrons you switched off in the Aces menu never come at random; the list keeps them at the end, unless another squadron of the same name is on. In this mission aces come only when called.
 - **Targets**: turn respawning off, let every target shoot back, put damaged targets back, or end all fights.
 
 Destroyed targets return after 30 seconds. Areas far behind you are cleared away and return when you do, so the whole
@@ -376,8 +379,9 @@ NOWT works alongside these mods. Each integration can be turned off under **3. M
 | Mercator Family (0.1.5 or newer) | Its air refuelling guidance (station, which way to move, gap and closing speed, fuel flow) shows above the speed on NOWT's HUD. The mod writes it beside the game's fuel gauge, which NOWT hides. |
 | NO Aces High | Its Aces menu is an entry on NOWT's main menu, with its own screen in NOWT's style: your record and medals, the squadrons installed, your rivals, and difficulty. In flight, its threat gauge is a line of NOWT's HUD under the countermeasures (the minimap rises a little to make room). While aces are up, that line shows both sides: ours on the left, theirs on the right, with how many are left and a bar for each ace, or for each squadron when a side has several. The same line stands at the bottom right while you watch other units, are shot down or have ejected. Also, its "squadron destroyed" card follows the HUD's style: the emblem and name large, uncovered by a sweep in the squadron's colour. The aces' radio lines show with the other radio captions in the top left corner, the callsign in its side's colour. With a voice pack in `BepInEx\plugins\AcesVoices` (not included), its pilots and controllers speak recorded lines, each pilot in their own voice, generated squadrons too; its own voice settings apply. The music gets a little quieter while one of them plays. While you command or watch without an aircraft, you hear the aces of your own side too (the mod sends their words only to the side they hunt), and lines meant for a hunted pilot are left out. Generated squadrons and controllers draw from all of an event's lines, more of them with a pack that has a `lines.txt`, and don't repeat a recent one, not even in the next mission. An ace that is hit says it is still flying only if it is: not with its fuel on fire or its jet coming apart. Turn off **Restyle NO Aces High** in `nowt.ui.cfg` to keep its own look at the spots set in its config; NOWT's panels then move clear of them. During its cinematic squadron intro, NOWT's HUD, crosshair and throttle readout stand down. |
 | Overwatch | Its radio panel is a block of NOWT's HUD in the top left corner, in chase view too, with its captions under it (white words while you fly, on dark panels while you watch or command) and the kill feed below those (turn on **Radio Speaking Prompts** in `nowt.ui.cfg` if you talk to it and want to see what to say): tuned channel and signal, the channels you monitor and, while someone talks, who. The callsign of the friendly aircraft you look at joins the game's own label, and its task and assist points use the game's marker style. NO Aces High's aces take no part in it: they keep their own names and voices. **Radio Calls** in `nowt.ui.cfg` sets how much it says without being asked: Low (the default), Normal (as Overwatch has it) or Off; missile warnings and other urgent calls always play. Its tower doesn't repeat itself (it used to say "hold position" for as long as you sat on a catapult). Its "Radio services" status box stays hidden; a real problem, such as missing voice recordings, shows in the panel. Turn off **Restyle Overwatch** in `nowt.ui.cfg` to keep its own look. It doesn't call you Falcon 1-1: the callsign is cut from its recordings as they play and from their captions (turn on **Radio Says Your Callsign** to have it back). It stays quiet behind NOWT's 3D main menu, and F10 opens its radio menu instead of recording NOWT's flight telemetry. With NO Aces High too, Overwatch's calls wait while an ace's or their AWACS's recorded line plays (missile warnings don't), and the aces' AWACS calls go by Central Command, so there is only one AWACS. It lowers its voice for WSO Yappinator's back-seater as well. Every unit keeps one voice, at a pitch of its own, so two pilots with similar recordings can be told apart; a unit that is destroyed while it talks says nothing more, and it keeps its callsign on the radio. Friendly units' chatter plays in the background, a little under the rest, at **Radio Background Volume** in `nowt.ui.cfg` (0.8). All radio voices (Overwatch, the aces, Radio Director and the WSO) are about equally loud, and **Radio chatter** under Settings, Audio sets how loud they are together; the game's Master volume leaves them alone. Use an Overwatch build made for your game version. |
+| Star Front | Its rocket countdown stands over the game messages in their look, instead of across the top edge. |
 | Undertow and the Submarine Pack | The hangar lists their torpedoes, depth charges and sonobuoys under those names, and shows a model and the blast of Undertow's, which the mod keeps out of the game's own weapon data. |
-| Modpack Balance | The hangar and the encyclopedia show each aircraft's tier and nation (a real country, Boscali or Primeva, or an Ace Combat nation; none if nothing says whose it is), with filters by nation and, in the encyclopedia, tier; the encyclopedia also shows its guide's facts (see above). |
+| Modpack Balance | The hangar and the encyclopedia show each aircraft's nation (a real country, Boscali or Primeva, or an Ace Combat nation; none if nothing says whose it is), with a filter by nation; the encyclopedia also shows its guide's facts (see above). |
 | WSO Yappinator | Pick the back-seater's voice pack, or turn it off, under Settings, Audio, **WSO Voice**, with a line of each to listen to; it changes without a restart. Every pack folder in the mod's folder is listed. Its back-seater's lines show with the other radio captions when the voice pack's folder has a `captions.txt` (not included): one recording per line, its file name, a tab and the words. It keeps quiet while one of NO Aces High's recorded lines plays. Its recordings are read again after startup and whenever the game's sound system starts anew (another mod changes its setup, or the PC's sound output changes), which silences them. |
 | Radio Director | The missions' spoken stories show with the other radio captions. They wait while an ace talks, and Overwatch's calls and the WSO wait for them (missile warnings don't). A ring on the map and the minimap marks what the voices report: a base taken or lost, a heavy missile, a ship lost, an ace squadron. |
 | KaceyTronic RWR | Its scope and billboard hide while NOWT's HUD is up, since the missile radar shows the same threats (see above); its warning sound packs keep playing. Turn off with **Hide KaceyTronic RWR Display** in `nowt.ui.cfg`. |

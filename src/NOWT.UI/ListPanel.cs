@@ -19,13 +19,15 @@ namespace NOWT.UI
         public string name;
         /// <summary>Quiet words after the name, and at the row's end.</summary>
         public string more, note;
+        /// <summary>A small line under the note, or null: "None in stock" under the price.</summary>
+        public string state;
         /// <summary>The unit is out of the player's reach now.</summary>
         public bool faint;
 
         public void Reset()
         {
             icon = null;
-            name = more = note = null;
+            name = more = note = state = null;
             faint = false;
         }
     }
@@ -33,9 +35,10 @@ namespace NOWT.UI
     /// <summary>
     /// The list of units at the left of the encyclopedia's pages and of the hangar's first step. At the top the search,
     /// then the filters and the groups as plain words, always in view; under them the units, one to a row, with their
-    /// outline where they have one: all of them under their groups' names, or the picked group's. A family of variants is one row, and picking never moves a row. A
-    /// filter's word opens its choices right under it. What is listed is ListPlan's, what a row says is the page's
-    /// (ListLook).
+    /// outline where they have one: all of them under their groups' names, or the picked group's. A family of variants is
+    /// one row; a click opens its versions under it, a second one closes it, and the clicked row stays where it is. One
+    /// family is open at a time. A filter's word opens its choices right under it. What is listed is ListPlan's, what a
+    /// row says is the page's (ListLook).
     /// </summary>
     internal sealed class ListPanel
     {
@@ -50,7 +53,7 @@ namespace NOWT.UI
         private readonly ScrollRect scroll;
         private readonly TextMeshProUGUI found;
         private readonly ListWord sort, clear, everything;
-        private readonly bool byRank, pictures;
+        private readonly bool pictures;
         private readonly float itemH;
         private readonly Action<ListEntry, ListLine, ListLook> look;
         private readonly Action<ListEntry> pick;
@@ -68,20 +71,22 @@ namespace NOWT.UI
         private string[] groups = Array.Empty<string>(), shortNames = Array.Empty<string>();
         private string[] orders;
         private ListEntry current;
+        private ListEntry opened; // any member of the open family
+        private readonly Dictionary<string, string> lastOf = new Dictionary<string, string>(); // family: its version picked last
+        private ListEntry clicked; // the family row just clicked, and how far under the list's upper edge it stood
+        private float clickedAt;
         private FilterWord open;
-        private bool dirty = true, showCurrent;
+        private bool dirty = true, showCurrent, arriving;
 
         public ListFilter Filter { get; private set; } = new ListFilter();
         public ListOrder Order { get; private set; }
         /// <summary>What is listed, in its order, for previous and next.</summary>
         public IReadOnlyList<ListEntry> Listed { get; private set; } = Array.Empty<ListEntry>();
 
-        /// <param name="byRank">Ranks instead of classes, as a filter and as captions.</param>
         /// <param name="pictures">Whether the units have an outline, which makes the rows taller.</param>
         /// <param name="look">Says what a row shows about its unit.</param>
-        public ListPanel(Transform t, string placeholder, bool byRank, bool pictures, Action<ListEntry, ListLine, ListLook> look, Action<ListEntry> pick)
+        public ListPanel(Transform t, string placeholder, bool pictures, Action<ListEntry, ListLine, ListLook> look, Action<ListEntry> pick)
         {
-            this.byRank = byRank;
             this.pictures = pictures;
             itemH = pictures ? PictureRowH : RowH;
             this.look = look;
@@ -91,7 +96,7 @@ namespace NOWT.UI
             search.onValueChanged.AddListener(s => { Filter.Search(s); Changed(); });
             filters = new[]
             {
-                byRank ? new FilterWord(this, "Any rank", Kind.Rank) : new FilterWord(this, "Any class", Kind.Tier),
+                new FilterWord(this, "Any rank", Kind.Rank),
                 new FilterWord(this, "Any nation", Kind.Nation)
             };
             sort = new ListWord(rt, "Sort", NextOrder);
@@ -139,7 +144,10 @@ namespace NOWT.UI
         public static void StartVisit(ListPanel list, params ListFilter[] kept)
         {
             foreach (ListFilter f in kept) f.Clear();
-            if (list != null && list.rt != null) list.ReadFilter();
+            if (list == null || list.rt == null) return;
+            list.opened = null;
+            list.arriving = true;
+            list.ReadFilter();
         }
 
         /// <summary>Shows what a filter changed elsewhere says.</summary>
@@ -151,20 +159,41 @@ namespace NOWT.UI
         }
 
         /// <summary>
-        /// The unit on show: its row is lit, and a list of another group turns to its own. The list scrolls to a unit picked
-        /// elsewhere, but not to the first one: it opens at its top.
+        /// The unit on show: its row is lit, and a list of another group turns to its own. The list opens the family of a unit
+        /// picked elsewhere and scrolls to it, but not for the first one of a visit: it begins closed and at its top.
         /// </summary>
         public void SetCurrent(ListEntry e)
         {
             if (e == current) return;
-            showCurrent = current != null;
+            showCurrent = current != null && !arriving;
             current = e;
+            if (e?.family != null)
+            {
+                lastOf[e.family] = e.name;
+                if (showCurrent) opened = e;
+            }
             if (e != null && Filter.Group >= 0 && Filter.Group != e.group) Filter.ShowGroup(e.group);
             dirty = true;
         }
 
-        /// <summary>The unit on show with its variants, whatever the filters let through.</summary>
-        public List<ListEntry> Versions => current != null ? ListPlan.Family(all, current) : new List<ListEntry>();
+        private void Click(Row row)
+        {
+            ListEntry e = row.line.entry;
+            if (row.line.count == 1)
+            {
+                if (e != current) pick(e);
+                return;
+            }
+            clicked = e;
+            clickedAt = row.y - content.anchoredPosition.y;
+            dirty = true;
+            if (row.line.open) { opened = null; return; }
+            opened = e;
+            if (ListPlan.Same(e, current)) return;
+            // the details beside the list show one of the family: the version picked last, else the first
+            lastOf.TryGetValue(e.family, out string last);
+            pick(Listed.FirstOrDefault(v => ListPlan.Same(v, e) && v.name == last) ?? e);
+        }
 
         private void Changed()
         {
@@ -215,7 +244,7 @@ namespace NOWT.UI
             {
                 List<string> on = kinds.SelectMany(k => f.Chosen(k).Select(v => NameOf(k, v))).ToList();
                 if (on.Count == 0) return any;
-                if (on.Count > 2) return $"{on.Count} {(kinds[0] == Kind.Nation ? "nations" : kinds[0] == Kind.Rank ? "ranks" : "classes")}";
+                if (on.Count > 2) return $"{on.Count} {(kinds[0] == Kind.Nation ? "nations" : "ranks")}";
                 return (kinds[0] == Kind.Rank ? "Rank " : "") + string.Join(", ", on);
             }
         }
@@ -223,7 +252,7 @@ namespace NOWT.UI
         /// <summary>The values of a kind that some unit has.</summary>
         private List<int> Values(Kind kind)
         {
-            int n = kind == Kind.Rank ? AircraftRanks.Count : kind == Kind.Tier ? AircraftTags.Tiers.Length : AircraftTags.Nations.Length;
+            int n = kind == Kind.Rank ? AircraftRanks.Count : AircraftTags.Nations.Length;
             return Enumerable.Range(0, n).Where(v => all.Any(e => ListFilter.Value(e, kind) == v)).ToList();
         }
 
@@ -232,7 +261,6 @@ namespace NOWT.UI
             switch (kind)
             {
                 case Kind.Rank: return value.ToString();
-                case Kind.Tier: return AircraftTags.Tiers[value];
                 default: return AircraftTags.Nations[value];
             }
         }
@@ -347,7 +375,8 @@ namespace NOWT.UI
                     look(t.line.entry, t.line, data);
                     t.Set(data);
                 }
-                t.Paint(ListPlan.Same(t.line.entry, current), Whole(t.y, t.y + t.h));
+                // an open family has its lit row among the versions
+                t.Paint(t.line.count > 1 ? !t.line.open && ListPlan.Same(t.line.entry, current) : t.line.entry == current, Whole(t.y, t.y + t.h));
             }
             for (int i = 0; i < captionYs.Count; i++) H.Fade(captions[i].GetComponent<CanvasGroup>(), Whole(captionYs[i], captionYs[i] + CaptionH + itemH)); // not without a row under it
             PaintWords();
@@ -356,11 +385,12 @@ namespace NOWT.UI
         private void LayOut()
         {
             dirty = false;
+            if (current != null) arriving = false;
             Listed = ListPlan.Listed(all, Filter, Order);
-            List<ListLine> lines = ListPlan.Lines(Listed, Filter, Order == ListOrder.Strength);
+            List<ListLine> lines = ListPlan.Lines(Listed, Filter, Order == ListOrder.Strength, opened);
             float top = LayOutWords(ListPlan.GroupCounts(all, Filter, groups.Length));
 
-            float y = 0f, currentTop = -1f;
+            float y = 0f, currentTop = -1f, currentEnd = 0f, openTop = -1f, openEnd = 0f, clickedTop = -1f;
             int row = 0;
             captionYs.Clear();
             foreach (ListLine line in lines)
@@ -382,9 +412,17 @@ namespace NOWT.UI
                     continue;
                 }
                 if (row >= rows.Count) rows.Add(new Row(this));
-                rows[row++].Place(line, y);
-                if (ListPlan.Same(line.entry, current)) currentTop = y;
-                y += itemH;
+                Row r = rows[row++];
+                r.Place(line, y);
+                if (line.open) openTop = y;
+                if (!line.version && line.entry == clicked) clickedTop = y;
+                if (line.count > 1 ? !line.open && ListPlan.Same(line.entry, current) : line.entry == current)
+                {
+                    currentTop = line.version ? openTop : y - CaptionH; // with the family's row, or a caption right over it
+                    currentEnd = y + r.h;
+                }
+                y += r.h;
+                if (line.version) openEnd = y;
             }
             for (; row < rows.Count; row++) rows[row].rt.gameObject.SetActive(false);
             for (int i = captionYs.Count; i < captions.Count; i++) captions[i].gameObject.SetActive(false);
@@ -393,17 +431,19 @@ namespace NOWT.UI
             float shown = PanelFit.Height(y, PanelMost - top - Pad);
             MoveScroller(scroll, RowsX, top, RowW, shown);
             rt.sizeDelta = new Vector2(PanelW, top + shown + (y > 0f ? Pad : 0f));
-            content.anchoredPosition = new Vector2(0f, Mathf.Clamp(content.anchoredPosition.y, 0f, Mathf.Max(0f, y - shown)));
-            // a row that can be seen stays where it is: it may just have been clicked
-            if (showCurrent && currentTop >= 0f && !Whole(currentTop, currentTop + itemH)) Show(currentTop - CaptionH, currentTop + itemH); // with a caption right over it
+            // the clicked row stays under the mouse, although a family over it may have closed
+            float at = clickedTop >= 0f ? clickedTop - clickedAt : content.anchoredPosition.y;
+            content.anchoredPosition = new Vector2(0f, Mathf.Clamp(at, 0f, Mathf.Max(0f, y - shown)));
+            if (clickedTop >= 0f && openTop >= 0f) Show(openTop, Mathf.Min(openEnd, openTop + shown));
+            if (showCurrent && currentEnd > 0f) Show(Mathf.Max(currentTop, currentEnd - shown), currentEnd);
+            clicked = null;
             showCurrent = false;
         }
 
         private string SectionName(int section)
         {
             if (Filter.Group < 0) return ListPlan.Plain(groups[section]);
-            if (byRank) return "Rank " + section;
-            return section > 0 && section <= AircraftTags.Tiers.Length ? AircraftTags.Tiers[section - 1] : "Other";
+            return section >= 0 ? "Rank " + section : "Other";
         }
 
         private bool Whole(float top, float bottom) => ListPlan.Whole(top, bottom, content.anchoredPosition.y, scroll.viewport.sizeDelta.y);
@@ -421,43 +461,53 @@ namespace NOWT.UI
             content.anchoredPosition = new Vector2(0f, to);
         }
 
-        /// <summary>One unit: its outline, its name and quiet words after it, and something at the end.</summary>
+        /// <summary>
+        /// One unit: its outline, its name and quiet words after it, and something at the end. A family's has an arrow after
+        /// the words; its versions are lower rows without an outline, set in under its name.
+        /// </summary>
         private sealed class Row
         {
-            private const float Side = ListWord.Side, IconW = 84f, IconH = 76f, NoteMost = 220f;
+            private const float Side = ListWord.Side, IconW = 84f, IconH = 76f, NoteMost = 220f, SetIn = 28f, ArrowW = 34f, NoteH = 34f, StateH = 30f;
             public readonly RectTransform rt;
-            public readonly float h;
+            public float h;
             public ListLine line;
             public float y;
             /// <summary>What it says may be out of date.</summary>
             public bool stale;
+            private readonly float fullH;
             private readonly CanvasGroup group;
             private readonly Plate plate;
+            private readonly LineMark closed, open; // the arrow: to the right, or down
             private readonly Image icon;
-            private readonly TextMeshProUGUI name, more, note;
+            private readonly TextMeshProUGUI name, more, note, state;
             private readonly Hit hit;
             private bool faint;
 
             public Row(ListPanel list)
             {
-                h = list.itemH;
+                h = fullH = list.itemH;
                 rt = MenuKit.TL(list.content, "Row", 0, 0, RowW, h);
                 plate = rt.gameObject.AddComponent<Plate>();
                 group = rt.gameObject.AddComponent<CanvasGroup>();
-                // a click on the lit row leaves the picked version as it is
-                hit = MenuKit.Hit(plate, () => { if (!ListPlan.Same(line.entry, list.current)) list.pick(line.entry); });
+                hit = MenuKit.Hit(plate, () => list.Click(this));
                 if (list.pictures) icon = MenuKit.Picture(rt, "Icon", Side, (h - IconH) / 2f, IconW, IconH, S.Body);
                 name = H.Cut(rt, "Name", Fc.TextMedium, icon != null ? 36f : 32f, S.White, 0, 0, 10, h);
                 more = H.Cut(rt, "More", Fc.Text, 30f, S.Dim, 0, 0, 10, h);
                 note = H.Cut(rt, "Note", Fc.Text, icon != null ? 30f : Caption, S.Dim, 0, 0, 10, h, TextAlignmentOptions.MidlineRight);
+                state = H.Cut(rt, "State", Fc.Text, 26f, S.Dim, 0, 0, 10, StateH, TextAlignmentOptions.MidlineRight);
+                closed = LineMark.Chevron(rt, 0, 0, S.Dim, false, 1.5f);
+                open = LineMark.Down(rt, 0, 0, S.Dim, 1.5f);
             }
 
             public void Place(ListLine l, float top)
             {
                 line = l;
                 y = top;
+                h = l.version ? RowH : fullH;
                 rt.gameObject.SetActive(true);
-                rt.anchoredPosition = new Vector2(0f, -top);
+                MenuKit.Move(rt, 0f, top, RowW, h);
+                closed.gameObject.SetActive(l.count > 1 && !l.open);
+                open.gameObject.SetActive(l.open);
             }
 
             /// <summary>The name gets the room it needs, and the quiet words what is left.</summary>
@@ -466,17 +516,25 @@ namespace NOWT.UI
                 if (icon != null)
                 {
                     icon.sprite = d.icon;
-                    icon.enabled = d.icon != null;
+                    icon.enabled = d.icon != null && !line.version;
                 }
                 faint = d.faint;
+                name.fontSize = icon != null && !line.version ? 36f : 32f;
                 Ui.SetText(name, MissionsScreen.Esc(d.name));
                 Ui.SetText(more, MissionsScreen.Esc(d.more));
                 Ui.SetText(note, MissionsScreen.Esc(d.note));
-                float x = icon != null ? Side + IconW + 22f : Side, noteW = Mathf.Min(Mathf.Ceil(S.Width(note)) + 2f, NoteMost), end = RowW - Side - noteW;
+                Ui.SetText(state, MissionsScreen.Esc(d.state));
+                bool two = !string.IsNullOrEmpty(d.state);
+                float x = (icon != null ? Side + IconW + 22f : Side) + (line.version ? SetIn : 0f), noteW = Mathf.Min(Mathf.Ceil(Mathf.Max(S.Width(note), two ? S.Width(state) : 0f)) + 2f, NoteMost), end = RowW - Side - noteW;
                 float nameW = Mathf.Min(Mathf.Ceil(S.Width(name)) + 2f, end - 16f - x), moreX = x + nameW + 18f;
-                MenuKit.Move(note.rectTransform, end, 0, noteW, h);
+                float noteY = (h - NoteH - StateH) / 2f;
+                MenuKit.Move(note.rectTransform, end, two ? noteY : 0f, noteW, two ? NoteH : h);
+                MenuKit.Move(state.rectTransform, end, noteY + NoteH, noteW, StateH);
                 MenuKit.Move(name.rectTransform, x, 0, nameW, h);
-                MenuKit.Move(more.rectTransform, moreX, 0, Mathf.Max(0f, end - 16f - moreX), h);
+                float moreW = Mathf.Max(0f, end - 16f - moreX - (line.count > 1 ? ArrowW : 0f));
+                MenuKit.Move(more.rectTransform, moreX, 0, moreW, h);
+                float arrowX = moreX + Mathf.Min(Mathf.Ceil(S.Width(more)), moreW) + 10f, size = closed.rectTransform.sizeDelta.x;
+                closed.rectTransform.anchoredPosition = open.rectTransform.anchoredPosition = new Vector2(arrowX, -(h - size) / 2f);
             }
 
             public void Paint(bool on, bool whole)
@@ -485,7 +543,7 @@ namespace NOWT.UI
                 plate.SetPicked(on);
                 plate.SetFill(hit.hover ? S.Hover : Color.clear);
                 name.color = faint && !on ? S.Faint : S.White;
-                more.color = note.color = faint && !on ? S.Faint : S.Dim;
+                more.color = note.color = state.color = closed.color = open.color = faint && !on ? S.Faint : S.Dim;
                 if (icon != null) icon.color = faint && !on ? S.Faint : on ? S.White : S.Body;
             }
         }

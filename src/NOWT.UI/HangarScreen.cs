@@ -118,6 +118,7 @@ namespace NOWT.UI
             CloseCargo();
             EndDrag();
             OpenLoadouts(false);
+            NameLoadout(false);
             LeaveSearch();
             RestoreGameMenu();
             HidePreview();
@@ -147,6 +148,7 @@ namespace NOWT.UI
             CloseCargo();
             EndDrag();
             OpenLoadouts(false);
+            NameLoadout(false);
             step = s;
         }
 

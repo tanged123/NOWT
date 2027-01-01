@@ -36,19 +36,54 @@ namespace NOWT.UI
         private static readonly Vector3[] corners = new Vector3[4];
         private static bool failed;
 
-        private static void Postfix(List<ObjectiveMarker> ___objectiveMarkers)
+        private static void Postfix(List<ObjectiveMarker> ___objectiveMarkers, bool __runOriginal)
+        {
+            if (!__runOriginal) return; // NO_Optimisation lets the game do this only twice a second
+            Update(___objectiveMarkers);
+        }
+
+        private static void Update(List<ObjectiveMarker> markers)
         {
             if (failed) return;
             try
             {
-                foreach (ObjectiveMarker m in ___objectiveMarkers) if (m != null) Write(NameOf(m));
-                if (DynamicMap.mapMaximized) Place(___objectiveMarkers);
+                foreach (ObjectiveMarker m in markers) if (m != null) Write(NameOf(m));
+                if (DynamicMap.mapMaximized) Place(markers);
             }
             catch (Exception e)
             {
                 failed = true;
                 Plugin.Log.LogWarning($"Map: objective names stay where the game puts them: {e.Message}");
             }
+        }
+
+        /// <summary>
+        /// While the map zooms, NO_Optimisation gives the markers the game's size between two of the game's own updates.
+        /// Last, so that ours is the size that shows.
+        /// </summary>
+        [HarmonyPatch(typeof(ObjectiveMarkerManager), "Update")]
+        private static class KeepSize
+        {
+            [HarmonyPriority(Priority.Last)]
+            private static void Postfix(List<ObjectiveMarker> ___objectiveMarkers)
+            {
+                if (failed || !DynamicMap.mapMaximized) return;
+                float size = MarkerScale();
+                foreach (ObjectiveMarker m in ___objectiveMarkers)
+                {
+                    if (m == null || !m.shown || Mathf.Approximately(m.transform.localScale.x, size)) continue;
+                    MapObjectiveLabels.Update(___objectiveMarkers);
+                    return;
+                }
+            }
+        }
+
+        /// <summary>The scale that keeps a marker one size on the screen at every zoom.</summary>
+        private static float MarkerScale()
+        {
+            DynamicMap map = SceneSingleton<DynamicMap>.i;
+            float zoom = map == null || map.mapImage == null ? 1f : map.mapImage.transform.localScale.x;
+            return zoom > 0f ? Size / zoom : Size;
         }
 
         private static readonly Dictionary<Text, TextMeshProUGUI> written = new Dictionary<Text, TextMeshProUGUI>();
@@ -85,11 +120,12 @@ namespace NOWT.UI
         private static void Place(List<ObjectiveMarker> markers)
         {
             float scale = Screen.height / 1080f;
+            Vector3 size = Vector3.one * MarkerScale();
             taken.Clear();
             foreach (ObjectiveMarker m in markers)
             {
                 if (m == null || !m.shown || m.markerImg == null) continue;
-                m.transform.localScale *= Size; // the game sets it anew before each call
+                m.transform.localScale = size; // set, never multiplied: this may run twice on the same marker
                 m.markerImg.rectTransform.GetWorldCorners(corners);
                 Vector3 middle = (corners[0] + corners[2]) / 2f, half = (corners[2] - corners[0]) / 2f * IconPart;
                 taken.Add(Box(middle - half, middle + half, scale));

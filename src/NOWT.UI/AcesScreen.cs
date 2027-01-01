@@ -184,7 +184,7 @@ namespace NOWT.UI
                 ("Beaten", N("Beaten").ToString()),
                 ("Driven off", N("DrivenOff").ToString()),
                 ("Got away", N("Escaped").ToString()),
-                ("Aces shot down", $"{N("AcesDowned")}, {N("TierThreeDowned")} of them tier 3"),
+                ("Aces shot down", $"{N("AcesDowned")}, {N("TierThreeDowned")} of them from the hardest squadrons"),
                 ("Aces shot down by others", N("AcesDownedByOthers").ToString()),
                 ("Times they got you", N("TimesDowned").ToString()),
                 ("Fastest win", AcesBridge.Mmss(best) + (string.IsNullOrEmpty(squadron) ? "" : ", " + squadron)),
@@ -263,14 +263,12 @@ namespace NOWT.UI
                 var wanted = AcesBridge.Get<List<string>>(def, "Aircraft");
                 string plane = wanted == null || wanted.Count == 0 ? "any allowed aircraft" : AcesBridge.Airframe(def) ?? $"not installed ({string.Join(", ", wanted)})";
                 int members = AcesBridge.Get<System.Collections.ICollection>(def, "Members")?.Count ?? 0;
-                int tier = AcesBridge.Get<int>(def, "Tier");
                 string title2 = Str("Designation");
                 if (string.IsNullOrWhiteSpace(title2)) title2 = Str("Title");
                 var lines = new List<(string, Color)>
                 {
                     (Join(Str("Unit"), string.IsNullOrWhiteSpace(side) ? "either side" : side), S.Dim),
-                    (Join(title2, plane, members > 0 ? $"{Mathf.Min(members, 16)} {(members == 1 ? "ace" : "aces")}" : "2-4 aces",
-                        tier > 0 ? $"tier {Mathf.Clamp(tier, 1, 3)}" : "random tier"), S.Body),
+                    (Join(title2, plane, members > 0 ? $"{Mathf.Min(members, 16)} {(members == 1 ? "ace" : "aces")}" : "2-4 aces"), S.Body),
                 };
                 foreach (string problem in AcesBridge.Get<List<string>>(def, "Problems") ?? new List<string>()) lines.Add(("! " + problem, S.Red));
 
@@ -300,7 +298,7 @@ namespace NOWT.UI
                 y = Entry(y, AcesBridge.RivalEmblem(r), name, gone ? S.Dim : S.White,
                     PageBtn("Forget", () => { AcesBridge.Forget(name); Say(name + " forgotten"); dirty = true; }, 150f),
                     (Str("Title"), S.Dim),
-                    (Join($"tier {AcesBridge.Get<int>(r, "Tier")}", Str("Aircraft"), $"met {met} {(met == 1 ? "time" : "times")}", $"{last}, {Str("LastMet")}"), S.Body),
+                    (Join(Str("Aircraft"), $"met {met} {(met == 1 ? "time" : "times")}", $"{last}, {Str("LastMet")}"), S.Body),
                     (flying.Count > 0 ? "Still flying: " + string.Join(", ", flying) : null, S.Body),
                     (fallen != null && fallen.Count > 0 ? "Shot down: " + string.Join(", ", fallen) : null, S.Red));
             }

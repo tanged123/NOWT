@@ -22,12 +22,12 @@ namespace NOWT
     }
 
     /// <summary>
-    /// What a menu's list lets through: a search, one group, and any of the chosen ranks, tiers and nations.
+    /// What a menu's list lets through: a search, one group, and any of the chosen ranks and nations.
     /// Within one kind any chosen value will do; a unit has to pass every kind. Nothing chosen lets everything through.
     /// </summary>
     internal sealed class ListFilter
     {
-        public enum Kind { None = -1, Rank, Tier, Nation, Group }
+        public enum Kind { None = -1, Rank, Nation, Group }
 
         private const int Sets = (int)Kind.Nation + 1;
         private readonly SortedSet<int>[] chosen = new SortedSet<int>[Sets];
@@ -116,7 +116,6 @@ namespace NOWT
             switch (kind)
             {
                 case Kind.Rank: return e.rank;
-                case Kind.Tier: return e.tags.Tier;
                 case Kind.Nation: return e.tags.Nation;
                 default: return e.group;
             }

@@ -85,7 +85,7 @@ namespace NOWT.UI
         private static CommandShape shape; // null while watching
         private static WatchShape watch;
         private static int laidGuns, laidCards; // what the shape was made for
-        private static bool laidStore, laidLines;
+        private static bool laidStore, laidLines, laidFoot;
         private static float footY, extra, nextOrders; // the lowest row's height; how much lower it has moved for what found no room
 
         /// <summary>One figure: its name, its value, and where it helps a bar or a graph under it.</summary>
@@ -274,7 +274,7 @@ namespace NOWT.UI
             if (Lead() == unit && several == wasSeveral && stores == wasStores)
             {
                 // other types were added, or it was armed differently: the bar needs another size
-                if (several ? Count(CommandKind.Card) != laidCards : stores ? HasStore() != laidStore : Count(CommandKind.Weapon) > laidGuns || (HasStore() && !laidLines)) Start(unit);
+                if ((HasFoot() && !laidFoot) || (several ? Count(CommandKind.Card) != laidCards : stores ? HasStore() != laidStore : Count(CommandKind.Weapon) > laidGuns || (HasStore() && !laidLines))) Start(unit);
                 else ShowOrders();
             }
             return Lead();
@@ -282,6 +282,9 @@ namespace NOWT.UI
 
         /// <summary>The building has something of its own to show or do.</summary>
         private static bool HasStore() => rows.Exists(r => r.Place == CommandPlace.Main && !CommandControls.IsHead(r));
+
+        /// <summary>It takes orders, or something is said beside them.</summary>
+        private static bool HasFoot() => rows.Exists(r => r.Place == CommandPlace.Slot || (r.Place == CommandPlace.Order && r.Kind == CommandKind.Button));
 
         private static int Count(CommandKind what)
         {
@@ -520,6 +523,7 @@ namespace NOWT.UI
             laidCards = Count(CommandKind.Card);
             laidLines = HasStore();
             laidStore = stores && laidLines;
+            laidFoot = HasFoot();
             var shown = new List<Cell>();
             var widths = new List<float>();
             int guns = CommandLayout.Shown(laidGuns, GunRows);
@@ -701,11 +705,6 @@ namespace NOWT.UI
             string type = unit.unitName ?? "";
             if (!called.Contains(type)) parts.Add((type, null));
             if (ace) parts.Add((squadron, null));
-            else if (unit is Aircraft ac)
-            {
-                AircraftTags t = ModCompat.ModpackBalance.TagsOf(ac.definition != null ? ac.definition.jsonKey : null);
-                if (t.Tier >= 0) parts.Add((AircraftTags.TierLabels[t.Tier].ToLowerInvariant(), null));
-            }
             if (price > 0f) parts.Add((UnitConverter.ValueReading(price), null));
             if (commanding) parts.Add((Head("note"), null));
 

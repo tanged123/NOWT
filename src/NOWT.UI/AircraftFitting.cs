@@ -65,12 +65,22 @@ namespace NOWT.UI
         public WeaponMount[] Fitted => (WeaponMount[])fitted.Clone();
 
         /// <summary>The loadout the game would give this aircraft first.</summary>
-        public WeaponMount[] Default()
+        public static WeaponMount[] Default(Aircraft aircraft)
         {
-            var want = new WeaponMount[sets.Length];
             Loadout d = aircraft.definition.aircraftParameters.DefaultPlayerLoadout;
-            for (int i = 0; d != null && i < want.Length && i < d.mounts.Count; i++) want[i] = d.mounts[i].WeaponMount;
-            return want;
+            return d == null ? Array.Empty<WeaponMount>() : d.mounts.ConvertAll(m => m.WeaponMount).ToArray();
+        }
+
+        /// <summary>
+        /// The parts of a loadout without which the aircraft looks unfinished: the radome of an AWACS, the turret of the
+        /// YAL-1 or of a helicopter's gun. Null when it has none.
+        /// </summary>
+        public static WeaponMount[] OwnParts(Aircraft aircraft, WeaponMount[] loadout)
+        {
+            HardpointSet[] sets = aircraft.weaponManager != null ? aircraft.weaponManager.hardpointSets : null;
+            if (sets == null) return null;
+            WeaponMount[] parts = FittingRules.OwnParts(loadout, sets.Length, m => m.radar || m.turret || (m.info != null && m.info.energy), i => WeaponsFor(sets[i]).Count);
+            return Array.Exists(parts, m => m != null) ? parts : null;
         }
 
         /// <summary>

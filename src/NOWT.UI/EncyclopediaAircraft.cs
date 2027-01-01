@@ -89,7 +89,7 @@ namespace NOWT.UI
             DrawCard();
             DrawTabs();
             if (onLoadout) DrawLoadout();
-            else DrawVersions();
+            else WearOwnParts();
             FitSide();
             frame.Paint(0);
             FrameView();
