@@ -23,7 +23,7 @@ namespace NOWT.UI
     internal static class MainMenuWorld
     {
         private enum Phase { Idle, Starting, InWorld, Leaving }
-        internal enum Dest { None, Missions, Multiplayer, Encyclopedia, Editor, Settings, Workshop, Classic, ControlChanges, Roadmap, MissionStart, MissionCustomize }
+        internal enum Dest { None, Missions, Multiplayer, Encyclopedia, Editor, Settings, Workshop, Classic, ControlChanges, Roadmap, MissionStart, MissionCustomize, EditorStart }
 
         private static Phase phase;
         private static Dest pending;
@@ -58,6 +58,7 @@ namespace NOWT.UI
                         float t = Time.unscaledTime;
                         return (MenuBattle.Running || t - inWorldSince < 4f) && (cameraSince < 0f || t - cameraSince < 0.6f);
                     default:
+                        if (EditorScreen.HandingOff) return true;
                         if (MissionsScreen.HandingOff) return true; // a mission picked on the NOWT screen is being started in the game's
                         if (SceneManager.GetActiveScene().path != GameScenes.MainMenu) return false;
                         if (pending != Dest.None) return true;
@@ -85,7 +86,8 @@ namespace NOWT.UI
                 case Dest.MissionCustomize: return "CUSTOMIZE MISSION";
                 case Dest.Multiplayer: return "MULTIPLAYER";
                 case Dest.Encyclopedia: return "ENCYCLOPEDIA";
-                case Dest.Editor: return "MISSION EDITOR";
+                case Dest.Editor:
+                case Dest.EditorStart: return "MISSION EDITOR";
                 case Dest.Settings: return "SETTINGS";
                 case Dest.Workshop: return "WORKSHOP";
                 case Dest.Classic: return "CLASSIC MENU";
@@ -97,6 +99,9 @@ namespace NOWT.UI
 
         /// <summary>Stay on the game's own main menu until the player leaves it.</summary>
         internal static void KeepClassic() => classicThisVisit = true;
+
+        /// <summary>What was picked came to nothing: start the world again.</summary>
+        internal static void ComeBack() => classicThisVisit = false;
 
         // ---------- per frame ----------
 
@@ -300,7 +305,7 @@ namespace NOWT.UI
         }
 
         /// <summary>The menu screen is up: in the world, nothing over it.</summary>
-        internal static bool MenuVisible => WorldShown && settings == null && !MissionsScreen.IsOpen && !WorkshopScreen.IsOpen && !AcesScreen.IsOpen;
+        internal static bool MenuVisible => WorldShown && settings == null && !MissionsScreen.IsOpen && !EditorScreen.IsOpen && !WorkshopScreen.IsOpen && !AcesScreen.IsOpen;
 
         /// <summary>The world is up with nothing loading over it: menu screens can draw.</summary>
         internal static bool WorldShown => phase == Phase.InWorld && !failed && !WantsCurtain;
@@ -370,7 +375,8 @@ namespace NOWT.UI
                 case Dest.MissionCustomize: menu.SelectMissions(); break; // MissionsScreen picks the mission in the game's picker
                 case Dest.Multiplayer: classicThisVisit = true; menu.SelectMultiplayer(); break; // stays here if Steam is down
                 case Dest.Encyclopedia: menu.SelectEncyclopedia(); break;
-                case Dest.Editor:
+                case Dest.EditorStart: classicThisVisit = true; EditorScreen.Launch(); break;
+                case Dest.Editor: // the game's own window, if NOWT's screen is broken
                     classicThisVisit = true;
                     menu.SelectMissionEditor();
                     Watch(Traverse.Create(menu).Field("openMissionEditorMenu").GetValue<Component>()?.gameObject, backdrop: true);
