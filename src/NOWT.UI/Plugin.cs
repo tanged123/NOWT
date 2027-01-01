@@ -21,6 +21,7 @@ namespace NOWT.UI
     [BepInDependency("jp.nuclearoption.mercatorvtol", BepInDependency.DependencyFlags.SoftDependency)] // MercatorTankerHint
     [BepInDependency(WsoVoice.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(StoryVoice.Guid, BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency("tanged123.droneorders", BepInDependency.DependencyFlags.SoftDependency)] // DroneRows
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nowt.ui";
@@ -42,6 +43,7 @@ namespace NOWT.UI
             upd.Finish();
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
             StoryVoice.Connect();
+            DroneRows.Connect();
             WsoReload.Connect();
             RadioVolume.Connect();
 
