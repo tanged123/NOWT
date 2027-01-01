@@ -21,12 +21,12 @@ namespace NOWT
         /// <summary>What a line of the middle needs: a stock with its three buttons, or a few words and what can be done about them.</summary>
         public const float LineW = 688f;
 
-        public const float HeadX = 18f, HeadGap = 24f;                 // from the first column to the name; between two texts of a line
+        public const float HeadGap = 24f;                              // between the name and what stands beside it
         public const float AceY = 57f, AceH = 20f;                     // an ace's squadron, on a line of its own below the type
 
         /// <summary>The most a name may widen the bar to; what is longer than that is cut.</summary>
         private const float HeadMax = 640f;
-        private const float Low = 122f, Narrow = 420f, GunGap = 28f, CardMin = 200f, CardMax = 224f, ButtonsW = 548f;
+        private const float Low = 122f, Narrow = 420f, Least = 176f, ReadH = 52f, GunGap = 28f, CardMin = 200f, CardMax = 224f, ButtonsW = 548f;
 
         /// <summary>The bar's width, and the height above its row of orders.</summary>
         public float W { get; private set; }
@@ -38,11 +38,13 @@ namespace NOWT
         /// <summary>The weapons' column; 0 without one.</summary>
         public float GunX { get; private set; }
         public float Right => W - Pad;
-        public float H => FootY + FootH;
+        /// <summary>Without orders it ends below the readings, but not above the words under the damage picture.</summary>
+        public float H => hasFoot ? FootY + FootH : Math.Max(FootY + 8f, Least);
 
         public int Columns { get; private set; } = CardColumns;
         public float CardW { get; private set; }
 
+        private bool hasFoot;
         private float[] cells = new float[0];
 
         /// <summary>Where a reading starts and how wide it is; the last of several has what room is left.</summary>
@@ -69,6 +71,8 @@ namespace NOWT
             if (guns > 0) s.GunX = s.HeadEnd + GunGap;
             if (ace) s.ReadY += AceH;
             s.FootY = Math.Max(Low + s.ReadY - RowY, guns > 0 ? GunY + guns * GunRow + 4f : 0f);
+            s.hasFoot = foot > 0f;
+            if (!s.hasFoot && !lines) s.ReadY += (s.H - s.ReadY - ReadH) / 3f; // they share what room the orders left
             return s;
         }
 
@@ -82,6 +86,7 @@ namespace NOWT
             s.Close(inner);
             int lines = (cards + s.Columns - 1) / s.Columns;
             s.FootY = Math.Max(Low, CardY + lines * (CardH + CardGap) + 4f);
+            s.hasFoot = foot > 0f;
             return s;
         }
 
@@ -90,17 +95,16 @@ namespace NOWT
         {
             var s = new CommandShape { cells = new[] { StoreX - X0 - Gap } };
             s.Close(Math.Max(StoreX - X0 + (stocks ? LineW : ButtonsW), foot));
+            s.hasFoot = foot > 0f;
             return s;
         }
 
         /// <summary>
         /// The width the lines above the readings need so that none runs into another: the name with what is beside it, the
-        /// type with its tags at the other end, an ace's squadron. 0 for a text that isn't there.
+        /// line under it, an ace's squadron. 0 for a text that isn't there.
         /// </summary>
-        public static float Head(float name, float beside, float type, float tags, float squadron) =>
-            Math.Min(HeadMax, HeadX + Math.Max(Math.Max(Line(name, beside), Line(type, tags)), squadron));
-
-        private static float Line(float left, float right) => left + right + (left > 0f && right > 0f ? HeadGap : 0f);
+        public static float Head(float name, float beside, float who, float squadron) =>
+            Math.Min(HeadMax, Math.Max(Math.Max(name + (beside > 0f ? HeadGap + beside : 0f), who), squadron));
 
         private void Close(float inner)
         {

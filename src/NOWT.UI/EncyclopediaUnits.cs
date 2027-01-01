@@ -34,7 +34,7 @@ namespace NOWT.UI
             if (failed) return false;
             try
             {
-                if (root == null) Build();
+                if (MenuKit.Outdated(ref root)) { Hide(); Build(); }
                 if (!visible)
                 {
                     visible = true;

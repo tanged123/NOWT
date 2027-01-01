@@ -27,6 +27,7 @@ namespace NOWT.UI
 
         private static Phase phase;
         private static Dest pending;
+        private static bool failureShown; // the player has had the menu with Blueprinter's message once
         private static bool classicThisVisit; // stay on the game's menu until the main menu scene is left
         private static bool failed;
         private static float menuSince = -1f, startedAt;
@@ -127,6 +128,13 @@ namespace NOWT.UI
                     if (!inMainMenu || !MenuReady()) return;
                     if (pending != Dest.None) { RunPending(); return; }
                     if (classicThisVisit || !Plugin.Cfg.MainMenuWorld.Value) return;
+                    if (!failureShown && BlueprinterCompat.State() == MenuWorldLoad.Mods.Failed)
+                    {
+                        failureShown = true;
+                        Plugin.Log.LogWarning("Main menu world: Blueprinter could not load its mods. Showing the game's main menu, where its message stands; restart the game to try again");
+                        Fallback();
+                        return;
+                    }
                     Start();
                     return;
 
@@ -207,6 +215,7 @@ namespace NOWT.UI
         {
             if (MainMenu.State != MainMenu.LoadingState.Loaded || GameManager.gameState != GameState.Menu) return false;
             if (NetworkActive() || Restarting) return false;
+            if (BlueprinterCompat.State() == MenuWorldLoad.Mods.Loading) return false; // however long a pause in its loading lasts
             return menuSince >= 0f && Time.unscaledTime - menuSince > 1f;
         }
 
@@ -508,7 +517,7 @@ namespace NOWT.UI
         internal static void OpenSettings()
         {
             if (settings != null || GameAssets.i == null || GameAssets.i.settingsMenu == null) { Leave(Dest.Settings); return; }
-            if (settingsCanvas == null) settingsCanvas = MenuKit.Canvas("NOWT.MenuWorldSettings", 150);
+            if (settingsCanvas == null) settingsCanvas = MenuKit.Canvas("NOWT.MenuWorldSettings", 150, follow: true);
             settingsCanvas.SetActive(true);
             settings = UnityEngine.Object.Instantiate(GameAssets.i.settingsMenu, settingsCanvas.transform);
         }

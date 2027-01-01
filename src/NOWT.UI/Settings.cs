@@ -9,7 +9,7 @@ namespace NOWT.UI
         public ConfigEntry<bool> NewHud, HudFunds, HudMarkerSync, HudMissileRadar, HudRestyleAces, HudRestyleOverwatch, RadioSpeakPrompts, RadioSaysCallsign, HudCnoTsd, HudHideKaceyRwr, HudMinimapV2, MinimapMissiles, SpawnScreen, HangarScreen, ShowObjectiveMarkers, RestyleObjectiveMarkers;
         public ConfigEntry<bool> HudMoveMinimap, HudHideGameWeapons, HudHideGameFlight, HudHideBackdrops, HudMoveDamage, HudDamageAlwaysOn,
             HudHideGameThreats, HudHideGameCursors, HudKillFeed, HideJoinMessages, HudRangeBar, HudKillLog, HudKillLogSides, HudSpectator, HudActionLog, HudGameMessages, HudHeli, HudLaserSight, HudBombSight, HudRestyleGunSight, HudGunPip, HudNotchCue, HudCountermeasureAdvice, HudImpactCam, HudKillCam, HudStutterLog;
-        public ConfigEntry<float> MissileRadarRange, MinimapZoom, ImpactCamLead, RadioChatterVolume;
+        public ConfigEntry<float> MissileRadarRange, MinimapZoom, ImpactCamLead, RadioChatterVolume, RadioVolume;
         public ConfigEntry<RadioCallLevel> RadioCalls;
         public ConfigEntry<int> ImpactCamPanels;
         public ConfigEntry<JamFlicker> JammingMarkerFlicker;
@@ -50,7 +50,7 @@ namespace NOWT.UI
                 "In-world objective, waypoint and airbase/taxi markers. The toggle key flips this in game; the minimap keeps showing objectives either way.");
             // Off by default: the game's own markers (a small circle and "Capture airbase 19km"), as in vanilla.
             RestyleObjectiveMarkers = cfg.Bind(h, "Restyle Objective Markers", false,
-                "On: draw objective, waypoint and airbase/taxi markers in the HUD's style (a diamond with \"CAPTURE AIRBASE\" over the distance). Off: the game's own markers, as in vanilla.");
+                "On: draw objective, waypoint and airbase/taxi markers in the HUD's style (a diamond with \"Capture Airbase\" over the distance). Off: the game's own markers, as in vanilla.");
             ObjectiveMarkersKey = cfg.Bind(h, "Objective Markers Key", KeyCode.H, "Turns the in-world objective markers on and off. None = no key.");
             HideHudKey = cfg.Bind(h, "Hide HUD Key", KeyCode.I,
                 "Hides everything drawn over the view while you fly (NOWT's HUD, the game's and other mods'); the same key brings it back. " +
@@ -84,8 +84,11 @@ namespace NOWT.UI
                 "With Overwatch (the radio mod): its captions show under it (with \"Game Messages\" on), and its radio panel becomes a block of NOWT's HUD in the top left corner, in chase view and beside the big map too. Its \"Radio services\" box stays hidden: a real problem (no voice recordings, or no microphone once you use push-to-talk) shows in that block instead. Friendly callsigns join the game's own aircraft label, and its task and assist points use the game's marker style. Off: they keep Overwatch's look and the spots set in its config.");
             RadioCalls = cfg.Bind(h, "Radio Calls", RadioCallLevel.Low,
                 "With Overwatch: how much it says without being asked. Low: at least a minute of quiet between routine calls, each hostile reported once, picture calls only for new hostile aircraft within 40 km, and less chatter and fewer calls for help. Normal: as Overwatch has it. Off: no routine calls. Missile warnings, attacks on bases, pilots hit, low fuel, the tower and answers to what you ask always play.");
-            RadioChatterVolume = cfg.Bind(h, "Radio Chatter Volume", 0.45f, new ConfigDescription(
-                "With Overwatch: how loud friendly pilots, ground units and ships talking among themselves are, as a share of Overwatch's volume. The controller and the tower aren't affected. 1 = as loud as them.",
+            RadioVolume = cfg.Bind(h, "Radio Volume", 0.7f, new ConfigDescription(
+                "How loud all voices on the radio are together: Overwatch, NO Aces High's aces, Radio Director and the WSO. NOWT makes them equally loud; each mod's own volume still counts on top. Also under Settings, Audio, as \"Radio chatter\".",
+                new AcceptableValueRange<float>(0f, 1f)));
+            RadioChatterVolume = cfg.Bind(h, "Radio Background Volume", 0.8f, new ConfigDescription(
+                "With Overwatch: how loud friendly pilots, ground units and ships talking among themselves are, as a share of Overwatch's volume. The controller and the tower aren't affected. 1 = as loud as them. (Until 0.41 this was \"Radio Chatter Volume\", 0.45.)",
                 new AcceptableValueRange<float>(0f, 1f)));
             RadioSpeakPrompts = cfg.Bind(h, "Radio Speaking Prompts", false,
                 "With Overwatch: show what it wants you to say into your microphone (\"RADIO INSTRUCTION\" and \"READ BACK\") with the radio captions. For pilots who talk to it.");
@@ -136,7 +139,7 @@ namespace NOWT.UI
             HudKillLog = cfg.Bind(h, "Kill Feed", true,
                 "Replace the game's top-left kill feed with one that keeps aircraft, ships, aces and your own kills on top for longer, and folds missiles shot down into a running count per side (still uses the game's kill feed filter settings).");
             HudKillLogSides = cfg.Bind(h, "Kill Feed Side Colours", true,
-                "In NOWT's kill feed, show enemy units in the colour the game's HUD marks them with. Off: everything in the HUD's green.");
+                "In NOWT's kill feed, show enemy units in the colour the game's HUD marks them with. Off: everything in white.");
             HudSpectator = cfg.Bind(h, "Spectator Panel", true,
                 "While the camera follows another unit, show NOWT's telemetry about it (damage diagram, speed, height, target, what it is doing, missiles on their way to it, weapons) in place of the game's row of boxes along the bottom.");
             SpectateNextKey = cfg.Bind(h, "Watch Next Aircraft Key", KeyCode.End, "Watch the next aircraft of the same side, or with Shift the next ace, while you have no aircraft yourself. Only works with the Spectator Panel on. None = no key.");

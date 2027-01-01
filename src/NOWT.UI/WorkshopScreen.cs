@@ -71,7 +71,7 @@ namespace NOWT.UI
                 if (!open && gamePopup != null) CloseGamePopup();
                 return;
             }
-            if (root == null) Build();
+            if (MenuKit.Outdated(ref root)) Build();
             if (!root.activeSelf) root.SetActive(true);
             TickGamePopup();
             if (gamePopup == null && Time.frameCount != openedFrame) Keys();
@@ -192,6 +192,11 @@ namespace NOWT.UI
 
         private static void Build()
         {
+            // nothing of a page built before for another screen
+            kindRows.Clear();
+            orderRows.Clear();
+            rows.Clear();
+            placed = false;
             root = MenuKit.Canvas("NOWT.WorkshopScreen", 121, Scale);
             Transform t = root.transform;
             MenuKit.Clicks(t); // the world stays clear behind the boxes
@@ -202,6 +207,8 @@ namespace NOWT.UI
             subB = GoButton(t, "Subscribe", "SUBSCRIBE", true, ToggleSubscribe);
             unsubB = GoButton(t, "Unsubscribe", "Unsubscribe", false, ToggleSubscribe);
             uploadB = GoButton(t, "Upload", "Upload", false, () => OpenGamePopup(null));
+            Relayout();
+            Select(selected);
             Plugin.Log.LogInfo("Workshop screen built.");
         }
 
@@ -216,6 +223,7 @@ namespace NOWT.UI
             MenuKit.Move(refreshB.rt, PanelW - Pad - rw, Pad, rw, ButtonH);
             search = H.SearchField(listBox, "Search", Pad, Pad, PanelW - 2f * Pad - rw - Gap, ButtonH, "Search the Workshop", Reading, clear: true);
             search.onValueChanged.AddListener(s => { query = s ?? ""; searchAt = Time.unscaledTime + 1f; }); // the game's 1 s search delay
+            search.SetTextWithoutNotify(query);
             search.onSubmit.AddListener(s => { query = s ?? ""; searchAt = -1f; page = 1; needQuery = true; });
 
             float y = TopY;
@@ -523,7 +531,7 @@ namespace NOWT.UI
                     return;
                 }
             }
-            if (popupCanvas == null) popupCanvas = MenuKit.Canvas("NOWT.WorkshopUpload", 151);
+            if (popupCanvas == null) popupCanvas = MenuKit.Canvas("NOWT.WorkshopUpload", 151, follow: true);
             popupCanvas.SetActive(true);
             gamePopup = UnityEngine.Object.Instantiate(prefab, popupCanvas.transform);
             popupItem = updateItem;

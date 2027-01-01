@@ -34,5 +34,17 @@ namespace NOWT
                 if (i != first && now[i] != null && BlockedBy(i, now, needsEmpty) >= 0) now[i] = null;
             return now;
         }
+
+        /// <summary>
+        /// Of a loadout, only what belongs to the aircraft's own shape, such as a radome or a laser turret: a part of that
+        /// kind on a set that offers nothing else.
+        /// </summary>
+        public static T[] OwnParts<T>(IReadOnlyList<T> loadout, int sets, Func<T, bool> isPart, Func<int, int> choices) where T : class
+        {
+            var parts = new T[sets];
+            for (int i = 0; i < sets && i < loadout.Count; i++)
+                if (loadout[i] != null && isPart(loadout[i]) && choices(i) == 1) parts[i] = loadout[i];
+            return parts;
+        }
     }
 }

@@ -26,7 +26,7 @@ namespace NOWT.UI
             root = Ui.Rect("Aces", layer);
             root.anchorMin = root.anchorMax = root.pivot = new Vector2(1f, 0f);
             root.sizeDelta = new Vector2(W, H);
-            Transform panel = SS.NBox(root, "Panel", 0, 0, W, H).transform;
+            Transform panel = SS.NBox(root, "Panel", 0, 0, W, H, BarLook.Back).transform;
             ours = new Half(panel, Pad);
             theirs = new Half(panel, Pad + HalfW + Gap);
             root.gameObject.SetActive(false);
@@ -59,9 +59,8 @@ namespace NOWT.UI
             public Half(Transform parent, float x)
             {
                 root = HudB.Box(parent, "Side", x, 0, HalfW, H);
-                label = HangarScreen.Cut(root, "Label", Fc.Wide, 10, S.Dim, 0, 4, HalfW - 46, 26);
-                label.characterSpacing = 3f;
-                reading = S.Label(root, "Reading", Fc.TextMedium, 17, S.White, HalfW - 46, 4, 46, 26, 0f, TextAlignmentOptions.MidlineRight);
+                label = HangarScreen.Cut(root, "Label", Fc.Text, BarLook.Caption, S.Dim, 0, 4, HalfW - 46, 26);
+                reading = S.Label(root, "Reading", Fc.TextMedium, BarLook.Text, S.White, HalfW - 46, 4, 46, 26, 0f, TextAlignmentOptions.MidlineRight);
             }
 
             public void Show(AcesWatch.Side side, Color color)

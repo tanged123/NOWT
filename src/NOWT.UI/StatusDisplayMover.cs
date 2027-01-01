@@ -138,18 +138,32 @@ namespace NOWT.UI
             return max - min;
         }
 
-        /// <summary>Bottom-left of the diagram on screen (min x, min y over its corners: handles any flip).</summary>
+        /// <summary>
+        /// Bottom-left of the diagram on screen (min x, min y over its corners: handles any flip). An overlay canvas is
+        /// measured from inside: about every kilometre flown the game moves everything in its scene back to the origin
+        /// (FloatingOrigin), the HUD's canvas too, which stands off its place until it is drawn. Following it there put
+        /// the diagram somewhere else for that frame.
+        /// </summary>
         private Vector2 ScreenCorner(RectTransform rt, Camera cam)
         {
             rt.GetWorldCorners(corners);
+            var root = cam == null ? rt.GetComponentInParent<Canvas>().rootCanvas.transform as RectTransform : null;
             Vector2 min = new Vector2(float.MaxValue, float.MaxValue), max = new Vector2(float.MinValue, float.MinValue);
             foreach (Vector3 c in corners)
             {
-                Vector2 s = RectTransformUtility.WorldToScreenPoint(cam, c);
+                Vector2 s = root != null ? InCanvas(root, c) : RectTransformUtility.WorldToScreenPoint(cam, c);
                 min = Vector2.Min(min, s);
                 max = Vector2.Max(max, s);
             }
             return min;
+        }
+
+        /// <summary>Where a point of an overlay canvas is drawn on screen, wherever the canvas stands at the moment.</summary>
+        private static Vector2 InCanvas(RectTransform root, Vector3 world)
+        {
+            Rect r = root.rect;
+            Vector2 p = root.InverseTransformPoint(world);
+            return new Vector2((p.x - r.xMin) / r.width * Screen.width, (p.y - r.yMin) / r.height * Screen.height);
         }
 
         /// <summary>Move the anchor so the diagram's bottom-left sits on want. False if it can't be placed.</summary>

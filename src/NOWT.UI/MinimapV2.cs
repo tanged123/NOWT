@@ -212,7 +212,7 @@ namespace NOWT.UI
             Ui.Place(d.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(11, 11));
             d.rectTransform.localEulerAngles = new Vector3(0, 0, 45);
             o.Card = Ui.Place(Ui.Rect("Card", o.Rt), new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12, 0), new Vector2(90, 18));
-            o.Label = HudB.Label(o.Card, "Label", 12);
+            o.Label = HudB.Words(o.Card, "Label", 12);
             Ui.Fill(o.Label.rectTransform);
             o.Rt.gameObject.SetActive(false);
             return o;
@@ -564,7 +564,7 @@ namespace NOWT.UI
                     ObjectiveType? type = r.Objective != null ? r.Objective.SavedObjective.ObjectiveTypeEnum : (ObjectiveType?)null;
                     ObjectiveMarkers.Split(name, type, out string verb, out string target, out _);
                     string dist = UnitConverter.DistanceReading(Vector3.Distance(r.Position.AsVector3(), me));
-                    Ui.SetText(o.Label, (MarkerText.ForMap(target.Length > 0 ? target : verb) + " · " + dist).ToUpperInvariant());
+                    Ui.SetText(o.Label, MarkerText.ForMap(target.Length > 0 ? target : verb) + ", " + dist);
                     Vector2 p = o.Rt.anchoredPosition;
                     float w = o.Label.GetPreferredValues(o.Label.text).x + 4f;
                     named = ScopeLabels.Place(p.x, -p.y, w, MapW, taken, out ScreenRect at);

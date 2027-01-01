@@ -32,7 +32,7 @@ namespace NOWT.UI
             if (failed) return false;
             try
             {
-                if (root == null) Build();
+                if (MenuKit.Outdated(ref root)) { Hide(); Build(); }
                 if (!visible)
                 {
                     visible = true;
@@ -89,7 +89,7 @@ namespace NOWT.UI
             DrawCard();
             DrawTabs();
             if (onLoadout) DrawLoadout();
-            else DrawVersions();
+            else WearOwnParts();
             FitSide();
             frame.Paint(0);
             FrameView();
@@ -154,6 +154,15 @@ namespace NOWT.UI
 
         private static void Build()
         {
+            // nothing of a page built before for another screen
+            pylons.Clear();
+            weaponRows.Clear();
+            savedRows.Clear();
+            dots.Clear();
+            entriesFor = null;
+            infoFor = null;
+            savedVersion = -1;
+            onLoadout = false;
             root = MenuKit.Canvas("NOWT.EncyclopediaAircraft", 121, Scale);
             curtain = new Curtain(root.transform);
             Transform t = curtain.panels;
@@ -243,7 +252,7 @@ namespace NOWT.UI
             H.Paint(paintPrev, many);
             H.Paint(paintNext, many);
             Ui.SetText(paintText, liveries.Count == 0 ? "One paint scheme"
-                : $"{paint + 1}/{liveries.Count}  {MissionsScreen.Esc(liveries[Mathf.Min(paint, liveries.Count - 1)].label)}");
+                : $"{paint + 1}/{liveries.Count}  {MissionsScreen.Esc(HangarText.Livery(liveries[Mathf.Min(paint, liveries.Count - 1)].label))}");
         }
 
         // ---------- canopy and paint ----------

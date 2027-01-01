@@ -48,7 +48,7 @@ namespace NOWT.UI
 
         private static void Postfix(AudioSource ___currentSource, AudioSource ___fadeSource)
         {
-            float gain = dip.Step(AceVoice.LinePlaying, Time.unscaledDeltaTime);
+            float gain = dip.Step(AceVoice.LinePlaying && RadioVolume.Share > 0f, Time.unscaledDeltaTime);
             current.Lower(___currentSource, gain);
             fading.Lower(___fadeSource, gain);
         }

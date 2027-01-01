@@ -153,7 +153,7 @@ namespace NOWT.UI
                 return;
             }
             wasOpen = true;
-            if (root == null) Build();
+            if (MenuKit.Outdated(ref root)) Build();
             if (!root.activeSelf) root.SetActive(true);
             LeaderboardVeil.Want(LeaderboardVeil.Pause, m);
             RefreshHead();
@@ -202,6 +202,11 @@ namespace NOWT.UI
 
         private static void Build()
         {
+            // nothing of a page built before for another screen
+            items.Clear();
+            opts.Clear();
+            selected = null;
+            layoutKey = -1;
             root = MenuKit.Canvas("NOWT.PauseMenu", 100, C.Scale);
             Transform t = root.transform;
 

@@ -82,6 +82,8 @@ namespace NOWT.UI
         private static Airbase home;
         private static int tab, view;
         private static bool overPanel, pressOnPanel, failed, mapMoved, gameBitsHidden;
+        private static readonly Color MapPanel = HudB.WithAlpha(S.Panel, 1f); // the panels let a little of the world through
+        private static Color mapBack; // the game's own colour behind its map
         private static float nextRefresh;
         private static VirtualMFD mfd;
         private static AircraftSelectionMenu gameMenu;
@@ -120,7 +122,7 @@ namespace NOWT.UI
                     if (Visible) Hide();
                     return;
                 }
-                if (root == null) Build();
+                if (MenuKit.Outdated(ref root)) { if (Visible) Hide(); Build(); }
                 if (!root.activeSelf) root.SetActive(true);
                 if (!Visible) { nextRefresh = 0f; gridCache.Clear(); }
                 Visible = true;
@@ -250,6 +252,8 @@ namespace NOWT.UI
                 && RectTransformUtility.ScreenPointToWorldPointInRectangle(map.maximizedMapAnchor, want.center, cam, out Vector3 to)
                 && RectTransformUtility.ScreenPointToWorldPointInRectangle(map.maximizedMapAnchor, have.center, cam, out Vector3 from))
                 map.transform.position += to - from;
+            if (!mapMoved) mapBack = map.mapBackground.color;
+            if (map.mapBackground.color != MapPanel) map.mapBackground.color = MapPanel; // solid, so the world doesn't show through
             mapMoved = true;
         }
 
@@ -259,7 +263,9 @@ namespace NOWT.UI
             if (!mapMoved) return;
             mapMoved = false;
             var map = SceneSingleton<DynamicMap>.i;
-            if (map == null || !DynamicMap.mapMaximized || map.maximizedMapAnchor == null) return;
+            if (map == null) return;
+            if (map.mapBackground != null && map.mapBackground.color == MapPanel) map.mapBackground.color = mapBack; // unless the game has set its own
+            if (!DynamicMap.mapMaximized || map.maximizedMapAnchor == null) return;
             map.transform.localScale = Vector3.one;
             map.transform.position = map.maximizedMapAnchor.position;
         }
@@ -420,6 +426,15 @@ namespace NOWT.UI
 
         private static void Build()
         {
+            // nothing of a page built before for another screen
+            rows.Clear();
+            viewChips.Clear();
+            facRows.Clear();
+            objRows.Clear();
+            posRows.Clear();
+            optSegs.Clear();
+            tipSegs.Clear();
+            sizeSegs.Clear();
             root = MenuKit.Canvas("NOWT.SpawnScreen", 100, C.Scale);
             frame = Ui.Place(Ui.Rect("Frame", root.transform), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, C.ScreenH));
 
@@ -429,7 +444,7 @@ namespace NOWT.UI
             BuildMapBox(frame);
             BuildPanels(frame);
             BuildFooter(frame);
-            SelectTab(0);
+            SelectTab(tab);
             Plugin.Log.LogInfo("Spawn screen built.");
         }
 
@@ -1062,7 +1077,7 @@ namespace NOWT.UI
             {
                 int n = sel.counts[i];
                 Ui.SetText(cardVals[i], n.ToString());
-                cardVals[i].color = n > 0 ? S.White : S.Faint;
+                cardVals[i].color = n > 0 ? S.White : S.Dim;
             }
 
             // ring and card follow the picked base's icon; with the icon off the map the card waits in the corner

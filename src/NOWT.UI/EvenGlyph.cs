@@ -7,8 +7,8 @@ namespace NOWT.UI
 {
     /// <summary>
     /// The outline of an aircraft's damage picture with its lines at the strength and weight all aircraft share
-    /// (<see cref="EvenLines"/>). Made once per picture. The redrawing takes some 30 ms, so a spectator who switches
-    /// units gets it from another thread and sees the old lines until then.
+    /// (<see cref="EvenLines"/>). Made once per picture. The redrawing takes some 30 ms, so it happens on
+    /// another thread, and the old lines show until then.
     /// </summary>
     internal sealed class EvenGlyph
     {
@@ -32,9 +32,6 @@ namespace NOWT.UI
                 return (made, w, h);
             });
         }
-
-        /// <summary>The redrawn picture. Waits for it if need be: for the moment the pilot's own aircraft appears.</summary>
-        public static Sprite Now(Sprite sprite) => Of(sprite)?.Finish() ?? sprite;
 
         /// <summary>The redrawn picture, or null while it is being made.</summary>
         public static Sprite WhenReady(Sprite sprite)

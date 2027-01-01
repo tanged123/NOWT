@@ -40,6 +40,7 @@ namespace NOWT.UI
             public Mesh Mesh;
             public Matrix4x4 Place;
             public int Part;
+            public Func<float, float, int> PartAt; // instead of Part, for a mesh that several parts share
             public byte[] Points, Corners;
             public Vector3[] ReadyPoints; // instead of Points and Corners, for a mesh the game keeps readable
             public int[] ReadyCorners;
@@ -58,7 +59,7 @@ namespace NOWT.UI
             if (kind == null || kind.unitPrefab == null) return null;
             if (!shapes.TryGetValue(kind, out Shape s)) shapes[kind] = s = new Shape { Name = kind.unitName, Longest = Mathf.Max(kind.length, kind.width) };
             if (s.View != null || s.Failed) return s;
-            try { Advance(s, kind.unitPrefab.transform); }
+            try { Advance(s, kind); }
             catch (Exception e) { Fail(s, e.ToString()); }
             return s;
         }
@@ -70,7 +71,7 @@ namespace NOWT.UI
             Plugin.Log.LogWarning($"Spectator panel: no damage diagram for {s.Name}: {why}");
         }
 
-        private static void Advance(Shape s, Transform root)
+        private static void Advance(Shape s, UnitDefinition kind)
         {
             if (s.Drawing != null)
             {
@@ -91,7 +92,7 @@ namespace NOWT.UI
             }
             if (s.Asked == 0 && s.Pieces.Count == 0)
             {
-                Collect(s, root);
+                Collect(s, kind);
                 if (s.Pieces.Count == 0) Fail(s, "its model has no meshes");
                 return; // the meshes from the next frame on
             }
@@ -112,14 +113,34 @@ namespace NOWT.UI
 
         // ---------- the model ----------
 
-        private static void Collect(Shape s, Transform root)
+        private static void Collect(Shape s, UnitDefinition kind)
         {
+            Transform root = kind.unitPrefab.transform;
             var numbers = new Dictionary<UnitPart, int>();
             foreach (UnitPart p in root.GetComponentsInChildren<UnitPart>(true))
             {
                 if (p.transform == root) s.Root = numbers.Count;
                 numbers[p] = numbers.Count;
                 s.Parts.Add(p.name);
+            }
+            if (DressedAircraft.Body(kind, out Transform body, out List<(Mesh mesh, Transform at, string part)> own, out Func<float, float, string> shared))
+            {
+                int NumberOf(string part)
+                {
+                    int number = part != null ? s.Parts.IndexOf(part) : -1;
+                    return number >= 0 ? number : s.Root >= 0 ? s.Root : s.Parts.Count;
+                }
+                Func<float, float, int> partAt = (x, z) => NumberOf(shared(x, z));
+                Matrix4x4 toBody = body.worldToLocalMatrix;
+                foreach ((Mesh mesh, Transform at, string part) in own)
+                    s.Pieces.Add(new Piece
+                    {
+                        Mesh = mesh,
+                        Place = toBody * at.localToWorldMatrix,
+                        Part = NumberOf(part),
+                        PartAt = part == DressedAircraft.Shared ? partAt : null,
+                    });
+                return;
             }
             var far = new HashSet<Renderer>(); // the coarser copies for a distance
             foreach (LODGroup g in root.GetComponentsInChildren<LODGroup>(true))
@@ -133,7 +154,7 @@ namespace NOWT.UI
             Matrix4x4 toUnit = root.worldToLocalMatrix;
             foreach (MeshRenderer r in root.GetComponentsInChildren<MeshRenderer>(true))
             {
-                if (!r.enabled || far.Contains(r) || !Shows(r.transform, root)) continue;
+                if (!r.enabled || r.forceRenderingOff || far.Contains(r) || !Shows(r.transform, root)) continue;
                 MeshFilter f = r.GetComponent<MeshFilter>();
                 if (f == null || f.sharedMesh == null) continue;
                 UnitPart on = PartOf(r.transform, root);
@@ -227,7 +248,7 @@ namespace NOWT.UI
 
         private static TopView Draw(List<Piece> pieces, float longest)
         {
-            var models = new List<(float[] points, int[] corners, int part)>();
+            var models = new List<(float[] points, int[] corners, Piece piece)>();
             float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
             foreach (Piece p in pieces)
             {
@@ -246,11 +267,13 @@ namespace NOWT.UI
                 // a card that hands nothing back gives zeros, not an error
                 if (!(x1 - x0 > 0f) && !(z1 - z0 > 0f)) continue;
                 minX = Mathf.Min(minX, x0); maxX = Mathf.Max(maxX, x1); minZ = Mathf.Min(minZ, z0); maxZ = Mathf.Max(maxZ, z1);
-                models.Add((points, corners, p.Part));
+                models.Add((points, corners, p));
             }
             if (models.Count == 0) return null;
             var view = new TopView(minX, maxX, minZ, maxZ);
-            foreach ((float[] points, int[] corners, int part) in models) view.Add(points, corners, part);
+            foreach ((float[] points, int[] corners, Piece piece) in models)
+                if (piece.PartAt != null) view.Add(points, corners, piece.PartAt);
+                else view.Add(points, corners, piece.Part);
             view.Finish();
             return view;
         }

@@ -37,7 +37,6 @@ namespace NOWT.UI
         private static GameObject root;
         private static RectTransform frame;
         private static Canvas canvas;
-        private static CanvasScaler scaler;
         private static bool failed;
         private static int step;
         private static readonly RectTransform[] pages = new RectTransform[3];
@@ -78,15 +77,15 @@ namespace NOWT.UI
                     ReleaseView();
                     return;
                 }
-                if (root == null) Build();
-                if (!Visible) // every visit starts at the aircraft, with everything in view
+                if (MenuKit.Outdated(ref root)) { if (Visible) Hide(); Build(); }
+                if (!Visible) // every visit starts at the aircraft, with everything in view and listed
                 {
                     step = 0;
+                    ListPanel.StartVisit(list, rosterFilter);
                     curtain.Set(false);
                 }
                 if (!root.activeSelf) root.SetActive(true);
                 Visible = true;
-                FitAspect();
                 HideGameMenu();
                 HideModButtons();
                 Keys();
@@ -117,6 +116,8 @@ namespace NOWT.UI
             Visible = false;
             previewHover = null;
             CloseCargo();
+            OpenLoadouts(false);
+            NameLoadout(false);
             LeaveSearch();
             RestoreGameMenu();
             HidePreview();
@@ -144,6 +145,8 @@ namespace NOWT.UI
             LeaveSearch();
             previewHover = null;
             CloseCargo();
+            OpenLoadouts(false);
+            NameLoadout(false);
             step = s;
         }
 
@@ -174,6 +177,7 @@ namespace NOWT.UI
                 case 1: DrawLoadout(loadout, selected); break;
                 default: DrawCheck(loadout, player, selected); break;
             }
+            WearLivery();
             UpdatePreview(selected);
         }
 
@@ -601,32 +605,30 @@ namespace NOWT.UI
 
         // ---------- building ----------
 
-        /// <summary>As MenuKit.AspectFit: scales by height, or by width on a screen narrower than the layout.</summary>
-        private static void FitAspect()
-        {
-            if (scaler == null) return;
-            float m = MenuKit.MatchFor(scaler.referenceResolution);
-            if (scaler.matchWidthOrHeight != m) scaler.matchWidthOrHeight = m;
-        }
-
         /// <summary>Everything on the screen but the hangar itself.</summary>
         private static C.Curtain curtain;
 
         private static void Build()
         {
-            root = new GameObject("NOWT.HangarScreen");
-            UnityEngine.Object.DontDestroyOnLoad(root);
-            root.layer = 5;
-            canvas = root.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 100;
-            scaler = root.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(W, H);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            FitAspect();
-            root.AddComponent<GraphicRaycaster>();
-            root.AddComponent<MenuMark>();
+            // nothing of a page built before for another screen
+            bayRects.Clear();
+            bayLabels.Clear();
+            loaded.Clear();
+            adds.Clear();
+            checkRows.Clear();
+            slots.Clear();
+            optRows.Clear();
+            typeBtns.Clear();
+            loadTiles.Clear();
+            offered.Clear();
+            nextRosterRead = 0f;
+            savedVersion = -1;
+            slotsFor = null;
+            panelFor = default;
+            cmFoundFor = null;
+            listKey = typesLaidOut = weaponQuery = "";
+            root = MenuKit.Canvas("NOWT.HangarScreen", 100, C.Scale);
+            canvas = root.GetComponent<Canvas>();
 
             MenuKit.Clicks(root.transform); // the game's own hangar view stays clear behind the boxes
             curtain = new C.Curtain(root.transform);

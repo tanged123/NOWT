@@ -53,11 +53,11 @@ namespace NOWT.Tests
         public void Time_to_impact(float distance, float closing, string expected) => Assert.Equal(expected, SpectatorText.Impact(distance, closing));
 
         [Theory]
-        [InlineData("Vermilion Team", 3, 2, 4, "Ace, Vermilion Team, tier 3, 2 of 4 left")]
-        [InlineData("Lone Wolf", 5, 1, 1, "Ace, Lone Wolf, tier 5")]
-        [InlineData(null, 0, 0, 0, "Ace")]
-        public void An_aces_line_leaves_out_what_is_not_known(string squadron, int tier, int left, int total, string expected) =>
-            Assert.Equal(expected, SpectatorText.Ace(squadron, tier, left, total));
+        [InlineData("Vermilion Team", 2, 4, "Ace, Vermilion Team, 2 of 4 left")]
+        [InlineData("Lone Wolf", 1, 1, "Ace, Lone Wolf")]
+        [InlineData(null, 0, 0, "Ace")]
+        public void An_aces_line_leaves_out_what_is_not_known(string squadron, int left, int total, string expected) =>
+            Assert.Equal(expected, SpectatorText.Ace(squadron, left, total));
 
         [Theory]
         [InlineData("Patrol", true, false, 52f, "Patrolling")]
@@ -93,5 +93,26 @@ namespace NOWT.Tests
             Assert.Equal(expected, SpectatorText.Work(text, out float done));
             Assert.Equal(expectedDone, done, 3);
         }
+
+        [Fact]
+        public void The_line_under_a_name_reads_as_one_sentence()
+        {
+            Assert.Equal("MiG-29 Fulcrum, elite, $48m, <color=#FF0000>enemy, no damage seen</color>",
+                SpectatorText.Line(new[] { ("MiG-29 Fulcrum", null), ("elite", null), ("", null), ("$48m", null), ("Enemy, no damage seen", "#FF0000") }));
+            Assert.Equal("<color=#00FF00>Friendly</color>", SpectatorText.Line(new[] { ((string)null, (string)null), ("friendly", "#00FF00") }));
+            Assert.Equal("$4m, Primeva", SpectatorText.Line(new[] { ("$4m", (string)null), ("Primeva", null) })); // a name keeps its capital
+            Assert.Equal("$4m, Groupe Lune", SpectatorText.Line(new[] { ("$4m", (string)null), ("Groupe Lune", null) }));
+            Assert.Equal("", SpectatorText.Line(new (string, string)[0]));
+        }
+
+        [Theory]
+        [InlineData("HOME", "Home")]
+        [InlineData("Shift + END", "Shift + End")]
+        [InlineData("PAGE DOWN", "Page Down")]
+        [InlineData("M", "M")]
+        [InlineData("F10", "F10")]
+        [InlineData("UP", "Up")]
+        [InlineData(null, "")]
+        public void Keys_are_written_as_in_the_menus(string name, string expected) => Assert.Equal(expected, SpectatorText.Key(name));
     }
 }

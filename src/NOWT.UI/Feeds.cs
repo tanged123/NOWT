@@ -16,6 +16,7 @@ namespace NOWT.UI
     ///  - On the big map in flight the captions and the kill feed move beside it (see <see cref="MapHud"/>); the game
     ///    messages, which would cover it, wait as above.
     ///  - In the RTS command view only the captions show, beside its windows (see <see cref="CommandHud"/>).
+    ///  - NO Aces High's gauge and squadron bars while no other part of the HUD has them (shot down, ejected, watching).
     /// Anything that still lands in the game's kill feed (sent before this turned on, or by a path the
     /// redirect doesn't see) is moved here and cleared from the game's box. Chat stays in the game's box.
     /// </summary>
@@ -28,6 +29,8 @@ namespace NOWT.UI
         private static KillLog killLog;
         private static GameMessages messages;
         private static RadioCaptions radio;
+        private static RectTransform acesBox;
+        private static AcesHud aces;
         private static float killTop = LeftColumn.Top;
         private static bool failed;
 
@@ -66,8 +69,18 @@ namespace NOWT.UI
                     killLog = new KillLog(root.transform);
                     messages = new GameMessages(root.transform);
                     radio = new RadioCaptions(root.transform);
+                    acesBox = Ui.Fill(Ui.Rect("AcesBox", root.transform));
+                    aces = new AcesHud(acesBox);
                 }
                 Visible = true;
+                bool acesHere = !HudRoot.Visible && !MapHud.Visible && !CommandHud.Visible && !ModCompat.AcesHigh.IntroCinematic;
+                if (acesBox.gameObject.activeSelf != acesHere) acesBox.gameObject.SetActive(acesHere);
+                if (acesHere)
+                {
+                    float band = SpectatorPanel.Taken;
+                    acesBox.offsetMin = new Vector2(0f, band);
+                    aces.Update(sidesElsewhere: band > 0f);
+                }
                 if (CommandHud.Visible)
                 {
                     // The RTS mod's alerts tell what happens; only what is said on the radio joins them.

@@ -10,6 +10,7 @@
   -->
   <ItemGroup>
     <Compile Include="../../src/NOWT.Core/Ui/HudLayoutMath.cs" Link="Linked/HudLayoutMath.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/LayoutWidth.cs" Link="Linked/LayoutWidth.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/CommandRoom.cs" Link="Linked/CommandRoom.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/WatchMath.cs" Link="Linked/WatchMath.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/AmmoText.cs" Link="Linked/AmmoText.cs" />
@@ -28,6 +29,8 @@
     <Compile Include="../../src/NOWT.Core/Ui/CaptionFile.cs" Link="Linked/CaptionFile.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/LeftColumn.cs" Link="Linked/LeftColumn.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/KillBook.cs" Link="Linked/KillBook.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/SharedVolume.cs" Link="Linked/SharedVolume.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/RadioLevels.cs" Link="Linked/RadioLevels.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/LineWatch.cs" Link="Linked/LineWatch.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/MapSide.cs" Link="Linked/MapSide.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/VoicePack.cs" Link="Linked/VoicePack.cs" />
@@ -94,6 +97,7 @@
     <Compile Include="../../src/NOWT.Core/Ui/SpectatorText.cs" Link="Linked/SpectatorText.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/CommandRow.cs" Link="Linked/CommandRow.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/CommandShape.cs" Link="Linked/CommandShape.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/WatchShape.cs" Link="Linked/WatchShape.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/PickerShape.cs" Link="Linked/PickerShape.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/TopView.cs" Link="Linked/TopView.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/Trace.cs" Link="Linked/Trace.cs" />

@@ -12,8 +12,8 @@ using S = NOWT.UI.SortieKit;
 namespace NOWT.UI
 {
     /// <summary>
-    /// Hangar step 2, Loadout: the stations at the left (with CNO-EVIL's countermeasures and the livery under them),
-    /// beside them the weapons of the open station, and at the right the weapon under the pointer with its figures
+    /// Hangar step 2, Loadout: at the left the dropdown for a whole loadout (HangarSavedLoadouts) over the stations, with
+    /// CNO-EVIL's countermeasures and the livery under them; beside them the weapons of the open station, and at the right the weapon under the pointer with its figures
     /// (HangarWeaponPanel). Every type of weapon (guidance) is a word over the list, and the search looks through all types.
     /// Each panel is as tall as what is in it, so the aircraft stands free between them.
     /// </summary>
@@ -90,6 +90,7 @@ namespace NOWT.UI
         {
             hpRoot = C.Panel(p, "Stations", C.Edge, C.PanelY, HpW, 200f);
             BuildCountermeasures(hpRoot);
+            BuildStationsLoadout(hpRoot);
 
             listBox = C.Panel(p, "Weapons", WListX, C.PanelY, WListW, 200f);
             listHit = MenuKit.Hit(listBox.GetComponent<Image>(), null);
@@ -202,18 +203,19 @@ namespace NOWT.UI
                     Ui.SetText(s.label, label);
                 }
                 string value = dd != null && dd.options.Count > 0 ? dd.options[Mathf.Clamp(dd.value, 0, dd.options.Count - 1)].text : "-";
-                s.valueText = i == 0 ? value : Pretty(value);
+                s.valueText = i == 0 ? LiveryName(dd) : Pretty(value);
             }
 
             // countermeasures and livery under the cards, which share what those leave
             float cmH = DrawCountermeasures(loadout, slots[0]);
             int cards = n - 1;
-            float ch = cards > 0 ? Mathf.Clamp((PanelMostH - CardX - C.Gap - cmH) / cards - CardGap, CardLeastH, CardH) : CardH;
+            float top = DrawStationsLoadout(selected, cards > 0);
+            float ch = cards > 0 ? Mathf.Clamp((PanelMostH - top - C.Gap - cmH) / cards - CardGap, CardLeastH, CardH) : CardH;
             for (int i = 1; i < n; i++)
             {
                 Slot s = slots[i];
                 if (!s.rt.gameObject.activeSelf) s.rt.gameObject.SetActive(true);
-                MenuKit.Move(s.rt, CardX, CardX + (i - 1) * (ch + CardGap), CardW, ch);
+                MenuKit.Move(s.rt, CardX, top + (i - 1) * (ch + CardGap), CardW, ch);
                 bool on = i == selSlot;
                 Ui.SetText(s.value, s.valueText);
                 s.label.color = S.Dim;
@@ -228,7 +230,7 @@ namespace NOWT.UI
             for (int i = n; i < slots.Count; i++)
                 if (slots[i].rt.gameObject.activeSelf) slots[i].rt.gameObject.SetActive(false);
             if (slots[0].rt.gameObject.activeSelf) slots[0].rt.gameObject.SetActive(false);
-            float cmY = CardX + (cards > 0 ? cards * (ch + CardGap) + C.Gap - CardGap : 0f);
+            float cmY = top + (cards > 0 ? cards * (ch + CardGap) + C.Gap - CardGap : 0f);
             cmBox.anchoredPosition = new Vector2(CardX, -cmY);
             hpRoot.sizeDelta = new Vector2(HpW, cmY + cmH + CardX);
 
@@ -462,7 +464,7 @@ namespace NOWT.UI
                 }
                 int o = en.option;
                 bool fitted = o == dd.value, empty = !livery && optNames[o] == "Empty";
-                Split(optNames[o], !livery, out string name, out string qty);
+                Split(livery ? HangarText.Livery(optNames[o]) : optNames[o], !livery, out string name, out string qty);
                 Ui.SetText(row.name, name);
                 row.name.rectTransform.sizeDelta = new Vector2(nameW, C.RowH);
                 Ui.SetText(row.qty, qty.Length > 0 ? "×" + qty : "");
@@ -507,8 +509,8 @@ namespace NOWT.UI
         {
             TMP_Dropdown dd = SlotDropdown(selSlot);
             if (dd == null || option < 0 || option >= dd.options.Count || !slots[selSlot].usable) return;
-            if (dd.value != option) dd.value = option; // fires the game's own change handler
-            if (selSlot == 0) F<LoadoutSelector>(menu, "loadoutSelector")?.SelectLivery();
+            if (selSlot == 0) ChooseLivery(option);
+            else if (dd.value != option) dd.value = option; // fires the game's own change handler
         }
 
         // ---------- grouping by guidance ----------

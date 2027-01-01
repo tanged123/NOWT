@@ -15,14 +15,15 @@ namespace NOWT
         /// <summary>What the player's list says for an aircraft that keeps a tile of its own.</summary>
         public const string Alone = "none";
 
-        /// <summary>Relatives whose letters or number differ: designation, then the family it belongs to.</summary>
+        /// <summary>
+        /// Relatives whose letters or number differ: designation, then the family it belongs to. One of another type stands
+        /// alone under its own, though it is built on the same airframe: the B-75, BG-280 and KRB-67 bombers, the FQ-20 drone.
+        /// </summary>
         private static readonly Dictionary<string, string> Relatives = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["FQ-20"] = "FS-20", ["E/F-20"] = "FS-20",
-            ["KRB-67"] = "KR-67",
-            ["AC-75"] = "C-75", ["B-75"] = "C-75", ["KC-75"] = "C-75",
-            ["AH-90"] = "UH-90", // the Super Ibis is built on the Ibis
-            ["BG-280"] = "JFD-28" // the Bastion bomber is built on the Courier
+            ["E/F-20"] = "FS-20",
+            ["AC-75"] = "C-75", ["KC-75"] = "C-75",
+            ["AH-90"] = "UH-90" // the Super Ibis is built on the Ibis
         };
 
         /// <summary>
@@ -35,8 +36,7 @@ namespace NOWT
             ["FS-20EX"] = "More thrust, two seats", ["E/F-20G"] = "Electronic warfare", ["FQ-20A"] = "Unmanned",
             ["KR-67"] = "Original", ["KR-67A"] = "Original", ["KR-67B"] = "Two seats", ["KR-67NG"] = "Tailless", ["KRB-67A"] = "Delta wing", ["KRB-67B"] = "Delta, two seats",
             ["KR-67U"] = "Unmanned", ["KR-67-X2"] = "Swing wing, two seats", ["KR-67EKT"] = "Forward-swept wing", ["KR-67Z"] = "Scramjet",
-            ["C-75"] = "Original", ["C-75V"] = "VTOL", ["C-75S"] = "Fast transport", ["AC-75"] = "Gunship", ["B-75"] = "Bomber", ["KC-75"] = "Tanker",
-            ["BG-280"] = "Bomber"
+            ["C-75"] = "Original", ["C-75V"] = "VTOL", ["C-75S"] = "Fast transport", ["AC-75"] = "Gunship", ["KC-75"] = "Tanker"
         };
 
         /// <summary>Letters (T/A, FS), then a number, then whatever marks the variant. The hyphen may be missing ("YAL1").</summary>

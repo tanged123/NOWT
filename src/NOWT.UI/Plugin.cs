@@ -45,6 +45,7 @@ namespace NOWT.UI
             StoryVoice.Connect();
             DroneRows.Connect();
             WsoReload.Connect();
+            RadioVolume.Connect();
 
             Bridge.HudVisible = () => HudRoot.Visible;
             Bridge.HeliNoseShown = () => HudRoot.Visible && HeliHud.Active;
@@ -60,6 +61,7 @@ namespace NOWT.UI
             Hooks.OnUpdate("Test range", 10, TestRange.Tick);
             Hooks.OnUpdate("Chase-view weapon sights", 5, ChaseFlatWeapons.Tick); // flat sight outside the cockpit, 3D one inside
             Hooks.OnLateUpdate("HUD after-camera flush", 0, AfterCamera.Flush); // game HUD passes held back until the camera has moved
+            Hooks.OnLateUpdate("Menu width", 80, MenuKit.Tick); // before every menu
             Hooks.OnLateUpdate("HUD around the big map", 94, MapHud.LateUpdate); // before the feeds: they follow its column
             Hooks.OnLateUpdate("Radio and aces in the command view", 94, CommandHud.LateUpdate); // before the feeds too
             Hooks.OnLateUpdate("Radio reports on the map", 94, MapReports.LateUpdate);
@@ -67,6 +69,7 @@ namespace NOWT.UI
             Hooks.OnLateUpdate("Hide HUD key", 90, HudToggle.LateUpdate); // before anything draws its HUD
             Hooks.OnLateUpdate("Kill feed + game messages", 95, Feeds.LateUpdate); // before the HUD: it lifts the damage diagram above the messages
             Hooks.OnLateUpdate("WSO under the aces", 96, WsoVoice.LateUpdate);
+            Hooks.OnLateUpdate("Radio volume", 96, RadioVolume.LateUpdate);
             Hooks.OnLateUpdate("HUD", 100, HudRoot.LateUpdate);
             Hooks.OnLateUpdate("Spectator panel", 105, SpectatorPanel.LateUpdate);
             Hooks.OnLateUpdate("Spectator's map header", 106, SpectatorMap.LateUpdate);

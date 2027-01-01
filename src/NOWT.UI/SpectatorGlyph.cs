@@ -10,7 +10,7 @@ namespace NOWT.UI
     /// <summary>
     /// The damage picture a pilot has of their own aircraft (the game's StatusDisplay: an outline, and a filled picture
     /// for each part), for an aircraft the spectator watches. One that still carries the picture of the aircraft it was copied from
-    /// has none of its own, so its real shape is drawn instead. The outline
+    /// has none of its own, so its real shape is drawn instead (<see cref="DressedAircraft"/> knows one that only gets its own later). The outline
     /// takes the HUD's colour and each hurt part the colour of its condition. Made once per kind of aircraft; after that
     /// switching to it costs next to nothing.
     /// </summary>
@@ -70,9 +70,6 @@ namespace NOWT.UI
         {
             GameObject model = kind.aircraftParameters != null ? kind.aircraftParameters.StatusDisplay : null;
             if (model == null || model.GetComponent<StatusDisplay>() == null) return "no diagram";
-            string owner = Owner(kind);
-            if (owner != null) return $"it carries the {owner}'s";
-
             // Copied while switched off, so none of its scripts start: they belong to the pilot's own HUD.
             RectTransform off = Ui.Rect("Glyph", holder);
             off.gameObject.SetActive(false);
@@ -80,6 +77,12 @@ namespace NOWT.UI
             GameObject copy = UnityEngine.Object.Instantiate(model, off, false);
             StatusDisplay display = copy.GetComponent<StatusDisplay>();
             outline = BackgroundRef(display);
+            string owner = Owner(kind);
+            if (owner != null && !DressedAircraft.Dress(kind, display, () => outline != null ? outline.sprite : null))
+            {
+                UnityEngine.Object.Destroy(root);
+                return $"it carries the {owner}'s";
+            }
             List<PartStatusDisplay> parts = PartsRef(display);
             foreach (GameObject f in FailuresRef(display) ?? new List<GameObject>()) if (f != null) f.SetActive(false);
             if (outline == null || outline.sprite == null) { UnityEngine.Object.Destroy(root); return "no outline"; }
@@ -88,7 +91,7 @@ namespace NOWT.UI
             if (kind.unitPrefab != null)
                 foreach (UnitPart p in kind.unitPrefab.GetComponentsInChildren<UnitPart>(true)) names.Add(p.name);
             foreach (PartStatusDisplay p in parts ?? new List<PartStatusDisplay>())
-                if (p != null && p.partImage != null)
+                if (p != null && p.partImage != null && p.partImage.enabled) // a mod switches off what its aircraft doesn't have
                     pieces.Add(new Piece { Picture = p.partImage, Name = p.partImage.gameObject.name, RedAt = p.redStatusThreshold, OnAircraft = names.Contains(p.partImage.gameObject.name) });
             foreach (MonoBehaviour m in copy.GetComponentsInChildren<MonoBehaviour>(true))
                 if (m != null && !(m is UIBehaviour)) UnityEngine.Object.DestroyImmediate(m);
@@ -99,7 +102,7 @@ namespace NOWT.UI
         }
 
         /// <summary>The name of the aircraft whose picture this one carries; null when it is its own.</summary>
-        private static string Owner(AircraftDefinition kind)
+        internal static string Owner(AircraftDefinition kind)
         {
             List<AircraftDefinition> all = Encyclopedia.i.aircraft;
             int which = all.IndexOf(kind);

@@ -882,17 +882,17 @@ namespace NOWT
         // =====================================================================================================
 
         /// <summary>
-        /// Modpack Balance (the modpack's own balance plugin) knows each aircraft's tier and home nation. The hangar shows
-        /// them on the tiles and filters by them, so they are kept in one place. Asked by reflection:
+        /// Modpack Balance (the modpack's own balance plugin) knows each aircraft's home nation. The hangar shows
+        /// it and filters by it, so it is kept in one place. Asked by reflection:
         /// ModpackBalance.HangarInfo.Of(aircraft key) gives { tier, tier label, home nation }, or null for an aircraft it
-        /// doesn't know. Without it (or before its 1.9.0) the hangar has no tags and no such filters.
+        /// doesn't know. The tiers are for balance only and no screen names them. Without it (or before its 1.9.0) the hangar has no tags and no such filters.
         /// </summary>
         internal static class ModpackBalance
         {
             public const string Guid = "tanged123.modpackbalance";
 
             private static readonly Plugin plugin = new Plugin(Guid, "Modpack Balance", "ModpackBalance", "Modpack Balance", () =>
-                "the hangar shows its tiers and nations.");
+                "the hangar shows its nations.");
 
             private static bool looked;
             private static Func<string, string[]> infoOf;
@@ -905,7 +905,7 @@ namespace NOWT
                     looked = true;
                     if (!plugin.Installed) return false;
                     infoOf = Ask<Func<string, string[]>>("ModpackBalance.HangarInfo", "Of");
-                    if (infoOf == null) NowtCore.Log.LogInfo("Modpack Balance has no HangarInfo.Of (added in 1.9.0): the hangar shows no tiers or nations.");
+                    if (infoOf == null) NowtCore.Log.LogInfo("Modpack Balance has no HangarInfo.Of (added in 1.9.0): the hangar shows no nations.");
                     return infoOf != null;
                 }
             }
@@ -917,7 +917,7 @@ namespace NOWT
                 catch (Exception e)
                 {
                     infoOf = null;
-                    NowtCore.Log.LogWarning($"Modpack Balance's tiers are off for this session: {e.Message}");
+                    NowtCore.Log.LogWarning($"Modpack Balance's nations are off for this session: {e.Message}");
                     return default;
                 }
             }

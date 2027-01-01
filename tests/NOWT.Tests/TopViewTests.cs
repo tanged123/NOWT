@@ -1,3 +1,4 @@
+using System;
 using Xunit;
 
 namespace NOWT.Tests
@@ -57,6 +58,17 @@ namespace NOWT.Tests
         }
 
         [Fact]
+        public void A_shared_piece_is_divided_by_where_it_is()
+        {
+            var v = new TopView(-4f, 4f, -4f, 4f);
+            v.Add(Plate(-4f, 4f, -4f, 4f, 0f), Square, (x, z) => x > 2f ? 2 : z > 0f ? 1 : 0);
+            Assert.Equal(2, v.PartAt(400, 400));
+            Assert.Equal(1, v.PartAt(370, 100));
+            Assert.Equal(0, v.PartAt(100, 400));
+            Assert.Equal(0, v.PartAt(370, 400));
+        }
+
+        [Fact]
         public void Each_part_gets_the_colour_of_its_own_health()
         {
             byte[] p = Two(1f).Paint(new[] { 1f, 0.05f }, 255, 255, 255);
@@ -97,6 +109,38 @@ namespace NOWT.Tests
             v.Add(new[] { float.NaN, 0f, 0f, 1f, 0f, 1f, 0f, 0f, 1f }, new[] { 0, 1, 2 }, 0);
             v.Add(Plate(-1e9f, 1e9f, -1e9f, 1e9f, 0f), Square, 9999);
             Assert.Equal(TopView.MaxParts - 1, v.PartAt(256, 256));
+        }
+
+        [Fact]
+        public void The_pieces_of_a_pilots_diagram_fit_together()
+        {
+            TopView v = Two(1f);
+            TopView.Cut lines = v.Outline(), first = v.Filled(0), second = v.Filled(1);
+            Assert.Null(v.Filled(2));
+            foreach (TopView.Cut c in new[] { lines, first, second }) Assert.Equal(c.Width * c.Height * 4, c.Pixels.Length);
+            // each part covers its own ground, at the place its health is painted at
+            byte[] hurt = v.Paint(new[] { 1f, 0f }, 255, 255, 255);
+            Assert.Equal(255, At(second, 192, 64));
+            Assert.Equal(0, At(first, 192, 64));
+            Assert.Equal(255, At(first, 64, 64));
+            Assert.Equal(255, Point(hurt, 192, 64).a);
+            Assert.Equal(0, At(lines, 192, 64)); // the lines leave it open
+            Assert.Equal(lines.X, Math.Min(first.X, second.X));
+            Assert.Equal(lines.X + lines.Width, Math.Max(first.X + first.Width, second.X + second.Width));
+        }
+
+        [Fact]
+        public void An_empty_view_has_no_outline()
+        {
+            var v = new TopView(0f, 1f, 0f, 1f);
+            Assert.Null(v.Outline());
+        }
+
+        /// <summary>The opacity of a cut at a point of the whole picture, counted from the top left.</summary>
+        private static byte At(TopView.Cut c, int x, int fromTop)
+        {
+            int column = x - c.X, row = TopView.PictureSize - 1 - fromTop - c.Y;
+            return column < 0 || row < 0 || column >= c.Width || row >= c.Height ? (byte)0 : c.Pixels[(row * c.Width + column) * 4 + 3];
         }
     }
 }

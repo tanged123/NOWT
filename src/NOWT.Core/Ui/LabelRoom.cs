@@ -58,6 +58,24 @@ namespace NOWT
                 }
         }
 
+        /// <summary>
+        /// Joins the boxes from the given place in the list on that are closer to each other than the gap, so a row or a
+        /// crowd of units counts as one piece.
+        /// </summary>
+        public static void Join(List<ScreenRect> boxes, int from, float gap)
+        {
+            for (int i = from; i < boxes.Count; i++)
+                for (int j = from; j < i; j++)
+                {
+                    if (!boxes[i].Touches(boxes[j], gap)) continue;
+                    ScreenRect a = boxes[i], b = boxes[j];
+                    boxes[j] = new ScreenRect(Math.Min(a.Left, b.Left), Math.Max(a.Right, b.Right), Math.Min(a.Top, b.Top), Math.Max(a.Bottom, b.Bottom));
+                    boxes.RemoveAt(i);
+                    i = from - 1; // the larger box may reach others now
+                    break;
+                }
+        }
+
         private static float Up(ScreenRect label, ScreenRect piece) => piece.Top - Gap - label.Bottom;
         private static float Down(ScreenRect label, ScreenRect piece) => piece.Bottom + Gap - label.Top;
         private static float ToLeft(ScreenRect label, ScreenRect piece) => piece.Left - Gap - label.Right;
