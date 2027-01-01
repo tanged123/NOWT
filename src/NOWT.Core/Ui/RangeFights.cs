@@ -28,6 +28,9 @@ namespace NOWT
         /// <summary>A leader never comes alone: at least this many fly in a boss or intercept fight.</summary>
         public const int WithEscorts = 3;
 
+        /// <summary>No more types than this in one fight: each loads its own textures and weapons.</summary>
+        public const int MostTypes = 8;
+
         private const int Remembered = 64;
 
         /// <summary>Every aircraft of the game itself, by key. All others come from mods.</summary>
@@ -94,12 +97,14 @@ namespace NOWT
         private List<RangePlane> Different(List<RangePlane> from, int count)
         {
             var flight = new List<RangePlane>();
-            while (flight.Count < count && from.Count > 0)
+            while (flight.Count < Math.Min(count, MostTypes) && from.Count > 0)
             {
                 RangePlane p = Fresh(from, x => x.key);
                 flight.Add(p);
                 from.Remove(p);
             }
+            int types = flight.Count;
+            while (types == MostTypes && flight.Count < count) flight.Add(flight[flight.Count - types]); // the same types again
             return flight;
         }
 

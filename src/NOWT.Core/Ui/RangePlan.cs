@@ -33,6 +33,19 @@ namespace NOWT
         /// </summary>
         public static float SideOffset(int i, int n, float spacing) => (i - (n - 1) * 0.5f) * spacing;
 
+        /// <summary>Opponents side by side; more than this come in rows.</summary>
+        public const int RowOf = 8;
+
+        /// <summary>
+        /// Where dogfight opponent number i of n flies in from, sideways and behind the first row (m): rows of up to
+        /// <see cref="RowOf"/>, each spread evenly about the line to you.
+        /// </summary>
+        public static (float side, float behind) Slot(int i, int n, float spacing)
+        {
+            int row = i / RowOf;
+            return (SideOffset(i % RowOf, Math.Min(RowOf, n - row * RowOf), spacing), row * 2f * spacing);
+        }
+
         /// <summary>How fast an opponent flies in (m/s): well inside what it can do, and no faster than a jet's cruise.</summary>
         public static float EntrySpeed(float maxSpeed) => maxSpeed <= 0f ? 150f : Math.Max(50f, Math.Min(250f, maxSpeed * 0.6f));
 
