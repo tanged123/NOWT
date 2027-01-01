@@ -44,7 +44,19 @@ namespace NOWT
             }
         }
 
-        /// <summary>Longest wait (s) on the main menu while nothing loads.</summary>
+        /// <summary>Wait (s) on the main menu before its world may start.</summary>
+        public const float BeforeStart = 1f;
+
+        /// <summary>
+        /// The world may start. Not while the game still loads: after a mission the main menu's scene is open several
+        /// seconds before its load has ended (memory is cleaned up first), and the end of that load would clear the
+        /// game's one "loading" mark in the middle of the world's own load.
+        /// </summary>
+        /// <param name="loading">The game is loading a scene or map.</param>
+        /// <param name="onMenu">Seconds since the main menu scene opened.</param>
+        public static bool MayStart(bool loading, float onMenu) => !loading && onMenu > BeforeStart;
+
+        /// <summary>Longest wait (s, a frame counts at most <see cref="MenuPatience.LongestFrame"/>) on the main menu while nothing loads.</summary>
         public const float ForHost = 5f;
 
         /// <summary>Longest wait (s, a frame counts at most 0.1) for the main menu after the host was told to stop, while nothing loads.</summary>
@@ -53,7 +65,7 @@ namespace NOWT
         /// <param name="inMainMenu">The game's main menu scene is still the open one.</param>
         /// <param name="worldThere">The mission's scene is up, with its camera.</param>
         /// <param name="loading">The game is loading a scene or map.</param>
-        /// <param name="waited">Seconds since the start.</param>
+        /// <param name="waited">Seconds since the start, long frames counted short.</param>
         public static Step Next(bool inMainMenu, bool worldThere, bool loading, float waited)
         {
             if (inMainMenu) return waited > ForHost && !loading ? Step.NotStarted : Step.Wait;
