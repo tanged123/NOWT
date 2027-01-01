@@ -299,8 +299,13 @@ written anew for NOWT.
 
 ## Cargo (hangar)
 
-On a transport with a custom cargo bay, **LOAD** opens the cargo panel. The game puts each unit where it leaves the least
-room beside it and never moves it again, so the order of loading decides how much fits. **ARRANGE** reloads the bay in a
+On a transport with a custom cargo bay, **LOAD** opens the cargo panel. It lists what fits in groups: infantry, armour, light
+vehicles, artillery, air defence, supply and containers. Pick one to see only that, or search by name or type. **Airdrop only**
+leaves out what can't be dropped by parachute, and **By name** turns to **By weight**, heaviest first. Click a unit to load
+it; what is loaded stands at the bottom.
+
+The game puts each unit where it leaves the least room beside it
+and never moves it again, so the order of loading decides how much fits. **ARRANGE** reloads the bay in a
 better order, as short as it can, which leaves the most open floor. A unit that finds no room makes the panel do the same by
 itself, and it goes in if any order it finds holds them all. Units are never turned, because the game can't.
 In flight the rearmost unit still leaves first, so look at the bay drawing again if the drop order matters to you.
