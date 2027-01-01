@@ -150,6 +150,8 @@ The ADFX-02 Morgan, XFA-27 Scarface and CFA-44 Nosferatu slow the loss down by t
 
 Camera inertia (**4. Camera Inertia** in `nowt.tweaks.cfg`, idea from JUSTJ7780's Inertia mod): in the cockpit the view lags a little behind rolls, pitches and yaws and then catches up, like a head with weight; each axis has its own strength, plus a lag time and a cap. In chase view the camera drifts against G, so the aircraft moves in the frame when you pull, brake or slip, and NOWT's mouse aim chase camera sways into rolls. G moving your head inside the cockpit is left to the game's own cockpit camera inertia setting.
 
+Above Mach 1 the game silences your engine while the camera is ahead of your aircraft. It fades back in when the view returns behind it, instead of starting with a boom (**1. General > Soft Engine Return** in `nowt.tweaks.cfg`).
+
 Bigger air battles (**5. Battle Size** in `nowt.tweaks.cfg`): each side may have 3 times the AI aircraft the mission allows in the air, up to 16. The extra aircraft are ordinary launches from the faction's own stock. While the game runs below 50 frames per second no extra ones launch, and a mission can be left alone by name. In multiplayer only the host's setting counts. Set the multiplier to 1 for the mission's own number.
 
 Customize Mission (Missions > Customize, or C) is a NOWT page with every setting of the game's own screen, in four parts, each with the number of changes in it; a changed

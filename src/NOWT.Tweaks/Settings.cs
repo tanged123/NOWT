@@ -12,6 +12,7 @@ namespace NOWT.Tweaks
         public ConfigEntry<float> CameraMouseSpeed;
         public ConfigEntry<bool> KeepWatchedUnit;
         public ConfigEntry<KeyCode> LetGoKey;
+        public ConfigEntry<bool> SoftEngineReturn;
         public ConfigEntry<bool> RadarLockWarning, LockRules, OneLock, SkipEmptyWeapons, BlockFireAfterResume, HoldToUnlock;
         public ConfigEntry<KeyCode> MultiLockKey, DefensiveTargetKey;
         public ConfigEntry<float> HoldToUnlockTime, DoubleTapTime;
@@ -44,6 +45,8 @@ namespace NOWT.Tweaks
                 "While you watch another unit and have no aircraft yourself, the movement keys take the camera around it: left and right circle, up and down raise and lower, forward and back go closer and farther off. Off: they drop to the free camera, as in the game.");
             LetGoKey = cfg.Bind(g, "Let Go Key", KeyCode.Space,
                 "With Keep Watched Unit on: lets go of the unit and leaves you in the free camera. Does nothing while you have an aircraft. None = no key.");
+            SoftEngineReturn = cfg.Bind(g, "Soft Engine Return", true,
+                "Above Mach 1 the game silences your engine while you look from ahead of the aircraft. On: it fades back in when the view returns behind it. Off: it comes back in one step, which sounds like a boom.");
 
             const string w = "2. Weapons";
             LockRules = cfg.Bind(w, "Lock Rules", true,
