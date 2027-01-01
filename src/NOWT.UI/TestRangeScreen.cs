@@ -236,10 +236,10 @@ namespace NOWT.UI
             if (naval.Count > 0) rows.Add(new Row { name = "Naval groups" });
             foreach (var (group, name) in naval)
                 rows.Add(new Row { name = name, tag = NavalGroups.Size(group) + " ships", sea = true, start = () => TestRange.NavalFight(group, Skills[skill].skill) });
-            List<AircraftDefinition> flying = TestRange.FlyingShips();
+            List<UnitDefinition> flying = TestRange.FlyingShips();
             if (flying.Count > 0) rows.Add(new Row { name = "Flying ships" });
-            foreach (AircraftDefinition d in flying)
-                rows.Add(new Row { name = d.unitName, tag = "one at a time", start = () => TestRange.CallFlyingShip(d, Skills[skill].skill, friendly) });
+            foreach (UnitDefinition d in flying)
+                rows.Add(new Row { name = d.unitName, tag = TestRange.IsAirfield(d) ? "take off from a friendly one" : "one at a time", start = () => TestRange.CallFlyingShip(d, Skills[skill].skill, friendly) });
             foreach (var group in opponents.GroupBy(o => o.plane.group))
             {
                 rows.Add(new Row { name = group.Key.ToString() });
