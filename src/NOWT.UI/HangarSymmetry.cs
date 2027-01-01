@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine.UI;
 
 namespace NOWT.UI
@@ -56,6 +57,29 @@ namespace NOWT.UI
             string b = other != null ? F<HardpointSet>(other, "hardpointSet")?.name ?? "" : "";
             string shared = NOWT.HangarText.SharedEnding(a, b);
             return NOWT.HangarText.Sentence(shared.Length > 0 ? shared : a) + " x2";
+        }
+
+        /// <summary>
+        /// What a station's card is called. The game writes "-" over a station while another one blocks it, as the F-35A's
+        /// whole weapon bay does to its left and right halves; the card keeps the station's name and says what blocks it.
+        /// </summary>
+        private static string StationTitle(WeaponSelector sel, bool blocked)
+        {
+            HardpointSet set = F<HardpointSet>(sel, "hardpointSet");
+            bool pair = IsLinkedPair(sel);
+            string label = !blocked || set == null ? Txt(sel, "hardpointName") : pair ? set.SymmetryName : set.name;
+            if (string.IsNullOrWhiteSpace(label) && pair) return PairName(sel);
+            return NOWT.HangarText.Sentence(label);
+        }
+
+        /// <summary>"Blocked by Internal Weapon Bays": the first armed station that this one can't be used beside.</summary>
+        private static string BlockedText(LoadoutSelector loadout, WeaponSelector sel)
+        {
+            var all = F<List<WeaponSelector>>(loadout, "weaponSelectors");
+            HardpointSet Set(int i) => F<HardpointSet>(all[i], "hardpointSet");
+            int own = all != null ? all.IndexOf(sel) : -1;
+            int by = own < 0 ? -1 : NOWT.FittingRules.BlockedBy(own, all.ConvertAll(s => s.GetValue()), i => Set(i)?.precludingHardpointSets);
+            return "Blocked by " + (by >= 0 && !string.IsNullOrWhiteSpace(Set(by)?.name) ? Set(by).name : "another station");
         }
     }
 }
