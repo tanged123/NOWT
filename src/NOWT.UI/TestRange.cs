@@ -412,6 +412,40 @@ namespace NOWT.UI
             return null;
         }
 
+        // ---------- flying ships ----------
+
+        /// <summary>Huge aircraft that only the computer flies. The hangar hides them, so they are no <see cref="Opponents"/>.</summary>
+        private static readonly string[] FlyingShipKeys = { "AC91_Palisade" };
+
+        public static List<AircraftDefinition> FlyingShips() => FlyingShipKeys
+            .Select(k => Encyclopedia.Lookup.TryGetValue(k, out UnitDefinition u) ? u as AircraftDefinition : null)
+            .Where(d => d != null && d.unitPrefab != null && d.NotAllowed(false)).ToList(); // one the hangar offers still needs a pilot
+
+        /// <summary>One flying ship, 20 km ahead of you, or 3 km ahead on your side. Returns why not, or null once it is up.</summary>
+        public static string CallFlyingShip(AircraftDefinition d, float skill, bool friendly)
+        {
+            const float Enemy = 20000f, Friend = 3000f, Speed = 150f, Lowest = 3000f;
+            string why = WhyNotNow();
+            if (why != null) return why;
+            if (bandits.Concat(friends).Any(a => Up(a) && a.definition == d) || toCome.Any(e => e.def == d)) return $"A {d.unitName} is up already. End the fights first.";
+            GameManager.GetLocalAircraft(out Aircraft me);
+            Vector3 ahead = Vector3.ProjectOnPlane(me.transform.forward, Vector3.up).normalized;
+            if (ahead == Vector3.zero) ahead = Vector3.forward; // nose straight up or down
+            Vector3 course = friendly ? ahead : Vector3.Cross(Vector3.up, ahead); // it crosses your path, and circles from there
+            GlobalPosition at = me.GlobalPosition() + ahead * (friendly ? Friend : Enemy);
+            at.y = 0f;
+            at.y = Mathf.Max(me.GlobalPosition().y, Lowest, GroundAt(at) + 2000f);
+            bool first = toCome.Count == 0;
+            toCome.Enqueue(new Entry
+            {
+                friendly = friendly, def = d, at = at, facing = Quaternion.LookRotation(course), velocity = course * Speed, skill = skill, since = Time.timeSinceLevelLoad,
+            });
+            if (first && !SendNext()) return "The game refused to launch it.";
+            if (!friendly) foreach (Aircraft a in bandits.Where(b => Up(b) && b.definition == d)) Mine.RpcUpdateTrackingInfo(a.persistentID); // nobody misses it
+            Plugin.Log.LogInfo($"Test range: flying ship, {(friendly ? "friendly" : "enemy")} {d.unitName}, skill {skill}.");
+            return null;
+        }
+
         private static List<Aircraft> Flyers(FactionHQ side) => UnitRegistry.allUnits.OfType<Aircraft>().Where(a => Up(a) && a.NetworkHQ == side).ToList();
 
         /// <summary>
