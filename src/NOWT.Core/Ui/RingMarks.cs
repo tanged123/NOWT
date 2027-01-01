@@ -13,6 +13,8 @@ namespace NOWT
         public const float Apart = 30f;
         /// <summary>Degrees two bars across the ring must be apart to be told from each other.</summary>
         public const float BarsApart = 7f;
+        /// <summary>Of the ring's box: what the unit's picture may fill, so that the names stand between its wings and the ring.</summary>
+        public const float UnitRoom = 0.52f;
         private const float RingRoom = 8f, HalfLetter = 3.2f, HalfLine = 6f; // the text is 12 high
         private const float Close = 1500f, Far = 15000f; // metres: at full strength, and at the least
 
@@ -25,15 +27,15 @@ namespace NOWT
             private readonly List<string> labels = new List<string>();
             private readonly List<int> counts = new List<int>();
 
-            /// <summary>A line for each kind, two at most, with how many there are: "SHP x2".</summary>
+            /// <summary>The kinds, two at most, with how many there are: "SHP x2". Two short lines at the unit's sides.</summary>
             public string Text
             {
                 get
                 {
-                    string first = Line(0);
-                    if (labels.Count == 1) return first;
-                    // Above and below the unit there is room beside each other, at its sides below each other.
+                    // Above and below the unit there is room beside each other, at its sides, where its wings are, below each other.
                     char between = Math.Abs(Math.Sin(Bearing * Math.PI / 180.0)) < 0.5 ? ' ' : '\n';
+                    if (labels.Count == 1) return counts[0] > 1 ? $"{labels[0]}{between}x{counts[0]}" : labels[0];
+                    string first = Line(0);
                     return first + between + (labels.Count == 2 ? Line(1) : $"+{Radars - counts[0]}");
                 }
             }
