@@ -74,6 +74,7 @@
     <Compile Include="../../src/NOWT.Core/Ui/PackVersion.cs" Link="Linked/PackVersion.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/MarkerText.cs" Link="Linked/MarkerText.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/LabelRoom.cs" Link="Linked/LabelRoom.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/EdgeArrow.cs" Link="Linked/EdgeArrow.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/ScopeLabels.cs" Link="Linked/ScopeLabels.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/RangePlan.cs" Link="Linked/RangePlan.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/RangeFights.cs" Link="Linked/RangeFights.cs" />
