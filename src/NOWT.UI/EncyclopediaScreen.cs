@@ -230,8 +230,7 @@ namespace NOWT.UI
             LineMark.Chevron(nextBtn.transform, 32, 31, SortieKit.White, false, 1.25f);
             nextHit = MenuKit.Hit(nextBtn, () => Step(false));
             nameText = MenuKit.Label(card.transform, "Name", 34, SortieKit.White, 64, 0, CardW - 128, 62, TextAlignmentOptions.Center);
-            nameText.overflowMode = TextOverflowModes.Ellipsis;
-            nameText.enableWordWrapping = false;
+            SortieKit.CutLine(nameText);
             posText = MenuKit.Label(card.transform, "Pos", 11, SortieKit.Dim, 0, 0, 120, 62);
             descText = MenuKit.Para(card.transform, "Desc", 19, SortieKit.Body, 24, 78, CardW - 48, 60);
             descText.lineSpacing = 0f;
@@ -263,8 +262,7 @@ namespace NOWT.UI
                 var r = new Row { bg = MenuKit.Box(card, "Row", 0, 0, SpecW, 42, Color.clear) };
                 r.label = MenuKit.Label(r.bg.transform, "K", 18, SortieKit.Body, 16, 0, 200, 42);
                 r.value = MenuKit.Label(r.bg.transform, "V", 15, SortieKit.White, 150, 0, SpecW - 166, 42, TextAlignmentOptions.MidlineRight);
-                r.value.overflowMode = TextOverflowModes.Ellipsis;
-                r.value.enableWordWrapping = false;
+                SortieKit.CutLine(r.value);
                 pool.Add(r);
             }
             return pool[i];
@@ -348,8 +346,7 @@ namespace NOWT.UI
                     {
                         var r = new Row { bg = MenuKit.Box(unitContent, "Unit", 0, i * 42, 300, 42, Color.clear) };
                         r.label = MenuKit.Label(r.bg.transform, "L", 19, SortieKit.Body, 20, 0, 264, 42);
-                        r.label.overflowMode = TextOverflowModes.Ellipsis;
-                        r.label.enableWordWrapping = false;
+                        SortieKit.CutLine(r.label);
                         int k = i;
                         r.hit = MenuKit.Hit(r.bg, () => { if (k < shown.Count) Jump(shown[k]); });
                         units.Add(r);

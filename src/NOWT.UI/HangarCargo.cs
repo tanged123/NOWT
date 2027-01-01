@@ -484,7 +484,7 @@ namespace NOWT.UI
 
             // head
             cargoTitle = S.Label(cargoRoot, "Title", Fc.TextMedium, C.Title, S.White, CargoPad, HeadY, 660, C.HeadingH);
-            cargoTitle.overflowMode = TextOverflowModes.Ellipsis;
+            S.CutLine(cargoTitle);
             ShrinkToFit(cargoTitle, 22f);
             cargoWeight = S.Label(cargoRoot, "Weight", Fc.TextBold, C.Reading, S.White, CargoW - CargoPad - 340, HeadY, 340, C.HeadingH, 0f, TextAlignmentOptions.MidlineRight);
             cargoWeight.richText = true;
