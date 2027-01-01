@@ -42,6 +42,17 @@ namespace NOWT
             return string.Join(" ", words);
         }
 
+        /// <summary>A weapon's type as it is shown: the shorts of the guidance in capitals, as the game writes them, the rest as plain words.</summary>
+        public static string WeaponType(string key)
+        {
+            if (string.IsNullOrWhiteSpace(key)) return "Other";
+            string shown = key.Trim();
+            return Array.IndexOf(Guidance, shown.ToUpperInvariant()) >= 0 ? shown.ToUpperInvariant() : Sentence(shown);
+        }
+
+        // the game's own, then those of mods
+        private static readonly string[] Guidance = { "IR", "ARH", "SARH", "ARAD", "INS", "IIR", "SALH", "MMW", "GPS", "TV" };
+
         /// <summary>
         /// A livery's name for the player: without the "(app data)" the game puts after liveries it read from its own folder
         /// on the PC. Saved loadouts keep the game's full label, by which they find the livery again.

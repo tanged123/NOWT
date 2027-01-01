@@ -500,7 +500,7 @@ namespace NOWT.UI
                 if (blast > 0f) info.Add(("Warhead", UnitConverter.YieldReading(blast) + " TNT"));
             }
             bool guided = w != null && w.weaponPrefab != null && w.weaponPrefab.GetComponent<MissileSeeker>() != null;
-            info.Add((guided ? "Guided by" : "Type", Esc(H.GroupOf(m))));
+            info.Add(H.HitsSatellites(m) ? ("Type", H.CardType(m)) : (guided ? "Guided by" : "Type", Esc(H.GroupOf(m))));
             DrawInfo();
         }
 

@@ -36,6 +36,16 @@ namespace NOWT.Tests
         public void Sentence_KeepsNamesInCapitals(string name, string expected) => Assert.Equal(expected, HangarText.Sentence(name));
 
         [Theory]
+        [InlineData("IR", "IR")]
+        [InlineData("IIR", "IIR")]
+        [InlineData("arh", "ARH")]
+        [InlineData("OPTICAL", "Optical")]
+        [InlineData("DEPTH CHARGE", "Depth charge")]
+        [InlineData("ANTI-SATELLITE", "Anti-satellite")]
+        [InlineData(null, "Other")]
+        public void WeaponType_KeepsTheShortsOfGuidance(string key, string expected) => Assert.Equal(expected, HangarText.WeaponType(key));
+
+        [Theory]
         [InlineData("Heavy Rescue (app data)", "Heavy Rescue")]
         [InlineData("BDF Navy", "BDF Navy")]
         [InlineData("Shark mouth (workshop)", "Shark mouth (workshop)")]
