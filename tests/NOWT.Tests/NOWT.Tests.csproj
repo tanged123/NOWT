@@ -31,6 +31,7 @@
     <Compile Include="../../src/NOWT.Core/Ui/KillBook.cs" Link="Linked/KillBook.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/SharedVolume.cs" Link="Linked/SharedVolume.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/RadioLevels.cs" Link="Linked/RadioLevels.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/WsoTurn.cs" Link="Linked/WsoTurn.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/LineWatch.cs" Link="Linked/LineWatch.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/MapSide.cs" Link="Linked/MapSide.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/VoicePack.cs" Link="Linked/VoicePack.cs" />

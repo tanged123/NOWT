@@ -76,6 +76,7 @@ namespace NOWT.UI
         internal static void LateUpdate()
         {
             WsoReload.LateUpdate(source);
+            WsoWaits.LateUpdate();
             if (!Talking || !source) return;
             float want = loud * RadioVolume.Share * (LeadVoice.Talking ? RadioText.UnderAces : 1f);
             if (source.volume != want) source.volume = Mathf.MoveTowards(source.volume, want, loud * 6f * Time.unscaledDeltaTime);
@@ -115,32 +116,61 @@ namespace NOWT.UI
     }
 
     /// <summary>
-    /// The WSO starts no line while an ace or a mission's story has the radio (<see cref="LeadVoice"/>). To WSO Yappinator
-    /// it is a line that didn't come up: whatever still calls for one tries again.
+    /// The WSO takes turns with the other voices (<see cref="WsoTurn"/> has the rules): a line that comes up while an ace, a
+    /// story or Overwatch is talking is kept and said as soon as the radio is free, and nobody starts another before it.
     /// </summary>
     [HarmonyPatch]
     internal static class WsoWaits
     {
+        private static readonly WsoTurn turn = new WsoTurn();
         private static MethodBase target;
+        private static object director;
+        private static object[] asked; // the kept line's event and how long it is not to come again
+        private static bool saying;
+
+        /// <summary>A line of the WSO is next.</summary>
+        public static bool Waiting => turn.Waiting(Time.unscaledTime);
 
         private static bool Prepare()
         {
             if (target != null) return true;
-            Type director = AccessTools.TypeByName("WSOYappinator.VoicelineDirector");
-            if (director == null || !LeadVoice.Present) return false;
-            MethodInfo play = AccessTools.Method(director, "TryPlay");
-            if (play != null && play.ReturnType == typeof(bool)) target = play;
-            else Plugin.Log.LogWarning("The WSO can't wait for the aces and the missions' stories (renamed in an update?).");
+            Type type = LoadedTypes.Find("WSOYappinator.VoicelineDirector");
+            if (type == null || !(LeadVoice.Present || ModCompat.Overwatch.Installed)) return false;
+            MethodInfo play = AccessTools.Method(type, "TryPlay");
+            ParameterInfo[] args = play?.GetParameters();
+            if (play != null && play.ReturnType == typeof(bool) && args.Length == 2 && args[0].ParameterType.IsEnum) target = play;
+            else Plugin.Log.LogWarning("The WSO can't take turns with the other voices on the radio (renamed in an update?).");
             return target != null;
         }
 
         private static MethodBase TargetMethod() => target;
 
-        private static bool Prefix(ref bool __result)
+        private static bool Prefix(object __instance, object[] __args, ref bool __result)
         {
-            if (!LeadVoice.Talking) return true;
-            __result = false;
+            if (saying) return true;
+            WsoTurn.Answer answer = turn.Ask(__args[0].ToString(), LeadVoice.Talking, OverwatchWaits.Talking, Time.unscaledTime);
+            if (answer == WsoTurn.Answer.Speak) return true;
+            __result = answer == WsoTurn.Answer.Keep; // kept: to the mod it is said, so it doesn't ask again
+            if (!__result) return false;
+            director = __instance;
+            asked = (object[])__args.Clone();
             return false;
+        }
+
+        /// <summary>Every frame: say the kept line when its turn has come.</summary>
+        internal static void LateUpdate()
+        {
+            if (!Waiting) return;
+            if (!GameManager.GetLocalAircraft(out Aircraft own) || own == null)
+            {
+                turn.Clear();
+                return;
+            }
+            if (turn.Take(LeadVoice.Talking || OverwatchWaits.Talking || WsoVoice.Talking, Time.unscaledTime) == null) return;
+            saying = true;
+            try { target.Invoke(director, asked); }
+            catch (Exception e) { Plugin.Log.LogWarning($"The WSO's line that had waited failed: {(e.InnerException ?? e).Message}"); }
+            finally { saying = false; }
         }
     }
 }

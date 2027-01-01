@@ -6,8 +6,8 @@ namespace NOWT.UI
 {
     /// <summary>
     /// Radio Director, the modpack's plugin that speaks the missions' stories (github.com/tanged123/maximum-yield,
-    /// src/radio-director). Its lines show with the other radio captions, and wait while an ace talks
-    /// (<see cref="AceVoice"/>).
+    /// src/radio-director). Its lines show with the other radio captions, and wait while an ace
+    /// (<see cref="AceVoice"/>), the WSO or Overwatch talks.
     /// </summary>
     internal static class StoryVoice
     {
@@ -43,7 +43,7 @@ namespace NOWT.UI
             }
             talking = (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>), talks);
             caption.SetValue(null, (Action<string, string, bool, float>)Caption);
-            blocked.SetValue(null, (Func<bool>)(() => AceVoice.Talking));
+            blocked.SetValue(null, (Func<bool>)(() => AceVoice.Talking || WsoVoice.Talking || WsoWaits.Waiting || OverwatchWaits.Talking));
         }
 
         private static void Caption(string speaker, string words, bool enemy, float seconds)

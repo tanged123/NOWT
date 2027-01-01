@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
@@ -50,8 +51,9 @@ namespace NOWT.UI
     }
 
     /// <summary>
-    /// Overwatch starts no call while an ace or a mission's story has the radio (<see cref="LeadVoice"/>): it waits in
-    /// Overwatch's own queue, where chatter that gets old is dropped. Missile warnings don't wait.
+    /// Overwatch starts no call while an ace or a mission's story has the radio (<see cref="LeadVoice"/>), or while the WSO
+    /// talks or is next (<see cref="WsoWaits"/>): it waits in Overwatch's own queue, where chatter that gets old is
+    /// dropped. Missile warnings don't wait.
     /// </summary>
     [HarmonyPatch]
     internal static class OverwatchWaits
@@ -59,12 +61,30 @@ namespace NOWT.UI
         private static MethodBase target;
         private static FieldInfo type;
         private static object missile;
+        private static FieldInfo calls, sound;
+        private static IList playing; // Overwatch's list of the calls on the air
+        private static int checkedAt = -1;
+        private static bool talking;
+
+        /// <summary>One of Overwatch's calls is being heard.</summary>
+        public static bool Talking
+        {
+            get
+            {
+                if (playing == null || checkedAt == Time.frameCount) return talking;
+                checkedAt = Time.frameCount;
+                talking = false;
+                for (int i = 0; i < playing.Count && !talking; i++)
+                    talking = sound.GetValue(playing[i]) is AudioSource source && source && source.isPlaying;
+                return talking;
+            }
+        }
 
         private static bool Prepare()
         {
             if (target != null) return true;
             Type player = LoadedTypes.Find("Overwatch.Audio.RadioAudioPlayer");
-            if (player == null || !LeadVoice.Present) return false;
+            if (player == null || !(LeadVoice.Present || WsoVoice.Present)) return false;
             MethodInfo can = AccessTools.Method(player, "CanPlayNow");
             ParameterInfo[] args = can?.GetParameters();
             if (args?.Length == 1 && can.ReturnType == typeof(bool)) type = AccessTools.Field(args[0].ParameterType, "Type");
@@ -74,15 +94,19 @@ namespace NOWT.UI
                 return false;
             }
             if (Enum.IsDefined(type.FieldType, "MissileThreat")) missile = Enum.Parse(type.FieldType, "MissileThreat");
+            calls = AccessTools.Field(player, "_activeSources");
+            if (calls != null && calls.FieldType.IsGenericType) sound = AccessTools.Field(calls.FieldType.GetGenericArguments()[0], "Source");
+            if (sound == null) Plugin.Log.LogWarning("Other voices can't wait for Overwatch's calls (renamed in an update?): they talk over them.");
             target = can;
             return true;
         }
 
         private static MethodBase TargetMethod() => target;
 
-        private static void Postfix(object[] __args, ref bool __result)
+        private static void Postfix(object __instance, object[] __args, ref bool __result)
         {
-            if (__result && LeadVoice.Talking && !type.GetValue(__args[0]).Equals(missile)) __result = false;
+            if (sound != null) playing = calls.GetValue(__instance) as IList; // asked before any call, so it is known in time
+            if (__result && (LeadVoice.Talking || WsoVoice.Talking || WsoWaits.Waiting) && !type.GetValue(__args[0]).Equals(missile)) __result = false;
         }
     }
 
