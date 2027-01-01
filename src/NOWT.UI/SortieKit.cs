@@ -198,6 +198,13 @@ namespace NOWT.UI
             return t;
         }
 
+        /// <summary>Gives a text that the game made one of the faces; without the font file it keeps its own.</summary>
+        public static void SetFace(TextMeshProUGUI text, Face face)
+        {
+            TMP_FontAsset font = FontFor(face);
+            if (font != null) text.font = font;
+        }
+
         /// <summary>Width the label's text takes.</summary>
         public static float Width(TextMeshProUGUI t, string s = null) => t.GetPreferredValues(s ?? t.text).x;
 
