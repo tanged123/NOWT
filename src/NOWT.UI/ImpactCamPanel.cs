@@ -156,7 +156,7 @@ namespace NOWT.UI
         private static TextMeshProUGUI CaptionLabel(RectTransform caption, string name, float size, float top, float h, bool left, float alpha)
         {
             var t = HudB.Label(caption, name, size, left ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.MidlineRight, alpha);
-            t.overflowMode = TextOverflowModes.Ellipsis;
+            SortieKit.CutLine(t);
             RectTransform rt = t.rectTransform;
             rt.anchorMin = new Vector2(0, 1);
             rt.anchorMax = Vector2.one;

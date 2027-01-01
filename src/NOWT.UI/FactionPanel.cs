@@ -135,7 +135,7 @@ namespace NOWT.UI
 
                 emblem = MenuKit.Picture(root, "Emblem", Pad, 14, 42, 42, Color.white);
                 name = SS.W(root, "Name", 21, S.White, Pad + 56, 12, In - 56, 26);
-                name.overflowMode = TextOverflowModes.Ellipsis;
+                S.CutLine(name);
                 side = SS.W(root, "Side", 15, S.Dim, Pad + 56, 36, In - 56, 20);
 
                 score = Stat(0, "Score");
