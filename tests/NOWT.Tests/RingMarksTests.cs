@@ -25,7 +25,7 @@ namespace NOWT.Tests
         public void The_same_kind_the_same_way_is_counted()
         {
             RingMarks.Name n = Assert.Single(Names(("SHP", 130f), ("SHP", 135f), ("SHP", 120f)));
-            Assert.Equal("SHP x3", n.Text);
+            Assert.Equal("SHP\nx3", n.Text);
             Assert.Equal(130f, n.Bearing);
         }
 
@@ -43,7 +43,7 @@ namespace NOWT.Tests
         public void It_joins_the_nearest_name()
         {
             List<RingMarks.Name> n = Names(("SAM", 0f), ("SHP", 40f), ("SHP", 25f));
-            Assert.Equal(new[] { "SAM", "SHP x2" }, n.Select(x => x.Text));
+            Assert.Equal(new[] { "SAM", "SHP\nx2" }, n.Select(x => x.Text));
         }
 
         [Theory]
@@ -65,6 +65,8 @@ namespace NOWT.Tests
         public void Two_lines_only_at_the_sides()
         {
             Assert.Equal("SAM SHP", Assert.Single(Names(("SAM", 180f), ("SHP", 175f))).Text);
+            Assert.Equal("SHP x2", Assert.Single(Names(("SHP", 180f), ("SHP", 175f))).Text);
+            Assert.Equal("SHP\nx2", Assert.Single(Names(("SHP", 270f), ("SHP", 265f))).Text);
             Assert.Equal("SAM\nSHP", Assert.Single(Names(("SAM", 90f), ("SHP", 95f))).Text);
         }
 
