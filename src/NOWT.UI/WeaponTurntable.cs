@@ -59,7 +59,9 @@ namespace NOWT.UI
                 else if (mount != coming)
                 {
                     coming = mount;
-                    Fetch(mount.info != null && mount.info.weaponPrefab != null ? mount.info.weaponPrefab : mount.prefab);
+                    GameObject art = StandIns.ModelOf(mount);
+                    if (art == null) art = mount.info != null && mount.info.weaponPrefab != null ? mount.info.weaponPrefab : mount.prefab;
+                    Fetch(art);
                 }
                 if (coming != null && Arrived()) Load();
                 // turns slowly by itself, except for a moment after a drag
@@ -101,15 +103,17 @@ namespace NOWT.UI
         }
 
         /// <summary>
-        /// Loads the first of the weapon's models that has something to show: the single round (missile, bomb), then
-        /// the mount as it hangs on the pylon, then what NOWT knows of mods that build their models themselves.
+        /// Loads the first of the weapon's models that has something to show: the real one if the prefab only holds a
+        /// stand-in, the single round (missile, bomb), then the mount as it hangs on the pylon, then what NOWT knows of
+        /// mods that build their models themselves.
         /// </summary>
         private static void Load()
         {
             WeaponMount mount = weapon = coming;
             coming = null;
             string name = mount.mountName ?? mount.name;
-            if (!LoadModel(name, mount.info != null ? mount.info.weaponPrefab : null) && !LoadModel(name, mount.prefab))
+            if (!LoadModel(name, StandIns.ModelOf(mount)) && !LoadModel(name, mount.info != null ? mount.info.weaponPrefab : null)
+                && !LoadModel(name, mount.prefab))
                 LoadModel(name, NavalStores.ModelOf(mount));
             fetched.Clear();
         }
