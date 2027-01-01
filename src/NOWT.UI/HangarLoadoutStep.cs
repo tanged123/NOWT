@@ -202,12 +202,10 @@ namespace NOWT.UI
                     s.sel = active[i - 1];
                     dd = F<TMP_Dropdown>(s.sel, "dropdown");
                     s.usable = dd != null && dd.interactable;
-                    string label = NOWT.HangarText.Sentence(Txt(s.sel, "hardpointName"));
-                    if (string.IsNullOrWhiteSpace(label) && IsLinkedPair(s.sel)) label = PairName(s.sel);
-                    Ui.SetText(s.label, label);
+                    Ui.SetText(s.label, StationTitle(s.sel, !s.usable));
                 }
                 string value = dd != null && dd.options.Count > 0 ? dd.options[Mathf.Clamp(dd.value, 0, dd.options.Count - 1)].text : "-";
-                s.valueText = i == 0 ? LiveryName(dd) : Pretty(value);
+                s.valueText = i == 0 ? LiveryName(dd) : s.usable ? Pretty(value) : BlockedText(loadout, s.sel);
             }
 
             // countermeasures and livery under the cards, which share what those leave

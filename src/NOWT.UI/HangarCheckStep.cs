@@ -162,7 +162,7 @@ namespace NOWT.UI
                 + (over ? "<color=#E06A3A>Over " + UnitConverter.WeightReading(-spare) + "</color>" : "Spare " + UnitConverter.WeightReading(spare)));
         }
 
-        /// <summary>Every hardpoint, the countermeasures (CNO-EVIL), the livery and the pilot's skill, a line each.</summary>
+        /// <summary>Every hardpoint that can be used, the countermeasures (CNO-EVIL), the livery and the pilot's skill, a line each.</summary>
         private static void DrawCheckList(LoadoutSelector loadout, Player player)
         {
             var items = new List<(string label, string value)>();
@@ -170,10 +170,8 @@ namespace NOWT.UI
             {
                 var dd = F<TMP_Dropdown>(s, "dropdown");
                 string v = dd != null && dd.options.Count > 0 ? dd.options[Mathf.Clamp(dd.value, 0, dd.options.Count - 1)].text : "-";
-                string label = Txt(s, "hardpointName");
-                if (string.IsNullOrWhiteSpace(label) && IsLinkedPair(s)) label = PairName(s);
-                label = NOWT.HangarText.Sentence(label);
-                items.Add((label, Pretty(v)));
+                if (dd != null && !dd.interactable) continue; // another station blocks it, so it can't carry anything
+                items.Add((StationTitle(s, false), Pretty(v)));
             }
             string cm = CountermeasureSummary(loadout);
             if (cm != null) items.Add(("Countermeasures", cm));
