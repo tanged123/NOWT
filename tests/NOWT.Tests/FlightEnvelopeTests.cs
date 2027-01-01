@@ -209,6 +209,43 @@ public class LearnerFitTests
         Assert.False(LearnerFit.Solve(LearnerFit.Roll, 10, -4000, 2000000, -4000, 5000000, 100, out _, out _));
     }
 
+    /// <summary>
+    /// Largest yaw rate (deg/s) left after 4 s when the nose, already on the mark, gets a nudge. The plant is the
+    /// Project Wingman Mk.1 at speed: a smoothed stick asks its own fast rate controller for up to 52 deg/s,
+    /// two physics ticks later. The stick is the rate loop's feedback (Yaw Response Time 0.5 s) for a response of A.
+    /// </summary>
+    private static float RockingAfterNudge(float A)
+    {
+        const float dt = 0.02f, maxRate = 51.6f, tau = 0.5f, smooth = 40f, ownLoop = 30f;
+        float rate = 8f, s1 = 0f, s2 = 0f, late = 0f, stick1 = 0f, stick2 = 0f;
+        for (int i = 0; i < 250; i++)
+        {
+            float stick = System.Math.Clamp(-rate / tau / A, -1f, 1f);
+            s1 += (stick2 - s1) * (1f - (float)System.Math.Exp(-smooth * dt));
+            stick2 = stick1; stick1 = stick;
+            s2 += (s1 - s2) * (1f - (float)System.Math.Exp(-smooth * dt));
+            rate += (s2 * maxRate - rate) * (1f - (float)System.Math.Exp(-ownLoop * dt));
+            if (i >= 200) late = System.Math.Max(late, System.Math.Abs(rate));
+        }
+        return late;
+    }
+
+    [Fact]
+    public void RateCommandAircraftDoesNotRock()
+    {
+        LearnerFit.RateCommand(51.6f, out float A, out float B);
+        Assert.Equal(51.6f, A / B, 2);
+        Assert.True(RockingAfterNudge(40f) > 5f); // the stock default: never settles, and trips the oscillation guard
+        Assert.True(RockingAfterNudge(A) < 0.1f);
+    }
+
+    [Fact]
+    public void RateCommandIsBelievable()
+    {
+        LearnerFit.RateCommand(401f, out float rollA, out float rollB);
+        Assert.True(LearnerFit.Believable(LearnerFit.Roll, rollA, rollB));
+    }
+
     [Theory]
     [InlineData(LearnerFit.Roll, 1439f, 0.3f, false)] // VTOLTrainer1's bogus fit: tiny B
     [InlineData(LearnerFit.Roll, 800f, 3f, true)]     // stock default

@@ -4,15 +4,19 @@ using UnityEngine.UI;
 namespace NOWT.UI
 {
     /// <summary>
-    /// The small line icons of the menus: a magnifier, a cross and a chevron. One mesh each, with an edge that fades over
+    /// The small line icons of the menus: a magnifier, a cross, a chevron and a star. One mesh each, with an edge that fades over
     /// a pixel of the screen, so round and slanted lines are smooth at any size. (Boxes turned on their corner show steps.)
     /// </summary>
     internal sealed class LineMark : MaskableGraphic
     {
-        private enum Shape { Lens, Cross, Left, Right, Down }
+        private enum Shape { Lens, Cross, Left, Right, Down, Star }
 
         private Shape shape;
         private float width;
+        private bool filled;
+
+        /// <summary>A star drawn solid, not only its outline.</summary>
+        public bool Filled { get => filled; set { if (filled != value) { filled = value; SetVerticesDirty(); } } }
 
         /// <summary>A magnifier centred at (cx, cy) in the parent's top-left space, size high and wide.</summary>
         public static LineMark Lens(Transform parent, float cx, float cy, float size, Color c) => Make(parent, "Magnifier", Shape.Lens, cx, cy, size, size * 0.115f, c);
@@ -23,6 +27,9 @@ namespace NOWT.UI
         /// <summary>A chevron, 6 x 12 at scale 1.</summary>
         public static LineMark Chevron(Transform parent, float cx, float cy, Color c, bool left, float scale = 1f) =>
             Make(parent, "Chevron", left ? Shape.Left : Shape.Right, cx, cy, 12f * scale, 2.6f * scale, c);
+
+        /// <summary>A five-pointed star.</summary>
+        public static LineMark Star(Transform parent, float cx, float cy, float size, Color c) => Make(parent, "Star", Shape.Star, cx, cy, size, size * 0.075f, c);
 
         /// <summary>The same chevron pointing down: this opens a list.</summary>
         public static LineMark Down(Transform parent, float cx, float cy, Color c, float scale = 1f) =>
@@ -63,6 +70,22 @@ namespace NOWT.UI
                 case Shape.Cross:
                     Stroke(vh, new[] { P(-0.42f, -0.42f), P(0.42f, 0.42f) }, false);
                     Stroke(vh, new[] { P(-0.42f, 0.42f), P(0.42f, -0.42f) }, false);
+                    break;
+                case Shape.Star:
+                    var star = new Vector2[10];
+                    for (int i = 0; i < star.Length; i++)
+                    {
+                        float a = Mathf.PI * (0.5f + i / 5f), far = i % 2 == 0 ? 0.46f : 0.2f;
+                        star[i] = P(far * Mathf.Cos(a), far * Mathf.Sin(a) - 0.04f);
+                    }
+                    if (filled)
+                    {
+                        int hub = vh.currentVertCount;
+                        vh.AddVert(P(0f, -0.04f), color, Vector2.zero);
+                        foreach (Vector2 p in star) vh.AddVert(p, color, Vector2.zero);
+                        for (int i = 0; i < star.Length; i++) vh.AddTriangle(hub, hub + 1 + i, hub + 1 + (i + 1) % star.Length);
+                    }
+                    Stroke(vh, star, true);
                     break;
                 case Shape.Down:
                     Stroke(vh, new[] { P(-0.5f, 0.25f), P(0f, -0.25f), P(0.5f, 0.25f) }, false);

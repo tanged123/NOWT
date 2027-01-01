@@ -182,6 +182,10 @@ namespace NOWT.MouseFlight
             PitchFromFbw = fbw;
             Learner.Lookup(key, Learner.Roll, speed, out AR, out BR, out RollLearned);
             Learner.Lookup(key, Learner.Yaw, speed, out AY, out BY, out YawLearned);
+            // An aircraft with a rate controller of its own says how fast it turns at full stick: start from that
+            // instead of the stock defaults, which are far too weak for it.
+            if (fi != null && !RollLearned && fi.StickRollRate > 0f) LearnerFit.RateCommand(fi.StickRollRate, out AR, out BR);
+            if (fi != null && !YawLearned && fi.StickYawRate > 0f) LearnerFit.RateCommand(fi.StickYawRate, out AY, out BY);
 
             // Never ask an axis to answer faster than it can (a slow aircraft overdriven to a fast response
             // overshoots and swings back: the slow-speed wobble), and slow the angle loop around it by the same

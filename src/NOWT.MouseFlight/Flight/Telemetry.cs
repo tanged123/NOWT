@@ -195,7 +195,18 @@ namespace NOWT.MouseFlight
             public float YawTightness, RollTightness, Opacity, PFast, DFast, IFactor, MinSpeed, MinAlt;
             public Vector3 Smoothing;
             public string AssistName;
+            /// <summary>Roll / yaw rate (deg/s) at full stick, for a modded filter that reads the stick as a rate command; else 0.</summary>
+            public float StickRollRate, StickYawRate;
         }
+
+        /// <summary>
+        /// Modded filters with a rate controller of their own, in place of the game's fly-by-wire. Each holds the
+        /// rates it gives at full stick in maxRollAngularVel and maxYawAngularVel (rad/s).
+        /// </summary>
+        private static readonly HashSet<string> RateFilters = new HashSet<string>
+        {
+            "PWMk1.PWControlsFilter", // Project Wingman Mk.1
+        };
 
         private static readonly Dictionary<string, FbwInfo> fbwCache = new Dictionary<string, FbwInfo>();
 
@@ -230,6 +241,15 @@ namespace NOWT.MouseFlight
                     MinAlt = tc.Field("minAlt").GetValue<float>(),
                     AssistName = tc.Field("flightAssistName").GetValue<string>(),
                 };
+            }
+            if (fi != null && RateFilters.Contains(cf.GetType().FullName))
+            {
+                var tc = Traverse.Create(cf);
+                fi.StickRollRate = tc.Field("maxRollAngularVel").GetValue<float>() * Mathf.Rad2Deg;
+                fi.StickYawRate = tc.Field("maxYawAngularVel").GetValue<float>() * Mathf.Rad2Deg;
+                Plugin.Log.LogInfo(fi.StickRollRate > 0f && fi.StickYawRate > 0f
+                    ? $"Flight model: {key} flies its own rate controller, full stick = roll {fi.StickRollRate:0} deg/s, yaw {fi.StickYawRate:0} deg/s."
+                    : $"Flight model: {key}'s own rate controller can't be read; mouse aim may rock it.");
             }
             if (fbwCache.Count > 64) fbwCache.Clear();
             fbwCache[key] = fi;

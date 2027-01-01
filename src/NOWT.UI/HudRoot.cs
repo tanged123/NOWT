@@ -44,6 +44,8 @@ namespace NOWT.UI
         private static BombSight bombSight;
         private static GunPip gunPip;
         private static NotchCue notchCue;
+        private static NextTargetName nextTarget;
+        private static MissileArcs missileArcs;
         private static readonly LostMissiles lostMissiles = new LostMissiles();
         private static AcesHud aces;
         private static OverwatchPanel overwatch;
@@ -79,6 +81,8 @@ namespace NOWT.UI
                 { long t0 = UiPerf.Mark(); bombSight.Update(ac); UiPerf.Add("bombSight", t0); }
                 { long t0 = UiPerf.Mark(); gunPip.Update(ac); UiPerf.Add("gunPip", t0); }
                 { long t0 = UiPerf.Mark(); lostMissiles.Update(ac); notchCue.Update(ac); UiPerf.Add("notchCue", t0); }
+                { long t0 = UiPerf.Mark(); nextTarget.Update(ac); UiPerf.Add("nextTarget", t0); }
+                { long t0 = UiPerf.Mark(); missileArcs.Update(ac); UiPerf.Add("missileArcs", t0); }
                 { long t0 = UiPerf.Mark(); rangeBar.Update(); UiPerf.Add("rangeBar", t0); } // sets the can't-fire cue NOWT-MouseFlight's crosshair shows
                 { long t0 = UiPerf.Mark(); throttle.Update(ac); UiPerf.Add("throttle", t0); }
                 { long t0 = UiPerf.Mark(); headingTape.Update(ac); UiPerf.Add("headingTape", t0); }
@@ -135,6 +139,8 @@ namespace NOWT.UI
             bombSight?.Hide();
             gunPip?.Hide();
             notchCue?.Hide();
+            nextTarget?.Hide();
+            missileArcs?.Hide();
             damage?.Restore();
             glyph?.Hide();
             GameHudHider.Restore();
@@ -183,6 +189,8 @@ namespace NOWT.UI
             bombSight = new BombSight(t);
             gunPip = new GunPip(t);
             notchCue = new NotchCue(t, lostMissiles);
+            nextTarget = new NextTargetName(t);
+            missileArcs = new MissileArcs(t);
             throttle = new ThrottleBar(t);
             flightData = new FlightDataPanel(t);
             funds = new FundsCounter(t);

@@ -64,6 +64,9 @@
     <Compile Include="../../src/NOWT.Core/Ui/UnitGroups.cs" Link="Linked/UnitGroups.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/PylonRows.cs" Link="Linked/PylonRows.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/FittingRules.cs" Link="Linked/FittingRules.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/PylonCopy.cs" Link="Linked/PylonCopy.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/MissileArcMath.cs" Link="Linked/MissileArcMath.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/StarredNames.cs" Link="Linked/StarredNames.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/ListFilter.cs" Link="Linked/ListFilter.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/ListPlan.cs" Link="Linked/ListPlan.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/NoticeText.cs" Link="Linked/NoticeText.cs" />

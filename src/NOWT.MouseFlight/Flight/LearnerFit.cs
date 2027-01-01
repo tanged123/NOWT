@@ -48,6 +48,22 @@ namespace NOWT.MouseFlight
             return true;
         }
 
+        /// <summary>
+        /// Starting point for an axis whose stick is already a rate command, flown by the aircraft's own rate
+        /// controller: full stick = maxRate (deg/s), reached within <see cref="RateCommandLag"/>.
+        /// The stock defaults assume a far weaker response. The Project Wingman Mk.1 turns 52 deg/s on full rudder,
+        /// not 20, so the rate loop gave 2.6 times the stick it meant to and rocked the nose at speed; and the fit
+        /// that would have corrected it is past the yaw bound above (A over 300), so it was never used.
+        /// </summary>
+        public static void RateCommand(float maxRate, out float A, out float B)
+        {
+            B = 1f / RateCommandLag;
+            A = maxRate * B;
+        }
+
+        /// <summary>How long (s) such a controller takes to reach the rate; slower at low speed, which the fit then learns.</summary>
+        public const float RateCommandLag = 0.1f;
+
         /// <summary>True if A and B look like a real aircraft's response on this axis.</summary>
         public static bool Believable(int axis, double A, double B) =>
             A >= MinA[axis] && A <= MaxA[axis] && B >= MinB[axis] && B <= MaxB && A / B <= MaxSteady[axis];
