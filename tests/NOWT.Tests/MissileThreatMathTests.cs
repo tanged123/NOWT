@@ -30,6 +30,14 @@ namespace NOWT.Tests
         public void SeekerTagsAreShort(string seeker, string tag) => Assert.Equal(tag, ShortSeeker(seeker));
 
         [Theory]
+        [InlineData("IR", "IR")]
+        [InlineData("ARH", "RDR")]
+        [InlineData("SARH", "RDR")]
+        [InlineData("Laser", "LSR")]
+        [InlineData("", "MSL")]
+        public void KindTagsSayWhichCountermeasure(string seeker, string tag) => Assert.Equal(tag, KindTag(seeker));
+
+        [Theory]
         [InlineData("ARH", 3, false)]      // still flying on the launcher's data
         [InlineData("ARH", 2, true)]  // pitbull: its own radar is looking for you
         [InlineData("ARH", 1, true)]

@@ -17,9 +17,9 @@ namespace NOWT.UI
     /// Top-down, nose up: 12 o'clock is where your nose points (heading only, so it stays readable
     /// when you roll). Rings at a third, two thirds and all of the range (6 km by default); missiles
     /// further out sit on the rim as hollow chevrons. Each missile is a chevron pointing the way it
-    /// flies, with its seeker type and distance; the nearest is orange with a dashed line to you.
-    /// Header: count, nearest distance, time to impact (distance / closing speed). Critical (solid
-    /// orange header, orange rim): impact in under 5 s, or a radar missile's own seeker has locked
+    /// flies, with its seeker type and distance; the nearest is bright with a dashed line to you.
+    /// Header: count, nearest distance, time to impact (distance / closing speed). Critical (bright
+    /// header and rim): impact in under 5 s, or a radar missile's own seeker has locked
     /// (seekerMode activeLock, shown as ACT).
     ///
     /// Radar warning (ideas from KaceyTronic RWR's threat-tier scope, drawn in NOWT's style; RwrMath): each radar
@@ -30,9 +30,9 @@ namespace NOWT.UI
     /// detected you), TGT (one targets or locks you), MSL (a missile is coming), and HI / LO for the most urgent
     /// threat's height against yours. With NOWT's HUD up, KaceyTronic RWR's own display hides (KaceyRwrHider).
     ///
-    /// Heat seekers (IR) look different from radar missiles at a glance: their chevron, seeker chip and distance
-    /// are amber, the rim gets a pulsing amber arc toward each one (they set off no radar warning), the header
-    /// names the nearest's seeker ("IR 2.1 KM", amber), and the MSL light turns amber while the nearest is IR.
+    /// A missile's mark, seeker chip and distance, the header's distance and the MSL light take the colour of the danger,
+    /// as the arcs around the aircraft do (MissileDanger): green far, yellow closing, red about to hit. What sort of
+    /// missile it is, the seeker chip says (IR, ARH, SARH).
     ///
     /// A radar missile whose radar has no lock on you (jammed, notched, hidden) reads NO LOCK, on its chip and in the
     /// header. One that gives up on you stays for 3 s marked LOST YOU (LostMissiles) and no longer counts as coming.
@@ -51,8 +51,6 @@ namespace NOWT.UI
         private readonly CnoTsdPanel cnoTsd;
         private readonly HudB.Tag[] lights = new HudB.Tag[4]; // SEEN, TGT, MSL, HI/LO
         private readonly Image[] beam = new Image[2 * BeamDashes];
-        private readonly Image[] heatArcs = new Image[4]; // rim arcs toward heat-seeking missiles (no radar to warn of them)
-        private const float HeatArcDeg = 36f;
         private const int BeamDashes = 9;
         private readonly SlantCard header;
         private readonly TextMeshProUGUI line;
@@ -112,7 +110,6 @@ namespace NOWT.UI
             public string Seeker;
             public bool Active;
             public bool NoLock, Lost; // its radar can't find you now; it gave up on you
-            public bool Heat; // IR: drawn amber, with an arc on the rim toward it
         }
 
         private class Blip
@@ -173,21 +170,6 @@ namespace NOWT.UI
                 beam[i] = Ui.Image(root, "Beam", HudB.InkDim);
                 Ui.Place(beam[i].rectTransform, new Vector2(0, 1), new Vector2(0.5f, 0.5f), Center, new Vector2(1.5f, 5f));
                 beam[i].gameObject.SetActive(false);
-            }
-
-            // Heat-seeker arcs: a bright stretch of a ring just outside the rim, centred on each IR missile's bearing.
-            for (int i = 0; i < heatArcs.Length; i++)
-            {
-                Image arc = Ui.Image(root, "HeatArc", Ui.Amber);
-                arc.sprite = ThinRing(RMax * 2f + 10f, 3f);
-                arc.type = Image.Type.Filled;
-                arc.fillMethod = Image.FillMethod.Radial360;
-                arc.fillOrigin = (int)Image.Origin360.Top;
-                arc.fillClockwise = true;
-                arc.fillAmount = HeatArcDeg / 360f;
-                Ui.Place(arc.rectTransform, new Vector2(0, 1), new Vector2(0.5f, 0.5f), Center, new Vector2(RMax * 2f + 10f, RMax * 2f + 10f));
-                arc.gameObject.SetActive(false);
-                heatArcs[i] = arc;
             }
 
             // Your aircraft.
@@ -284,7 +266,6 @@ namespace NOWT.UI
                 DrawPings(ac);
                 Draw();
                 DrawBeam();
-                DrawHeatArcs();
             }
             else Summarise(ac); // the lights still need the threat summary (DrawPings makes it otherwise)
             DrawLights();
@@ -378,7 +359,6 @@ namespace NOWT.UI
                 Heading = Mathf.DeltaAngle(noseYaw, Mathf.Atan2(mf.x, mf.z) * Mathf.Rad2Deg),
                 Closing = t.Closing,
                 Seeker = Short(seeker),
-                Heat = MissileThreatMath.GuidanceOf(seeker) == MissileThreatMath.Guidance.Heat,
                 Active = m.seekerMode == Missile.SeekerMode.activeLock && seeker == "ARH",
                 NoLock = MissileThreatMath.NoLock(seeker, (MissileThreatMath.SeekerMode)(int)m.seekerMode),
                 Lost = gaveUp
@@ -443,9 +423,9 @@ namespace NOWT.UI
             string text = critical ? OrangeHex : TextHex, label = critical ? OrangeHex : LabelHex;
             rim.color = critical ? HudB.Ink : HudB.InkDim;
             string tt = float.IsInfinity(tti) ? "--" : Mathf.Max(0, Mathf.RoundToInt(tti)).ToString();
-            // The nearest's seeker leads the distance, amber for a heat seeker: "IR 2.1 KM" vs "SARH 2.1 KM".
-            string kind = near.Heat ? $"<color={HeatHex}>{near.Seeker}</color>" : near.Seeker;
-            Ui.SetText(line, Line(label, coming.ToString(), text, $"{kind} {Km(near.Dist)} KM", text,
+            // The nearest's seeker leads the distance, both in the colour of its danger: "IR 2.1 KM", "SARH 2.1 KM".
+            string danger = Ui.Hex(MissileDanger.Colour(near.Dist));
+            Ui.SetText(line, Line(label, coming.ToString(), text, $"{near.Seeker} {Km(near.Dist)} KM", danger,
                 near.NoLock ? MissileThreatMath.NoLockText : $"IMPACT {tt} S", label));
 
             DrawBlips(rangeM);
@@ -484,7 +464,7 @@ namespace NOWT.UI
 
                 b.Mark.rectTransform.anchoredPosition = p;
                 b.Mark.rectTransform.localEulerAngles = new Vector3(0, 0, -e.Heading);
-                Color ink = e.Heat ? Ui.Amber : HudB.Ink; // heat seekers amber, radar missiles HUD ink
+                Color ink = e.Lost ? HudB.Ink : MissileDanger.Colour(e.Dist);
                 b.Mark.Fill = isNear && !pinned ? ink : HudB.WithAlpha(ink, 0.45f);
                 b.Mark.Hollow = pinned;
 
@@ -494,7 +474,7 @@ namespace NOWT.UI
                 Ui.SetText(b.Dist, Km(e.Dist)); // before measuring it
 
                 Ui.SetText(b.Seeker, e.Lost ? MissileThreatMath.LostText : e.NoLock ? MissileThreatMath.NoLockText : e.Active ? "ACT" : e.Seeker);
-                b.Chip.color = e.Active ? HudB.Ink : e.Heat ? HeatTint : HudB.Tint;
+                b.Chip.color = e.Active ? ink : MissileDanger.Backing(ink);
                 b.Seeker.color = e.Active ? HudB.Dark : ink;
                 float chipW = 6f + b.Seeker.preferredWidth;
                 Ui.Place(b.Chip.rectTransform, new Vector2(rightSide ? 0 : 1, 0.5f), new Vector2(rightSide ? 0 : 1, 0.5f),
@@ -511,8 +491,6 @@ namespace NOWT.UI
         private static string TextHex => textHex ?? (textHex = Ui.Hex(HudB.Ink));
         private static string OrangeHex => TextHex;
         private static string LabelHex => labelHex ?? (labelHex = Ui.Hex(HudB.InkDim));
-        private static readonly string HeatHex = Ui.Hex(Ui.Amber);
-        private static readonly Color HeatTint = new Color(Ui.Amber.r * 0.25f, Ui.Amber.g * 0.18f, Ui.Amber.b * 0.08f, 0.55f);
 
         /// <summary>One header line: small "MSL", big count, big distance/state, small trailing word.</summary>
         private static string Line(string keyCol, string count, string countCol, string main, string mainCol, string tail, string tailCol)
@@ -647,31 +625,13 @@ namespace NOWT.UI
             }
         }
 
-        /// <summary>An amber arc on the rim toward each heat-seeking missile, pulsing (they set off no radar warning).</summary>
-        private void DrawHeatArcs()
-        {
-            float pulse = 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * Mathf.PI * 2.5f));
-            int used = 0;
-            foreach (Entry e in entries)
-            {
-                if (!e.Heat || e.Lost || used >= heatArcs.Length) continue;
-                Image arc = heatArcs[used++];
-                if (!arc.gameObject.activeSelf) arc.gameObject.SetActive(true);
-                // The fill runs clockwise from the top; turn it so its middle sits on the bearing.
-                arc.rectTransform.localEulerAngles = new Vector3(0, 0, -(e.Bearing - HeatArcDeg / 2f));
-                arc.color = HudB.WithAlpha(Ui.Amber, pulse);
-            }
-            for (int i = used; i < heatArcs.Length; i++)
-                if (heatArcs[i].gameObject.activeSelf) heatArcs[i].gameObject.SetActive(false);
-        }
-
         private void DrawLights()
         {
             lights[0].Set("SEEN", anySeen, faded: !anySeen);
             lights[1].Set("TGT", anyTarget, faded: !anyTarget);
             bool msl = coming > 0;
             lights[2].Set("MSL", msl, faded: !msl);
-            if (msl) lights[2].Back.color = entries[0].Heat ? Ui.Amber : HudB.Ink; // amber: the nearest is a heat seeker
+            if (msl) lights[2].Back.color = MissileDanger.Colour(entries[0].Dist);
             string hl = float.IsNaN(priorityHeight) ? "" : RwrMath.HiLo(priorityHeight);
             lights[3].Set(hl == "" ? "HI/LO" : hl, hl != "", faded: hl == "");
             for (int i = 0; i < lights.Length; i++) lights[i].Rect.sizeDelta = new Vector2(48f, 18f);
