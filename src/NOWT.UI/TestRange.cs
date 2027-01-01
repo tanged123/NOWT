@@ -20,8 +20,11 @@ namespace NOWT.UI
         internal const string EnemyFaction = "Primeva";
         private const float TickEvery = 0.25f, AmmoEvery = 0.5f; // s; ammunition often, or a returning gun gets a shot off
 
-        /// <summary>No more opponents than this at once: each new type also loads its textures and weapons.</summary>
-        private const int MostBandits = 8;
+        /// <summary>No more opponents than this at once, as many as NO Aces High puts into one squadron.</summary>
+        public const int MostBandits = AceRoster.Most;
+
+        /// <summary>No more submarines than this in one hunt: each needs deep water of its own nearby.</summary>
+        public const int MostBoats = 4;
 
         /// <summary>Weapons this good against aircraft (0..1) count as air-to-air.</summary>
         private const float GoodAntiAir = 0.5f;
@@ -49,12 +52,25 @@ namespace NOWT.UI
             public readonly List<Target> targets = new List<Target>();
         }
 
+        /// <summary>An aircraft of a flight that has been called, and where it was to be at the call.</summary>
+        private class Entry
+        {
+            public bool friendly;
+            public AircraftDefinition def;
+            public GlobalPosition at;
+            public Quaternion facing;
+            public Vector3 velocity;
+            public float skill, since;
+        }
+
         private static readonly List<Area> areas = new List<Area>();
         private static readonly List<Aircraft> bandits = new List<Aircraft>();
+        private static readonly List<Aircraft> friends = new List<Aircraft>();
+        private static readonly Queue<Entry> toCome = new Queue<Entry>(); // of either side, on their way in
         private static Mission mission;
         private static MissionManager manager;
         private static float nextTick, nextAmmo;
-        private static int banditCount;
+        private static int called;
         private static bool failed;
 
         /// <summary>The range is being played and its menu can be opened.</summary>
@@ -69,7 +85,7 @@ namespace NOWT.UI
         public static bool LiveDefences { get; private set; }
 
         public static bool Flying => GameManager.GetLocalAircraft(out Aircraft ac) && !ac.disabled;
-        public static bool Fighting => bandits.Any(Up) || RangeShips.Fighting || AcesBridge.AcesFlying;
+        public static bool Fighting => bandits.Any(Up) || friends.Any(Up) || toCome.Count > 0 || RangeShips.Fighting || AcesBridge.AcesFlying;
 
         private static bool Up(Aircraft a) => a != null && !a.disabled;
 
@@ -101,6 +117,8 @@ namespace NOWT.UI
             manager = null;
             areas.Clear();
             bandits.Clear();
+            friends.Clear();
+            toCome.Clear();
             AirStart.Clear();
             RangeSubmarines.Forget();
             RangeShips.Forget();
@@ -153,6 +171,7 @@ namespace NOWT.UI
                 }
             }
             RangeSubmarines.Step(me, now);
+            if (!spawned && toCome.Count > 0) { SendNext(); spawned = true; }
             if (!spawned) RangeShips.Step();
             if (now >= nextAmmo)
             {
@@ -165,6 +184,7 @@ namespace NOWT.UI
                 }
             }
             bandits.RemoveAll(b => b == null);
+            friends.RemoveAll(f => f == null);
         }
 
         // ---------- targets ----------
@@ -314,22 +334,22 @@ namespace NOWT.UI
             return load;
         }
 
-        /// <summary>One aircraft of your choice, some number of times. Returns why not, or null once they are up.</summary>
-        public static string Dogfight(Opponent o, int count, float skill)
+        /// <summary>One aircraft of your choice, some number of times, against you or on your side. Returns why not, or null once they are up.</summary>
+        public static string Dogfight(Opponent o, int count, float skill, bool friendly)
         {
             if (!o.aiFlies) return $"The game's AI can't fly the {o.def.unitName}.";
             picker.Note(o.plane.key);
-            return SendIn(Enumerable.Repeat(o, count).ToList(), skill);
+            return SendIn(Enumerable.Repeat(o, count).ToList(), skill, friendly);
         }
 
-        /// <summary>A random fight. Returns why not, or null once they are up.</summary>
-        public static string Dogfight(RangeFight kind, List<Opponent> all, int count, float skill)
+        /// <summary>A random flight, against you or on your side. Returns why not, or null once it is up.</summary>
+        public static string Dogfight(RangeFight kind, List<Opponent> all, int count, float skill, bool friendly)
         {
             string why = WhyNotNow();
             if (why != null) return why; // before picking, so nothing counts as seen
             List<RangePlane> flight = picker.Fight(kind, count, all.Where(o => o.aiFlies).Select(o => o.plane).ToList());
             if (flight.Count == 0) return "No installed aircraft fits that.";
-            return SendIn(flight.Select(p => all.First(o => o.plane == p)).ToList(), skill);
+            return SendIn(flight.Select(p => all.First(o => o.plane == p)).ToList(), skill, friendly);
         }
 
         /// <summary>A group of enemy warships. Returns why not, or null once it is on its way.</summary>
@@ -341,50 +361,85 @@ namespace NOWT.UI
             return RangeShips.Call(kind, picker, me, skill);
         }
 
+        private static FactionHQ Theirs => FactionRegistry.HqFromName(EnemyFaction);
+        private static FactionHQ Mine => GameManager.GetLocalHQ(out FactionHQ hq) ? hq : null;
+
         private static string WhyNotNow()
         {
             if (!Flying) return "Take off first.";
-            return FactionRegistry.HqFromName(EnemyFaction) == null ? "The enemy side is missing from this mission." : null;
+            if (Mine == null) return "You are on no side.";
+            return Theirs == null ? "The enemy side is missing from this mission." : null;
         }
 
-        /// <summary>Opponents fly in head-on from ahead of you, side by side.</summary>
-        private static string SendIn(List<Opponent> flight, float skill)
+        /// <summary>Opponents fly in head-on from ahead of you, side by side. Friends come up from behind you, heading your way.</summary>
+        private static string SendIn(List<Opponent> flight, float skill, bool friendly)
         {
-            const float Spacing = 600f;
+            const float Spacing = 600f, FriendsBehind = 2000f;
             string why = WhyNotNow();
             if (why != null) return why;
             if (flight.Count > 0 && flight[0].plane.group == AircraftGroup.Subs) return Hunt(flight, skill); // a fight is all boats or none
-            if (bandits.Count(Up) + flight.Count > MostBandits) return "Too many opponents already. End the fights first.";
+            if ((friendly ? friends : bandits).Count(Up) + toCome.Count(e => e.friendly == friendly) + flight.Count > MostBandits)
+                return friendly ? "Too many friends already. End the fights first." : "Too many opponents already. End the fights first.";
             GameManager.GetLocalAircraft(out Aircraft me);
-            FactionHQ hq = FactionRegistry.HqFromName(EnemyFaction);
 
             Vector3 ahead = Vector3.ProjectOnPlane(me.transform.forward, Vector3.up).normalized;
             if (ahead == Vector3.zero) ahead = Vector3.forward; // nose straight up or down
             Vector3 side = Vector3.Cross(Vector3.up, ahead);
             GlobalPosition at = me.GlobalPosition();
-            Quaternion facing = Quaternion.LookRotation(-ahead);
+            Vector3 course = friendly ? ahead : -ahead;
             float slowest = flight.Min(o => RangePlan.EntrySpeed(o.def.aircraftParameters.maxSpeed)); // together, whatever leads them
-            int up = 0;
+            bool first = toCome.Count == 0;
             for (int i = 0; i < flight.Count; i++)
             {
                 AircraftDefinition d = flight[i].def;
                 bool helicopter = LikeHelicopter(d);
-                Vector3 off = ahead * RangePlan.EntryDistance(slowest) + side * RangePlan.SideOffset(i, flight.Count, Spacing);
+                (float aside, float behind) = RangePlan.Slot(i, flight.Count, Spacing);
+                Vector3 off = side * aside - course * ((friendly ? FriendsBehind : RangePlan.EntryDistance(slowest)) + behind);
                 var pos = new GlobalPosition(at.x + off.x, 0f, at.z + off.z);
                 pos.y = RangePlan.EntryHeight(at.y, GroundAt(pos), helicopter);
-                float speed = RangePlan.EntrySpeed(d.aircraftParameters.maxSpeed);
-                Loadout load = LoadoutFor(d, hq, out float fuel, out _);
-                Aircraft b = NetworkSceneSingleton<Spawner>.i.SpawnAircraft(null, d.unitPrefab, load, fuel,
-                    new LiveryKey(d.aircraftParameters.GetRandomLiveryForFaction(hq.faction)), pos, facing, -ahead * speed, null, hq,
-                    $"Range opponent {++banditCount}", skill, 1f);
-                if (b == null) continue;
-                bandits.Add(b);
-                up++;
+                toCome.Enqueue(new Entry
+                {
+                    friendly = friendly, def = d, at = pos, facing = Quaternion.LookRotation(course), skill = skill, since = Time.timeSinceLevelLoad,
+                    velocity = course * RangePlan.EntrySpeed(d.aircraftParameters.maxSpeed),
+                });
             }
-            if (up == 0) return "The game refused to launch them.";
-            hq.RpcUpdateTrackingInfo(me.persistentID); // they know where you are
-            Plugin.Log.LogInfo($"Test range: dogfight, {string.Join(", ", flight.GroupBy(o => o.def).Select(g => $"{g.Count()} x {g.Key.unitName}"))}, skill {skill}.");
+            if (first && !SendNext())
+            {
+                toCome.Clear();
+                return "The game refused to launch them.";
+            }
+            Plugin.Log.LogInfo($"Test range: {(friendly ? "friends" : "dogfight")}, {string.Join(", ", flight.GroupBy(o => o.def).Select(g => $"{g.Count()} x {g.Key.unitName}"))}, skill {skill}.");
             return null;
+        }
+
+        private static List<Aircraft> Flyers(FactionHQ side) => UnitRegistry.allUnits.OfType<Aircraft>().Where(a => Up(a) && a.NetworkHQ == side).ToList();
+
+        /// <summary>
+        /// One aircraft at a time joins, or a large flight in one frame would stutter: where it would be by now if it had
+        /// started with the first.
+        /// </summary>
+        private static bool SendNext()
+        {
+            Entry e = toCome.Dequeue();
+            try
+            {
+                FactionHQ hq = e.friendly ? Mine : Theirs, other = e.friendly ? Theirs : Mine;
+                Loadout load = LoadoutFor(e.def, hq, out float fuel, out _);
+                Aircraft b = NetworkSceneSingleton<Spawner>.i.SpawnAircraft(null, e.def.unitPrefab, load, fuel,
+                    new LiveryKey(e.def.aircraftParameters.GetRandomLiveryForFaction(hq.faction)), e.at + e.velocity * (Time.timeSinceLevelLoad - e.since),
+                    e.facing, e.velocity, null, hq, $"Range {(e.friendly ? "friend" : "opponent")} {++called}", e.skill, 1f);
+                if (b == null) return false;
+                (e.friendly ? friends : bandits).Add(b);
+                // they know where the other side is; yours hears of them only from friends, who have to find them
+                foreach (Aircraft a in Flyers(other)) hq.RpcUpdateTrackingInfo(a.persistentID);
+                if (friends.Any(Up)) other.RpcUpdateTrackingInfo(b.persistentID);
+                return true;
+            }
+            catch (Exception x) // one broken mod
+            {
+                Plugin.Log.LogWarning($"Test range: {e.def.unitName} can't join: {x.Message}");
+                return false;
+            }
         }
 
         /// <summary>
@@ -393,7 +448,8 @@ namespace NOWT.UI
         private static string Hunt(List<Opponent> boats, float skill)
         {
             const float Ahead = 8000f, Spacing = 2500f;
-            if (bandits.Count(Up) + boats.Count > MostBandits) return "Too many opponents already. End the fights first.";
+            boats = boats.Take(MostBoats).ToList();
+            if (bandits.Count(Up) + toCome.Count(e => !e.friendly) + boats.Count > MostBandits) return "Too many opponents already. End the fights first.";
             GameManager.GetLocalAircraft(out Aircraft me);
             FactionHQ hq = FactionRegistry.HqFromName(EnemyFaction);
             Vector3 ahead = Vector3.ProjectOnPlane(me.transform.forward, Vector3.up).normalized;
@@ -403,7 +459,7 @@ namespace NOWT.UI
             {
                 Vector3 near = me.transform.position + ahead * Ahead + side * RangePlan.SideOffset(i, boats.Count, Spacing);
                 if (!SubHunt.FindWater(near, taken, out Vector3 at, out float yaw)) continue;
-                Aircraft b = SubHunt.Launch(boats[i].def, hq, at, yaw, $"Range submarine {++banditCount}", skill);
+                Aircraft b = SubHunt.Launch(boats[i].def, hq, at, yaw, $"Range submarine {++called}", skill);
                 if (b == null) continue;
                 taken.Add(at);
                 bandits.Add(b);
@@ -425,41 +481,60 @@ namespace NOWT.UI
             return Physics.Linecast(at + Vector3.up * 8000f, at, out RaycastHit hit, PhysicsLayers.StaticsMask) ? hit.point.y - Datum.LocalSeaY : 0f;
         }
 
-        /// <summary>Calls a squadron in, one NO Aces High picks for null. Returns why not, or null once it is up.</summary>
-        public static string CallAces(object squadron)
+        /// <summary>
+        /// Calls a squadron in, one NO Aces High picks for null, with this many jets or its own number for 0. Returns why
+        /// not, or null once it is up. Friendly aces hunt whatever the other side flies, so they need somebody to hunt.
+        /// </summary>
+        public static string CallAces(object squadron, int size, bool friendly)
         {
             if (!AcesBridge.CanCall) return "NO Aces High can't be asked for a squadron.";
-            if (!Flying) return "Take off first.";
+            string why = WhyNotNow();
+            if (why != null) return why;
+            if (size > 0 && AcesBridge.CanSize) squadron = AcesBridge.Sized(squadron ?? AcesBridge.Pick(friendly ? Mine : Theirs), size);
+            if (friendly) return CallFriendlyAces(squadron);
             string said = AcesBridge.Call(squadron);
             Plugin.Log.LogInfo($"Test range: aces: {said}");
             return AcesBridge.AcesFlying ? null : said;
+        }
+
+        private static string CallFriendlyAces(object squadron)
+        {
+            if (!AcesBridge.CanBefriend) return "This version of NO Aces High can't send aces to your side.";
+            GameManager.GetLocalAircraft(out Aircraft me);
+            Aircraft target = Flyers(Theirs).OrderBy(a => (a.transform.position - me.transform.position).sqrMagnitude).FirstOrDefault();
+            if (target == null) return "No enemy aircraft for them to hunt. Start a fight first.";
+            bool up = AcesBridge.CallFriends(squadron ?? AcesBridge.Pick(Mine), target, me);
+            Plugin.Log.LogInfo($"Test range: friendly aces {(up ? "launched" : "not launched")} against {target.definition.unitName}.");
+            return up ? null : "NO Aces High launched nobody.";
         }
 
         /// <summary>
         /// A squadron of a random modded fighter, or of a superplane at the highest tier, out of the aircraft NO Aces
         /// High's settings let aces fly.
         /// </summary>
-        public static string CallRandomAces(bool superplanes, List<Opponent> all)
+        public static string CallRandomAces(bool superplanes, List<Opponent> all, int size, bool friendly)
         {
             if (!Flying) return "Take off first.";
             Opponent o = picker.Fresh(all.Where(x => x.aiFlies && x.plane.modded && AcesBridge.AirframeAllowed(x.def)
                 && x.plane.group == (superplanes ? AircraftGroup.Superplanes : AircraftGroup.Fighters)), x => x.plane.key);
-            return o == null ? "NO Aces High's settings allow no such aircraft." : CallAces(AcesBridge.NewSquadron(superplanes ? 3 : 0, o.plane.key));
+            return o == null ? "NO Aces High's settings allow no such aircraft." : CallAces(AcesBridge.NewSquadron(superplanes ? 3 : 0, o.plane.key), size, friendly);
         }
 
         /// <summary>One of the named squadrons, not one that came lately.</summary>
-        public static string CallNamedAces(List<object> named)
+        public static string CallNamedAces(List<object> named, int size, bool friendly)
         {
             if (!Flying) return "Take off first.";
             object def = picker.Fresh(named, d => "squadron " + AcesBridge.Get<string>(d, "Squadron"));
-            return def == null ? "No named squadron can fly here." : CallAces(def);
+            return def == null ? "No named squadron can fly here." : CallAces(def, size, friendly);
         }
 
-        /// <summary>Takes every opponent, warship and ace away.</summary>
+        /// <summary>Takes every called aircraft, warship and ace away, of both sides.</summary>
         public static void EndFights()
         {
-            foreach (Aircraft b in bandits) if (Up(b)) Remove(b);
+            foreach (Aircraft a in bandits.Concat(friends)) if (Up(a)) Remove(a);
             bandits.Clear();
+            friends.Clear();
+            toCome.Clear();
             RangeShips.End();
             AcesBridge.EndCalls();
         }

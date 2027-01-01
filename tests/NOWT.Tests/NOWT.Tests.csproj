@@ -76,6 +76,7 @@
     <Compile Include="../../src/NOWT.Core/Ui/ScopeLabels.cs" Link="Linked/ScopeLabels.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/RangePlan.cs" Link="Linked/RangePlan.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/RangeFights.cs" Link="Linked/RangeFights.cs" />
+    <Compile Include="../../src/NOWT.Core/Ui/AceRoster.cs" Link="Linked/AceRoster.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/NavalGroups.cs" Link="Linked/NavalGroups.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/CargoOrder.cs" Link="Linked/CargoOrder.cs" />
     <Compile Include="../../src/NOWT.Core/Ui/CargoBay.cs" Link="Linked/CargoBay.cs" />

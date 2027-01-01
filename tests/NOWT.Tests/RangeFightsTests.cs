@@ -93,6 +93,25 @@ namespace NOWT.Tests
         }
 
         [Fact]
+        public void Mixed_RepeatsItsTypesInALargeFight()
+        {
+            List<RangePlane> many = Enumerable.Range(0, 20).Select(i => P("m" + i, AircraftGroup.Fighters)).ToList();
+            List<RangePlane> f = Picker().Fight(RangeFight.Mixed, 16, many);
+            Assert.Equal(16, f.Count);
+            Assert.Equal(RangePicker.MostTypes, f.Distinct().Count());
+        }
+
+        [Fact]
+        public void Slots_AreRowsAboutTheMiddle()
+        {
+            Assert.Equal((0f, 0f), RangePlan.Slot(0, 1, 600f));
+            Assert.Equal((-2100f, 0f), RangePlan.Slot(0, 16, 600f));
+            Assert.Equal((-2100f, 1200f), RangePlan.Slot(8, 16, 600f));
+            Assert.Equal((0f, 1200f), RangePlan.Slot(8, 9, 600f));
+            Assert.Equal(16, Enumerable.Range(0, 16).Select(i => RangePlan.Slot(i, 16, 600f)).Distinct().Count());
+        }
+
+        [Fact]
         public void Boss_LeadsEscorts()
         {
             List<RangePlane> f = Picker().Fight(RangeFight.Boss, 1, Planes);
