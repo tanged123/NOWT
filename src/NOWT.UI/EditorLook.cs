@@ -38,7 +38,8 @@ namespace NOWT.UI
         {
             if (failed) return;
             MissionEditor editor = SceneSingleton<MissionEditor>.i;
-            if (editor == null || editor == dressed) return;
+            if (editor == null) return;
+            if (editor == dressed) { EditorWater.LateUpdate(editor); return; }
             dressed = editor;
             try
             {
@@ -58,12 +59,15 @@ namespace NOWT.UI
             var found = new List<GameObject>();
             Collect(top, found);
             int plates = Paint(top, false);
+            EditorTidy.Apply(top);
             for (int i = 0; i < found.Count; i++) // grows: a window's prefab names the prefabs of its fields
             {
                 Collect(found[i], found);
                 plates += Paint(found[i], InPanel(found[i]));
+                EditorTidy.Apply(found[i]);
             }
             EditorLayout.Apply(top.transform);
+            EditorTools.Apply(top.transform);
             Plugin.Log.LogInfo($"Mission editor in NOWT's look: {plates} controls and plates, {found.Count} prefabs.");
         }
 
@@ -269,7 +273,7 @@ namespace NOWT.UI
         {
             (typeof(HighlightButton), "_highlight", Color.clear), (typeof(HighlightButton), "_normal", Color.clear), // words, see EditorLayout
             (typeof(MissionSettingTabManager), "normalColor", S.Button), (typeof(MissionSettingTabManager), "openColor", S.ButtonOn),
-            (typeof(EditorHandle), "activeColor", S.ButtonOn), (typeof(EditorHandle), "deactiveColor", Color.clear),
+            (typeof(EditorHandle), "activeColor", Color.clear), (typeof(EditorHandle), "deactiveColor", Color.clear), // words, see EditorTools
             (typeof(ToggleChangeTextColor), "onColor", S.White), (typeof(ToggleChangeTextColor), "offColor", S.Dim),
             (typeof(BoxToggle), "onColor", S.ButtonOn), (typeof(BoxToggle), "offColor", S.Field),
             (typeof(SliderToggle), "onColor", S.Dim), (typeof(SliderToggle), "offColor", S.Field),

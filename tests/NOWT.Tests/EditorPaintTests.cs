@@ -113,6 +113,13 @@ namespace NOWT.Tests
             Assert.True(rows * h + (rows - 1) * 6f <= 200.01f);
         }
 
+        [Theory]
+        [InlineData(15f, 26f, 0f)] // a field of the game holds a line
+        [InlineData(15f, 13f, 6f)] // but not the strip inside it that used to cut the text
+        [InlineData(16f, 24f, 1f)]
+        public void A_line_sticks_out_of_a_low_box_by_what_it_lacks(float size, float box, float room) =>
+            Assert.Equal(room, EditorPaint.LineRoom(size, box));
+
         [Fact]
         public void Six_maps_stand_in_two_rows() => Assert.Equal(3, EditorPaint.Tiles(6, 420f, 200f, 6f, 1f).perRow);
     }
