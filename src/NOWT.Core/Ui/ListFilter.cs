@@ -17,12 +17,14 @@ namespace NOWT
         public float price;
         /// <summary>The list's own order within a group: weakest first.</summary>
         public float strength;
+        /// <summary>The player could have it now. A list that offers to show only these keeps it up to date.</summary>
+        public bool available = true;
         /// <summary>What a search finds it by, such as code, name, nation, mod and author. Nulls are fine.</summary>
         public string[] words = Array.Empty<string>();
     }
 
     /// <summary>
-    /// What a menu's list lets through: a search, one group, and any of the chosen ranks and nations.
+    /// What a menu's list lets through: a search, one group, any of the chosen ranks and nations, and if asked only what is available.
     /// Within one kind any chosen value will do; a unit has to pass every kind. Nothing chosen lets everything through.
     /// </summary>
     internal sealed class ListFilter
@@ -36,11 +38,13 @@ namespace NOWT
         /// <summary>The only group shown, or -1 for all.</summary>
         public int Group { get; private set; } = -1;
         public string Query { get; private set; } = "";
+        /// <summary>Leaves out what the player can't have now.</summary>
+        public bool OnlyAvailable { get; set; }
         public bool Searching => Query.Length > 0;
         /// <summary>Whether anything is left out.</summary>
         public bool Any => Group >= 0 || Narrowed;
         /// <summary>Whether there is a search or a filter besides the group.</summary>
-        public bool Narrowed => Searching || Array.Exists(chosen, s => s.Count > 0);
+        public bool Narrowed => Searching || OnlyAvailable || Array.Exists(chosen, s => s.Count > 0);
 
         public ListFilter()
         {
@@ -91,6 +95,7 @@ namespace NOWT
         public void Widen()
         {
             foreach (SortedSet<int> s in chosen) s.Clear();
+            OnlyAvailable = false;
             Search("");
         }
 
@@ -104,6 +109,7 @@ namespace NOWT
         public bool Passes(ListEntry e, Kind but = Kind.None)
         {
             if (Searching && !Array.Exists(e.words, w => w != null && w.IndexOf(Query, StringComparison.OrdinalIgnoreCase) >= 0)) return false;
+            if (OnlyAvailable && !e.available) return false;
             if (but != Kind.Group && Group >= 0 && e.group != Group) return false;
             for (int i = 0; i < Sets; i++)
                 if (i != (int)but && chosen[i].Count > 0 && !chosen[i].Contains(Value(e, (Kind)i))) return false;

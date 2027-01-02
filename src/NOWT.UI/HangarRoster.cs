@@ -10,7 +10,7 @@ namespace NOWT.UI
     /// <summary>
     /// The aircraft list of hangar step 1 (ListPanel): the game's aircraft in the encyclopedia's groups, one row for each
     /// family of variants (AircraftFamilies), which opens to its versions, with the price and under it how many the player has, or that none is in stock.
-    /// What the player can't have now is faint.
+    /// What the player can't have now is faint, and "Available" leaves it out.
     /// </summary>
     internal static partial class HangarScreen
     {
@@ -33,7 +33,7 @@ namespace NOWT.UI
         private static ListPanel list;
 
         private static void BuildRoster(RectTransform p) =>
-            list = new ListPanel(p, "Search name, nation, mod or author", true, Look, PickCraft);
+            list = new ListPanel(p, "Search name, nation, mod or author", true, Look, PickCraft, availability: true);
 
         private static void DrawRoster(AircraftInventoryMenu inv, Player player, AircraftDefinition selected)
         {
@@ -41,7 +41,11 @@ namespace NOWT.UI
             ReadRoster(F<List<AircraftSelectionButton>>(inv, "listAircraftButtons"), player);
             list.SetCurrent(CraftOf(selected));
             bool live = Time.unscaledTime >= nextLook;
-            if (live) nextLook = Time.unscaledTime + LookRefresh;
+            if (live)
+            {
+                nextLook = Time.unscaledTime + LookRefresh;
+                ReadReach();
+            }
             list.Draw(live);
         }
 
@@ -76,6 +80,20 @@ namespace NOWT.UI
             }
             AircraftSorting.SetFamilies(entries, c => c.def);
             list.Fill(entries, "aircraft", AircraftSorting.GroupNames, AircraftSorting.GroupNames, RosterOrders, rosterFilter);
+            nextLook = 0f; // what is in reach, before the first draw
+        }
+
+        /// <summary>Which aircraft the player can have changes with rank, funds and what they own.</summary>
+        private static void ReadReach()
+        {
+            bool changed = false;
+            foreach (Craft c in crafts.Values)
+            {
+                bool reach = InReach(c);
+                changed |= reach != c.available;
+                c.available = reach;
+            }
+            if (changed) list.AvailabilityChanged();
         }
 
         /// <summary>
@@ -102,7 +120,7 @@ namespace NOWT.UI
             {
                 have += rosterPlayer.OwnedAirframeTypeCount(of.def, includeReserved: true);
                 reserved |= rosterPlayer.PossessesReservedAirframe(of.def);
-                reach |= InReach(of);
+                reach |= of.available;
                 stock |= InStock(of.def) > 0;
             }
             look.icon = c.icon;
@@ -118,7 +136,7 @@ namespace NOWT.UI
         private static void LookVersion(Craft c, ListLine line, ListLook look)
         {
             look.name = c.name;
-            look.faint = !InReach(c);
+            look.faint = !c.available;
             look.more = AircraftFamilies.Note(c.def.code, c.def.unitName);
             AddRank(c, line, look);
             look.note = UnitConverter.ValueReading(c.def.value);

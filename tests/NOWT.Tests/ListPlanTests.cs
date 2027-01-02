@@ -131,6 +131,25 @@ namespace NOWT.Tests
         }
 
         [Fact]
+        public void OnlyAvailable_LeavesOutTheRest_UntilTheFiltersAreCleared()
+        {
+            ListEntry own = E("FS-20", 0, 3, "Boscali", "FS-20"), locked = E("FS-20C", 0, 1, "Boscali", "FS-20"), other = E("Su-25", 1, 1, "Russia");
+            locked.available = other.available = false;
+            ListEntry[] all = { own, locked, other };
+            var f = new ListFilter();
+            Assert.Equal(3, ListPlan.Listed(all, f, ListOrder.Strength).Count);
+
+            f.OnlyAvailable = true;
+            Assert.True(f.Narrowed);
+            Assert.Equal("FS-20", Names(ListPlan.Listed(all, f, ListOrder.Strength))); // the family's other version is gone too
+            Assert.Equal(new[] { 1, 0 }, ListPlan.GroupCounts(all, f, 2));
+
+            f.Widen();
+            Assert.False(f.OnlyAvailable);
+            Assert.False(f.Narrowed);
+        }
+
+        [Fact]
         public void Ranks_AreAFilterOfTheirOwn()
         {
             var f = new ListFilter();
