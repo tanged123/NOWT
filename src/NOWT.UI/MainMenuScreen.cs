@@ -150,7 +150,7 @@ namespace NOWT.UI
                     case Item.Missions: MissionsScreen.Open(); break;
                     case Item.Aces: AcesScreen.Open(); break;
                     case Item.Multiplayer: MainMenuWorld.Go(MainMenuWorld.Dest.Multiplayer); break;
-                    case Item.Editor: MainMenuWorld.Go(MainMenuWorld.Dest.Editor); break;
+                    case Item.Editor: EditorScreen.Open(); break;
                     case Item.Encyclopedia: MainMenuWorld.Go(MainMenuWorld.Dest.Encyclopedia); break;
                     case Item.Workshop: WorkshopScreen.Open(); break;
                     case Item.Settings: MainMenuWorld.OpenSettings(); break;

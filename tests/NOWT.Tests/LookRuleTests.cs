@@ -77,9 +77,9 @@ namespace NOWT.Tests
         [Fact]
         public void Capitals_are_only_on_main_buttons()
         {
-            string[] main = { "RESUME", "NEXT", "START MISSION", "START FIGHT", "CALL FRIENDS", "CALL ACES", "TO HANGAR", "SUBSCRIBE", "APPLY", "JOIN", "DONE", "HOST" };
+            string[] main = { "RESUME", "NEXT", "START MISSION", "START FIGHT", "CALL FRIENDS", "CALL ACES", "TO HANGAR", "SUBSCRIBE", "APPLY", "JOIN", "DONE", "HOST", "CREATE MISSION", "OPEN MISSION" };
             var words = from file in Directory.GetFiles(Ui(), "*.cs")
-                        where Regex.IsMatch(Path.GetFileName(file), @"^(Hangar|Encyclopedia|Settings|Missions|Workshop|Aces(Screen)|Customize|TestRange|Servers|Pause|Spawn|Faction|HostDialog|MainMenuScreen|SpectatorPanel|CommandControls)")
+                        where Regex.IsMatch(Path.GetFileName(file), @"^(Hangar|Encyclopedia|Settings|Missions|Workshop|Aces(Screen)|Customize|Editor|TestRange|Servers|Pause|Spawn|Faction|HostDialog|MainMenuScreen|SpectatorPanel|CommandControls)")
                         from line in File.ReadAllLines(file)
                         where Regex.IsMatch(line, @"\.text = |SetText\(|MakeBtn\(|GoButton\(|FixedButton\(|Caps\(|Hint\(|MakeCell\(|Use\(|Set\(") && !line.TrimStart().StartsWith("//")
                         from Match m in Regex.Matches(line, "\"([A-Z]{4,}[A-Z ]*)[\"{:]")
