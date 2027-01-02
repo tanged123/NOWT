@@ -19,13 +19,14 @@ namespace NOWT.UI
 {
     /// <summary>
     /// The mission editor's window for placing units, in place of the game's: kinds as words, a search, every unit of the
-    /// kind in a list instead of one long dropdown, the side, and whether to place several. The game's window stays under it,
+    /// kind in a list instead of one long dropdown, the side, and whether to place several. The versions of one vehicle share a
+    /// row, which a click opens and closes; a search opens all it finds. The game's window stays under it,
     /// hidden, and does the work: a picked row presses its button for that kind with that unit chosen.
     /// </summary>
     internal sealed class EditorUnitList : MonoBehaviour
     {
         private const float W = ListPanel.PanelW, In = W - 2f * Pad, RowX = Pad - ListWord.Side, RowW = In + 2f * ListWord.Side;
-        private const float LabelW = 200f, LineH = ButtonH + 16f, IconW = 76f;
+        private const float LabelW = 200f, LineH = ButtonH + 16f, IconW = 76f, SetIn = 28f, ArrowW = 34f;
 
         /// <summary>The kinds: the word, and the game's name for it. The last one has no list.</summary>
         private static readonly (string word, string key)[] kinds =
@@ -43,7 +44,15 @@ namespace NOWT.UI
             public Hit hit;
             public Image icon;
             public TextMeshProUGUI name, more;
-            public int unit = -1; // its place in the kind's list
+            public LineMark closed, open; // a family's arrow: to the right, or down
+            public ListLine line;
+            public bool filled; // it shows this line
+        }
+
+        private sealed class Entry : ListEntry
+        {
+            public UnitDefinition def;
+            public int index; // its place in the kind's list
         }
 
         // the game's window
@@ -55,8 +64,10 @@ namespace NOWT.UI
         private static readonly AccessTools.FieldRef<NewUnitPanel, Component> PlacingFlag = AccessTools.FieldRefAccess<NewUnitPanel, Component>("placingFlag");
 
         private NewUnitPanel game;
-        private UnitDefinition[] units = Array.Empty<UnitDefinition>();
-        private readonly List<int> found = new List<int>();
+        private readonly List<Entry> units = new List<Entry>();
+        private List<Entry> found = new List<Entry>();
+        private List<ListLine> lines = new List<ListLine>(); // what is found, each family's under its row if it is open
+        private Entry opened; // any version of the open family
         private ListWord[] words;
         private TMP_InputField search;
         private ScrollRect scroll;
@@ -160,10 +171,12 @@ namespace NOWT.UI
         {
             var r = new Row { rt = MenuKit.TL(content, "Row", 0, 0, RowW, RowH) };
             r.plate = r.rt.gameObject.AddComponent<Plate>();
-            r.hit = MenuKit.Hit(r.plate, () => Pick(r.unit));
+            r.hit = MenuKit.Hit(r.plate, () => Click(r.line));
             r.icon = MenuKit.Picture(r.rt, "Icon", ListWord.Side, 4f, IconW, RowH - 8f, S.Body);
             r.name = H.Cut(r.rt, "Name", Fc.TextMedium, Reading, S.White, 0, 0, 10, RowH);
             r.more = H.Cut(r.rt, "More", Fc.Text, 30f, S.Dim, 0, 0, 10, RowH);
+            r.closed = LineMark.Chevron(r.rt, 0, 0, S.Dim, false, 1.5f);
+            r.open = LineMark.Down(r.rt, 0, 0, S.Dim, 1.5f);
             return r;
         }
 
@@ -175,7 +188,7 @@ namespace NOWT.UI
         {
             kind = to;
             object provider = ProviderOf(kind);
-            units = provider == null ? Array.Empty<UnitDefinition>() : (UnitDefinition[])AccessTools.Method(provider.GetType(), "GetUnitDefinitions").Invoke(provider, null);
+            ReadUnits(provider == null ? Array.Empty<UnitDefinition>() : (UnitDefinition[])AccessTools.Method(provider.GetType(), "GetUnitDefinitions").Invoke(provider, null));
             if (kind == Airbase && place) Press();
             search.gameObject.SetActive(kind != Airbase);
             search.SetTextWithoutNotify("");
@@ -184,23 +197,62 @@ namespace NOWT.UI
 
         private static string NameOf(UnitDefinition d) => string.IsNullOrEmpty(d.unitName) ? d.name : d.unitName.Replace("  ", " ");
 
+        /// <summary>The kind's units in families. Aircraft stay in the game's order, by price; the rest is by name, a family by its own.</summary>
+        private void ReadUnits(UnitDefinition[] of)
+        {
+            units.Clear();
+            opened = null;
+            for (int i = 0; i < of.Length; i++) units.Add(new Entry { def = of[i], index = i, name = NameOf(of[i]) });
+            if (units.Count > 0 && units.TrueForAll(e => e.def is AircraftDefinition))
+            {
+                AircraftSorting.SetFamilies(units, e => (AircraftDefinition)e.def);
+                return;
+            }
+            UnitFamilies.Arrange(units, e => ModCompat.ModpackBalance.FamilyOf(e.def.jsonKey));
+            List<Entry> sorted = ListPlan.Listed(units, new ListFilter(), ListOrder.Name);
+            units.Clear();
+            units.AddRange(sorted);
+        }
+
         private void Find()
         {
-            found.Clear();
-            for (int i = 0; i < units.Length; i++)
-                if (EditorText.Matches(NameOf(units[i]) + " " + units[i].code, search.text)) found.Add(i);
+            found = units.FindAll(e => EditorText.Matches($"{e.name} {e.def.code} {e.title}", search.text));
             scroll.StopMovement();
-            content.sizeDelta = new Vector2(RowW, found.Count * RowH);
             content.anchoredPosition = Vector2.zero;
-            foreach (Row r in rows) r.unit = -1;
+            LayOut();
             note.text = kind == Airbase ? "Click the ground to place an airbase" : found.Count == 0 ? "No unit matches" : "";
         }
+
+        private bool Searching => !string.IsNullOrWhiteSpace(search.text);
+
+        private void LayOut()
+        {
+            lines = ListPlan.Rows(found, opened, Searching);
+            content.sizeDelta = new Vector2(RowW, lines.Count * RowH);
+            foreach (Row r in rows) r.filled = false;
+        }
+
+        private void Click(ListLine line)
+        {
+            if (line.entry == null) return;
+            if (line.count == 1) { Pick(((Entry)line.entry).index); return; }
+            if (Searching) return; // everything found stands open
+            int before = LineOf(line.entry);
+            opened = line.open ? null : (Entry)line.entry;
+            LayOut();
+            // the clicked row stays under the mouse, although a family over it may have closed
+            float moved = (LineOf(line.entry) - before) * RowH, most = Mathf.Max(0f, content.sizeDelta.y - scroll.viewport.sizeDelta.y);
+            scroll.StopMovement();
+            content.anchoredPosition = new Vector2(0f, Mathf.Clamp(content.anchoredPosition.y + moved, 0f, most));
+        }
+
+        private int LineOf(ListEntry family) => lines.FindIndex(l => l.count > 1 && l.entry == family);
 
         /// <summary>The game's window starts to place this unit: its button for the kind takes the one chosen last.</summary>
         private void Pick(int unit)
         {
             object provider = ProviderOf(kind);
-            if (provider == null || unit < 0 || unit >= units.Length) return;
+            if (provider == null) return;
             AccessTools.Field(provider.GetType(), "StickyOption").SetValue(provider, unit);
             Press();
         }
@@ -242,29 +294,45 @@ namespace NOWT.UI
                 // line first + k is drawn by row (first + k) mod count, so scrolling refills only the row that came around
                 int line = first + (i - first % rows.Count + rows.Count) % rows.Count;
                 Row r = rows[i];
-                bool use = line < found.Count;
+                bool use = line < lines.Count;
                 if (r.rt.gameObject.activeSelf != use) r.rt.gameObject.SetActive(use);
-                if (!use) { r.unit = -1; continue; }
+                if (!use) { r.filled = false; continue; }
                 r.rt.anchoredPosition = new Vector2(0f, -line * RowH);
-                if (r.unit != found[line]) Fill(r, found[line]);
-                bool on = units[r.unit] == picked;
+                if (!r.filled || r.line.entry != lines[line].entry || r.line.version != lines[line].version) Fill(r, lines[line]);
+                // an open family has its lit row among the versions
+                bool on = picked != null && (r.line.count > 1 ? !r.line.open && found.Exists(e => e.def == picked && ListPlan.Same(e, r.line.entry)) : ((Entry)r.line.entry).def == picked);
                 r.plate.SetPicked(on);
                 r.plate.SetFill(r.hit.hover ? S.Hover : Color.clear);
             }
         }
 
-        private void Fill(Row r, int unit)
+        private void Fill(Row r, ListLine line)
         {
-            r.unit = unit;
-            UnitDefinition d = units[unit];
-            var craft = d as AircraftDefinition;
-            r.icon.enabled = craft != null && d.mapIcon != null;
-            if (r.icon.enabled) r.icon.sprite = Ui.LineIcon(d.mapIcon, onlyOnBlack: true);
-            Ui.SetText(r.name, MissionsScreen.Esc(craft != null ? AircraftSorting.CodeOf(craft) : NameOf(d)));
-            Ui.SetText(r.more, MissionsScreen.Esc(craft != null ? AircraftSorting.Nickname(craft, 1) : ""));
-            float x = ListWord.Side + (craft != null ? IconW + 20f : 0f), w = Mathf.Min(Mathf.Ceil(S.Width(r.name)) + 2f, RowW - ListWord.Side - x);
+            r.line = line;
+            r.filled = true;
+            var e = (Entry)line.entry;
+            var craft = e.def as AircraftDefinition;
+            string name, more;
+            if (craft == null)
+            {
+                name = line.count > 1 ? e.title : line.version ? e.version : e.name;
+                more = line.count > 1 ? UnitFamilies.Count(line.count) : "";
+            }
+            else if (line.version) (name, more) = (AircraftSorting.CodeOf(craft), AircraftSorting.VersionNote(e, craft));
+            else AircraftSorting.NameRow(e, craft, line.count, out name, out more);
+            r.icon.enabled = craft != null && !line.version && craft.mapIcon != null;
+            if (r.icon.enabled) r.icon.sprite = Ui.LineIcon(craft.mapIcon, onlyOnBlack: true);
+            Ui.SetText(r.name, MissionsScreen.Esc(name));
+            Ui.SetText(r.more, MissionsScreen.Esc(more));
+            r.closed.gameObject.SetActive(line.count > 1 && !line.open);
+            r.open.gameObject.SetActive(line.open);
+            float x = ListWord.Side + (craft != null ? IconW + 20f : 0f) + (line.version ? SetIn : 0f), end = RowW - ListWord.Side - (line.count > 1 ? ArrowW : 0f);
+            float w = Mathf.Min(Mathf.Ceil(S.Width(r.name)) + 2f, end - x), moreX = x + w + 16f, moreW = Mathf.Max(0f, end - moreX);
             MenuKit.Move(r.name.rectTransform, x, 0, w, RowH);
-            MenuKit.Move(r.more.rectTransform, x + w + 16f, 0, Mathf.Max(0f, RowW - ListWord.Side - x - w - 16f), RowH);
+            MenuKit.Move(r.more.rectTransform, moreX, 0, moreW, RowH);
+            float size = r.closed.rectTransform.sizeDelta.x;
+            r.closed.rectTransform.anchoredPosition = r.open.rectTransform.anchoredPosition =
+                new Vector2(moreX + Mathf.Min(Mathf.Ceil(S.Width(r.more)), moreW) + 10f, -(RowH - size) / 2f);
         }
 
         [HarmonyPatch(typeof(NewUnitPanel), "Awake")]

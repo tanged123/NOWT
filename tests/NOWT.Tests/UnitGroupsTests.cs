@@ -10,6 +10,8 @@ namespace NOWT.Tests
         [InlineData("", "SAM IR", "AFV", "AIR DEFENCE MISSILES", "Infrared SAM")]
         [InlineData(null, "AFV8 RGM-98", "ART", "ARTILLERY AND MISSILES", "Artillery")] // a code nobody knows: the game's type
         [InlineData("", "TRK", "TRUCK", "SUPPLY AND ENGINEERS", "Supply")]
+        [InlineData("Jammer", "AFV", "AFV", "RADAR AND FIRE CONTROL", "Jammer")]
+        [InlineData("Gun emplacement", "GUN", "LCV", "ARTILLERY AND MISSILES", "Gun emplacement")]
         [InlineData("New class", null, null, "LIGHT VEHICLES AND DRONES", "Light vehicle")]
         public void Vehicles(string guide, string code, string type, string heading, string label)
         {

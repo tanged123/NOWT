@@ -75,7 +75,7 @@ namespace NOWT.UI
                     tags = ModCompat.ModpackBalance.TagsOf(def.jsonKey), rank = AircraftRanks.Group(def.aircraftParameters.rankRequired)
                 };
                 c.strength = c.rank;
-                c.words = new[] { def.code, def.unitName, c.tags.NationName, facts.Mod, facts.Author };
+                c.words = new[] { def.code, def.unitName, c.tags.NationName, facts.Mod, facts.Author, ModCompat.ModpackBalance.FamilyOf(def.jsonKey).name };
                 entries.Add(crafts[def] = c);
             }
             AircraftSorting.SetFamilies(entries, c => c.def);
@@ -105,7 +105,7 @@ namespace NOWT.UI
 
         private static Craft CraftOf(AircraftDefinition def) => def != null && crafts.TryGetValue(def, out Craft c) ? c : null;
 
-        /// <summary>A family's row speaks for all of it: how many the player has, and whether any is in reach or in stock.</summary>
+        /// <summary>A family's row speaks for all of it: what its versions cost, how many the player has, and whether any is in reach or in stock.</summary>
         private static void Look(ListEntry e, ListLine line, ListLook look)
         {
             var c = (Craft)e;
@@ -124,11 +124,10 @@ namespace NOWT.UI
                 stock |= InStock(of.def) > 0;
             }
             look.icon = c.icon;
-            look.name = c.name;
             look.faint = !reach;
-            look.more = AircraftSorting.Nickname(c.def, line.count);
+            AircraftSorting.NameRow(c, c.def, line.count, out look.name, out look.more);
             AddRank(c, line, look);
-            look.note = UnitConverter.ValueReading(c.def.value);
+            look.note = list.PriceOf(line);
             look.state = State(have, reserved, stock);
         }
 
@@ -137,7 +136,7 @@ namespace NOWT.UI
         {
             look.name = c.name;
             look.faint = !c.available;
-            look.more = AircraftFamilies.Note(c.def.code, c.def.unitName);
+            look.more = AircraftSorting.VersionNote(c, c.def);
             AddRank(c, line, look);
             look.note = UnitConverter.ValueReading(c.def.value);
             look.state = State(rosterPlayer.OwnedAirframeTypeCount(c.def, includeReserved: true), rosterPlayer.PossessesReservedAirframe(c.def), InStock(c.def) > 0);

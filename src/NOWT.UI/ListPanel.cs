@@ -37,7 +37,7 @@ namespace NOWT.UI
     /// then the filters and the groups as plain words, always in view; under them the units, one to a row, with their
     /// outline where they have one: all of them under their groups' names, or the picked group's. A family of variants is
     /// one row; a click opens its versions under it, a second one closes it, and the clicked row stays where it is. One
-    /// family is open at a time. A filter's word opens its choices right under it. What is listed is ListPlan's, what a
+    /// family is open at a time, but a search opens all it finds. A filter's word opens its choices right under it. What is listed is ListPlan's, what a
     /// row says is the page's (ListLook).
     /// </summary>
     internal sealed class ListPanel
@@ -180,6 +180,14 @@ namespace NOWT.UI
             dirty = true;
         }
 
+        /// <summary>What a row's unit costs, or for a family the range of what is listed of it.</summary>
+        public string PriceOf(ListLine line)
+        {
+            (float least, float most) = line.count > 1 ? ListPlan.Prices(Listed, line.entry) : (line.entry.price, line.entry.price);
+            string from = UnitConverter.ValueReading(least), to = UnitConverter.ValueReading(most);
+            return from == to ? from : $"{from} to {to}";
+        }
+
         private void Click(Row row)
         {
             ListEntry e = row.line.entry;
@@ -191,7 +199,7 @@ namespace NOWT.UI
             clicked = e;
             clickedAt = row.y - content.anchoredPosition.y;
             dirty = true;
-            if (row.line.open) { opened = null; return; }
+            if (row.line.open && !Filter.Searching) { opened = null; return; }
             opened = e;
             if (ListPlan.Same(e, current)) return;
             // the details beside the list show one of the family: the version picked last, else the first
@@ -291,8 +299,8 @@ namespace NOWT.UI
             return y;
         }
 
-        /// <summary>Filters, the choices of the open one, groups, and what was found while something is filtered.</summary>
-        private float LayOutWords(int[] counts)
+        /// <summary>Filters, the choices of the open one, groups, and the <paramref name="n"/> units found while something is filtered.</summary>
+        private float LayOutWords(int[] counts, int n)
         {
             float x = WordX, y = WordsY, right = WordX + WordW;
             string order = "By " + orders[(int)Order];
@@ -349,7 +357,6 @@ namespace NOWT.UI
             if (used > 1) y = Flow(words, y);
             else foreach ((ListWord w, _) in words) w.Hide();
 
-            int n = Filter.Group < 0 ? counts.Sum() : counts[Filter.Group];
             bool tell = Filter.Narrowed || n == 0;
             found.gameObject.SetActive(tell);
             if (!tell) { clear.Hide(); return y + 14f; }
@@ -405,7 +412,7 @@ namespace NOWT.UI
             if (current != null) arriving = false;
             Listed = ListPlan.Listed(all, Filter, Order);
             List<ListLine> lines = ListPlan.Lines(Listed, Filter, Order == ListOrder.Strength, opened);
-            float top = LayOutWords(ListPlan.GroupCounts(all, Filter, groups.Length));
+            float top = LayOutWords(ListPlan.GroupCounts(all, Filter, groups.Length), lines.Count(l => l.count > 0 && !l.version));
 
             float y = 0f, currentTop = -1f, currentEnd = 0f, openTop = -1f, openEnd = 0f, clickedTop = -1f;
             int row = 0;
@@ -484,7 +491,7 @@ namespace NOWT.UI
         /// </summary>
         private sealed class Row
         {
-            private const float Side = ListWord.Side, IconW = 84f, IconH = 76f, NoteMost = 220f, SetIn = 28f, ArrowW = 34f, NoteH = 34f, StateH = 30f;
+            private const float Side = ListWord.Side, IconW = 84f, IconH = 76f, NoteMost = 220f, RangeMost = 340f, SetIn = 28f, ArrowW = 34f, NoteH = 34f, StateH = 30f;
             public readonly RectTransform rt;
             public float h;
             public ListLine line;
@@ -542,7 +549,7 @@ namespace NOWT.UI
                 Ui.SetText(note, MissionsScreen.Esc(d.note));
                 Ui.SetText(state, MissionsScreen.Esc(d.state));
                 bool two = !string.IsNullOrEmpty(d.state);
-                float x = (icon != null ? Side + IconW + 22f : Side) + (line.version ? SetIn : 0f), noteW = Mathf.Min(Mathf.Ceil(Mathf.Max(S.Width(note), two ? S.Width(state) : 0f)) + 2f, NoteMost), end = RowW - Side - noteW;
+                float x = (icon != null ? Side + IconW + 22f : Side) + (line.version ? SetIn : 0f), noteW = Mathf.Min(Mathf.Ceil(Mathf.Max(S.Width(note), two ? S.Width(state) : 0f)) + 2f, line.count > 1 ? RangeMost : NoteMost), end = RowW - Side - noteW;
                 float nameW = Mathf.Min(Mathf.Ceil(S.Width(name)) + 2f, end - 16f - x), moreX = x + nameW + 18f;
                 float noteY = (h - NoteH - StateH) / 2f;
                 MenuKit.Move(note.rectTransform, end, two ? noteY : 0f, noteW, two ? NoteH : h);

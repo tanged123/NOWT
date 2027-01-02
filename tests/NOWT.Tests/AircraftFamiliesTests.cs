@@ -68,5 +68,28 @@ namespace NOWT.Tests
         [InlineData("67", "KR-67", "KR-67")]
         [InlineData(null, null, "")]
         public void Note_SaysWhatSetsAVariantApart(string code, string name, string expected) => Assert.Equal(expected, AircraftFamilies.Note(code, name));
+
+        [Fact]
+        public void RecordedFamily_ComesBeforeTheDesignation_AndAfterThePlayersList()
+        {
+            Assert.Equal("Flanker", AircraftFamilies.Of("J-16", "J-16 Strike Flanker", recorded: "Flanker"));
+            Assert.Equal("J-16", AircraftFamilies.Of("J-16", "J-16 Strike Flanker", recorded: ""));
+            Assert.Null(AircraftFamilies.Of("J-16", "J-16 Strike Flanker", AircraftFamilies.Parse("J-16 = none"), "Flanker"));
+        }
+
+        [Fact]
+        public void OfAll_JoinsARecordedFamilyByDesignation()
+        {
+            var planes = new (string, string, string)[] { ("Su-33M", "Su-33M Flanker-D", "Flanker"), ("J-16", "J-16", "Flanker"), ("J-16D", "J-16D", null), ("Su-27", "Su-27", null), ("F-16M", "F-16M", null) };
+            Assert.Equal(new[] { "Flanker", "Flanker", "Flanker", "SU-27", "F-16" }, AircraftFamilies.OfAll(planes));
+            Assert.Equal(new[] { "Flanker", "Flanker", "Flanker", "Flanker", "F-16" }, AircraftFamilies.OfAll(planes, AircraftFamilies.Parse("Su-27 = Su-33")));
+        }
+
+        [Theory]
+        [InlineData("MQ-53 Mantis", "MQ-53", "MQ-53", "Mantis")]
+        [InlineData("MQ-53 Mantis", "RQ-53", "MQ-53 Mantis", "")]
+        [InlineData("Flanker", "Su-33M", "Flanker", "")]
+        [InlineData("Flanker", null, "Flanker", "")]
+        public void Split_LeavesTheCodeInFront(string title, string code, string name, string rest) => Assert.Equal((name, rest), AircraftFamilies.Split(title, code));
     }
 }

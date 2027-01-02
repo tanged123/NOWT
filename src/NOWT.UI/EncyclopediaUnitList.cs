@@ -6,7 +6,7 @@ namespace NOWT.UI
 {
     /// <summary>
     /// The unit page's list (ListPanel): the category's units under the headings of UnitGroups, each with its price. The
-    /// search also finds a class, a mod or its author. Every category keeps its own filters for the visit.
+    /// versions of one ship or vehicle share a row (UnitFamilies). The search also finds a class, a mod or its author. Every category keeps its own filters for the visit.
     /// </summary>
     internal static partial class EncyclopediaUnits
     {
@@ -40,6 +40,7 @@ namespace NOWT.UI
             UnitGroup[] groups = cat == 1 ? UnitGroups.Vehicles : cat == 2 ? UnitGroups.Ships : cat == 3 ? UnitGroups.Buildings : UnitGroups.Missiles;
             for (int i = 0; i < all.Count; i++)
                 if (EncyclopediaScreen.Browsable(all[i])) entries.Add(Read(all[i], i));
+            UnitFamilies.Arrange(entries, e => ModCompat.ModpackBalance.FamilyOf(e.def.jsonKey));
             if (!filters.TryGetValue(cat, out ListFilter filter)) filters[cat] = filter = new ListFilter();
             list.Fill(entries, Nouns[cat], groups.Select(g => g.heading).ToArray(), groups.Select(g => g.filter).ToArray(), Orders, filter);
         }
@@ -49,7 +50,7 @@ namespace NOWT.UI
             Entry e = ReadFacts(d, index);
             e.name = NameOf(d);
             e.group = e.kind.group;
-            e.words = new[] { d.unitName, d.code, e.kind.label, e.facts.Mod, e.facts.Author };
+            e.words = new[] { d.unitName, d.code, e.kind.label, e.facts.Mod, e.facts.Author, ModCompat.ModpackBalance.FamilyOf(d.jsonKey).name };
             return e;
         }
 
@@ -84,8 +85,10 @@ namespace NOWT.UI
 
         private static void Look(ListEntry e, ListLine line, ListLook look)
         {
-            look.name = e.name;
-            look.note = UnitConverter.ValueReading(e.price);
+            bool family = line.count > 1;
+            look.name = family ? e.title : line.version ? e.version : e.name;
+            look.more = family ? UnitFamilies.Count(line.count) : "";
+            look.note = list.PriceOf(line);
         }
     }
 }

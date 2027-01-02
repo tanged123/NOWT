@@ -8,7 +8,7 @@ namespace NOWT
     /// Which aircraft are variants of one airframe, so the hangar can show them as one tile (game-free, unit tested).
     /// Aircraft with the same letters and number belong together whichever mod they come from: an F-16M and an F-16XL
     /// are the "F-16" family without being listed anywhere, and so would an F-15C and an F-15EX be. Relatives with
-    /// another designation are in the table below. The player's own list comes before both.
+    /// another designation are in the table below, or in the modpack's records. The player's own list comes before all.
     /// </summary>
     internal static class AircraftFamilies
     {
@@ -50,12 +50,39 @@ namespace NOWT
         }
 
         /// <summary>The family an aircraft belongs to, or null for one that has no designation or stands alone.</summary>
-        public static string Of(string code, string name, IReadOnlyDictionary<string, string> own = null)
+        /// <param name="recorded">The family that the modpack's records give it, or null.</param>
+        public static string Of(string code, string name, IReadOnlyDictionary<string, string> own = null, string recorded = null)
         {
             if (own != null && AircraftGroups.Find(own, code, name, out string family)) return family == Alone ? null : family;
+            if (!string.IsNullOrEmpty(recorded)) return recorded;
             string designation = Designation(code) ?? Designation(name);
             return designation != null && Relatives.TryGetValue(designation, out family) ? family : designation;
         }
+
+        /// <summary>
+        /// The families of a list's aircraft. One that goes by its designation joins the recorded family of an aircraft with
+        /// the same one: the player's "Su-27 = Su-33" puts the Su-27 among the recorded Flankers, where the Su-33 is.
+        /// </summary>
+        public static string[] OfAll(IReadOnlyList<(string code, string name, string recorded)> aircraft, IReadOnlyDictionary<string, string> own = null)
+        {
+            var joined = new Dictionary<string, string>();
+            foreach ((string code, string name, string recorded) in aircraft)
+                if (!string.IsNullOrEmpty(recorded) && Of(code, name) is string designation) joined[designation] = recorded;
+            var families = new string[aircraft.Count];
+            for (int i = 0; i < families.Length; i++)
+            {
+                families[i] = Of(aircraft[i].code, aircraft[i].name, own, aircraft[i].recorded);
+                if (families[i] != null && joined.TryGetValue(families[i], out string family)) families[i] = family;
+            }
+            return families;
+        }
+
+        /// <summary>
+        /// A recorded family's name as a list shows an aircraft, code and quiet words: "MQ-53 Mantis" next to an MQ-53 is
+        /// "MQ-53" and "Mantis". One that doesn't begin with the code stays whole.
+        /// </summary>
+        public static (string name, string rest) Split(string title, string code) =>
+            !string.IsNullOrEmpty(code) && title.StartsWith(code + " ", StringComparison.OrdinalIgnoreCase) ? (code, title.Substring(code.Length + 1)) : (title, "");
 
         /// <summary>
         /// The player's own list, "Su-35 = Su-33, F-16XL = none". A family is named by any member's designation. Parts that
