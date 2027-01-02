@@ -42,7 +42,7 @@ namespace NOWT.UI
                 rank = def.aircraftParameters != null ? AircraftRanks.Group(def.aircraftParameters.rankRequired) : -1
             };
             c.strength = c.rank;
-            c.words = new[] { def.code, def.unitName, c.tags.NationName, c.facts.Mod, c.facts.Author };
+            c.words = new[] { def.code, def.unitName, c.tags.NationName, c.facts.Mod, c.facts.Author, ModCompat.ModpackBalance.FamilyOf(def.jsonKey).name };
             return c;
         }
 
@@ -69,13 +69,12 @@ namespace NOWT.UI
             if (line.version)
             {
                 look.name = c.name;
-                look.more = AircraftFamilies.Note(c.def.code, c.def.unitName);
+                look.more = AircraftSorting.VersionNote(c, c.def);
                 look.note = UnitConverter.ValueReading(c.def.value);
                 return;
             }
             look.icon = c.icon;
-            look.name = c.name;
-            look.more = AircraftSorting.Nickname(c.def, line.count);
+            AircraftSorting.NameRow(c, c.def, line.count, out look.name, out look.more);
             look.note = c.tags.Nation >= 0 ? AircraftTags.Nations[c.tags.Nation] : "";
         }
     }

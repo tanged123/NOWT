@@ -169,6 +169,58 @@ namespace NOWT.Tests
             Assert.Equal(new[] { 1, 1, 0 }, ListPlan.GroupCounts(All, f, 3));
         }
 
+        /// <summary>A carrier (group 0) with a gun (group 1) and a missile version (group 1), among others of both groups.</summary>
+        private static List<ListEntry> Vehicles()
+        {
+            var all = new List<ListEntry> { E("AFV8 SAM", 1, 0, price: 9f), E("Abrams", 0, 0, price: 10f), E("Zulu", 1, 0, price: 1f), E("AFV8 AA", 1, 0, price: 7f), E("AFV8 APC", 0, 0, price: 5f) };
+            UnitFamilies.Arrange(all, e => e.name.StartsWith("AFV8") ? new FamilyPlace("AFV8", "", e.name == "AFV8 APC" ? 0 : e.name == "AFV8 AA" ? 1 : 2) : default);
+            return all;
+        }
+
+        private static string Show(List<ListEntry> all, ListFilter f, ListEntry opened = null, ListOrder order = ListOrder.Name) =>
+            string.Join(" ", ListPlan.Lines(ListPlan.Listed(all, f, order), f, false, opened).Select(l =>
+                l.entry == null ? $"[{l.section}" : (l.version ? "-" + l.entry.version : l.count > 1 ? l.entry.title + "*" + l.count : l.entry.name.Replace(' ', '_')) + (l.open ? ":" : "")));
+
+        [Fact]
+        public void FamilyAcrossGroups_StandsOnceUnderItsHome_WithAllItsVersions()
+        {
+            List<ListEntry> all = Vehicles();
+            Assert.Equal("[0 Abrams AFV8*3 [1 Zulu", Show(all, new ListFilter()));
+            Assert.Equal("[0 Abrams AFV8*3: -APC -AA -SAM [1 Zulu", Show(all, new ListFilter(), all.Find(e => e.name == "AFV8 SAM")));
+            Assert.Equal("[0 AFV8*3 Abrams [1 Zulu", Show(all, new ListFilter(), order: ListOrder.Price));
+        }
+
+        [Fact]
+        public void FamilyAcrossGroups_HoldsOnlyThePickedGroups()
+        {
+            List<ListEntry> all = Vehicles();
+            var f = new ListFilter();
+            f.ShowGroup(1);
+            Assert.Equal("AFV8*2 Zulu", Show(all, f));
+            f.ShowGroup(0);
+            Assert.Equal("Abrams AFV8_APC", Show(all, f)); // alone, so a unit with its full name
+            Assert.Equal(new[] { 2, 2 }, ListPlan.GroupCounts(all, f, 2));
+        }
+
+        [Fact]
+        public void Search_OpensWhatItFinds_AndALoneVersionStandsUnderItsOwnGroup()
+        {
+            List<ListEntry> all = Vehicles();
+            var f = new ListFilter();
+            f.Search("AFV8 A");
+            Assert.Equal("[0 AFV8*2: -APC -AA", Show(all, f));
+            f.Search("SAM");
+            Assert.Equal("[1 AFV8_SAM", Show(all, f));
+        }
+
+        [Fact]
+        public void Prices_SpanWhatIsListedOfAFamily()
+        {
+            List<ListEntry> all = Vehicles();
+            Assert.Equal((5f, 9f), ListPlan.Prices(all, all.Find(e => e.name == "AFV8 AA")));
+            Assert.Equal((10f, 10f), ListPlan.Prices(all, all.Find(e => e.name == "Abrams")));
+        }
+
         [Theory]
         [InlineData("GROUND AND SHIPS", "Ground and ships")]
         [InlineData("SAM", "SAM")]

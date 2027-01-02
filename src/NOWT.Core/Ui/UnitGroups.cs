@@ -67,11 +67,12 @@ namespace NOWT
         private static readonly Dictionary<string, int> vehicleClasses = new Dictionary<string, int>
         {
             ["Tank"] = 0, ["Fighting vehicle"] = 0, ["Troop carrier"] = 0, ["Anti-tank"] = 0,
-            ["Light vehicle"] = 1, ["Ground drone"] = 1,
-            ["Artillery"] = 2, ["Ballistic missiles"] = 2,
-            ["Radar SAM"] = 3, ["Infrared SAM"] = 3, ["Laser-guided SAM"] = 3,
-            ["Air defence gun"] = 4, ["Laser defence"] = 4,
-            ["Radar"] = 5, ["Fire control"] = 5,
+            ["Light vehicle"] = 1, ["Ground drone"] = 1, ["Reconnaissance"] = 1,
+            ["Artillery"] = 2, ["Ballistic missiles"] = 2, ["Cruise missiles"] = 2, ["Anti-ship missiles"] = 2, ["Attack drones"] = 2,
+            ["Gun emplacement"] = 2, ["Railgun, anti-surface"] = 2,
+            ["Radar SAM"] = 3, ["Infrared SAM"] = 3, ["Laser-guided SAM"] = 3, ["Interceptor drones"] = 3,
+            ["Air defence gun"] = 4, ["Laser defence"] = 4, ["Railgun, anti-air"] = 4,
+            ["Radar"] = 5, ["Fire control"] = 5, ["Railgun fire control"] = 5, ["Jammer"] = 5,
             ["Supply"] = 6, ["Engineer"] = 6,
         };
 

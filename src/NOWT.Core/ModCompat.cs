@@ -952,6 +952,28 @@ namespace NOWT
                 }
             }
 
+            private static bool lookedForFamilies;
+            private static Func<string, string[]> familyOf;
+
+            /// <summary>The family of versions that the pack's records put an aircraft, a ship or a vehicle in. Its name is null if they don't say.</summary>
+            public static FamilyPlace FamilyOf(string unitKey)
+            {
+                if (!lookedForFamilies)
+                {
+                    lookedForFamilies = true;
+                    if (plugin.Installed) familyOf = Ask<Func<string, string[]>>("ModpackBalance.HangarInfo", "FamilyOf");
+                    if (familyOf == null) NowtCore.Log.LogInfo("No Modpack Balance 1.88.32 or later (FamilyOf): every ship and vehicle has a row of its own in the lists.");
+                }
+                if (familyOf == null || string.IsNullOrEmpty(unitKey)) return default;
+                try { return FamilyPlace.Read(familyOf(unitKey)); }
+                catch (Exception e)
+                {
+                    familyOf = null;
+                    NowtCore.Log.LogWarning($"Modpack Balance's families are off for this session: {e.Message}");
+                    return default;
+                }
+            }
+
             /// <summary>One question of ModpackBalance.HangarInfo's to the pack guide, looked up once. Null for what it doesn't know.</summary>
             private sealed class Guide
             {

@@ -254,7 +254,7 @@ the word at the right sorts by price or name instead. What you can't
 have now, for lack of rank and money or because this base doesn't offer it, is dim.
 
 Variants of one aircraft share a row with a small arrow. A click opens it like a tree, with the versions under it, each with
-its own price; a second click closes it. One family is open at a time. Those with the same letters and number, like the F-16M and F-16XL, find each other whichever mod they come from. In
+its own price; a second click closes it. One family is open at a time. Those with the same letters and number, like the F-16M and F-16XL, find each other whichever mod they come from. With Modpack Balance 1.88.32 or newer its records add families with different designations, such as the Flankers, and ships and vehicles have families too: the encyclopedia and the mission editor show the AFV8 as one row that opens to its 15 versions. A type picked above the list shows only the versions of that type, and a search opens all it finds. In
 `nowt.ui.cfg`:
 
 | Setting | What it does |

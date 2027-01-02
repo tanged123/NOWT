@@ -13,6 +13,10 @@ namespace NOWT
         public AircraftTags tags;
         /// <summary>Variants share one entry of the list: the same text here. Null for a unit without any.</summary>
         public string family;
+        /// <summary>What the family's row is called, and this variant under it. Null where the entry's own name will do.</summary>
+        public string title, version;
+        /// <summary>The heading its family stands under when every group is listed, or -1 for its own.</summary>
+        public int home = -1;
         public string name = "";
         public float price;
         /// <summary>The list's own order within a group: weakest first.</summary>
