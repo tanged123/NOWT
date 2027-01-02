@@ -412,6 +412,51 @@ namespace NOWT.UI
             return null;
         }
 
+        // ---------- flying ships ----------
+
+        /// <summary>
+        /// Giants that only the computer flies. The first is an aircraft that the hangar hides, so it is none of the
+        /// <see cref="Opponents"/>. To the game the others are ships. Aircraft start from and land on the Aigaion.
+        /// </summary>
+        private static readonly string[] FlyingShipKeys = { "AC91_Palisade", "P1112_Aigaion", "P1113_Kottos", "P1114_Gyges" };
+
+        public static List<UnitDefinition> FlyingShips() => FlyingShipKeys
+            .Select(k => Encyclopedia.Lookup.TryGetValue(k, out UnitDefinition u) ? u : null)
+            .Where(d => d != null && d.unitPrefab != null && (d is ShipDefinition || d is AircraftDefinition && d.NotAllowed(false))) // one the hangar offers still needs a pilot
+            .ToList();
+
+        /// <summary>It is an airfield in the air, so a friendly one is a place to start from.</summary>
+        public static bool IsAirfield(UnitDefinition d) => d is ShipDefinition && d.unitPrefab.GetComponent<Airbase>() != null;
+
+        /// <summary>One flying ship, 20 km ahead of you, or 3 km ahead on your side and further for the longest. Returns why not, or null once it is up.</summary>
+        public static string CallFlyingShip(UnitDefinition d, float skill, bool friendly)
+        {
+            const float Enemy = 20000f, Friend = 3000f, FriendlyShip = 6000f, Speed = 150f, Lowest = 3000f;
+            string why = WhyNotNow();
+            if (why != null) return why;
+            if (bandits.Concat(friends).Any(a => Up(a) && a.definition == d) || toCome.Any(e => e.def == d) || RangeShips.Has(d)) return $"A {d.unitName} is up already. End the fights first.";
+            GameManager.GetLocalAircraft(out Aircraft me);
+            Vector3 ahead = Vector3.ProjectOnPlane(me.transform.forward, Vector3.up).normalized;
+            if (ahead == Vector3.zero) ahead = Vector3.forward; // nose straight up or down
+            Vector3 course = friendly ? ahead : Vector3.Cross(Vector3.up, ahead); // it crosses your path, and circles from there
+            GlobalPosition at = me.GlobalPosition() + ahead * (!friendly ? Enemy : d is ShipDefinition ? FriendlyShip : Friend);
+            at.y = 0f;
+            at.y = Mathf.Max(me.GlobalPosition().y, Lowest, GroundAt(at) + 2000f);
+            if (d is ShipDefinition ship) why = RangeShips.CallFlying(ship, at, Quaternion.LookRotation(course), friendly ? Mine : Theirs, skill);
+            else
+            {
+                bool first = toCome.Count == 0;
+                toCome.Enqueue(new Entry
+                {
+                    friendly = friendly, def = (AircraftDefinition)d, at = at, facing = Quaternion.LookRotation(course), velocity = course * Speed, skill = skill, since = Time.timeSinceLevelLoad,
+                });
+                if (first && !SendNext()) why = "The game refused to launch it.";
+                if (!friendly) foreach (Aircraft a in bandits.Where(b => Up(b) && b.definition == d)) Mine.RpcUpdateTrackingInfo(a.persistentID); // nobody misses it
+            }
+            if (why == null) Plugin.Log.LogInfo($"Test range: flying ship, {(friendly ? "friendly" : "enemy")} {d.unitName}, skill {skill}.");
+            return why;
+        }
+
         private static List<Aircraft> Flyers(FactionHQ side) => UnitRegistry.allUnits.OfType<Aircraft>().Where(a => Up(a) && a.NetworkHQ == side).ToList();
 
         /// <summary>

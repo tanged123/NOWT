@@ -123,7 +123,7 @@ namespace NOWT.UI
             fill = MenuKit.Box(page, "Progress", 0, FootY - BarH / 2f, 0, BarH, S.White).rectTransform;
 
             title = S.Label(page, "Title", Fc.TextMedium, 38f, S.White, 0, 0, 10f, LineH);
-            title.overflowMode = TextOverflowModes.Ellipsis;
+            S.CutLine(title);
             where = S.Label(page, "Where", Fc.Text, C.Reading, S.Dim, 0, 0, 10f, LineH);
             // two lines, wide enough for what three narrower ones would say
             about = S.Label(page, "About", Fc.Text, C.Reading, S.Body, C.Edge, FootY + C.Pad + LineH, Mathf.Min(C.ScreenW - 2f * C.Edge, 3800f), AboutH, 0f, TextAlignmentOptions.TopLeft);

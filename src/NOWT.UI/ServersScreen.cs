@@ -377,8 +377,7 @@ namespace NOWT.UI
             TextMeshProUGUI Cell(string name, float size, float x, float w, bool right = false)
             {
                 var c = SS.L(r.bg.transform, name, size, S.Body, x, 0, w, RowH, right ? TextAlignmentOptions.MidlineRight : TextAlignmentOptions.MidlineLeft);
-                c.enableWordWrapping = false;
-                c.overflowMode = TextOverflowModes.Ellipsis;
+                S.CutLine(c);
                 HangarScreen.ShrinkToFit(c, 14f); // a long name gets smaller before it is cut
                 return c;
             }
@@ -425,8 +424,7 @@ namespace NOWT.UI
                 float fx = 22 + (i % 2) * (colW + 28), fy = y + (i / 2) * 62;
                 SS.L(d, "FactK", 15, S.Dim, fx, fy + 2, colW, 22).text = names[i];
                 var v = SS.L(d, "FactV", 21, S.White, fx, fy + 24, colW, 32);
-                v.enableWordWrapping = false;
-                v.overflowMode = TextOverflowModes.Ellipsis;
+                S.CutLine(v);
                 facts[names[i]] = new Fact { value = v };
             }
             y += 2 * 62 + 12;

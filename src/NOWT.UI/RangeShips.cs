@@ -10,7 +10,8 @@ namespace NOWT.UI
     /// <summary>
     /// Groups of enemy warships to fight in the test range, called from its menu. Unlike the range's targets they are
     /// armed, sail for your side and don't come back once sunk. They are ship types the mission already places, so nothing
-    /// is used that the range hasn't been set up for, and each type floats at the height the mission gives it.
+    /// is used that the range hasn't been set up for, and each type floats at the height the mission gives it. The ships
+    /// that fly are called one at a time, for either side.
     /// </summary>
     internal static class RangeShips
     {
@@ -115,6 +116,32 @@ namespace NOWT.UI
             return middle + facing * new Vector3(side, 0f, ahead);
         }
 
+        public static bool Has(UnitDefinition d) => ships.Any(s => Up(s) && s.definition == d);
+
+        /// <summary>Puts one of the ships that fly in the air at once. Returns why not, or null once it is up.</summary>
+        public static string CallFlying(ShipDefinition d, GlobalPosition at, Quaternion facing, FactionHQ side, float skill)
+        {
+            try
+            {
+                Ship ship = Launch(d, at, facing, side, "Range flying ship", skill);
+                if (GameManager.GetLocalHQ(out FactionHQ mine) && side != mine) mine.RpcUpdateTrackingInfo(ship.persistentID);
+                return null;
+            }
+            catch (Exception e) // one broken mod
+            {
+                Plugin.Log.LogWarning($"Test range: {d.unitName} can't join: {e}");
+                return "The game refused to launch it.";
+            }
+        }
+
+        private static Ship Launch(ShipDefinition d, GlobalPosition at, Quaternion facing, FactionHQ side, string name, float skill)
+        {
+            Ship ship = NetworkSceneSingleton<Spawner>.i.SpawnShip(d.unitPrefab, at, facing, side, $"{name} {++launched}", skill, holdPosition: false);
+            ships.Add(ship);
+            Physics.SyncTransforms(); // until then a new ship is at the origin for the physics
+            return ship;
+        }
+
         /// <summary>One ship at a time joins, or a whole group in one frame would stutter.</summary>
         public static void Step()
         {
@@ -123,10 +150,7 @@ namespace NOWT.UI
             Order o = toCome.Dequeue();
             try
             {
-                Ship ship = NetworkSceneSingleton<Spawner>.i.SpawnShip(o.kind.def.unitPrefab, o.at, o.facing,
-                    FactionRegistry.HqFromName(TestRange.EnemyFaction), $"Range warship {++launched}", o.skill, holdPosition: false);
-                ships.Add(ship);
-                Physics.SyncTransforms(); // until then a new ship is at the origin for the physics
+                Ship ship = Launch(o.kind.def, o.at, o.facing, FactionRegistry.HqFromName(TestRange.EnemyFaction), "Range warship", o.skill);
                 if (GameManager.GetLocalHQ(out FactionHQ mine)) mine.RpcUpdateTrackingInfo(ship.persistentID);
             }
             catch (Exception e) { Plugin.Log.LogWarning($"Test range: {o.kind.def.unitName} can't join: {e.Message}"); } // one broken mod

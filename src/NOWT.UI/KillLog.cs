@@ -100,7 +100,7 @@ namespace NOWT.UI
             r.group.blocksRaycasts = false;
             r.text = HudB.Words(r.rt, "Text", BarLook.Text);
             r.text.richText = true;
-            r.text.overflowMode = TextOverflowModes.Ellipsis; // a line longer than the room beside the big map
+            SortieKit.CutLine(r.text); // a line longer than the room beside the big map
             Ui.Fill(r.text.rectTransform);
             return r;
         }

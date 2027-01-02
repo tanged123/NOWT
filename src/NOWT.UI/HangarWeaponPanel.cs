@@ -69,7 +69,7 @@ namespace NOWT.UI
         {
             WeaponInfo info = m.info;
             string name = info != null && !string.IsNullOrEmpty(info.weaponName) ? info.weaponName : m.mountName ?? m.name;
-            weaponType.text = TypeName(GroupOf(m));
+            weaponType.text = CardType(m);
             weaponName.text = MissionsScreen.Esc(name);
 
             // the same sources as the game's own weapon card (AircraftSelectionMenu): the missile prefab when there

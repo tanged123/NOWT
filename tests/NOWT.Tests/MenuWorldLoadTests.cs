@@ -38,6 +38,18 @@ namespace NOWT.Tests
         internal void AfterThat_ItMayStart_AndAFailureIsTold(string state, MenuWorldLoad.Mods expected) =>
             Assert.Equal(expected, MenuWorldLoad.ModsFrom(state));
 
+        /// <summary>
+        /// Jan 1: after an 88 minute match the world started while the game was still cleaning up behind the main menu.
+        /// That load's end looked like the end of the world's own, and the battle was given up in the middle of it.
+        /// </summary>
+        [Fact]
+        public void TheWorldStarts_OnlyOnceTheMainMenusOwnLoadHasEnded()
+        {
+            Assert.False(MenuWorldLoad.MayStart(loading: true, onMenu: 5f));
+            Assert.False(MenuWorldLoad.MayStart(loading: false, onMenu: 0.5f));
+            Assert.True(MenuWorldLoad.MayStart(loading: false, onMenu: 5f));
+        }
+
         [Fact]
         public void AHostThatNeverStarts_IsGivenUpAfterAWhile()
         {

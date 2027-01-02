@@ -186,7 +186,7 @@ namespace NOWT.UI
             s.Plate = s.Root.GetComponent<Plate>();
             s.Hit = MenuKit.Hit(s.Root.GetComponent<Image>(), () => PickStation(i));
             s.Name = S.Label(s.Root, "Name", Fc.Text, 16, S.Dim, 12, 3, leftW - 26f, 18);
-            s.Name.overflowMode = TextOverflowModes.Ellipsis;
+            S.CutLine(s.Name);
             s.Weapon = H.Cut(s.Root, "Weapon", Fc.TextMedium, 20, S.White, 12, 19, leftW - 26f, 27);
             H.ShrinkToFit(s.Weapon, 16f);
             s.Split = H.MakeBtn(s.Root, "Split", leftW - 78f, 5, 22, "Split", false, () => SplitStation(i), 68f, 16f, 0f);

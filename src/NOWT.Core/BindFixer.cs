@@ -14,6 +14,10 @@ namespace NOWT
     /// The game's binds are switched off in memory only (ActionElementMap.enabled = false) and are
     /// restored whenever the game's controls menu opens, so they can never be saved as removed.
     /// Every bind that gets switched off is written to the log by name.
+    ///
+    /// Should one be saved while switched off all the same (the game's input library can save on its own), the game would
+    /// load it switched off for good: the key does nothing, yet the controls pages still show it. No page can switch a
+    /// bind off, so one that is off and that NOWT isn't holding is switched back on (SwitchOnLeftovers).
     /// </summary>
     internal static class BindFixer
     {
@@ -79,6 +83,7 @@ namespace NOWT
             applied = true;
             Player player = ReInput.players.GetPlayer(0);
             if (player == null) return;
+            SwitchOnLeftovers(player);
 
             var keys = new HashSet<KeyCode>();
             bool wheel = false;
@@ -188,10 +193,16 @@ namespace NOWT
             }
         }
 
-        private static void Handle(ActionElementMap aem, string key)
+        private static string ActionName(ActionElementMap aem)
         {
             InputAction action = ReInput.mapping.GetAction(aem.actionId);
-            string name = action != null ? (string.IsNullOrEmpty(action.descriptiveName) ? action.name : action.descriptiveName) : $"#{aem.actionId}";
+            if (action == null) return $"#{aem.actionId}";
+            return string.IsNullOrEmpty(action.descriptiveName) ? action.name : action.descriptiveName;
+        }
+
+        private static void Handle(ActionElementMap aem, string key)
+        {
+            string name = ActionName(aem);
             if (NowtCore.Cfg.FixBindConflicts.Value)
             {
                 aem.enabled = false;
@@ -214,6 +225,20 @@ namespace NOWT
             if (disabled.Count > 0) NowtCore.Log.LogInfo($"Binds: restored {disabled.Count} game bind(s).");
             disabled.Clear();
             applied = false;
+            if (ReInput.isReady && ReInput.players.GetPlayer(0) is Player player) SwitchOnLeftovers(player);
+        }
+
+        /// <summary>Switch on the binds that were loaded switched off. Only call while none are held off for flying.</summary>
+        private static void SwitchOnLeftovers(Player player)
+        {
+            foreach (ControllerType type in new[] { ControllerType.Keyboard, ControllerType.Mouse })
+                foreach (ControllerMap map in player.controllers.maps.GetAllMaps(type))
+                    foreach (ActionElementMap aem in map.AllMaps)
+                    {
+                        if (aem.enabled) continue;
+                        aem.enabled = true;
+                        NowtCore.Log.LogInfo($"Binds: '{ActionName(aem)}' on {aem.elementIdentifierName} was saved switched off; switched back on.");
+                    }
         }
     }
 
