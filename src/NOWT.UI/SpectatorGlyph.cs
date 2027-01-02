@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -163,7 +164,7 @@ namespace NOWT.UI
 
         public void Paint(bool gone, bool known = true)
         {
-            if (!even && EvenGlyph.WhenReady(outline.sprite) is Sprite redrawn)
+            if (!even && EvenGlyph.WhenReady(outline, pieces.Select(p => p.Picture)) is Sprite redrawn)
             {
                 outline.sprite = redrawn;
                 even = true;

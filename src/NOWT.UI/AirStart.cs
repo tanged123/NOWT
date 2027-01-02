@@ -26,9 +26,9 @@ namespace NOWT.UI
         public static void Pick() => picked = true;
         public static void Clear() => picked = false;
 
-        /// <summary>The base whose hangars open for it: the one with the most aircraft.</summary>
+        /// <summary>The base whose hangars open for it: the one on land with the most aircraft. A carrier you called may go down meanwhile.</summary>
         public static Airbase Hangars(IEnumerable<Airbase> bases) =>
-            bases.OrderByDescending(a => a.GetAvailableAircraft().Count).FirstOrDefault();
+            bases.OrderBy(a => a.TryGetAttachedUnit(out _)).ThenByDescending(a => a.GetAvailableAircraft().Count).FirstOrDefault();
 
         /// <summary>What Hangar.TrySpawnAircraft does for a player, without the hangar.</summary>
         internal static void Launch(Airbase from, Player player, AircraftDefinition d, LiveryKey livery, Loadout loadout,

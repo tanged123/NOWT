@@ -59,6 +59,20 @@ namespace NOWT.Tests
             }
         }
 
+        /// <summary>A line taller than its box is not drawn at all when it may end in "…": the kill feed was empty for two
+        /// days. SortieKit.CutLine gives the line its height; only wrapping paragraphs set the mode themselves.</summary>
+        [Fact]
+        public void Lines_that_can_be_cut_are_made_by_CutLine()
+        {
+            var own = from file in Directory.GetFiles(Ui(), "*.cs")
+                      where Path.GetFileName(file) != "SortieKit.cs"
+                      let code = File.ReadAllText(file)
+                      from Match m in Regex.Matches(code, @"([\w.]+)\.overflowMode = TextOverflowModes\.Ellipsis")
+                      where !code.Contains(m.Groups[1].Value + ".enableWordWrapping = true")
+                      select $"{Path.GetFileName(file)}: {m.Value}";
+            Assert.Empty(own);
+        }
+
         /// <summary>Capitals are for the one button that leads on; everything else is written as a sentence.</summary>
         [Fact]
         public void Capitals_are_only_on_main_buttons()

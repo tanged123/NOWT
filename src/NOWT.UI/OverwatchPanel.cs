@@ -159,8 +159,7 @@ namespace NOWT.UI
         {
             var t = HudB.LabelAt(root, name, size, 0, y, W, align);
             t.rectTransform.sizeDelta = new Vector2(W, LineH);
-            t.enableWordWrapping = false;
-            t.overflowMode = TextOverflowModes.Ellipsis;
+            SortieKit.CutLine(t);
             t.richText = false; // names from the mission and other players
             return t;
         }

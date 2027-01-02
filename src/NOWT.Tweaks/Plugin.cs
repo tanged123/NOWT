@@ -40,6 +40,7 @@ namespace NOWT.Tweaks
             Bridge.RadarLocksOnMe = LockWarning.Get;
             Bridge.LetGoKey = () => WatchCamera.LetGoKey;
             Hooks.OnUpdate("Watched unit", 0, WatchCamera.Tick);
+            Hooks.OnLateUpdate("Engine sound return", 200, EngineReturn.LateTick);
             BattleSize.Init();
             Hooks.OnUpdate("Battle size", 0, BattleSize.Tick);
             Hooks.OnLateUpdate("Esc closes menus", 200, EscBack.LateUpdate); // after the game's own Update-time Esc handlers

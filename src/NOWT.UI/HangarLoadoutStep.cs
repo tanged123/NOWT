@@ -321,11 +321,7 @@ namespace NOWT.UI
             return t;
         }
 
-        /// <summary>A type as it is shown: the shorts of the guidance as the game writes them, the rest as plain words.</summary>
-        internal static string TypeName(string key) =>
-            key == "IR" || key == "INS" || Array.IndexOf(Radars, key) >= 0 ? key : NOWT.HangarText.Sentence(key ?? "Other");
-
-        private static readonly string[] Radars = { "ARH", "SARH", "ARAD" };
+        internal static string TypeName(string key) => NOWT.HangarText.WeaponType(key);
 
         /// <summary>The types as words over the list, all of them first, each with its number of weapons, in as many lines as they need.</summary>
         private static void DrawTypes()
@@ -527,7 +523,8 @@ namespace NOWT.UI
         // ---------- grouping by guidance ----------
 
         // Types in this order; a label a mod invents goes after these (A-Z), then OTHER last.
-        private static readonly string[] GroupOrder = { "IR", "ARH", "SARH", "ARAD", "LASER", "OPTICAL", "INS", "GUN", "ENERGY", NavalStores.Torpedo, NavalStores.DepthCharge, NavalStores.Sonobuoy, "POD", "CARGO" };
+        private static readonly string[] GroupOrder = { "IR", "ARH", "SARH", "ARAD", "LASER", "OPTICAL", "INS", "GUN", "ENERGY", NavalStores.Torpedo, NavalStores.DepthCharge, NavalStores.Sonobuoy, AntiSatellite, "POD", "CARGO" };
+        private const string AntiSatellite = "ANTI-SATELLITE";
         private static readonly Dictionary<WeaponMount, string> groupCache = new Dictionary<WeaponMount, string>();
 
         /// <summary>
@@ -535,7 +532,7 @@ namespace NOWT.UI
         /// (AircraftSelectionMenu: the seeker's GetSeekerType(), or Gun / Laser without a missile prefab), so modded
         /// weapons sort by what their seeker reports. Jammers, radar and countermeasure pods, drop tanks and other
         /// non-firing stores go under POD; the energy weapons under ENERGY (the game calls them "Laser" too); weapons
-        /// against submarines under their own types.
+        /// against submarines or satellites under their own types.
         /// </summary>
         internal static string GroupOf(WeaponMount m)
         {
@@ -555,7 +552,8 @@ namespace NOWT.UI
                 {
                     var seeker = info.weaponPrefab.GetComponent<MissileSeeker>();
                     string s = seeker != null ? seeker.GetSeekerType() : null;
-                    if (!string.IsNullOrWhiteSpace(s))
+                    if (HitsSatellites(m)) g = AntiSatellite;
+                    else if (!string.IsNullOrWhiteSpace(s))
                     {
                         s = s.Trim().ToUpperInvariant();
                         g = s.StartsWith("INS") ? "INS" : s; // "INS / Opt." (cruise missiles) with the INS ones
@@ -566,6 +564,13 @@ namespace NOWT.UI
             groupCache[m] = g;
             return g;
         }
+
+        /// <summary>Star Front's Mjolnir, the only weapon that reaches a satellite. By guidance (IIR) nobody would look for it.</summary>
+        internal static bool HitsSatellites(WeaponMount m) => m.info != null && m.info.weaponPrefab != null && m.info.weaponPrefab.GetComponent("AsatSeeker") != null;
+
+        /// <summary>A weapon's type for its card. One against satellites names its guidance too.</summary>
+        internal static string CardType(WeaponMount m) =>
+            TypeName(GroupOf(m)) + (HitsSatellites(m) ? ", " + TypeName(m.info.weaponPrefab.GetComponent<MissileSeeker>().GetSeekerType()) : "");
 
         private static int GroupRank(string g)
         {

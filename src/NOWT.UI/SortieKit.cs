@@ -205,6 +205,18 @@ namespace NOWT.UI
             if (font != null) text.font = font;
         }
 
+        /// <summary>
+        /// Keeps a label to one line and ends it with "…" where its box does. Use this for every such label, with a Midline
+        /// or Center alignment: in this mode TextMeshPro draws nothing at all when the line is taller than the box, and Saira's
+        /// line is 1.57 times the font size. The equal margins give it that height without moving the text.
+        /// </summary>
+        public static void CutLine(TextMeshProUGUI t)
+        {
+            t.enableWordWrapping = false;
+            t.overflowMode = TextOverflowModes.Ellipsis;
+            t.margin = new Vector4(0f, -t.fontSize, 0f, -t.fontSize);
+        }
+
         /// <summary>Width the label's text takes.</summary>
         public static float Width(TextMeshProUGUI t, string s = null) => t.GetPreferredValues(s ?? t.text).x;
 

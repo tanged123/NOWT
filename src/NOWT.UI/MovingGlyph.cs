@@ -115,7 +115,7 @@ namespace NOWT.UI
             {
                 if (!OwnDiagram.Ready(ac, background, PartsRef(sd), sd)) return;
                 // Redrawing its lines takes some 30 ms on another thread; until then the game's own picture shows.
-                Sprite even = background.sprite == null ? null : EvenGlyph.WhenReady(background.sprite);
+                Sprite even = background.sprite == null ? null : EvenGlyph.WhenReady(background, PartsRef(sd).Select(p => p?.partImage));
                 if (even == null && background.sprite != null) return;
                 building = false;
                 background.sprite = even;
@@ -380,29 +380,34 @@ namespace NOWT.UI
         private Painting PaintingOf(Sprite sprite)
         {
             if (paintings.TryGetValue(sprite, out Painting p)) return p;
+            p = new Painting();
+            p.Lit = Filled(sprite, out p.Width, out p.Height);
+            paintings.Add(sprite, p);
+            return p;
+        }
+
+        /// <summary>Which pixels of a part's picture are filled, at most 256 each way.</summary>
+        internal static bool[] Filled(Sprite sprite, out int width, out int height)
+        {
             Rect tex = sprite.textureRect;
-            p = new Painting
-            {
-                Width = Mathf.Clamp(Mathf.RoundToInt(tex.width), 1, 256),
-                Height = Mathf.Clamp(Mathf.RoundToInt(tex.height), 1, 256),
-            };
-            Color32[] pixels = Read(sprite, p.Width, p.Height);
-            p.Lit = new bool[pixels.Length];
+            width = Mathf.Clamp(Mathf.RoundToInt(tex.width), 1, 256);
+            height = Mathf.Clamp(Mathf.RoundToInt(tex.height), 1, 256);
+            Color32[] pixels = Read(sprite, width, height);
+            var lit = new bool[pixels.Length];
             for (int i = 0; i < pixels.Length; i++)
             {
                 Color32 c = pixels[i];
                 // The game's pictures are light on solid black, mods' may be light on transparent.
-                p.Lit[i] = Mathf.Max(c.r, c.g, c.b) * c.a > 90 * 255;
+                lit[i] = Mathf.Max(c.r, c.g, c.b) * c.a > 90 * 255;
             }
-            paintings.Add(sprite, p);
-            return p;
+            return lit;
         }
 
         /// <summary>
         /// Where the pixels of an image's sprite are inside its rect. Unity trims a sprite's empty margins when it is
         /// imported with a tight mesh; the image still leaves room for them.
         /// </summary>
-        private static Rect Drawn(Image image)
+        internal static Rect Drawn(Image image)
         {
             Rect f = Frame(image);
             if (image.sprite == null) return f;
@@ -412,7 +417,7 @@ namespace NOWT.UI
         }
 
         /// <summary>Where an image draws its whole sprite inside its rect, empty margins included.</summary>
-        private static Rect Frame(Image image)
+        internal static Rect Frame(Image image)
         {
             Rect r = image.rectTransform.rect;
             if (!image.preserveAspect || image.sprite == null) return r;

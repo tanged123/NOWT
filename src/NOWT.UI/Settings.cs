@@ -63,7 +63,7 @@ namespace NOWT.UI
                 "to impact gets a solid line and an inverse tag. Off by default: the missile radar (top right) already lists incoming missiles.");
             MinimapZoom = cfg.Bind(h, "Minimap Zoom", 4f, "Width of the new minimap in km (2, 4, 8 or 16). The zoom key cycles it.");
             HudDumpKey = cfg.Bind(h, "HUD Debug Dump Key", KeyCode.F9, "Writes a HUD debug dump to the log. None = no key.");
-            MinimapZoomKey = cfg.Bind(h, "Minimap Zoom Key", KeyCode.N, "Cycles the new minimap's zoom 2 / 4 / 8 / 16 km. None = no key.");
+            MinimapZoomKey = cfg.Bind(h, "Minimap Zoom Key", KeyCode.Alpha5, "Cycles the new minimap's zoom 2 / 4 / 8 / 16 km. None = no key.");
             SpawnScreen = cfg.Bind(h, "Spawn Screen", true,
                 "On the spawn map (big map, no aircraft): a Style C list of your side's airbases on the left (click one to slide the map to it and select it if it has a free hangar) and the mod's kill feed in place of the game's.");
             HangarScreen = cfg.Bind(h, "Hangar Screen", true,

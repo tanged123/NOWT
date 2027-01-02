@@ -193,7 +193,7 @@ namespace NOWT.UI
             state = new HudB.Tag(root, "State", Size, TextAlignmentOptions.Midline);
             HudB.At(state.Rect, 0, 0, 10, LineH);
             detail = Line("Detail", TextAlignmentOptions.MidlineLeft);
-            detail.overflowMode = TextOverflowModes.Ellipsis;
+            SortieKit.CutLine(detail);
             reading = Line("Reading", TextAlignmentOptions.MidlineRight);
             bars = new Bars(root, W);
             ours = new Half(root, 0);

@@ -129,6 +129,7 @@ namespace NOWT.UI
         {
             if (list != null && list.search.isFocused) list.search.DeactivateInputField();
             if (weaponSearch != null && weaponSearch.isFocused) weaponSearch.DeactivateInputField();
+            if (cargoSearch != null && cargoSearch.isFocused) cargoSearch.DeactivateInputField();
         }
 
         internal static bool Owns(Canvas c) => root != null && c != null && c.gameObject == root;
@@ -493,16 +494,12 @@ namespace NOWT.UI
         internal static RectTransform SBox(Transform p, string name, float x, float y, float w, float h) =>
             SettingsScreen.NBox(p, name, x, y, w, h).rectTransform;
 
-        /// <summary>A one-line Saira label that cuts long text with "…" (rect tall enough for Saira's line).</summary>
+        /// <summary>A one-line Saira label that cuts long text with "…" (see <see cref="S.CutLine"/>).</summary>
         internal static TextMeshProUGUI Cut(Transform p, string name, Fc face, float size, Color c, float x, float y, float w, float h,
             TextAlignmentOptions a = TextAlignmentOptions.MidlineLeft)
         {
             var t = S.Label(p, name, face, size, c, x, y, w, h, 0f, a);
-            t.overflowMode = TextOverflowModes.Ellipsis;
-            // Saira's line is 1.57 em tall, more than many of these boxes; with Ellipsis a first line that
-            // doesn't fit vertically draws nothing. Equal negative top/bottom margins give it headroom
-            // without moving the midline, and it still ellipsizes horizontally.
-            t.margin = new Vector4(0f, -size, 0f, -size);
+            S.CutLine(t);
             return t;
         }
 
