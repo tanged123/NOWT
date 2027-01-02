@@ -45,7 +45,7 @@ namespace NOWT.UI
             list.Draw(live);
         }
 
-        /// <summary>Reads the game's list, without the variants their mods switch off. Fills ours again only if it changed.</summary>
+        /// <summary>Reads the game's list, without what the side can't have and the variants their mods switch off. Fills ours again only if it changed.</summary>
         private static void ReadRoster(List<AircraftSelectionButton> buttons, Player player)
         {
             if (offered.Count > 0 && Time.unscaledTime < nextRosterRead) return;
@@ -54,7 +54,7 @@ namespace NOWT.UI
             offeredNow.Clear();
             if (buttons != null)
                 foreach (AircraftSelectionButton b in buttons)
-                    if (b != null && b.definition != null && !offeredNow.Contains(b.definition) && ModCompat.VariantSwitches.Offered(b.definition, player))
+                    if (b != null && b.definition != null && !offeredNow.Contains(b.definition) && !IsBanned(b.definition, player) && ModCompat.VariantSwitches.Offered(b.definition, player))
                         offeredNow.Add(b.definition);
             if (offeredNow.Count > 0 && offeredNow.SequenceEqual(offered)) return;
             offered.Clear();
@@ -77,6 +77,13 @@ namespace NOWT.UI
             AircraftSorting.SetFamilies(entries, c => c.def);
             list.Fill(entries, "aircraft", AircraftSorting.GroupNames, AircraftSorting.GroupNames, RosterOrders, rosterFilter);
         }
+
+        /// <summary>
+        /// On the side's ban list, which the mission fills, and faction arsenals with the other side's aircraft: no base
+        /// of the side will ever have it. The game's list shows it all the same. One the player owns stays, to be sold.
+        /// </summary>
+        private static bool IsBanned(AircraftDefinition def, Player player) =>
+            player.HQ != null && player.HQ.restrictedAircraft.Contains(def.jsonKey) && !player.OwnsAirframe(def, includeReserved: true);
 
         private static Craft CraftOf(AircraftDefinition def) => def != null && crafts.TryGetValue(def, out Craft c) ? c : null;
 
