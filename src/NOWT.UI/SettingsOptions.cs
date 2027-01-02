@@ -181,10 +181,12 @@ namespace NOWT.UI
             return MenuKit.Hit(area, null);
         }
 
-        private static void PaintSlider(RectTransform track, Image fill, Image thumb, Hit hit, float part, bool enabled)
+        private static void PaintSlider(RectTransform track, Image fill, Image thumb, Hit hit, float part, bool enabled, float zero = 0f)
         {
             float w = track.sizeDelta.x;
-            fill.rectTransform.sizeDelta = new Vector2(w * part, 6f);
+            (float from, float to) = SliderLine.Lit(part, zero);
+            fill.rectTransform.sizeDelta = new Vector2(w * (to - from), 6f);
+            fill.rectTransform.anchoredPosition = new Vector2(w * from, fill.rectTransform.anchoredPosition.y);
             thumb.rectTransform.anchoredPosition = new Vector2(w * part - ThumbW / 2f, thumb.rectTransform.anchoredPosition.y);
             thumb.color = !enabled ? S.Faint : hit.hover ? S.White : S.Body;
             fill.color = enabled ? S.Body : S.Faint;
@@ -478,7 +480,7 @@ namespace NOWT.UI
                 case Kind.Slider:
                 {
                     float v = Convert.ToSingle(Value(o));
-                    PaintSlider(r.sTrack, r.sFill, r.sThumb, r.sliderHit, o.Max > o.Min ? Mathf.Clamp01((v - o.Min) / (o.Max - o.Min)) : 0f, en);
+                    PaintSlider(r.sTrack, r.sFill, r.sThumb, r.sliderHit, o.Max > o.Min ? Mathf.Clamp01((v - o.Min) / (o.Max - o.Min)) : 0f, en, SliderLine.Zero(o.Min, o.Max));
                     Ui.SetText(r.value, o.Fmt != null ? o.Fmt(v) : v.ToString("F" + o.Dec) + o.Unit);
                     break;
                 }

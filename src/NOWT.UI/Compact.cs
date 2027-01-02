@@ -107,6 +107,8 @@ namespace NOWT.UI
         {
             ScrollRect sr = H.Scroller(p, name, x, y, w, h, out content);
             sr.scrollSensitivity = 2f * RowH;
+            // the plate of a word at either edge reaches past the text's line: it isn't cut off there
+            sr.viewport.GetComponent<RectMask2D>().padding = new Vector4(-ListWord.Side, 0f, -ListWord.Side, 0f);
             MoveScroller(sr, x, y, w, h);
             return sr;
         }
