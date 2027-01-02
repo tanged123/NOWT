@@ -21,7 +21,9 @@ namespace NOWT.UI
 
         public static readonly string Name = $"Air start, {RangePlan.AirStartHeight:N0} m";
 
-        public static GlobalPosition At => new GlobalPosition(RangePlan.AirStartX, 0f, RangePlan.AirStartZ);
+        private static (float x, float z, float heading) Place => RangePlan.AirStart(MissionManager.CurrentMission?.Name);
+
+        public static GlobalPosition At => new GlobalPosition(Place.x, 0f, Place.z);
 
         public static void Pick() => picked = true;
         public static void Clear() => picked = false;
@@ -37,7 +39,7 @@ namespace NOWT.UI
             bool helicopter = TestRange.LikeHelicopter(d);
             GlobalPosition at = At;
             at.y = RangePlan.EntryHeight(RangePlan.AirStartHeight, TestRange.GroundAt(at), helicopter);
-            Quaternion facing = Quaternion.Euler(0f, RangePlan.AirStartHeading, 0f);
+            Quaternion facing = Quaternion.Euler(0f, Place.heading, 0f);
             float speed = RangePlan.EntrySpeed(d.aircraftParameters.maxSpeed);
             NetworkSceneSingleton<Spawner>.i.SpawnAircraft(player, d.unitPrefab, loadout, fuel, livery, at, facing,
                 facing * Vector3.forward * speed, null, from.CurrentHQ, null, 1f, 0.5f);

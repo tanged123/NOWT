@@ -75,7 +75,7 @@ namespace NOWT.UI
 
         /// <summary>The range is being played and its menu can be opened.</summary>
         public static bool Active => !failed && GameManager.gameState == GameState.SinglePlayer && !NowtCore.MenuWorld
-            && MissionManager.CurrentMission != null && MissionManager.CurrentMission.Name == RangePlan.MissionName
+            && RangePlan.IsRange(MissionManager.CurrentMission?.Name)
             && NetworkSceneSingleton<Spawner>.i != null;
 
         /// <summary>Destroyed targets come back.</summary>
