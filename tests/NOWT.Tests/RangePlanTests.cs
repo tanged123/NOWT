@@ -15,6 +15,22 @@ namespace NOWT.Tests
         [InlineData(null, null)]
         public void AreaOf_ReadsTheNamePart(string name, string area) => Assert.Equal(area, RangePlan.AreaOf(name));
 
+        [Theory]
+        [InlineData("Modpack Test Range", true)]
+        [InlineData("Modpack Test Range Kaizen", true)]
+        [InlineData("Modpack Test Ranger", false)]
+        [InlineData("Modpack Test RTS", false)]
+        [InlineData("", false)]
+        [InlineData(null, false)]
+        public void IsRange_KnowsTheRangeOnEveryMap(string mission, bool range) => Assert.Equal(range, RangePlan.IsRange(mission));
+
+        [Fact]
+        public void AirStart_IsAPlaceOnTheMissionsOwnMap()
+        {
+            Assert.Equal((45000f, 0f, 160f), RangePlan.AirStart("Modpack Test Range"));
+            Assert.Equal((4000f, 18000f, 242f), RangePlan.AirStart("Modpack Test Range Kaizen"));
+        }
+
         [Fact]
         public void Area_ThatStartsEmptyFillsWhenYouComeNear()
         {

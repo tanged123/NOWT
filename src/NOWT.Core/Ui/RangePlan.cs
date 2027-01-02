@@ -3,22 +3,36 @@ using System;
 namespace NOWT
 {
     /// <summary>
-    /// The rules of the Modpack Test Range mission (game-free, unit tested): which area a unit belongs to, when an area
+    /// The rules of the Modpack Test Range missions (game-free, unit tested): which area a unit belongs to, when an area
     /// is cleared away and brought back, and when a destroyed target returns. The mission file gives every unit a name
     /// like "TR_land_15_MBT": the prefix, the area, then anything.
     /// </summary>
     internal static class RangePlan
     {
+        /// <summary>The range on Ignus Archipelago. The ones on other maps have the map's name after it.</summary>
         public const string MissionName = "Modpack Test Range";
+        private const string KaizenMission = MissionName + " Kaizen";
+
         public const string HomeArea = "home"; // the carriers you start from: never cleared away
         public const string LiveArea = "live"; // the site meant to shoot back: keeps its ammunition
         public const float RespawnSeconds = 30f;
 
-        // The start in the air (m from the map's middle, degrees): in the middle of the range's targets, which are all on
-        // the map's eastern half, and 40 km from the site that shoots back. It heads for the bombing range.
-        public const float AirStartX = 45000f, AirStartZ = 0f, AirStartHeight = 3000f, AirStartHeading = 160f;
+        /// <summary>The height of every start in the air (m).</summary>
+        public const float AirStartHeight = 3000f;
 
         private const string Prefix = "TR_";
+
+        /// <summary>Whether a mission is one of the ranges, so that it gets their menu and the start in the air.</summary>
+        public static bool IsRange(string mission) =>
+            mission != null && (mission == MissionName || mission.StartsWith(MissionName + " ", StringComparison.Ordinal));
+
+        /// <summary>
+        /// Where a range's start in the air is (m from the map's middle) and where it heads (degrees): among the targets, far
+        /// from the site that shoots back, and towards the bombing range.
+        /// </summary>
+        public static (float x, float z, float heading) AirStart(string mission) => mission == KaizenMission
+            ? (4000f, 18000f, 242f)  // north of the airport: well clear of the space elevator, which is 2,400 m high
+            : (45000f, 0f, 160f);    // the targets on Ignus are all on the map's eastern half
 
         /// <summary>The area in a unit's name, or null when the unit isn't one of the range's.</summary>
         public static string AreaOf(string uniqueName)

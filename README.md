@@ -362,7 +362,7 @@ battle can't be staged. Press H to hide the menu and watch. The map key does not
 
 ## Test range
 
-In the single-player mission **Modpack Test Range** (from the modpack) you can start already flying: pick **Air start** at the top of the airbase list, or its icon on the map (a climbing plane), then choose and arm an aircraft as usual. You appear over the middle of the range at 3,000 m (helicopters at 1,000 m).
+In the single-player missions **Modpack Test Range** and **Modpack Test Range Kaizen** (from the modpack) you can start already flying: pick **Air start** at the top of the airbase list, or its icon on the map (a climbing plane), then choose and arm an aircraft as usual. You appear over the middle of the range at 3,000 m (helicopters at 1,000 m).
 
 Its pause menu has a **TEST RANGE** entry:
 
