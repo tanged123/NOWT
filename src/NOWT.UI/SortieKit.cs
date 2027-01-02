@@ -205,6 +205,15 @@ namespace NOWT.UI
             if (font != null) text.font = font;
         }
 
+        /// <summary>The same for a text of Unity's older kind, which other mods still use. Its box no longer cuts it: Saira's line is higher.</summary>
+        public static void SetFace(Text text, Face face)
+        {
+            FontFor(face);
+            if (sources[(int)face] == null) return;
+            text.font = sources[(int)face];
+            text.verticalOverflow = VerticalWrapMode.Overflow;
+        }
+
         /// <summary>
         /// Keeps a label to one line and ends it with "…" where its box does. Use this for every such label, with a Midline
         /// or Center alignment: in this mode TextMeshPro draws nothing at all when the line is taller than the box, and Saira's

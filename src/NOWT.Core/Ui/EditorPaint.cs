@@ -109,6 +109,12 @@ namespace NOWT
             return size >= 15f ? 16f : size >= 13f ? 15f : 14f;
         }
 
+        /// <summary>A line of Saira is this many times as high as its text size; the game's font needed 1.17.</summary>
+        public const float SairaLine = 1.57f;
+
+        /// <summary>How far one line sticks out above, and as far below, a box of that height; 0 if it fits.</summary>
+        public static float LineRoom(float size, float boxHeight) => Math.Max(0f, (float)Math.Ceiling((size * SairaLine - boxHeight) / 2f));
+
         /// <summary>
         /// Map tiles that fit a box, as many to a row as keeps them largest. A tile is <paramref name="shape"/> times as
         /// wide as it is high.

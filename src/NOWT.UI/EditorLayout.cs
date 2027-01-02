@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using HarmonyLib;
 using NuclearOption.MissionEditorScripts;
 using NuclearOption.MissionEditorScripts.Buttons;
@@ -13,26 +12,19 @@ namespace NOWT.UI
     /// <summary>
     /// Where the restyled mission editor (<see cref="EditorLook"/>) also moves things: the strip at the top is as low as
     /// NOWT's others and has words instead of buttons, windows keep their distance from the screen's edges, the unit
-    /// window begins with the unit's name, the unit browser's filters are whole words, and any number of maps fits the File
-    /// window. Sizes are the editor's own canvas, 1080 high. A part that a game update renames is left as it is.
+    /// window begins with the unit's name, and any number of maps fits the File window. The tools and the unit browser are
+    /// in <see cref="EditorTools"/>. Sizes are the editor's own canvas, 1080 high. A part that a game update renames is left as it is.
     /// </summary>
     internal static class EditorLayout
     {
         public const float Strip = Compact.Strip * Compact.Scale, Edge = Compact.Edge * Compact.Scale;
         private const float PanelPadding = 5f; // the game's own, around what stands at the left
 
-        private static readonly Dictionary<string, string> filterWords = new Dictionary<string, string>
-        {
-            ["AircraftToggle"] = "Air", ["MissileToggle"] = "Missile", ["VehicleToggle"] = "Ground", ["BuildingToggle"] = "Building",
-            ["ShipToggle"] = "Ship", ["SceneryToggle"] = "Scenery", ["MiscToggle"] = "Other", ["AllUnitsToggle"] = "All",
-            ["MapUnitsToggle"] = "Map", ["NeutralToggle"] = "None", ["ResetFiltersButton"] = "Reset", ["SelectFilteredButton"] = "Select"
-        };
-
         public static void Apply(Transform editor)
         {
             TopBar(editor.Find("TopBar"));
             Place(editor.Find("Handle Settings"), -Edge, -Strip - Edge);
-            Place(editor.Find("HintBox"), -Edge, -Strip - Edge - 62f); // under the tools
+            Place(editor.Find("HintBox"), -Edge, -Strip - Edge - 50f); // under the tools
             Place(editor.Find("UnitBrower"), -Edge, Edge);             // the game's spelling
             if (editor.Find("Panels") is Transform panels)
             {
@@ -47,12 +39,6 @@ namespace NOWT.UI
                         full.anchoredPosition = new Vector2(0f, -Strip / 2f);
                         full.sizeDelta = new Vector2(0f, -Strip);
                     }
-            }
-            foreach (Selectable s in editor.GetComponentsInChildren<Selectable>(true))
-            {
-                if (!filterWords.TryGetValue(s.name, out string word) || !(s.GetComponentInChildren<TextMeshProUGUI>(true) is TextMeshProUGUI label)) continue;
-                label.text = word;
-                label.enableWordWrapping = false;
             }
         }
 
@@ -97,7 +83,7 @@ namespace NOWT.UI
         }
 
         /// <summary>A button of the strip becomes its word; the one of the open window is white (<see cref="Lit"/>).</summary>
-        private static void Word(Button b)
+        internal static void Word(Button b)
         {
             Height(b.transform);
             if (b.image != null) b.image.color = Color.clear;
