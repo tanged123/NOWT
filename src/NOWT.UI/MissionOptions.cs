@@ -19,6 +19,7 @@ namespace NOWT.UI
         public string Label;
         public bool Toggle, PerSide, Square; // Square: a money slider, finer for small sums
         public float Min, Max = 1f, Step = 1f;
+        public bool BothWays; // counts up and down from 0: the slider is lit from there, not from its left end
         public Func<float, string> Text;
         public Func<float, string> Note; // a line under the slider saying what the value means, or null
         public Func<int, float> Get;
@@ -122,6 +123,7 @@ namespace NOWT.UI
         {
             Slide(Time, "Time of day", 0, 23.75f, 0.25f, v => UnitConverter.TimeOfDay(v, includeSeconds: false), () => e.timeOfDay, v => e.timeOfDay = v);
             Slide(Time, "Time speed", -2, 3, 1, M.TimeFactor, () => e.timeFactor, v => e.timeFactor = v);
+            Time.Last().BothWays = true;
 
             Slide(Clouds, "Conditions", 0, 1, 0.01f, Weather, () => e.weatherIntensity, v => e.weatherIntensity = v);
             Slide(Clouds, "Cloud height", 500, 4000, 50, UnitConverter.AltitudeReading, () => e.cloudAltitude, v => e.cloudAltitude = v);
@@ -170,6 +172,8 @@ namespace NOWT.UI
                 Get = i => inTheAir[i], Set = (i, v) => inTheAir[i] = (int)v,
             });
             Slide(Ai, "Fewer per friendly player", -2, 3, 0.1f, Tenths, f => f.reduceAIPerFriendlyPlayer, (f, v) => f.reduceAIPerFriendlyPlayer = v);
+            Ai.Last().BothWays = true;
+            Ai.Last().Note = _ => "Below 0, friendly players bring more instead";
             Slide(Ai, "More per enemy player", 0, 3, 0.1f, Tenths, f => f.addAIPerEnemyPlayer, (f, v) => f.addAIPerEnemyPlayer = v);
         }
 

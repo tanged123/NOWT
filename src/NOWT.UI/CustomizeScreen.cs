@@ -178,11 +178,12 @@ namespace NOWT.UI
             var r = new Row { option = o, rt = MenuKit.TL(panel.content, "Slider", 0, y, W, SliderH) };
             Image hit = MenuKit.Box(r.rt, "Hit", 0, 0, W, SliderH, Color.clear); // the whole row drags; only its x counts
             r.track = hit.rectTransform;
-            r.label = S.Label(r.rt, "Label", Fc.Text, Reading, S.Body, 0, 0, W * 0.7f, FactH);
+            r.label = S.Label(r.rt, "Label", Fc.Text, Reading, S.Body, 0, 0, W * 0.78f, FactH);
             r.label.text = o.Label;
             r.value = H.Cut(r.rt, "Value", Fc.Text, Reading, S.White, W * 0.6f, 0, W * 0.4f, FactH, TextAlignmentOptions.MidlineRight);
             H.ShrinkToFit(r.value, 20f);
             MenuKit.Box(r.rt, "Track", 0, TrackY - 2f, W, 4f, S.Edge);
+            if (o.BothWays) MenuKit.Box(r.rt, "Zero", GripAt(Zero(o)) - 2f, TrackY - 9f, 4f, 18f, S.Edge);
             r.fill = MenuKit.Box(r.rt, "Fill", 0, TrackY - 3f, 0, 6f, S.White);
             r.thumb = MenuKit.Box(r.rt, "Thumb", 0, TrackY - ThumbW / 2f, ThumbW, ThumbW, S.White);
             if (o.Note != null)
@@ -195,6 +196,11 @@ namespace NOWT.UI
             r.hit.rightClick = _ => o.Reset();
             return r;
         }
+
+        private static float Zero(MissionOption o) => o.BothWays ? SliderLine.Zero(o.Min, o.Max) : 0f;
+
+        /// <summary>The middle of a slider's grip at a place from 0 to 1: the grip never leaves the line.</summary>
+        private static float GripAt(float at) => (W - ThumbW) * at + ThumbW / 2f;
 
         private static Row Switch(float y, MissionOption o)
         {
@@ -218,21 +224,22 @@ namespace NOWT.UI
             return r;
         }
 
-        /// <summary>Which side the part's settings are for: both, or one of the mission's. Returns their bottom.</summary>
+        /// <summary>Which side the part's settings are for: both, or one of the mission's. Long names take a second line. Returns their bottom.</summary>
         private static float SideChips()
         {
             int n = options.Sides.Count + 1;
-            float x = -ListWord.Side;
+            float x = -ListWord.Side, y = 0f;
             for (int i = 0; i < n; i++)
             {
                 int picked = i - 1;
                 var c = new ListWord(panel.content, "Side", () => side = picked);
                 float w = c.Say(i == 0 ? (options.Sides.Count == 2 ? "Both sides" : "All sides") : MissionsScreen.Esc(options.Sides[i - 1].factionName));
-                c.Place(x, 0, w);
+                if (i > 0 && x + w > W + ListWord.Side) { x = -ListWord.Side; y += ChipH; }
+                c.Place(x, y, w);
                 x += w + TileGap;
                 chips.Add(c);
             }
-            return ChipH + Gap;
+            return y + ChipH + Gap;
         }
 
         /// <summary>What the AI aircraft settings come to for one player: with them and against them, per side. Returns its bottom.</summary>
@@ -335,8 +342,10 @@ namespace NOWT.UI
                     continue;
                 }
                 float at = M.Position(o.Get(sides[0]), o.Min, o.Max, o.Square);
-                r.fill.rectTransform.sizeDelta = new Vector2(W * at, 6f);
-                r.thumb.rectTransform.anchoredPosition = new Vector2((W - ThumbW) * at, -(TrackY - ThumbW / 2f));
+                (float from, float to) = SliderLine.Lit(at, Zero(o));
+                float left = from > 0f ? GripAt(from) : 0f;
+                MenuKit.Move(r.fill.rectTransform, left, TrackY - 3f, GripAt(to) - left, 6f);
+                r.thumb.rectTransform.anchoredPosition = new Vector2(GripAt(at) - ThumbW / 2f, -(TrackY - ThumbW / 2f));
                 r.thumb.color = r == hovered ? S.White : S.Body;
                 Ui.SetText(r.value, M.Sides(sides.Select(i => o.Text(o.Get(i))).ToArray()));
                 r.value.color = changed ? S.White : S.Body;
