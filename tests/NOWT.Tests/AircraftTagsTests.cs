@@ -20,6 +20,8 @@ namespace NOWT.Tests
         [InlineData("Primeva", "PRI")]
         [InlineData("Estovakia", "EST")]
         [InlineData("Russia", "RU")]
+        [InlineData("South Korea", "KR")]
+        [InlineData("Pacific Federation", "PF")]
         public void Read_FictionalNationsLikeRealOnes(string nation, string code) => Assert.Equal(code, T("Elite", nation).NationCode);
 
         [Fact]
@@ -30,6 +32,21 @@ namespace NOWT.Tests
                 Assert.Equal(-1, t.Nation);
                 Assert.Equal("", t.NationCode);
             }
+        }
+
+        [Theory]
+        [InlineData("South Korea", null)]
+        [InlineData("none", null)]
+        [InlineData("", null)]
+        [InlineData("Atlantis", "Atlantis")]
+        public void Unlisted_NamesOnlyANationThatIsMissing(string nation, string missing) =>
+            Assert.Equal(missing, AircraftTags.Unlisted(new[] { "Elite", "", nation }));
+
+        [Fact]
+        public void Unlisted_NothingToReadIsNotMissing()
+        {
+            Assert.Null(AircraftTags.Unlisted(null));
+            Assert.Null(AircraftTags.Unlisted(new string[0]));
         }
 
         [Fact]
