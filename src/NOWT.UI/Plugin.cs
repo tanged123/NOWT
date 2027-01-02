@@ -88,6 +88,7 @@ namespace NOWT.UI
             Hooks.OnLateUpdate("Customize Mission", 124, CustomizeScreen.LateUpdate); // over the Missions screen
             Hooks.OnLateUpdate("Host a game", 124, HostDialog.LateUpdate); // over the Missions screen
             Hooks.OnLateUpdate("Mission editor screen", 124, EditorScreen.LateUpdate);
+            Hooks.OnLateUpdate("Mission editor look", 124, EditorLook.LateUpdate);
             Hooks.OnLateUpdate("Workshop screen", 124, WorkshopScreen.LateUpdate);
             Hooks.OnLateUpdate("Aces screen", 124, AcesScreen.LateUpdate);
             Hooks.OnLateUpdate("Encyclopedia screen", 126, EncyclopediaScreen.LateUpdate);

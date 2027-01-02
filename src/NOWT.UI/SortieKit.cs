@@ -198,6 +198,13 @@ namespace NOWT.UI
             return t;
         }
 
+        /// <summary>Gives a text that the game made one of the faces; without the font file it keeps its own.</summary>
+        public static void SetFace(TextMeshProUGUI text, Face face)
+        {
+            TMP_FontAsset font = FontFor(face);
+            if (font != null) text.font = font;
+        }
+
         /// <summary>
         /// Keeps a label to one line and ends it with "…" where its box does. Use this for every such label, with a Midline
         /// or Center alignment: in this mode TextMeshPro draws nothing at all when the line is taller than the box, and Saira's
