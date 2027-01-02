@@ -53,6 +53,7 @@ namespace NOWT.UI
         private readonly ScrollRect scroll;
         private readonly TextMeshProUGUI found;
         private readonly ListWord sort, clear, everything;
+        private readonly ListWord available; // null for a list that doesn't offer it
         private readonly bool pictures;
         private readonly float itemH;
         private readonly Action<ListEntry, ListLine, ListLook> look;
@@ -85,7 +86,9 @@ namespace NOWT.UI
 
         /// <param name="pictures">Whether the units have an outline, which makes the rows taller.</param>
         /// <param name="look">Says what a row shows about its unit.</param>
-        public ListPanel(Transform t, string placeholder, bool pictures, Action<ListEntry, ListLine, ListLook> look, Action<ListEntry> pick)
+        /// <param name="availability">Offers to list only what is available. The page then keeps <see cref="ListEntry.available"/>
+        /// up to date and calls <see cref="AvailabilityChanged"/>.</param>
+        public ListPanel(Transform t, string placeholder, bool pictures, Action<ListEntry, ListLine, ListLook> look, Action<ListEntry> pick, bool availability = false)
         {
             this.pictures = pictures;
             itemH = pictures ? PictureRowH : RowH;
@@ -99,6 +102,7 @@ namespace NOWT.UI
                 new FilterWord(this, "Any rank", Kind.Rank),
                 new FilterWord(this, "Any nation", Kind.Nation)
             };
+            if (availability) available = new ListWord(rt, "Available", () => { Filter.OnlyAvailable = !Filter.OnlyAvailable; Changed(); });
             sort = new ListWord(rt, "Sort", NextOrder);
             clear = new ListWord(rt, "Clear", () => { Filter.Widen(); search.text = ""; Changed(); });
             everything = new ListWord(rt, "All", () => PickGroup(-1));
@@ -201,6 +205,9 @@ namespace NOWT.UI
             ToTop();
         }
 
+        /// <summary>Some units came into reach or went out of it: the list follows where it stands, without going to its top.</summary>
+        public void AvailabilityChanged() => dirty = true;
+
         private void ToTop()
         {
             scroll.StopMovement();
@@ -291,13 +298,22 @@ namespace NOWT.UI
             string order = "By " + orders[(int)Order];
             float sortW = sort.Say(order);
             sort.Place(right - sortW, y, sortW);
+            void Add(ListWord word, string text)
+            {
+                float w = word.Say(text);
+                if (x + w > (y == WordsY ? right - sortW : right)) { x = WordX; y += ChipH; }
+                word.Place(x, y, w);
+                x += w;
+            }
             foreach (FilterWord f in filters)
             {
                 if (!f.kinds.Any(k => Values(k).Count > 0)) { f.word.Hide(); continue; }
-                float w = f.word.Say(f.Text(Filter));
-                if (x + w > (y == WordsY ? right - sortW : right)) { x = WordX; y += ChipH; }
-                f.word.Place(x, y, w);
-                x += w;
+                Add(f.word, f.Text(Filter));
+            }
+            if (available != null)
+            {
+                available.none = !all.Any(e => e.available);
+                Add(available, "Available");
             }
             y += ChipH;
 
@@ -352,6 +368,7 @@ namespace NOWT.UI
             for (int i = 0; i < chosen.Count; i++) choices[i].Paint(Filter.Has(chosen[i].kind, chosen[i].value));
             for (int i = 0; i < groupWords.Count; i++) groupWords[i].Paint(Filter.Group == i);
             everything.Paint(Filter.Group < 0);
+            available?.Paint(Filter.OnlyAvailable);
             sort.Paint(false);
             clear.Paint(false);
         }
