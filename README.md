@@ -160,8 +160,8 @@ minimum ranks go as high as the installed mods' ranks do. **AI aircraft per side
 in the air, with Battle Size already counted, so Escalation opens at 12, not 4. What you leave there is flown as it is: the
 multiplier and the 16 a side don't apply to it. Below the minimum frame rate new aircraft wait at that number divided by
 the multiplier (at most 16). **Faction arsenals**, under Faction,
-keeps Boscali to western aircraft, ships and vehicles and Primeva to eastern ones; it needs Equalizer 2.7.26 and is not
-shown for missions that pick each side's aircraft themselves.
+keeps Boscali to western aircraft, ships and vehicles and Primeva to eastern ones. It is on in most missions and off in free
+flight; it needs Equalizer 2.7.36 and is not shown for missions that pick each side's aircraft themselves.
 
 While a mission loads, its name, map, time and description stand under the loading picture, with the progress bar.
 
