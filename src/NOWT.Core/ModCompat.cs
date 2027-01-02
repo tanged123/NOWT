@@ -896,6 +896,7 @@ namespace NOWT
 
             private static bool looked;
             private static Func<string, string[]> infoOf;
+            private static readonly HashSet<string> unlistedSeen = new HashSet<string>();
 
             public static bool HasTags
             {
@@ -913,7 +914,14 @@ namespace NOWT
             public static AircraftTags TagsOf(string aircraftKey)
             {
                 if (!HasTags || string.IsNullOrEmpty(aircraftKey)) return default;
-                try { return AircraftTags.Read(infoOf(aircraftKey)); }
+                try
+                {
+                    string[] info = infoOf(aircraftKey);
+                    string unlisted = AircraftTags.Unlisted(info);
+                    if (unlisted != null && unlistedSeen.Add(unlisted))
+                        NowtCore.Log.LogWarning($"{aircraftKey} comes from \"{unlisted}\", which NOWT's list of nations (AircraftTags) lacks: no screen shows it.");
+                    return AircraftTags.Read(info);
+                }
                 catch (Exception e)
                 {
                     infoOf = null;
