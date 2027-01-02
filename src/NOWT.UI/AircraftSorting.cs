@@ -120,6 +120,19 @@ namespace NOWT.UI
             }
         }
 
+        /// <summary>
+        /// For Theater Command, which finds this by name: an aircraft's family, an empty text, and its place in the family (the
+        /// lowest one leads). Null for an aircraft by itself. The same three that ModpackBalance.HangarInfo.FamilyOf gives.
+        /// </summary>
+        public static string[] FamilyFor(AircraftDefinition def)
+        {
+            FamilyPlace recorded = ModCompat.ModpackBalance.FamilyOf(def.jsonKey);
+            string family = AircraftFamilies.Of(def.code, def.unitName, OwnFamilies(), recorded.name);
+            if (family == null) return null;
+            int place = family == recorded.name ? recorded.place : string.Equals(def.code, family, StringComparison.OrdinalIgnoreCase) ? 0 : 1;
+            return new[] { family, "", place.ToString(System.Globalization.CultureInfo.InvariantCulture) };
+        }
+
         private static void ReadOwnGroups()
         {
             string own = Plugin.Cfg.AircraftGroups.Value;
